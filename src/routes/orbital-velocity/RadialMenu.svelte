@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { toneClass } from './ui/tone';
 	import { fitted, placeAt, placesFor, RING, spotOf, wedge, type RadialItem } from './radialMenu';
 
 	interface Props {
@@ -136,8 +137,17 @@
 						? 'fill-(--game-panel) stroke-(--orb-border)'
 						: 'fill-(--game-scrim) stroke-(--orb-border-faint)'}
 				/>
+				{#if ring[place]?.tone}
+					<path
+						d={wedge(place, places)}
+						class={[toneClass(ring[place].tone), 'fill-(--game-lit-strong) stroke-(--orb-border)']}
+					/>
+				{/if}
 				{#if on}
-					<path d={wedge(place, places)} class="fill-(--game-lit-strong) stroke-white" />
+					<path
+						d={wedge(place, places)}
+						class={[toneClass(ring[place]?.tone), 'fill-(--game-lit-strong) stroke-white']}
+					/>
 				{/if}
 			{/each}
 		</svg>
@@ -146,6 +156,7 @@
 			<button
 				class={[
 					'absolute! w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 border-0! bg-transparent! p-0! text-center leading-tight!',
+					toneClass(item.tone),
 					lit === place && !item.disabled && 'text-white!'
 				]}
 				role="menuitem"

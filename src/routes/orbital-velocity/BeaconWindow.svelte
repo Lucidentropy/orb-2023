@@ -68,7 +68,10 @@
 			<button class="game-btn-primary" disabled={!text} onclick={leave}>Leave it here</button>
 		{:else}
 			{#if mine || admin}
-				<button class="game-btn-secondary" onclick={() => onremove(beacon.id)}>
+				<button
+					class={['game-btn-secondary', !mine && 'game-tone-admin']}
+					onclick={() => onremove(beacon.id)}
+				>
 					{mine ? 'Take it back' : 'Remove it'}
 				</button>
 			{/if}

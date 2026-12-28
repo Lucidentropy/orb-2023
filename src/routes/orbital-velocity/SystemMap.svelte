@@ -879,10 +879,16 @@
 			{ label: 'Show details', action: () => showDetails(system) },
 			{ label: 'Center here', action: () => centerOn(system) },
 			...(oncodex && (known(system) || live)
-				? [{ label: 'Open in Codex', action: () => oncodex(system) }]
+				? [
+						{
+							label: 'Open in Codex',
+							tone: known(system) ? undefined : ('admin' as const),
+							action: () => oncodex(system)
+						}
+					]
 				: []),
 			...(onskip && reachable
-				? [{ label: 'Tester Jump', action: () => testerJump(system) }]
+				? [{ label: 'Tester Jump', tone: 'tester' as const, action: () => testerJump(system) }]
 				: [])
 		];
 	}
@@ -900,10 +906,12 @@
 				? [
 						{
 							label: showLive ? 'Hide live view' : 'Show live view',
+							tone: 'admin' as const,
 							action: () => (showLive = !showLive)
 						},
 						{
 							label: showWhole ? 'Show only what’s explored' : 'Show the whole map',
+							tone: 'admin' as const,
 							action: () => (showWhole = !showWhole)
 						}
 					]
@@ -1170,7 +1178,10 @@
 						{/if}
 					{/if}
 					{#if onskip}
-						<button class="game-btn-secondary w-full" onclick={() => testerJump(system)}>
+						<button
+							class="game-btn-secondary game-tone-tester w-full"
+							onclick={() => testerJump(system)}
+						>
 							Tester Jump
 						</button>
 					{/if}
@@ -1303,12 +1314,16 @@
 				{/if}
 			{/if}
 			{#if oncodex && (known(system) || live)}
-				<button class="game-btn-secondary game-btn-small self-start" onclick={() => oncodex(system)}
-					>Open in Codex</button
+				<button
+					class={[
+						'game-btn-secondary game-btn-small self-start',
+						!known(system) && 'game-tone-admin'
+					]}
+					onclick={() => oncodex(system)}>Open in Codex</button
 				>
 			{/if}
 			{#if live && system.reference}
-				<p class="m-0 border-t border-border-faint pt-2 text-orb-subtle">
+				<p class="game-tone-admin m-0 border-t border-border-faint pt-2 text-orb-subtle">
 					Named after {system.reference}. Only admins see this.
 				</p>
 			{/if}
@@ -1411,7 +1426,7 @@
 		aria-label="Going on now"
 	>
 		<div class="flex min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto p-3">
-			<p class="game-label m-0 mb-1">Going on now</p>
+			<p class="game-label game-tone-admin m-0 mb-1">Going on now</p>
 			{#each events as event (event.id)}
 				{@const system = SYSTEMS.find(({ id }) => id === event.system)}
 				{#if system}
@@ -1491,13 +1506,20 @@
 	{#snippet tools()}
 		<div class="hidden items-center gap-3 sm:flex">
 			{#if live}
-				<Toggle label="Live" kind="switch" checked={showLive} onchange={(on) => (showLive = on)} />
-				<Toggle
-					label="Whole map"
-					kind="switch"
-					checked={showWhole}
-					onchange={(on) => (showWhole = on)}
-				/>
+				<div class="game-tone-admin contents">
+					<Toggle
+						label="Live"
+						kind="switch"
+						checked={showLive}
+						onchange={(on) => (showLive = on)}
+					/>
+					<Toggle
+						label="Whole map"
+						kind="switch"
+						checked={showWhole}
+						onchange={(on) => (showWhole = on)}
+					/>
+				</div>
 			{/if}
 			<Segmented label="Map view" options={MODES} value={mode} onpick={(id) => (mode = id)} />
 		</div>

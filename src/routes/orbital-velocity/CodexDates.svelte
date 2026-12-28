@@ -105,7 +105,7 @@
 		<input class="game-field" type="date" min={from} bind:value={to} />
 	</label>
 </div>
-<p class="m-0 text-orb-muted">
+<p class="game-tone-admin m-0 text-orb-muted">
 	{found.length.toLocaleString('en-US')}
 	{what}{found.length > MOST ? `, the latest ${MOST} shown` : ''}. Only admins see this.
 </p>

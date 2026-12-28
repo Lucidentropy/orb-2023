@@ -115,7 +115,7 @@
 <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_30rem]">
 	<div class="flex min-w-0 flex-col gap-3 lg:sticky lg:top-0 lg:order-2">
 		{#if admin}
-			<div class="flex justify-end gap-2">
+			<div class="game-tone-admin flex justify-end gap-2">
 				{#if !naming}
 					<button
 						class="game-btn-secondary game-btn-small"

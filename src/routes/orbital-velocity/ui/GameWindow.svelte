@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { isCalm } from '../graphics';
+	import { toneClass, type Tone } from './tone';
 
 	interface Props {
 		title: string;
@@ -8,6 +9,8 @@
 		prominent?: boolean;
 		/** A short line over the title. */
 		kicker?: string;
+		/** Colors the kicker and the streak of a window that only testers or admins have. */
+		tone?: Tone;
 		/**
 		 * `small` is as high as what's inside, `medium` always has the same height, and `full` takes
 		 * all the room there is.
@@ -36,6 +39,7 @@
 		title,
 		prominent = false,
 		kicker,
+		tone,
 		size = 'medium',
 		aside = false,
 		flush = false,
@@ -121,7 +125,7 @@
 		<header class="game-window-head px-4 pt-4 sm:px-5">
 			<div class="min-w-0">
 				{#if kicker}
-					<p class="game-kicker">{kicker}</p>
+					<p class={['game-kicker', toneClass(tone)]}>{kicker}</p>
 				{/if}
 				<h2 {id} class={['game-title', prominent && 'game-title-large']}>{title}</h2>
 			</div>
@@ -139,7 +143,7 @@
 				</div>
 			{/if}
 		</header>
-		<div class="game-streak mx-4 sm:mx-5" aria-hidden="true"></div>
+		<div class={['game-streak mx-4 sm:mx-5', toneClass(tone)]} aria-hidden="true"></div>
 		<div
 			class={[
 				'min-h-0',

@@ -470,12 +470,14 @@
 						/>
 					{/if}
 					{#if tests?.specials}
-						<Toggle
-							kind="switch"
-							label="Special ships"
-							checked={last.specials && !tested}
-							onchange={showSpecials}
-						/>
+						<div class="game-tone-admin contents">
+							<Toggle
+								kind="switch"
+								label="Special ships"
+								checked={last.specials && !tested}
+								onchange={showSpecials}
+							/>
+						</div>
 					{/if}
 				</div>
 			{/if}

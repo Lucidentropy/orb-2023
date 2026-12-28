@@ -42,7 +42,7 @@
 </script>
 
 <button
-	class={outdated.length ? 'game-btn-primary' : 'game-btn-secondary'}
+	class={['game-tone-admin', outdated.length ? 'game-btn-primary' : 'game-btn-secondary']}
 	disabled={!subjects || done !== null}
 	title={failed || (outdated.length ? `Out of date: ${names(outdated)}` : undefined)}
 	onclick={rebuild}

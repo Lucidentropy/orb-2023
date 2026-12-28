@@ -995,7 +995,7 @@
 			{/if}
 			{#if onspecial}
 				<button
-					class="game-btn-secondary"
+					class="game-btn-secondary game-tone-admin"
 					aria-pressed={special}
 					onclick={() => onspecial(!special)}>{special ? 'Regular ships' : 'Special ships'}</button
 				>
@@ -1035,7 +1035,7 @@
 				/>
 				{#if admin}
 					<form
-						class="flex flex-col gap-2"
+						class="game-tone-admin flex flex-col gap-2"
 						onsubmit={(event) => {
 							event.preventDefault();
 							void saveNotes(slot);

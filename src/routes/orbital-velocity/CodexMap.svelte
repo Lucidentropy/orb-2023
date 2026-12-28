@@ -309,7 +309,7 @@
 				<PrevNext {index} count={shown.length} noun="system" onpick={(at) => pick(shown[at].id)} />
 			{/if}
 			{#if admin}
-				<div class="flex flex-wrap items-center gap-2">
+				<div class="game-tone-admin flex flex-wrap items-center gap-2">
 					<button class="game-btn-secondary" onclick={add}>Add system</button>
 					<button class="game-btn-secondary" disabled={!history.length} onclick={undo}>Undo</button>
 					<button class="game-btn-secondary" disabled={!changed} onclick={discard}

@@ -1,6 +1,9 @@
 <script module lang="ts">
+	import { toneClass, type Tone } from './ui/tone';
+
 	export interface SpaceMenuItem {
 		label: string;
+		tone?: Tone;
 		action: () => void;
 	}
 </script>
@@ -74,9 +77,9 @@
 		{@attach takeFocus}
 	>
 		<p {id} class="game-label px-3 pt-2 pb-1">{title}</p>
-		{#each items as { label, action } (label)}
+		{#each items as { label, tone, action } (label)}
 			<button
-				class="game-menu-item"
+				class={['game-menu-item', toneClass(tone)]}
 				role="menuitem"
 				tabindex="-1"
 				onclick={(event) => {

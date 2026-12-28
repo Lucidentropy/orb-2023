@@ -50,6 +50,9 @@
 	--game-community: #a4ec3f;
 	/* Systems with a station that pays the pilot tribute, on the map. */
 	--game-tribute: #b36bff;
+	/* Tools that only testers or only admins have, wherever they are. */
+	--game-tester: #c77dff;
+	--game-admin: #ff9a4d;
 	/* Crew and electronics cards in Arcadian Galaxy. */
 	--game-crew: #fde047;
 	--game-electronics: #f27fd6;
@@ -1107,4 +1110,28 @@
 	--game-heading: var(--game-tool);
 	--orb-muted: color-mix(in srgb, white 45%, #8f9bab);
 	--orb-subtle: color-mix(in srgb, white 20%, #8f9bab);
+}
+
+.game-tone-tester {
+	--orb-highlight: var(--game-tester);
+}
+
+.game-tone-admin {
+	--orb-highlight: var(--game-admin);
+}
+
+/* Whatever is mixed from the highlight has to be mixed again, as the ones on .game-ui are already blue. */
+.game-tone-tester,
+.game-tone-admin {
+	--orb-link: color-mix(in srgb, var(--orb-highlight) 45%, white);
+	--orb-border: color-mix(in srgb, var(--orb-highlight) 80%, transparent);
+	--orb-border-strong: var(--orb-highlight);
+	--orb-border-faint: color-mix(in srgb, var(--orb-highlight) 50%, transparent);
+	--orb-muted: color-mix(in srgb, var(--orb-highlight) 80%, #8f9bab);
+	--orb-subtle: color-mix(in srgb, var(--orb-highlight) 65%, #6b7686);
+	--game-bar: color-mix(in srgb, var(--orb-highlight) 5%, transparent);
+	--game-lit: color-mix(in srgb, var(--orb-highlight) 14%, transparent);
+	--game-lit-strong: color-mix(in srgb, var(--orb-highlight) 24%, transparent);
+	--game-glow: 0 0 0.75rem var(--orb-highlight);
+	--game-on: var(--orb-highlight);
 }

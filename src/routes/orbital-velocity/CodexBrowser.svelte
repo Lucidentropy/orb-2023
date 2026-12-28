@@ -129,7 +129,7 @@
 			<li class="game-well m-0 flex flex-col gap-2 p-4">
 				{#if admin && item.values && !(editing && item.id === entry.id)}
 					<button
-						class="game-btn-secondary game-btn-small self-end"
+						class="game-btn-secondary game-btn-small game-tone-admin self-end"
 						onclick={() => {
 							pick(item.id);
 							editing = { ...item.values };
@@ -146,7 +146,7 @@
 		<div class="flex min-w-0 flex-col gap-3 lg:sticky lg:top-0 lg:order-2">
 			{#if admin && entry.values && !editing}
 				<button
-					class="game-btn-secondary game-btn-small self-end"
+					class="game-btn-secondary game-btn-small game-tone-admin self-end"
 					onclick={() => (editing = { ...entry.values })}>Edit</button
 				>
 			{/if}

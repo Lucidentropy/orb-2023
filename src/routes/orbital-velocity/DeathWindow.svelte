@@ -380,7 +380,7 @@
 		{#snippet actions()}
 			{#if onhere}
 				<button
-					class="game-btn-secondary"
+					class="game-btn-secondary game-tone-admin"
 					title="Only admins have this. Brings the ship back without going to a port"
 					onclick={onhere}
 				>

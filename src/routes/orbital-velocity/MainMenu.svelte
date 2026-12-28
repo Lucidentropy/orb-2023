@@ -8,6 +8,7 @@
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { openDiscordModal } from '$lib/stores/discord.svelte';
 	import type { OnlinePilot } from '$lib/types/orbitalVelocity';
+	import { toneClass, type Tone } from './ui/tone';
 	import { MENU_PLANET_ROOM, START_SIZE, menuPlanet, newMenuSeed } from './menuPlanet';
 	import IconFlyout from './ui/IconFlyout.svelte';
 	import LikePlanet from './ui/LikePlanet.svelte';
@@ -18,6 +19,7 @@
 		/** The key that does the same in the game. */
 		key?: string;
 		disabled?: boolean;
+		tone?: Tone;
 		/** Settings to pick from, shown next to the label. */
 		choices?: { label: string; on: boolean; pick: () => void }[];
 		/** With choices, only the label does this, and Left and Right go through the choices. */
@@ -421,7 +423,7 @@
 				</div>
 			</div>
 			<ul bind:this={list} class="m-0 list-none p-0">
-				{#each shown as { label, key, disabled, choices, action, href }, i (i)}
+				{#each shown as { label, key, disabled, tone, choices, action, href }, i (i)}
 					<li class="item absolute m-0 flex items-center p-0" style:--y={heightOf(i)}>
 						<!-- svelte-ignore a11y_no_static_element_interactions -->
 						<svelte:element
@@ -430,7 +432,7 @@
 							data-sveltekit-noscroll={href ? '' : undefined}
 							data-sveltekit-keepfocus={href ? '' : undefined}
 							data-sveltekit-preload-data={href && action ? 'false' : undefined}
-							class="entry font-display uppercase"
+							class={['entry font-display uppercase', toneClass(tone)]}
 							class:active={i === active}
 							disabled={href ? undefined : disabled}
 							aria-keyshortcuts={key}

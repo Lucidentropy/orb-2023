@@ -1,3 +1,5 @@
+import type { Tone } from './ui/tone';
+
 /** One thing in the radial menu: an action, or a ring of more things. */
 export interface RadialItem {
 	label: string;
@@ -7,6 +9,7 @@ export interface RadialItem {
 	note?: string;
 	/** Can't be used just now. The note says why. */
 	disabled?: boolean;
+	tone?: Tone;
 	action?: () => void;
 	items?: RadialItem[];
 }

@@ -64,7 +64,7 @@
 	}
 </script>
 
-<GameWindow title="Report an issue" kicker="Testing" size="small" {onclose}>
+<GameWindow title="Report an issue" kicker="Testing" tone="tester" size="small" {onclose}>
 	{#if sent !== null}
 		<p class="m-0 text-white" role="status">Sent as report #{sent}. Thanks!</p>
 	{:else}

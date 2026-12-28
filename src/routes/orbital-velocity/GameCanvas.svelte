@@ -421,6 +421,7 @@
 	import type { StatusTab } from './StatusRail.svelte';
 	import RadialMenu from './RadialMenu.svelte';
 	import { RADIAL_ICONS, type RadialItem } from './radialMenu';
+	import type { Tone } from './ui/tone';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import HudButtons from './HudButtons.svelte';
 	import LocalMap from './LocalMap.svelte';
@@ -3863,6 +3864,7 @@
 		if (rights.edit && !sandbox)
 			items.push({
 				label: `Edit ${object.kind}`,
+				tone: 'admin',
 				action: () => {
 					aimAt(object);
 					editTab = 'objects';
@@ -4215,7 +4217,8 @@
 			items.push({
 				label: 'Tester',
 				icon: RADIAL_ICONS.flask,
-				items: [
+				tone: 'tester',
+				items: toned('tester', [
 					{ label: 'Change ship', icon: RADIAL_ICONS.ship, action: () => togglePanel('shipyard') },
 					giftItem('test'),
 					cardsItem('test'),
@@ -4226,12 +4229,19 @@
 						action: resetFactions
 					},
 					...(sandbox ? [] : [homeItem()])
-				]
+				])
 			});
 		if (rights.edit || rights.admin)
-			items.push({ label: 'Admin', icon: RADIAL_ICONS.sliders, items: adminItems() });
+			items.push({
+				label: 'Admin',
+				icon: RADIAL_ICONS.sliders,
+				tone: 'admin',
+				items: toned('admin', adminItems())
+			});
 		return items;
 	}
+
+	const toned = (tone: Tone, items: RadialItem[]) => items.map((item) => ({ ...item, tone }));
 
 	const targetName = () =>
 		targetShip
@@ -7227,13 +7237,15 @@
 		onquit(inArena ? backInGame(save, Date.now()).save : save);
 	}
 
-	let adminMenu = $derived([
-		...(rights.admin ? [{ label: 'Server', ...pageItem('server') }] : []),
-		...(rights.admin && account && !started
-			? [{ label: 'New player start', action: ontrial }]
-			: []),
-		...(rights.edit && !started ? [{ label: 'Sandbox', href: SANDBOX_PATH }] : [])
-	]);
+	let adminMenu = $derived(
+		[
+			...(rights.admin ? [{ label: 'Server', ...pageItem('server') }] : []),
+			...(rights.admin && account && !started
+				? [{ label: 'New player start', action: ontrial }]
+				: []),
+			...(rights.edit && !started ? [{ label: 'Sandbox', href: SANDBOX_PATH }] : [])
+		].map((item) => ({ ...item, tone: 'admin' as const }))
+	);
 
 	let menuItems = $derived([
 		{
@@ -7291,7 +7303,7 @@
 		},
 		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
 		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : []),
-		...(adminMenu.length ? [{ label: 'Admin', items: adminMenu }] : [])
+		...(adminMenu.length ? [{ label: 'Admin', tone: 'admin' as const, items: adminMenu }] : [])
 	]);
 
 	let viewChoices = $derived(
@@ -9124,7 +9136,7 @@
 			>
 				{#if rights.edit}
 					<button
-						class="game-btn-secondary game-btn-icon hidden sm:inline-flex"
+						class="game-btn-secondary game-btn-icon game-tone-admin hidden sm:inline-flex"
 						aria-label="Reload"
 						title="Reload the page"
 						onclick={() => location.reload()}
@@ -9142,7 +9154,7 @@
 					</button>
 					<button
 						type="button"
-						class="game-btn-secondary game-btn-icon"
+						class="game-btn-secondary game-btn-icon game-tone-admin"
 						aria-label="Chase camera"
 						aria-pressed={chase}
 						title={chase ? 'Switch to isometric view' : 'Switch to chase camera'}
@@ -9534,19 +9546,21 @@
 			/>
 		{:else if panel === 'ship'}
 			{#if rights.edit}
-				<Late load={TOOLS.tuner}>
-					{#snippet children(ShipTuner)}
-						<ShipTuner
-							{shipClass}
-							onswap={(id) => swapShip(id, true)}
-							onrelease={focusGame}
-							onburn={(on) => (showBurning = on)}
-							faction={triedFaction}
-							onfaction={(id) => (triedFaction = id)}
-							onclose={() => press(() => (panel = null))}
-						/>
-					{/snippet}
-				</Late>
+				<div class="game-tone-admin contents">
+					<Late load={TOOLS.tuner}>
+						{#snippet children(ShipTuner)}
+							<ShipTuner
+								{shipClass}
+								onswap={(id) => swapShip(id, true)}
+								onrelease={focusGame}
+								onburn={(on) => (showBurning = on)}
+								faction={triedFaction}
+								onfaction={(id) => (triedFaction = id)}
+								onclose={() => press(() => (panel = null))}
+							/>
+						{/snippet}
+					</Late>
+				</div>
 			{/if}
 		{:else if panel === 'sandbox'}
 			<Late load={TOOLS.sandbox} onclose={() => press(toggleSandbox)}>
@@ -9586,6 +9600,7 @@
 			<GameWindow
 				title="Change ship"
 				kicker={sandbox ? 'Sandbox' : 'Tester'}
+				tone="tester"
 				size="full"
 				flush
 				onclose={() => press(() => (panel = null))}
@@ -9637,37 +9652,39 @@
 				</Late>
 			</GameWindow>
 		{:else if panel === 'system'}
-			<Late load={TOOLS.system}>
-				{#snippet children(EditSystem)}
-					<EditSystem
-						{system}
-						object={target}
-						revision={edits}
-						here={me}
-						bind:tab={editTab}
-						onclose={() => press(() => (panel = null))}
-						onselect={(object) => {
-							aimAt(object);
-							focus = object;
-						}}
-						onedit={() => edits++}
-						onrelease={focusGame}
-						onasteroids={() => void scene.remakeAsteroids()}
-						onadded={(object) => {
-							void scene.remakeObjects();
-							aimAt(object);
-							edits++;
-						}}
-						landed={port?.id ?? null}
-						onremoved={() => {
-							target = null;
-							focus = null;
-							void scene.remakeObjects();
-							edits++;
-						}}
-					/>
-				{/snippet}
-			</Late>
+			<div class="game-tone-admin contents">
+				<Late load={TOOLS.system}>
+					{#snippet children(EditSystem)}
+						<EditSystem
+							{system}
+							object={target}
+							revision={edits}
+							here={me}
+							bind:tab={editTab}
+							onclose={() => press(() => (panel = null))}
+							onselect={(object) => {
+								aimAt(object);
+								focus = object;
+							}}
+							onedit={() => edits++}
+							onrelease={focusGame}
+							onasteroids={() => void scene.remakeAsteroids()}
+							onadded={(object) => {
+								void scene.remakeObjects();
+								aimAt(object);
+								edits++;
+							}}
+							landed={port?.id ?? null}
+							onremoved={() => {
+								target = null;
+								focus = null;
+								void scene.remakeObjects();
+								edits++;
+							}}
+						/>
+					{/snippet}
+				</Late>
+			</div>
 		{/if}
 		{#if mapOpen}
 			<div role="presentation" onkeydown={onMapKey}>
@@ -9897,7 +9914,7 @@
 			<button class="game-btn-secondary" onclick={() => press(() => openCodex())}>Codex</button>
 			{#if rights.test}
 				<button
-					class="game-btn-secondary"
+					class="game-btn-secondary game-tone-tester"
 					aria-pressed={panel === 'report'}
 					onclick={() => press(() => togglePanel('report'))}>Report issue</button
 				>

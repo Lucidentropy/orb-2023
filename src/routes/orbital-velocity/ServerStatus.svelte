@@ -261,7 +261,7 @@
 	</thead>
 {/snippet}
 
-<GameWindow title="Server" size="full" kicker="Admins only" {onclose}>
+<GameWindow title="Server" size="full" kicker="Admins only" tone="admin" {onclose}>
 	{#if server}
 		<div class="sticky top-0 z-10 flex shrink-0 flex-col gap-3 bg-bg-deep pb-1">
 			<dl class="m-0 grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-4">
