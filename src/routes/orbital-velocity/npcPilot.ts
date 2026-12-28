@@ -10,10 +10,18 @@ import { useOf } from './npcWeapons';
 /**
  * How a ship goes about a fight. Fighters make passes and break away, drones swarm in and out from
  * every side, gunships hold the range their guns like, turret ships circle, ships with only
- * launchers keep their distance, small ships with a tractor beam hang on at the end of it, and the
- * rest run.
+ * launchers keep their distance, small ships with a tractor beam hang on at the end of it, bounty
+ * hunters stay behind their target, and the rest run.
  */
-export type Tactic = 'dogfight' | 'swarm' | 'joust' | 'circle' | 'standoff' | 'tether' | 'run';
+export type Tactic =
+	| 'dogfight'
+	| 'swarm'
+	| 'joust'
+	| 'circle'
+	| 'standoff'
+	| 'tether'
+	| 'stalk'
+	| 'run';
 
 /** What a ship has to fight with. Ranges are in pixels, 0 where it has none of that kind. */
 export interface Armament {
@@ -73,6 +81,11 @@ const PASS_ROOM = 100;
 const BROADSIDE_LENGTH = 300;
 const TURRETS_PER_GUN = 3;
 
+/** How far around its target a ship that wants to get behind it aims at a time, in radians. */
+const STALK_STEP = 0.9;
+/** Ships that turn faster than this can't be kept from behind, so it goes straight at them. In radians a second. */
+const STALKS_UNDER = 0.8;
+
 const firesBroadside = ({ stats, specs }: ShipClass) =>
 	stats.length >= BROADSIDE_LENGTH && specs.turrets >= specs.guns * TURRETS_PER_GUN;
 
@@ -93,6 +106,10 @@ export interface Quarry {
 	y: number;
 	vx: number;
 	vy: number;
+	/** Which way it points, for whoever wants to be behind it. */
+	angle?: number;
+	/** How fast it can turn, in radians a second. */
+	turnRate?: number;
 	/** Its length, in pixels. */
 	size: number;
 	sight?: number;
@@ -234,6 +251,8 @@ export class NpcPilot {
 		if (this.tactic === 'run') return this.flee(ship, quarry, dt, time);
 		if (this.tactic === 'dogfight' || this.tactic === 'swarm')
 			return this.dogfight(ship, quarry, edge, ux, uy, aim, dt);
+		if (this.tactic === 'stalk' && (quarry.turnRate ?? 0) < STALKS_UNDER)
+			return this.stalk(ship, quarry, aim, dt);
 		const gap = edge - this.range(quarry);
 		const closing = Math.sign(gap) * this.pace(gap) * (gap < 0 ? 0.6 : 1);
 		let [vx, vy] = [quarry.vx + ux * closing, quarry.vy + uy * closing];
@@ -251,6 +270,23 @@ export class NpcPilot {
 		const broadside =
 			this.tactic === 'circle' && (!this.armament.guns || firesBroadside(SHIPS[ship.shipClass]));
 		this.seek(ship, vx, vy, broadside ? null : aim, dt);
+	}
+
+	/** Swings around to right behind a target, matches its speed and keeps its guns on it from there. */
+	private stalk(ship: ShipState, quarry: Quarry, aim: number, dt: number): void {
+		const { angle = headingOf(quarry.vx, quarry.vy), size } = quarry;
+		const from = headingOf(ship.x - quarry.x, ship.y - quarry.y);
+		const off = shortestTurn(from, angle + Math.PI);
+		const way = from + Math.sign(off) * Math.min(Math.abs(off), STALK_STEP);
+		const out = this.range(quarry) + size / 2;
+		const [dx, dy] = [
+			quarry.x + Math.sin(way) * out - ship.x,
+			quarry.y - Math.cos(way) * out - ship.y
+		];
+		const far = Math.hypot(dx, dy) || 1;
+		const pace = this.pace(far);
+		const [vx, vy] = [quarry.vx + (dx / far) * pace, quarry.vy + (dy / far) * pace];
+		this.seek(ship, vx, vy, aim, dt, [0.45, 0.1]);
 	}
 
 	/**

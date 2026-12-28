@@ -1,5 +1,10 @@
 import { hashText } from '$lib/orbitalVelocity/random';
-import type { FactionId, ShipClass, TemperamentId } from '$lib/types/orbitalVelocity';
+import type {
+	BehaviorClassId,
+	FactionId,
+	ShipClass,
+	TemperamentId
+} from '$lib/types/orbitalVelocity';
 import { BEHAVIOR_CLASSES, behaviorOf } from './behaviorClasses';
 import { FACTIONS } from './factions';
 
@@ -41,5 +46,13 @@ export const TEMPERAMENTS: Record<TemperamentId, Temperament> = {
 	civilian: { id: 'civilian', joins: 0.05, runs: 0.9, breaks: 0.6, patience: 8, temper: 1.5 }
 };
 
-export const temperamentOf = (ship: ShipClass, faction?: FactionId | null): Temperament =>
-	TEMPERAMENTS[BEHAVIOR_CLASSES[behaviorOf(ship, faction)].temperament];
+export function temperamentIn(id: BehaviorClassId): Temperament {
+	const { temperament, fights } = BEHAVIOR_CLASSES[id];
+	return { ...TEMPERAMENTS[temperament], ...fights };
+}
+
+export const temperamentOf = (
+	ship: ShipClass,
+	faction?: FactionId | null,
+	id?: string
+): Temperament => temperamentIn(behaviorOf(ship, faction, id));

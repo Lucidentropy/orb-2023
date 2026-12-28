@@ -8,6 +8,7 @@ import {
 	type PlanetStyle
 } from '$lib/data/orbitalVelocity/addedObjects';
 import { AILMENTS } from '$lib/data/orbitalVelocity/ailments';
+import { BEHAVIOR_CLASSES } from '$lib/data/orbitalVelocity/behaviorClasses';
 import { SPAWN_STANCES, readSpawnCommands } from '$lib/data/orbitalVelocity/spawning';
 import {
 	ASTEROID_CLASSES,
@@ -86,6 +87,7 @@ import { seededRandom } from '$lib/orbitalVelocity/random';
 import { randomLook } from '$lib/orbitalVelocity/randomLook';
 import { spanOf } from '$lib/orbitalVelocity/starChanges';
 import type {
+	BehaviorClassId,
 	AnomalyId,
 	Asteroid,
 	AsteroidMaterial,
@@ -1283,6 +1285,8 @@ const COMMANDS: Record<string, (scene: SandboxScene, command: Values) => void> =
 			do: 'visit',
 			pilot: oneOf('pilot', pilot, Object.fromEntries(SPECIAL_PILOTS.map(({ id }) => [id, true])))
 		}),
+	class: (scene, { what }) =>
+		act(scene, { do: 'class', what: oneOf('"what"', what, BEHAVIOR_CLASSES) as BehaviorClassId }),
 	spawn: spawning,
 	kill: spawning
 };

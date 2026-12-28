@@ -1,10 +1,17 @@
-import { BEHAVIOR_CLASSES, behaviorOf, PATROL } from '$lib/data/orbitalVelocity/behaviorClasses';
+import {
+	BEHAVIOR_CLASSES,
+	behaviorOf,
+	DOCK,
+	PATROL
+} from '$lib/data/orbitalVelocity/behaviorClasses';
 import { motionOf, moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { jumpDistanceOf } from '$lib/data/orbitalVelocity/outfits';
 import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { landingRoom, sendsShuttle, SHUTTLE_SECONDS } from '$lib/data/orbitalVelocity/sizeClasses';
+import { isSun } from '$lib/data/orbitalVelocity/phenomena';
+import { systemRadius } from '$lib/data/orbitalVelocity/systemEdge';
 import { bearingTo, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { RARITIES } from '$lib/data/orbitalVelocity/rarities';
 import { RELATIONS } from '$lib/data/orbitalVelocity/law';
@@ -23,7 +30,7 @@ import {
 	SPECIALS_SYSTEM,
 	TRADER_NAMES
 } from '$lib/data/orbitalVelocity/traffic';
-import { Autopilot } from '$lib/orbitalVelocity/autopilot';
+import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
 import { brake, fly } from '$lib/orbitalVelocity/flight';
 import {
 	comeAround,
@@ -46,6 +53,7 @@ import type {
 	ShipClassId,
 	ShipGroupId,
 	ShipState,
+	ShipStats,
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
@@ -102,7 +110,17 @@ interface Queue {
 	pilot: Autopilot;
 }
 
+/** The smallest planet worth a look, and how far off its middle cruises pass, as shares of its radius: toward the light, and to each side. */
+const SIGHT_RADIUS = 100;
+const SIGHT_LIT = 0.45;
+const SIGHT_PAST = 1.6;
+/** How far a ship keeps from the edge of the system, in pixels. */
+const EDGE_ROOM = 800;
+/** How much farther off than it likes a shy ship already starts to go around someone. */
+const WARY = 1.4;
+
 type Span = [number, number];
+type Rounds = Extract<Leg, { go: 'around' }>;
 
 /** What a trader is up to. Times are in ms. */
 type Plan =
@@ -110,7 +128,19 @@ type Plan =
 	| { kind: 'dock'; port: SystemObject; pilot: Autopilot; until: number; queue?: Queue; stay: Span }
 	| { kind: 'wait'; port: SystemObject; until: number }
 	| { kind: 'leave'; to: StarSystem; pilot: Autopilot }
-	| { kind: 'patrol'; pilot: Autopilot; left: number; until: number; within: Span }
+	| { kind: 'patrol'; pilot: Autopilot; left: number; until: number; leg: Rounds; rest?: number }
+	| {
+			kind: 'sights';
+			pilot: Autopilot;
+			left: number;
+			until: number;
+			pace: number;
+			sight: SystemObject;
+			/** Which way the light comes from, and which side it starts from. */
+			lit: { x: number; y: number };
+			side: 1 | -1;
+			crossing: boolean;
+	  }
 	| { kind: 'hold'; until: number }
 	| { kind: 'follow' };
 
@@ -168,6 +198,7 @@ interface Arrival {
 	faction?: FactionId;
 	pilot?: string;
 	fleet?: Fleet;
+	behaviorClass?: BehaviorClassId;
 }
 
 const between = ([min, max]: [number, number]) => min + Math.random() * (max - min);
@@ -204,6 +235,8 @@ export class Traffic {
 	/** Stays of travelling pilots that already had a ship here, by pilot and when they arrived. */
 	private visits = new Set<string>();
 	private raidAt: number;
+	/** The players' ships that shy ones keep away from. */
+	private watchers: ShipState[] = [];
 
 	constructor(
 		private system: StarSystem,
@@ -222,7 +255,8 @@ export class Traffic {
 	}
 
 	/** Moves every trader on by `dt` seconds. The system's objects have to be where they are at `now`. Returns whether anything changed. */
-	step(now: number, dt: number): boolean {
+	step(now: number, dt: number, players: ShipState[] = []): boolean {
+		this.watchers = players.filter(({ landed, jumping }) => !landed && !jumping);
 		let changed = false;
 		const traffic = this.trafficAt(now);
 		// The wait may have been made shorter since the last arrival.
@@ -320,6 +354,15 @@ export class Traffic {
 		}
 	}
 
+	/** Has a ship of a behavior class jump in, for the Sandbox. */
+	show(id: BehaviorClassId, now: number): void {
+		const { show, name } = BEHAVIOR_CLASSES[id];
+		if (!show) return;
+		const already = this.traders.length;
+		this.arrive(now, { ...show, name, behaviorClass: id });
+		for (const trader of this.traders.slice(already)) trader.invited = true;
+	}
+
 	/**
 	 * Brings in a fleet from a faction the system's owner is at odds with, and a patrol of theirs to
 	 * meet it unless enough of their warships are around. In a region where raids only come to some
@@ -337,7 +380,7 @@ export class Traffic {
 			({ faction, ship }) =>
 				faction === owner && temperamentOf(SHIPS[ship.shipClass], faction).id === 'warship'
 		);
-		const patrol = FLEETS.find(({ lead, patrols }) => patrols && lead === 'corvette');
+		const patrol = FLEETS.find(({ lead }) => lead === 'corvette');
 		this.send(now, raiders, faction, spot);
 		if (patrol && (regionOf(this.system.id)?.raided || guards.length < DEFENDERS))
 			this.send(now, patrol, owner, { x: spot.x + MEETING_ROOM, y: spot.y });
@@ -589,17 +632,16 @@ export class Traffic {
 	private arrive(now: number, given?: Arrival, came?: StarSystem): boolean {
 		const from = came && this.system.links.includes(came.id) ? came : pick(this.neighbors);
 		if (!from) return false;
-		const { ship, name, faction, pilot, fleet } = given ?? this.pickArrival();
+		const { ship, name, faction, pilot, fleet, behaviorClass } = given ?? this.pickArrival();
 		const distance = jumpDistanceOf(newShip(ship));
 		const { maxSpeed, length } = SHIPS[ship].stats;
-		const lone = behaviorOf(SHIPS[ship], faction);
 		const lead = this.enter(from, ship, distance, now, {
 			name,
 			faction,
 			pilot,
 			plain: !!fleet && !pilot,
-			behaviorClass: lone,
-			routine: fleet?.patrols ? [PATROL] : BEHAVIOR_CLASSES[lone].routine,
+			behaviorClass: behaviorClass ?? (pilot ? behaviorOf(SHIPS[ship], faction) : undefined),
+			routine: pilot && !fleet ? [DOCK] : undefined,
 			cruise: maxSpeed * CRUISE
 		});
 		if (!fleet) return true;
@@ -613,7 +655,6 @@ export class Traffic {
 		escorts.forEach((escort, i) => {
 			const stats = SHIPS[escort].stats;
 			const place = places[i];
-			const behaviorClass = behaviorOf(SHIPS[escort], faction);
 			lead.cruise = Math.min(lead.cruise, stats.maxSpeed * ESCORT_PACE);
 			this.enter(
 				from,
@@ -624,8 +665,6 @@ export class Traffic {
 					name: names?.[escort] ?? `${name} escort`,
 					faction,
 					plain: true,
-					behaviorClass,
-					routine: BEHAVIOR_CLASSES[behaviorClass].routine,
 					cruise: stats.maxSpeed,
 					leader: lead,
 					place,
@@ -650,14 +689,13 @@ export class Traffic {
 			| 'faction'
 			| 'pilot'
 			| 'plain'
-			| 'behaviorClass'
-			| 'routine'
 			| 'cruise'
 			| 'leader'
 			| 'place'
 			| 'discipline'
 			| 'wander'
-		>,
+		> &
+			Partial<Pick<Trader, 'behaviorClass' | 'routine'>>,
 		beside?: { x: number; y: number }
 	): Trader {
 		const ship: ShipState = {
@@ -674,9 +712,13 @@ export class Traffic {
 			jumping: true
 		};
 		const jump = Jump.arriving(from, this.system, ship, distance, beside);
+		const id = `${TRADER}${++count}`;
+		const behaviorClass = rest.behaviorClass ?? behaviorOf(SHIPS[shipClass], rest.faction, id);
 		const trader: Trader = {
 			...rest,
-			id: `${TRADER}${++count}`,
+			id,
+			behaviorClass,
+			routine: rest.routine ?? BEHAVIOR_CLASSES[behaviorClass].routine,
 			ship,
 			plan: { kind: 'jump', jump },
 			legs: [],
@@ -732,14 +774,24 @@ export class Traffic {
 			return this.proceed(trader, now);
 		}
 
+		if (plan.kind === 'patrol' && plan.rest) {
+			this.stop(ship, full.acceleration, dt);
+			if (now < plan.rest) return true;
+			return plan.left <= 1
+				? this.proceed(trader, now)
+				: this.patrol(trader, plan.left - 1, plan.leg, now + PATIENCE * 1000);
+		}
+		if (plan.kind === 'sights') this.aimSight(plan);
 		const docking = plan.kind === 'dock';
 		if (docking && !this.lineUp(trader, plan, now)) return this.leave(trader);
 		const queue = docking ? plan.queue : undefined;
 		const stats = {
 			...full,
-			maxSpeed: trader.cruise,
+			maxSpeed: trader.cruise * (plan.kind === 'sights' && plan.crossing ? plan.pace : 1),
 			acceleration: full.acceleration * (docking ? GENTLE : 1)
 		};
+		if (this.goAround(trader, (queue?.pilot ?? plan.pilot).to, full, dt))
+			return plan.kind === 'leave' || now <= plan.until || this.leave(trader);
 		const { hasRetroThrusters } = SHIPS[ship.shipClass].flags;
 		const arrived = (queue?.pilot ?? plan.pilot).steer(
 			ship,
@@ -755,12 +807,23 @@ export class Traffic {
 			this.jumpTo(trader, plan.to);
 		} else if (plan.kind === 'patrol') {
 			if (now > plan.until) return this.leave(trader);
+			if (arrived && plan.leg.stay) {
+				plan.rest = now + between(plan.leg.stay) * 1000;
+				return true;
+			}
 			// The biggest ships call at a port before they go.
 			if (arrived && plan.left <= 1)
 				return sendsShuttle(SHIPS[ship.shipClass]) && !trader.passing && !trader.legs.length
 					? this.dock(trader, now)
 					: this.proceed(trader, now);
-			if (arrived) this.patrol(trader, plan.left - 1, plan.within, plan.until);
+			if (arrived) this.patrol(trader, plan.left - 1, plan.leg, plan.until);
+		} else if (plan.kind === 'sights') {
+			if (now > plan.until) return this.proceed(trader, now);
+			const { x, y } = plan.pilot.to;
+			if (Math.hypot(x - ship.x, y - ship.y) > 60 + full.length / 4) return true;
+			if (plan.crossing) return this.seeSights(trader, plan.left - 1, plan.pace, now, plan.sight);
+			plan.crossing = true;
+			plan.until = now + this.sightSeconds(trader, plan) * 1000;
 		} else if (queue) {
 			return true;
 		} else if (arrived || this.canDock(plan.port, trader)) {
@@ -868,14 +931,121 @@ export class Traffic {
 	private patrol(
 		trader: Trader,
 		left: number,
-		within: Span,
+		leg: Rounds,
 		until: number,
 		first?: { x: number; y: number }
-	): void {
+	): true {
+		const { hops, rocks } = leg;
+		const { x, y } = trader.ship;
+		const [low, high] = (rocks && this.system.asteroids?.belt) || leg.within;
+		const most = Math.min(high, systemRadius(this.system) - EDGE_ROOM);
 		const angle = Math.random() * Math.PI * 2;
-		const distance = between(within);
-		const spot = first ?? { x: Math.sin(angle) * distance, y: -Math.cos(angle) * distance };
-		trader.plan = { kind: 'patrol', pilot: new Autopilot(spot), left, until, within };
+		const distance = between(hops ?? [Math.min(low, most), most]);
+		let spot = first ?? { x: Math.sin(angle) * distance, y: -Math.cos(angle) * distance };
+		if (hops && !first) {
+			const [toX, toY] = [x + spot.x, y + spot.y];
+			const out = Math.hypot(toX, toY) || 1;
+			const share = Math.max(low, Math.min(most, out)) / out;
+			spot = { x: toX * share, y: toY * share };
+		}
+		trader.plan = { kind: 'patrol', pilot: new Autopilot(spot), left, until, leg };
+		return true;
+	}
+
+	/** Heads for the next thing worth seeing, or goes on with what's next once it has seen enough. */
+	private seeSights(
+		trader: Trader,
+		left: number,
+		pace: number,
+		now: number,
+		seen?: SystemObject
+	): boolean {
+		const { ship } = trader;
+		const suns = this.system.objects.filter(isSun);
+		const slow = trader.cruise * pace * CATCHABLE;
+		const sight = pick(
+			this.system.objects.filter((object) => {
+				const { vx, vy } = motionOf(object);
+				const big = object.kind === 'planet' && object.radius >= SIGHT_RADIUS && !object.gateway;
+				return big && object !== seen && Math.hypot(vx, vy) < slow;
+			})
+		);
+		if (!sight || left <= 0) return this.proceed(trader, now);
+		const away = (one: SystemObject) => Math.hypot(one.x - sight.x, one.y - sight.y);
+		const sun = suns.filter((one) => one !== sight).sort((a, b) => away(a) - away(b))[0];
+		const { angle } = this.system.light;
+		const from = isSun(sight)
+			? ship
+			: (sun ?? { x: sight.x + Math.sin(angle), y: sight.y - Math.cos(angle) });
+		const off = Math.hypot(from.x - sight.x, from.y - sight.y) || 1;
+		const lit = { x: (from.x - sight.x) / off, y: (from.y - sight.y) / off };
+		const side = (ship.x - sight.x) * -lit.y + (ship.y - sight.y) * lit.x < 0 ? -1 : 1;
+		const plan: Extract<Plan, { kind: 'sights' }> = {
+			kind: 'sights',
+			pilot: new Autopilot({ x: 0, y: 0 }),
+			left,
+			until: 0,
+			pace,
+			sight,
+			lit,
+			side,
+			crossing: false
+		};
+		this.aimSight(plan);
+		plan.until = now + this.sightSeconds(trader, plan) * 1000;
+		trader.plan = plan;
+		return true;
+	}
+
+	/** Keeps the end of a pass where it is next to a planet that moves. */
+	private aimSight({ pilot, sight, lit, side, crossing }: Extract<Plan, { kind: 'sights' }>): void {
+		const across = sight.radius * SIGHT_PAST * (crossing ? -side : side);
+		const toward = sight.radius * SIGHT_LIT;
+		pilot.to.x = sight.x + lit.x * toward - lit.y * across;
+		pilot.to.y = sight.y + lit.y * toward + lit.x * across;
+	}
+
+	/** How long a ship may take to get to one end of a pass, with plenty to spare. */
+	private sightSeconds(
+		{ ship, cruise }: Trader,
+		{ pilot, sight, pace, crossing }: Extract<Plan, { kind: 'sights' }>
+	): number {
+		const { x, y } = pilot.to;
+		const far = crossing ? sight.radius * SIGHT_PAST * 2 : Math.hypot(x - ship.x, y - ship.y);
+		return 60 + (far / (cruise * (crossing ? pace : 1))) * 1.5;
+	}
+
+	/**
+	 * Has a ship that's shy of players fly around one that's too close or in its way, rather than on
+	 * toward where it's going. Returns whether it did.
+	 */
+	private goAround(
+		trader: Trader,
+		to: { x: number; y: number },
+		stats: ShipStats,
+		dt: number
+	): boolean {
+		const { ship, behaviorClass } = trader;
+		const { shuns } = BEHAVIOR_CLASSES[behaviorClass];
+		if (!shuns || !this.watchers.length) return false;
+		const far = (one: ShipState) => Math.hypot(ship.x - one.x, ship.y - one.y);
+		const near = this.watchers.reduce((a, b) => (far(b) < far(a) ? b : a));
+		const distance = far(near) || 1;
+		if (distance > shuns * WARY) return false;
+		const [ax, ay] = [(ship.x - near.x) / distance, (ship.y - near.y) / distance];
+		const [gx, gy] = [to.x - ship.x, to.y - ship.y];
+		if (distance > shuns && gx * ax + gy * ay > 0) return false;
+		const turn = gy * ax - gx * ay < 0 ? -1 : 1;
+		const out = (shuns * WARY - distance) / (shuns * (WARY - 1));
+		const way = {
+			x: ship.x + (ax * out - ay * turn) * 500,
+			y: ship.y + (ay * out + ax * turn) * 500
+		};
+		ship.retro = false;
+		ship.thrust = lead(ship, stats, way, dt);
+		fly(ship, stats.acceleration, stats.maxSpeed, dt);
+		trader.heading = comeAround(trader.heading, ship, dt);
+		return true;
 	}
 
 	private settle(trader: Trader, now: number): void {
@@ -889,7 +1059,7 @@ export class Traffic {
 			return;
 		}
 		if (trader.passing && !trader.meets) {
-			this.patrol(trader, PASSING_STOPS, PATROL.within, now + PATIENCE * 1000);
+			this.patrol(trader, PASSING_STOPS, PATROL, now + PATIENCE * 1000);
 			return;
 		}
 		if (trader.meets) {
@@ -905,7 +1075,9 @@ export class Traffic {
 		const leg = trader.legs.shift();
 		if (!leg) return this.leave(trader);
 		if (leg.go === 'port') return this.dock(trader, now, leg.stay);
-		this.patrol(trader, whole(leg.stops), leg.within, now + PATIENCE * 1000, trader.first);
+		if (leg.go === 'sights') return this.seeSights(trader, whole(leg.stops), leg.pace, now);
+		if (leg.rocks && !this.system.asteroids) return this.proceed(trader, now);
+		this.patrol(trader, whole(leg.stops), leg, now + PATIENCE * 1000, trader.first);
 		trader.first = undefined;
 		return true;
 	}
@@ -931,7 +1103,7 @@ export class Traffic {
 	private linger(trader: Trader): boolean {
 		const { plan, ship, at } = trader;
 		if (plan.kind !== 'dock' && this.pickPort(ship.shipClass)) return this.dock(trader, at);
-		this.patrol(trader, whole(PATROL.stops), PATROL.within, at + PATIENCE * 1000);
+		this.patrol(trader, whole(PATROL.stops), PATROL, at + PATIENCE * 1000);
 		return true;
 	}
 

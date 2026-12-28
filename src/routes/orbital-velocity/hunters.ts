@@ -1,4 +1,7 @@
 import {
+	BOUNTY_CHANCE,
+	BOUNTY_HUNTERS,
+	BOUNTY_RATING,
 	HUNTER_CHANCE,
 	HUNTER_DISTANCE,
 	HUNTER_FIRST_WAIT,
@@ -55,13 +58,14 @@ export class Hunted {
 	 * Counts down while the player is out in space with nobody after them. Returns a squad when one
 	 * turns up, and how far from the player it drops out of hyperspace. In `lawless` space squads come
 	 * whether or not anyone has put a price on the player, and a `raid` brings the heavy squads, always
-	 * and sooner, with the patience they have.
+	 * and sooner, with the patience they have. From a high enough `rating` on it can be a bounty hunter.
 	 */
 	step(
 		dt: number,
 		free: boolean,
 		lawless = false,
-		raid = false
+		raid = false,
+		rating = 0
 	): { squad: HunterSquad; distance: number; patience?: number } | null {
 		if ((!this.on && !lawless && !raid) || !free) return null;
 		if (raid) this.wait = Math.min(this.wait, HUNTER_RAID.wait[1]);
@@ -69,7 +73,8 @@ export class Hunted {
 		if (this.wait > 0) return null;
 		this.wait = between(raid ? HUNTER_RAID.wait : HUNTER_WAIT);
 		if (!raid && Math.random() >= HUNTER_CHANCE) return null;
-		const squads = raid ? RAID_SQUADS : HUNTER_SQUADS;
+		const lone = !raid && rating >= BOUNTY_RATING && Math.random() < BOUNTY_CHANCE;
+		const squads = raid ? RAID_SQUADS : lone ? BOUNTY_HUNTERS : HUNTER_SQUADS;
 		// A raid works through its squads in turn, so each kind shows up.
 		const squad =
 			squads[raid ? this.raids++ % squads.length : Math.floor(Math.random() * squads.length)];

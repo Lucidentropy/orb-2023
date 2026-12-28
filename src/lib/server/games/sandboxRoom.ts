@@ -24,7 +24,7 @@ import type {
 
 type SandboxStep = Extract<
 	SandboxAction,
-	{ do: 'days' | 'pilot' | 'anomaly' | 'visit' | 'event' | 'signal' | 'reset' }
+	{ do: 'days' | 'pilot' | 'anomaly' | 'visit' | 'class' | 'event' | 'signal' | 'reset' }
 >;
 
 export interface SandboxNews {
@@ -146,6 +146,7 @@ export class SandboxRoom {
 				action.do === 'pilot' ||
 				action.do === 'anomaly' ||
 				action.do === 'visit' ||
+				action.do === 'class' ||
 				action.do === 'event' ||
 				action.do === 'signal' ||
 				action.do === 'reset')

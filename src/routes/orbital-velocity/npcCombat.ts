@@ -17,7 +17,11 @@ import { SHIP_KINDS } from '$lib/data/orbitalVelocity/shipKinds';
 import { SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 import { SPECIAL_PILOTS, type SpecialPilot } from '$lib/data/orbitalVelocity/specialPilots';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
-import { pilotSkill, TEMPERAMENTS, type Temperament } from '$lib/data/orbitalVelocity/temperaments';
+import {
+	pilotSkill,
+	temperamentIn,
+	type Temperament
+} from '$lib/data/orbitalVelocity/temperaments';
 import {
 	ailing,
 	isBreaking,
@@ -455,6 +459,7 @@ export interface RosterShip {
 export interface Foe extends SeenShip {
 	vx: number;
 	vy: number;
+	angle?: number;
 	name: string;
 	/** How much of their shield is left, 0 to 1. */
 	shield: number;
@@ -648,8 +653,8 @@ export class NpcCombat {
 		const weapons = weaponsOn({ shipClass, ...fit });
 		const bays = npcBays(random, kit);
 		const behaviorClass =
-			behavior ?? this.who(id)?.behaviorClass ?? behaviorOf(SHIPS[shipClass], faction);
-		const temperament = TEMPERAMENTS[BEHAVIOR_CLASSES[behaviorClass].temperament];
+			behavior ?? this.who(id)?.behaviorClass ?? behaviorOf(SHIPS[shipClass], faction, id);
+		const temperament = temperamentIn(behaviorClass);
 		// How it flies goes by its guns and turrets, unless it has none.
 		const drawn = weapons.filter(({ mount }) => mount !== 'secondary');
 		const main = attacks(drawn).length ? drawn : weapons;
@@ -1412,13 +1417,15 @@ export class NpcCombat {
 	private engage(fighter: Fighter, state: ShipState, mood: 'fighting' | 'running'): void {
 		fighter.info = this.infoOf(fighter);
 		fighter.flown ??= { ...state, landed: null, jumping: false, boost: false, retro: false };
-		const tactic = tacticFor(SHIPS[fighter.shipClass], fighter.armament, mood === 'running');
+		const { moves, skill = 1 } = BEHAVIOR_CLASSES[fighter.behaviorClass];
+		const usual = tacticFor(SHIPS[fighter.shipClass], fighter.armament, mood === 'running');
+		const tactic = moves && (usual === 'dogfight' || usual === 'joust') ? moves : usual;
 		if (fighter.pilot?.tactic !== tactic)
 			fighter.pilot = new NpcPilot(
 				fighter.shipClass,
 				tactic,
 				fighter.armament,
-				pilotSkill(fighter.id, SHIPS[fighter.shipClass], fighter.info?.faction)
+				skill * pilotSkill(fighter.id, SHIPS[fighter.shipClass], fighter.info?.faction)
 			);
 		fighter.mood = mood;
 		fighter.fought ||= mood === 'fighting' && !fighter.friendly;
@@ -2055,6 +2062,7 @@ export class NpcCombat {
 			y: ship.y,
 			vx: ship.vx,
 			vy: ship.vy,
+			angle: ship.angle,
 			size: SHIPS[ship.shipClass].stats.length,
 			name: this.infoOf(fighter)?.name ?? '',
 			shield: full ? fighter.shield / full : 0,
@@ -2158,7 +2166,8 @@ export class NpcCombat {
 		const ails = ailing(fighter);
 		pilot.systemRadius = this.systemRadius;
 		pilot.cripple(drive * ails.drive, turn * heatEffects(fighter.heat).turn);
-		const quarry: Quarry | null = foe && { ...foe, sight: this.sightOf(ship, foe) };
+		const turnRate = foe?.shipClass && SHIPS[foe.shipClass].stats.turnRate;
+		const quarry: Quarry | null = foe && { ...foe, turnRate, sight: this.sightOf(ship, foe) };
 		const far = quarry ? Math.hypot(quarry.x - ship.x, quarry.y - ship.y) : Infinity;
 		ship.thrust = false;
 		switch (fighter.mood) {
@@ -2166,9 +2175,10 @@ export class NpcCombat {
 				const { charge } = fighter.sense;
 				const { over } = fighter.heat;
 				const onPower = fighter.powered >= 0.5;
+				const relentless = BEHAVIOR_CLASSES[fighter.behaviorClass].moves === 'stalk';
 				if (!fighter.recharging && (over || (onPower && charge < LOW_POWER))) {
 					fighter.recharging = true;
-					this.speak(fighter, over ? 'overheated' : 'recharging', { chance: 0.8 });
+					if (!relentless) this.speak(fighter, over ? 'overheated' : 'recharging', { chance: 0.8 });
 				} else if (fighter.recharging && !over && (!onPower || charge > RECHARGED)) {
 					fighter.recharging = false;
 					this.speak(fighter, 'recharged', { chance: 0.6 });
@@ -2176,7 +2186,7 @@ export class NpcCombat {
 				const shelter = this.shelters.get(fighter.id);
 				const spot = fighter.friendly ? this.spotOf(fighter) : null;
 				const stands = !!fighter.wingmate && !chaseOf(this.discipline);
-				const backs = fighter.recharging && !!quarry;
+				const backs = fighter.recharging && !!quarry && !relentless;
 				if (shelter && this.leader && this.danger !== null && (fighter.hurt || !fighter.patient)) {
 					const { ship: leader } = this.leader;
 					const { x, y } = placeAt(this.danger, shelter);
@@ -2589,7 +2599,7 @@ export class NpcCombat {
 				jumping: false
 			};
 			keepInSystem(state, this.systemRadius);
-			const fighter = this.fighter(id, ship, faction, kit ?? 'hunters');
+			const fighter = this.fighter(id, ship, faction, kit ?? 'hunters', squad.behaviorClass);
 			fighter.info = { name: name || `${squad.callsign} ${i + 1}`, faction };
 			fighter.squad = `${squad.id}:${n}`;
 			fighter.leads = i === 0;
@@ -2666,7 +2676,18 @@ export class NpcCombat {
 	 * around. Those that attack or fly with the player never give up, and none has a route.
 	 */
 	private placeSpawned(
-		{ ship, faction, count, stance, arrival, distance, bearing, kit, pilot }: ShipSpawn,
+		{
+			ship,
+			faction,
+			count,
+			stance,
+			arrival,
+			distance,
+			bearing,
+			kit,
+			pilot,
+			behaviorClass
+		}: ShipSpawn,
 		near: ShipState
 	): void {
 		const { stats, name } = SHIPS[ship];
@@ -2697,7 +2718,7 @@ export class NpcCombat {
 			const [ox, oy] = [Math.sin(angle), -Math.cos(angle)];
 			const speed = arrival === 'jump' && stance !== 'idle' ? ARRIVAL : 0;
 			const id = `spawned-${this.tag}-${++this.spawned}`;
-			const fighter = this.fighter(id, ship, faction ?? undefined, kit);
+			const fighter = this.fighter(id, ship, faction ?? undefined, kit, behaviorClass);
 			Object.assign(fighter, {
 				info: { name: named ?? `${name} ${this.spawned}`, pilot, faction: faction ?? undefined },
 				patience: Infinity,

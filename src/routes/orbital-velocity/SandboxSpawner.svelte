@@ -7,14 +7,21 @@
 		SPAWN_STANCES
 	} from '$lib/data/orbitalVelocity/spawning';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
-	import type { ShipSpawn, ShownSandbox, SpawnKill } from '$lib/types/orbitalVelocity';
+	import type {
+		BehaviorClassId,
+		ShipSpawn,
+		ShownSandbox,
+		SpawnKill
+	} from '$lib/types/orbitalVelocity';
 
 	/** What was picked last, kept while the window is closed. */
 	const picked = $state<ShipSpawn>({ ...SPAWN_DEFAULTS });
 	const person = $state({ id: SPECIAL_PILOTS[0].id });
+	const behavior = $state<{ id: BehaviorClassId }>({ id: 'merchant' });
 </script>
 
 <script lang="ts">
+	import { BEHAVIOR_CLASSES } from '$lib/data/orbitalVelocity/behaviorClasses';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import Segmented from './ui/Segmented.svelte';
@@ -47,6 +54,15 @@
 		event.preventDefault();
 		picked.count = within(picked.count, 1, SPAWN_LIMITS.count);
 		onspawn({ ...picked });
+	}
+
+	const behaviors = Object.values(BEHAVIOR_CLASSES).filter(({ show }) => show);
+
+	function bringClass() {
+		const { id, moves, show } = BEHAVIOR_CLASSES[behavior.id];
+		if (!moves || !show) return onsend({ do: 'class', what: id });
+		const { ship, faction = null } = show;
+		onspawn({ ...SPAWN_DEFAULTS, ship, faction, arrival: 'jump', behaviorClass: id });
 	}
 
 	const people = SPECIAL_PILOTS.toSorted((a, b) => a.name.localeCompare(b.name));
@@ -124,6 +140,22 @@
 		onclick={() => onsend({ do: 'visit', pilot: person.id })}>Bring in</button
 	>
 </div>
+
+<h3 class="game-heading mt-1 mb-0">Behavior classes</h3>
+<div class="flex gap-2">
+	<select class="game-field min-w-0 grow" aria-label="Behavior class" bind:value={behavior.id}>
+		{#each behaviors as { id, name } (id)}
+			<option value={id}>{name}</option>
+		{/each}
+	</select>
+	<button
+		class="game-btn-secondary"
+		type="button"
+		title="One jumps in and goes about its business, as in the game"
+		onclick={bringClass}>Bring in</button
+	>
+</div>
+<p class="m-0 text-sm text-(--orb-subtle)">{BEHAVIOR_CLASSES[behavior.id].description}</p>
 
 <h3 class="game-heading mt-1 mb-0">Everyone here</h3>
 <div class="grid grid-cols-3 gap-2">

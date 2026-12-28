@@ -18,8 +18,8 @@ export interface Ping extends PingStats {
 	before: number;
 }
 
-/** Seconds between the pings of a ship nobody is playing: looking for someone, and looking for ore. */
-const EVERY = { hunt: [16, 22], ore: [50, 110] } as const;
+/** Seconds between the pings of a ship nobody is playing: looking for someone, looking for ore, and on a survey. */
+const EVERY = { hunt: [16, 22], ore: [50, 110], survey: [8, 12] } as const;
 /** Seconds until a ship that just lost someone pings for them. */
 const SEARCH = [0.6, 2.5] as const;
 

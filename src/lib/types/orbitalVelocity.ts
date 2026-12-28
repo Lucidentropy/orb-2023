@@ -4173,19 +4173,42 @@ export type TemperamentId = 'warship' | 'raider' | 'trader' | 'hauler' | 'civili
 export type BehaviorClassId =
 	| 'merchant'
 	| 'hauler'
+	| 'smuggler'
 	| 'passenger'
+	| 'cruise'
 	| 'port-service'
 	| 'miner'
 	| 'survey'
 	| 'patrol'
 	| 'navy'
 	| 'raider'
+	| 'bounty-hunter'
 	| 'craft';
 
-/** One thing a ship does in a system: dock at a port, or fly by a few places around the middle. */
+/**
+ * One thing a ship does in a system, with distances in pixels and times in seconds: dock at a port, fly
+ * by a few places, or pass slowly along the bright side of planets and stars.
+ */
 export type Leg =
 	| { go: 'port'; stay: [number, number] }
-	| { go: 'around'; stops: [number, number]; within: [number, number] };
+	| {
+			go: 'around';
+			stops: [number, number];
+			/** How far from the middle of the system the places are. */
+			within: [number, number];
+			/** How long it stops at each. It only flies by if left out. */
+			stay?: [number, number];
+			/** How far each place is from the last, in place of anywhere within reach. */
+			hops?: [number, number];
+			/** Only where there are asteroids, and in their belt if they have one. */
+			rocks?: boolean;
+	  }
+	| {
+			go: 'sights';
+			stops: [number, number];
+			/** How fast it goes by, as a share of its usual speed. */
+			pace: number;
+	  };
 
 /** Everything about how a ship that nobody is playing behaves. */
 export interface BehaviorClass {
@@ -4194,8 +4217,20 @@ export interface BehaviorClass {
 	description: string;
 	/** How it takes to a fight. */
 	temperament: TemperamentId;
+	/** What sets it apart from others with its temperament. */
+	fights?: Partial<Record<'joins' | 'runs' | 'breaks' | 'patience' | 'temper', number>>;
+	/** Multiplies how quickly it speeds up and turns in a fight. */
+	skill?: number;
+	/** How it goes about a fight with guns, in place of what its ship suggests: `stalk` stays behind its target. */
+	moves?: 'stalk';
 	/** What it does between jumping in and jumping out, in order. */
 	routine: Leg[];
+	/** How far it keeps from players' ships, in pixels. */
+	shuns?: number;
+	/** What it sends pings for. */
+	pings?: 'survey';
+	/** What the Sandbox shows it with. */
+	show?: { ship: ShipClassId; faction?: FactionId };
 }
 
 /** Ships that tend to turn up in the same kind of system. */
@@ -4214,8 +4249,6 @@ export interface Fleet {
 	escorts: { ship: ShipClassId; count: [number, number] }[];
 	/** How common it is next to the others. */
 	share: number;
-	/** Flies around the system rather than docking anywhere. */
-	patrols?: boolean;
 	/** Whose it can be. Anyone's if left out. */
 	factions?: FactionId[];
 	/**
@@ -4284,6 +4317,8 @@ export interface ShipSpawn {
 	bearing?: number;
 	/** What they're armed from, in place of what their class and faction give them. */
 	kit?: KitId;
+	/** How they behave, if not as others of their class do. */
+	behaviorClass?: BehaviorClassId;
 	/** The ID of one of `SPECIAL_PILOTS`, who comes alone in their own ship. */
 	pilot?: string;
 }
@@ -4368,6 +4403,8 @@ export type SandboxAction =
 	| { do: 'anomaly'; what: AnomalyId }
 	/** Has one of `SPECIAL_PILOTS` jump in and go about their business, as in the game. */
 	| { do: 'visit'; pilot: string }
+	/** Has a ship of a behavior class jump in and go about its business. */
+	| { do: 'class'; what: BehaviorClassId }
 	| { do: 'event'; what: StoryEventId }
 	/** Hides a signal somewhere around each pilot's ship. */
 	| { do: 'signal'; what: SignalKind };

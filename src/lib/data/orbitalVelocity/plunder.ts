@@ -4,6 +4,7 @@ import { GOODS } from './goods';
 import { fitRandom, npcFit } from './loadouts';
 import { JUMP_FUEL, OUTFITS } from './outfits';
 import { SHIPS } from './ships';
+import { behaviorOf } from './behaviorClasses';
 import { temperamentOf } from './temperaments';
 
 /** What a boarded ship has aboard, like the booty flags of EV's `düde`. */
@@ -58,6 +59,7 @@ const CARGO: GoodId[] = [
 	'medical',
 	'luxuries'
 ];
+const SMUGGLED: GoodId[] = ['arms', 'stims'];
 const PIRATE_CARGO: GoodId[] = ['arms', 'arms', 'stims', 'luxuries', 'electronics', 'medical'];
 
 export interface Booty {
@@ -79,7 +81,7 @@ export function bootyOf(shipId: string, shipClass: ShipClassId, faction?: Factio
 	const ship = SHIPS[shipClass];
 	const random = seededRandom(hashText(`booty:${shipId}:${shipClass}`));
 	const pirate = faction === 'pirates';
-	const { id: temper } = temperamentOf(ship, faction);
+	const { id: temper } = temperamentOf(ship, faction, shipId);
 	const hauls = temper === 'trader' || temper === 'hauler';
 	const credits = Math.min(
 		PLUNDER.mostCredits,
@@ -88,7 +90,8 @@ export function bootyOf(shipId: string, shipClass: ShipClassId, faction?: Factio
 	const tons = Math.floor(
 		ship.specs.cargo * within(random, hauls ? PLUNDER.freight : PLUNDER.other)
 	);
-	const list = pirate ? PIRATE_CARGO : CARGO;
+	const smuggles = behaviorOf(ship, faction, shipId) === 'smuggler';
+	const list = smuggles ? SMUGGLED : pirate ? PIRATE_CARGO : CARGO;
 	const good = list[Math.floor(random() * list.length)];
 	const fuel = Math.round(within(random, PLUNDER.fuel)) * JUMP_FUEL;
 	const rounds = ship.specs.guns + ship.specs.turrets >= 2 ? within(random, PLUNDER.rounds) : 0;
@@ -148,7 +151,7 @@ export function spillOf(shipId: string, shipClass: ShipClassId, faction?: Factio
 	const { cargo } = bootyOf(shipId, shipClass, faction);
 	if (!cargo) return null;
 	const ship = SHIPS[shipClass];
-	const { id: temper } = temperamentOf(ship, faction);
+	const { id: temper } = temperamentOf(ship, faction, shipId);
 	const hauls = temper === 'trader' || temper === 'hauler';
 	if (!hauls && Math.random() >= PLUNDER.spills) return null;
 	const share = within(Math.random, PLUNDER.spilled);

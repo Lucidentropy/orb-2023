@@ -2345,6 +2345,7 @@
 						y: me.y,
 						vx: me.vx,
 						vy: me.vy,
+						angle: me.angle,
 						size: SHIPS[me.shipClass].stats.length,
 						name: nameOf(myId),
 						shield: condition.shield / (toughnessOf(ownShip).shield || 1),
@@ -2415,13 +2416,16 @@
 			dt,
 			!!settled && !inHyperspace && !inArena && (!sandbox || raid) && room,
 			!!hostile,
-			raid
+			raid,
+			ratingOf(holdings.record).level
 		);
 		if (arrival) {
 			const hunters = combat.hunt(arrival.squad, me, arrival.distance, arrival.patience);
 			addLocalShips();
 			for (const [id, ship] of hunters) dressNpc(id, ship.shipClass);
-			notify('You are being hunted', 'alert');
+			const { behaviorClass, leader } = arrival.squad;
+			const lone = behaviorClass === 'bounty-hunter';
+			notify(lone ? `${leader.name} has come for you` : 'You are being hunted', 'alert');
 		}
 		if (inArena) stepArena(dt);
 		else if (settled && !inHyperspace) {
@@ -5388,7 +5392,7 @@
 		if (!ship || !hail) return;
 		const faction = factions.get(id) ?? null;
 		const theirs = SHIPS[ship.shipClass];
-		const temper = temperamentOf(theirs, faction).id;
+		const temper = temperamentOf(theirs, faction, id).id;
 		const edge = SHIPS[shipClass].tier - theirs.tier;
 		const chance =
 			temper === 'warship' || temper === 'raider'
@@ -5709,11 +5713,14 @@
 	}
 
 	/** What a ship nobody is playing sends pings for: a pilot who cloaked on it, or ore if it's a miner. */
-	function pingsFor(id: string, ship: ShipState): 'hunt' | 'ore' | null {
+	function pingsFor(id: string, ship: ShipState): 'hunt' | 'ore' | 'survey' | null {
 		if (ship.landed || ship.jumping || combat.downOf(id) || npcCloaks.unseen(id, false))
 			return null;
 		if (searching.has(id)) return leadsSearch(id, ship) ? 'hunt' : null;
 		if (combat.isHostile(id) || combat.wingmateOf(id)) return null;
+		const behavior = traders.get(id)?.behaviorClass;
+		if (behavior && BEHAVIOR_CLASSES[behavior].pings === 'survey')
+			return Math.hypot(ship.vx, ship.vy) < 5 ? 'survey' : null;
 		return MINING_SHIPS.includes(ship.shipClass) ? 'ore' : null;
 	}
 
@@ -6582,6 +6589,7 @@
 			notify(action.count === 1 ? 'A day goes by' : `${action.count} days go by`);
 		// The server changes the pilot, and sends what they have now. It starts anomalies too.
 		else if (action.do === 'pilot' || action.do === 'anomaly' || action.do === 'event') return;
+		else if (action.do === 'class') return;
 		else if (action.do === 'signal') return;
 		else spawnShips([action]);
 	}
@@ -7932,7 +7940,10 @@
 		if (targetShip && ship) {
 			const faction = factions.get(targetShip);
 			const shipName = shipNames.get(targetShip);
-			const behavior = traders.get(targetShip)?.behaviorClass;
+			const behavior = sandbox && traders.get(targetShip)?.behaviorClass;
+			const kind = behavior
+				? BEHAVIOR_CLASSES[behavior].name
+				: sizeClassOf(SHIPS[ship.shipClass]).name;
 			return {
 				name: shipName ?? nameOf(targetShip),
 				owner: shipName
@@ -7942,9 +7953,8 @@
 						: traders.has(targetShip)
 							? 'Independent'
 							: 'Player',
-				detail: `${SHIPS[ship.shipClass].name} · ${sizeClassOf(SHIPS[ship.shipClass]).name}`,
+				detail: `${SHIPS[ship.shipClass].name} · ${kind}`,
 				scans: [
-					sandbox && behavior ? `Behavior: ${BEHAVIOR_CLASSES[behavior].name}` : '',
 					effectsOf(ownShip).scanCargo && traders.has(targetShip) && !combat.wingmateOf(targetShip)
 						? cargoLine(bootyOf(targetShip, ship.shipClass, factions.get(targetShip)).cargo)
 						: '',

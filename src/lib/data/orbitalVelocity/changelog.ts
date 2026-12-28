@@ -13,7 +13,10 @@ export const CHANGELOG: Release[] = [
 		changes: [
 			'The card game in bars is called Arcadian Stars now. It used to be Arcadian Galaxy. Your cards, deck and record are the same.',
 			'The bar’s tabs stay where they are during a card game, and the page no longer jumps up when you open one.',
-			'There’s a new launcher, the Disabling torpedo tube. Its torpedoes can take a ship’s power but never break it up, so you can board it afterward. It fits the same slots as other torpedo tubes, and you need the Ordnance license.'
+			'There’s a new launcher, the Disabling torpedo tube. Its torpedoes can take a ship’s power but never break it up, so you can board it afterward. It fits the same slots as other torpedo tubes, and you need the Ordnance license.',
+			'Other ships have more of a life of their own. Sightseeing cruises go slowly past the bright side of planets and stars, miners stop at rock after rock, survey ships ping away far out in deep space, and patrols and raiders make their rounds instead of landing.',
+			'Some traders go out of their way to keep clear of you. They may have a reason, and a contraband scanner would tell you what it is.',
+			'Once you have a name for fighting, someone much better than the usual pirates may come for you in lawless space. They work alone, and they don’t give up easily.'
 		]
 	},
 	{

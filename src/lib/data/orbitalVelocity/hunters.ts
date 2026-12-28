@@ -1,4 +1,4 @@
-import type { ShipClassId } from '$lib/types/orbitalVelocity';
+import type { BehaviorClassId, ShipClassId } from '$lib/types/orbitalVelocity';
 import type { KitId } from './loadouts';
 
 /** A pirate squadron that comes looking for a pilot with a price on them, like EV's bounty hunters. */
@@ -12,6 +12,8 @@ export interface HunterSquad {
 	 */
 	wings: { ship: ShipClassId; count: [number, number]; kit?: KitId }[];
 	callsign: string;
+	/** How they behave, if not as others in their ships do. */
+	behaviorClass?: BehaviorClassId;
 }
 
 export const HUNTER_SQUADS: HunterSquad[] = [
@@ -44,6 +46,33 @@ export const HUNTER_SQUADS: HunterSquad[] = [
 			{ ship: 'heavy-fighter', count: [1, 1], kit: 'support' }
 		],
 		callsign: 'Hollow'
+	}
+];
+
+/** Lone hunters who only bother with pilots of this combat rating, and how often one comes in place of a squad. */
+export const BOUNTY_RATING = 5;
+export const BOUNTY_CHANCE = 0.3;
+export const BOUNTY_HUNTERS: HunterSquad[] = [
+	{
+		id: 'ledger',
+		leader: { name: 'The Ledger', ship: 'sextant' },
+		wings: [],
+		callsign: 'Ledger',
+		behaviorClass: 'bounty-hunter'
+	},
+	{
+		id: 'nine-lives',
+		leader: { name: 'Nine Lives Okoro', ship: 'azimuth' },
+		wings: [],
+		callsign: 'Okoro',
+		behaviorClass: 'bounty-hunter'
+	},
+	{
+		id: 'last-rites',
+		leader: { name: 'Sister Last Rites', ship: 'corvette' },
+		wings: [],
+		callsign: 'Rites',
+		behaviorClass: 'bounty-hunter'
 	}
 ];
 

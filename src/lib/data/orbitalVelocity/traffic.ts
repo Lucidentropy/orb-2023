@@ -72,7 +72,8 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	},
 	'port-services': {
 		name: 'Port services',
-		description: 'Lighters and shuttles that keep a port running, and the fishing boats that work around it.',
+		description:
+			'Lighters and shuttles that keep a port running, and the fishing boats that work around it.',
 		ships: { puffin: 3, lighter: 3, jitney: 1, handcart: 1 }
 	},
 	passengers: {
@@ -278,15 +279,13 @@ export const FLEETS: Fleet[] = [
 		lead: 'dreadnought',
 		escorts: [{ ship: 'destroyer', count: [2, 3] }],
 		share: 0.5,
-		discipline: 1,
-		patrols: true
+		discipline: 1
 	},
 	{
 		lead: 'anvil',
 		escorts: [{ ship: 'mortar', count: [2, 3] }],
 		share: 0.5,
-		discipline: 1,
-		patrols: true
+		discipline: 1
 	},
 	{
 		lead: 'battlecruiser',
@@ -295,35 +294,30 @@ export const FLEETS: Fleet[] = [
 			{ ship: 'fighter', count: [0, 2] }
 		],
 		share: 1,
-		discipline: 0.95,
-		patrols: true
+		discipline: 0.95
 	},
 	{
 		lead: 'cruiser',
 		escorts: [{ ship: 'corvette', count: [2, 3] }],
 		share: 2,
-		patrols: true,
 		discipline: 0.9
 	},
 	{
 		lead: 'destroyer',
 		escorts: [{ ship: 'gunboat', count: [2, 4] }],
 		share: 2,
-		patrols: true,
 		discipline: 0.85
 	},
 	{
 		lead: 'corvette',
 		escorts: [{ ship: 'fighter', count: [2, 4] }],
 		share: 3,
-		patrols: true,
 		discipline: 0.7
 	},
 	{
 		lead: 'heavy-fighter',
 		escorts: [{ ship: 'fighter', count: [2, 4] }],
 		share: 3,
-		patrols: true,
 		discipline: 0.6
 	},
 	{
@@ -370,21 +364,18 @@ export const FLEETS: Fleet[] = [
 		lead: 'warden',
 		escorts: [{ ship: 'corvette', count: [1, 2] }],
 		share: 1.5,
-		patrols: true,
 		discipline: 0.85
 	},
 	{
 		lead: 'caliper',
 		escorts: [{ ship: 'picket', count: [2, 3] }],
 		share: 0.8,
-		patrols: true,
 		discipline: 0.85
 	},
 	{
 		lead: 'mantle',
 		escorts: [{ ship: 'warden', count: [1, 2] }],
 		share: 0.6,
-		patrols: true,
 		discipline: 0.95
 	},
 	{
@@ -394,14 +385,12 @@ export const FLEETS: Fleet[] = [
 			{ ship: 'sledge', count: [0, 2] }
 		],
 		share: 0.6,
-		patrols: true,
 		discipline: 0.7
 	},
 	{
 		lead: 'crucible',
 		escorts: [{ ship: 'sledge', count: [2, 2] }],
 		share: 0.5,
-		patrols: true,
 		discipline: 0.8
 	},
 	{
@@ -411,14 +400,12 @@ export const FLEETS: Fleet[] = [
 			{ ship: 'corvette', count: [2, 2] }
 		],
 		share: 0.5,
-		patrols: true,
 		discipline: 1
 	},
 	{
 		lead: 'breakwater',
 		escorts: [{ ship: 'destroyer', count: [2, 3] }],
 		share: 0.2,
-		patrols: true,
 		discipline: 1
 	},
 	{
@@ -428,7 +415,6 @@ export const FLEETS: Fleet[] = [
 			{ ship: 'destroyer', count: [2, 2] }
 		],
 		share: 0.1,
-		patrols: true,
 		discipline: 1
 	},
 	// A raid: gunboats from whoever the system's owner is at odds with.
@@ -436,7 +422,6 @@ export const FLEETS: Fleet[] = [
 		lead: 'gunboat',
 		escorts: [{ ship: 'fighter', count: [2, 3] }],
 		share: 0.6,
-		patrols: true,
 		discipline: 0.5,
 		visits: 'enemy'
 	},
@@ -445,7 +430,6 @@ export const FLEETS: Fleet[] = [
 		lead: 'destroyer',
 		escorts: [{ ship: 'corvette', count: [1, 2] }],
 		share: 0.5,
-		patrols: true,
 		discipline: 0.9,
 		factions: ['white', 'blue', 'gold'],
 		visits: 'allied'
@@ -458,7 +442,6 @@ export const FLEETS: Fleet[] = [
 			{ ship: 'hambone', count: [1, 1] }
 		],
 		share: 0,
-		patrols: true,
 		discipline: 0.2,
 		factions: ['pirates']
 	}

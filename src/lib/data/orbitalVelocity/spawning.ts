@@ -1,10 +1,12 @@
 import type {
+	BehaviorClassId,
 	SpawnArrival,
 	SpawnCommand,
 	SpawnKill,
 	ShipSpawn,
 	SpawnStance
 } from '$lib/types/orbitalVelocity';
+import { BEHAVIOR_CLASSES } from './behaviorClasses';
 import { FACTIONS } from './factions';
 import { isKit, KIT_IDS } from './loadouts';
 import { isObject } from './lookTuning';
@@ -69,7 +71,7 @@ function readCommand(value: unknown): SpawnCommand | string {
 		return { do: 'kill', which: which.id };
 	}
 	if (value.do !== 'spawn') return '"do" has to be "spawn" or "kill"';
-	const { bearing, kit, pilot } = value;
+	const { bearing, kit, pilot, behaviorClass } = value;
 	const named = pilot === undefined ? SPAWN_DEFAULTS : spawnOfPilot(String(pilot), value);
 	if (!named)
 		return `No pilot "${pilot}". Pilots: ${SPECIAL_PILOTS.map(({ id }) => id).join(', ')}`;
@@ -90,6 +92,8 @@ function readCommand(value: unknown): SpawnCommand | string {
 	if (bearing !== undefined && !isBetween(bearing, -360, 360))
 		return '"bearing" has to be in degrees, from -360 to 360';
 	if (kit !== undefined && !isKit(kit)) return `No kit "${kit}". Kits: ${KIT_IDS.join(', ')}`;
+	if (behaviorClass !== undefined && !Object.hasOwn(BEHAVIOR_CLASSES, String(behaviorClass)))
+		return `No behavior class "${behaviorClass}". Classes: ${Object.keys(BEHAVIOR_CLASSES).join(', ')}`;
 	return {
 		do: 'spawn',
 		ship,
@@ -100,6 +104,7 @@ function readCommand(value: unknown): SpawnCommand | string {
 		distance,
 		bearing,
 		kit,
+		...(behaviorClass !== undefined && { behaviorClass: behaviorClass as BehaviorClassId }),
 		...(pilot !== undefined && { pilot: String(pilot) })
 	};
 }

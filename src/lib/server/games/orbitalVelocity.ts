@@ -758,7 +758,8 @@ export const orbitalVelocity = {
 					ships.bring(party, now);
 					chases.delete(id);
 				}
-				if (ships.step(now, dt) || brought.length) moved.add(system);
+				const around = inSystem(system).map(([, { ship }]) => ship);
+				if (ships.step(now, dt, around) || brought.length) moved.add(system);
 			}
 			if (ticks % 2) return;
 			for (const system of moved) {
@@ -2080,15 +2081,21 @@ export const orbitalVelocity = {
 			keep(id, account, { ...save, missions });
 		}
 
+		function sandboxTraffic(now: number): Traffic {
+			const { system } = sandbox!;
+			const ships =
+				traffic.get(system) ??
+				new Traffic(system, now, (pilot) => elites.missing(pilot, system.id));
+			traffic.set(system, ships);
+			return ships;
+		}
+
 		/** Hector isn't flown here: each player's own game has her come to them. */
 		function inviteToSandbox(pilot: string): void {
 			if (pilot === HECTOR) return;
 			const { system } = sandbox!;
 			const now = Date.now();
-			const ships =
-				traffic.get(system) ??
-				new Traffic(system, now, (pilot) => elites.missing(pilot, system.id));
-			traffic.set(system, ships);
+			const ships = sandboxTraffic(now);
 			const player = inSystem(system).find(([id]) => sandbox!.isPerson(id));
 			elites.back(pilot);
 			ships.invite(pilot, now, player?.[1].ship);
@@ -2100,6 +2107,11 @@ export const orbitalVelocity = {
 			for (const step of steps) {
 				if (step.do === 'anomaly') startAnomaly(sandbox!.system, step.what);
 				else if (step.do === 'visit') inviteToSandbox(step.pilot);
+				else if (step.do === 'class') {
+					const now = Date.now();
+					sandboxTraffic(now).show(step.what, now);
+					changed.add(sandbox!.system);
+				}
 				else if (step.do === 'reset') {
 					traffic.get(sandbox!.system)?.sendAway();
 					changed.add(sandbox!.system);
@@ -2115,7 +2127,8 @@ export const orbitalVelocity = {
 					keepEscorts(id, account, { ...sandbox!.pilot, ship: account.save.ship });
 				}
 				for (const step of steps) {
-					if (step.do === 'anomaly' || step.do === 'visit' || step.do === 'reset') continue;
+					if (step.do === 'anomaly' || step.do === 'visit' || step.do === 'class') continue;
+					if (step.do === 'reset') continue;
 					if (step.do === 'signal') {
 						hideSignal(id, account, step.what);
 						continue;
