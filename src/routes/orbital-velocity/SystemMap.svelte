@@ -1113,6 +1113,12 @@
 	let reachable = $derived(shown !== current && !!pathBetween(current, shown));
 </script>
 
+<svelte:window
+	onkeydown={(event) => {
+		if (event.target === document.body) onkeydown(event);
+	}}
+/>
+
 {#snippet details(system: StarSystem)}
 	{@const region = regionOf(system.id)}
 	{@const ruler = factionOf(system)}

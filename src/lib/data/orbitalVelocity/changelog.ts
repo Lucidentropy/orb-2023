@@ -58,6 +58,7 @@ export const CHANGELOG: Release[] = [
 			'When a page has nothing on it, such as Pilots for hire on a quiet day, the text saying so is larger and in the middle.',
 			'With a nav computer you can follow other ships, players included. Right-click one and pick Follow, or use Target in the Q menu. Your ship flies in formation behind it and jumps when it jumps, from system to system, for as long as you have the fuel. Small ships are too hard to follow once they land. Fly by hand to stop. It works with a cloak on too, and the cloak stays on through the jumps, for as long as your fuel or shield lasts.',
 			'The right-click menu on the map closes when you click somewhere else or drag the map.',
+			'M and J work on the map after you set a course there. They used to do nothing until you clicked the map again.',
 			'You can’t drag the map off into empty space anymore. It stops at the outermost systems you can see.',
 			'The first time you open the map after taking on a mission, a yellow ring closes in on the system it sends you to. Its name stays yellow, with the arrow above it, until you’re done there. The map stays open for a second so you can see where it is.',
 			'Testers get a letter about the tools they have. Any Port authority that takes mail has it.',

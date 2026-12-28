@@ -7455,6 +7455,16 @@
 		event.stopPropagation();
 	}
 
+	/** Clicking a button that then goes away, such as Set course here, leaves nothing in the map with the focus. */
+	function onWindowKey(event: KeyboardEvent) {
+		const { target } = event;
+		const inGame = target === document.body || (target instanceof Node && view.contains(target));
+		const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+		if (mapOpen && !panel && !eventShown && inGame && !typing && !event.defaultPrevented)
+			onMapKey(event);
+		onEscape(event);
+	}
+
 	/** 1 to 4 for the secondaries and 5 for the ship's craft, along the top or on the number pad. */
 	function onSlotKey(event: KeyboardEvent, down: boolean): boolean {
 		const slot = Number(/^(?:Digit|Numpad)([1-5])$/.exec(event.code)?.[1] ?? 0) - 1;
@@ -9071,7 +9081,7 @@
 	});
 </script>
 
-<svelte:window onpagehide={() => options.flush()} onkeydown={onEscape} onpopstate={readAddress} />
+<svelte:window onpagehide={() => options.flush()} onkeydown={onWindowKey} onpopstate={readAddress} />
 
 <div
 	bind:this={view}
