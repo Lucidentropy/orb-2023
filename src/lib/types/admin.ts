@@ -21,6 +21,23 @@ export interface AdminUserDetail {
 	characters: { name: string; realmName: string; level: number }[];
 }
 
+/** An earlier copy of someone's Orbital Velocity pilot. */
+export interface PilotCopy {
+	id: string;
+	createdAt: string;
+	/** What they had before another copy was put back. */
+	replaced: boolean;
+	/** When they sent it in from their browser, if they did. */
+	sentAt: string | null;
+	/** The name of the account it's from, if that was another one that no longer exists. */
+	sentFrom: string | null;
+	day: number;
+	credits: number;
+	ship: string;
+	place: string;
+	minutes: number;
+}
+
 /** One group of settings on the dashboard's API settings page. */
 export interface ApiSettingGroup {
 	id: string;

@@ -16,6 +16,7 @@
 	import PerformanceWindow from './PerformanceWindow.svelte';
 	import { chooseDiscordNews, loadDiscordChoice, type DiscordChoice } from './discordNews';
 	import type { FrameStats } from './frameStats';
+	import SavedCopies from './SavedCopies.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import { deviceWantsCalm } from './graphics';
 	import { startingOptions, type PlayerOptions } from './playerOptions.svelte';
@@ -25,11 +26,13 @@
 		options: PlayerOptions;
 		/** How the game is running, or null while it isn't. */
 		stats: FrameStats | null;
+		/** The account whose copies of the pilot can be sent in from this browser, or null for none. */
+		copiesOf: string | null;
 		onrelease: () => void;
 		onclose: () => void;
 	}
 
-	let { options, stats, onrelease, onclose }: Props = $props();
+	let { options, stats, copiesOf, onrelease, onclose }: Props = $props();
 
 	let current = $derived(options.current);
 
@@ -255,6 +258,7 @@
 					</label>
 				</section>
 			{/if}
+			{#if copiesOf}<SavedCopies account={copiesOf} />{/if}
 		</div>
 	</div>
 	{#snippet status()}

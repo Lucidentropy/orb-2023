@@ -65,7 +65,8 @@ describe('Page loading and title screen', () => {
 			guest: false,
 			options: { frameLimit: 60 },
 			pilot: readPilotSave(saved),
-			player: null
+			player: null,
+			copies: false
 		});
 		assert.deepEqual(storage.reads.sort(), [
 			['options', 'two', 'orbital-velocity'],

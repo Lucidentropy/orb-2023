@@ -659,6 +659,8 @@ export type OrbitalVelocityServerMessage =
 	  }
 	/** The answer to `check`. `saves` is false if the pilot's progress would be lost. */
 	| { type: 'ready'; saves: boolean }
+	/** A sealed copy of the pilot's save, made at `at`, for the browser to keep. */
+	| { type: 'copy'; at: number; copy: string }
 	/** `now` is the server's time in ms. */
 	| ({ type: 'pilot'; now: number } & PilotHoldings)
 	| ({ type: 'missions' } & MissionNews)

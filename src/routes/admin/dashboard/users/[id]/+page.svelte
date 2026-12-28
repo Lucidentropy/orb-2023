@@ -7,4 +7,4 @@
 	let { data, form } = $props();
 </script>
 
-<UserDetail account={data.account} activity={data.activity} currentSessionId={data.currentSessionId} {form} />
+<UserDetail account={data.account} activity={data.activity} pilotCopies={data.pilotCopies} currentSessionId={data.currentSessionId} {form} />

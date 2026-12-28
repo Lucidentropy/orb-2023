@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type LooseCrate, putAstern, scatter } from '$lib/orbitalVelocity/drift';
 import { approach } from '$lib/orbitalVelocity/flight';
 import { distanceToJumpRange } from '$lib/orbitalVelocity/jump';
@@ -185,7 +186,13 @@ import { Markets } from '$lib/server/games/ovMarkets';
 import { Elites } from '$lib/server/games/ovElites';
 import { Projects } from '$lib/server/games/ovProjects';
 import { SandboxRoom, type SandboxNews } from '$lib/server/games/sandboxRoom';
-import { getGameSave, touchGameSave, writeGameSave } from '$lib/server/games/saves';
+import {
+	claimGameSave,
+	copyGameSave,
+	touchGameSave,
+	writeGameSave
+} from '$lib/server/games/saves';
+import { sealPilot } from '$lib/server/games/sealedCopies';
 import { markOvPlayer } from '$lib/server/auth/users';
 import type {
 	GameDefinition,
@@ -232,6 +239,8 @@ const SLUG = 'orbital-velocity';
 const ANOMALY_ROLL_MS = 1000;
 /** The least time between two saves of the same pilot. */
 const SAVE_MS = 1000;
+/** How often a pilot's save is looked at for keeping a copy, and sent to a landed pilot's browser, in ms. */
+const COPY_MS = 10 * 60_000;
 const TAU = Math.PI * 2;
 /** Pixels per second a jumping ship can reach. */
 const JUMP_SPEED = 15000;
@@ -274,8 +283,12 @@ interface Account {
 	opened: Promise<void>;
 	/** False for guests, and where reading failed, so that nothing gets overwritten. */
 	keeps: boolean;
+	/** What their save is marked with while it's this server that may write it. */
+	claim: string;
 	changed: boolean;
 	savedAt: number;
+	copiedAt: number;
+	sealedAt: number;
 	/** Has the testing bypasses: ships and jumps from anywhere, and special ships. */
 	tests: boolean;
 	/** Missions they've taken or turned down this visit, kept off what they're offered so each only comes up once. */
@@ -2163,13 +2176,14 @@ export const orbitalVelocity = {
 			try {
 				if (!player.guest) {
 					while (writing.has(player.id)) await writing.get(player.id);
-					const saved = await getGameSave(player.id, SLUG);
+					const saved = await claimGameSave(player.id, SLUG, account.claim);
 					({ save, removed } = readPilot(saved));
 					inArena = save.quest?.mission === null;
 					({ save, left } = backInGame(save, Date.now()));
 					account.keeps = true;
 					account.changed = left || removed.length > 0;
-					if (saved === null) await startPilot(player.id, save);
+					if (saved === null) await startPilot(player.id, account, save);
+					else keepCopy(player.id, account);
 				}
 			} catch (err) {
 				console.error('[orbital-velocity] loading a pilot failed:', err);
@@ -2205,10 +2219,12 @@ export const orbitalVelocity = {
 			await account.opened;
 			let saves = guest || account.trial || account.keeps;
 			if (account.keeps)
-				await touchGameSave(id, SLUG).catch((err) => {
+				try {
+					if (!(await touchGameSave(id, SLUG, account.claim))) return lostClaim(id, account);
+				} catch (err) {
 					saves = false;
 					console.error('[orbital-velocity] saving isn’t working:', err);
-				});
+				}
 			if (accounts.get(id) === account) room.send(id, { type: 'ready', saves });
 		}
 
@@ -2293,9 +2309,37 @@ export const orbitalVelocity = {
 		}
 
 		/** A new pilot's first save, which also marks their account as having played. */
-		async function startPilot(id: string, save: PilotSave): Promise<void> {
-			await writeGameSave(id, SLUG, save);
+		async function startPilot(id: string, account: Account, save: PilotSave): Promise<void> {
+			if (!(await writeGameSave(id, SLUG, save, account.claim))) return lostClaim(id, account);
 			await markOvPlayer(id);
+		}
+
+		/** Stops saving a pilot who has been opened on another server since, and drops them from this one. */
+		function lostClaim(id: string, account: Account): void {
+			account.keeps = account.changed = false;
+			if (accounts.get(id) === account) room.replaced(id);
+		}
+
+		/** Keeps a copy of a pilot's save now and then. Saving goes on without one if that fails. */
+		function keepCopy(id: string, account: Account): void {
+			if (Date.now() - account.copiedAt < COPY_MS) return;
+			account.copiedAt = Date.now();
+			copyGameSave(id, SLUG).catch((err) =>
+				console.error('[orbital-velocity] copying a save failed:', err)
+			);
+		}
+
+		/** Gives a landed pilot's browser a copy of their save to keep. */
+		function sendCopy(id: string, account: Account): void {
+			const now = Date.now();
+			const { save, sealedAt } = account;
+			const name = room.players?.get(id)?.name;
+			if (accounts.get(id) !== account || !name) return;
+			if (!save?.landed || now - sealedAt < COPY_MS) return;
+			const copy = sealPilot(id, name, save, now);
+			if (!copy) return;
+			account.sealedAt = now;
+			room.send(id, { type: 'copy', at: now, copy });
 		}
 
 		function store(id: string, account: Account): void {
@@ -2304,8 +2348,16 @@ export const orbitalVelocity = {
 			account.savedAt = Date.now();
 			const { quest } = account.save;
 			if (quest) account.save = { ...account.save, quest: { ...quest, seenAt: account.savedAt } };
-			const write = writeGameSave(id, SLUG, account.save)
-				.catch((err) => console.error('[orbital-velocity] saving a pilot failed:', err))
+			const write = writeGameSave(id, SLUG, account.save, account.claim)
+				.then((held) => {
+					if (!held) return lostClaim(id, account);
+					keepCopy(id, account);
+					sendCopy(id, account);
+				})
+				.catch((err) => {
+					account.changed = account.keeps;
+					console.error('[orbital-velocity] saving a pilot failed:', err);
+				})
 				.finally(() => writing.delete(id));
 			writing.set(id, write);
 		}
@@ -2411,8 +2463,11 @@ export const orbitalVelocity = {
 					save: null,
 					opened: Promise.resolve(),
 					keeps: false,
+					claim: randomUUID(),
 					changed: false,
 					savedAt: 0,
+					copiedAt: 0,
+					sealedAt: 0,
 					tests: inSandbox || player.rights.includes('test'),
 					taken: new Set<string>(),
 					offered: new Map<string, MissionOffer>(),

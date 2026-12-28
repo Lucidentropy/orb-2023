@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { desktop, exclamationTriangle, history, idCard, key, user } from 'svelte-awesome/icons';
+	import { desktop, exclamationTriangle, history, idCard, key, rocket, user } from 'svelte-awesome/icons';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { profileGames } from '$lib/data/members/games';
@@ -7,16 +7,17 @@
 	import UserFlagInput from '$lib/components/admin/UserFlagInput.svelte';
 	import AdminSectionTitle from '$lib/components/admin/AdminSectionTitle.svelte';
 	import AuditTable from '$lib/components/admin/AuditTable.svelte';
-	import type { AdminUserDetail, AuditEntry } from '$lib/types/admin';
+	import type { AdminUserDetail, AuditEntry, PilotCopy } from '$lib/types/admin';
 	import { describeAgent } from '$lib/userAgent';
 	import { canManageAdmin } from '$lib/admin';
 
 	let {
 		account,
 		activity,
+		pilotCopies,
 		currentSessionId,
 		form
-	}: { account: AdminUserDetail; activity: AuditEntry[]; currentSessionId: string | null; form: { message?: string; done?: string } | null } = $props();
+	}: { account: AdminUserDetail; activity: AuditEntry[]; pilotCopies: PilotCopy[]; currentSessionId: string | null; form: { message?: string; done?: string } | null } = $props();
 
 	const isOwner = $derived(account.role === 'owner');
 	const isSelf = $derived(account.id === page.data.user?.id);
@@ -352,6 +353,63 @@
 			</dl>
 		</div>
 	</section>
+
+	{#if pilotCopies.length}
+		<section class="admin-section">
+			<AdminSectionTitle icon={rocket} title="Orbital Velocity pilot" about="Earlier copies of their save: the newest few, the last one of each day for two weeks, and one they sent in from their browser, if any." />
+			<div class="min-w-0 overflow-x-auto">
+				<table class="admin-table min-w-[40rem]">
+					<thead>
+						<tr>
+							<th>Saved</th>
+							<th>Day</th>
+							<th>Credits</th>
+							<th>Ship</th>
+							<th>Where</th>
+							<th>Played</th>
+							<th><span class="sr-only">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each pilotCopies as copy (copy.id)}
+							<tr>
+								<td class="whitespace-nowrap text-white">
+									{when(copy.createdAt)}
+									{#if copy.replaced}<span class="block text-xs text-orb-muted">Before a restore</span>{/if}
+									{#if copy.sentAt}
+										<span class="block text-xs text-warning">Sent in by them {when(copy.sentAt)}</span>
+										{#if copy.sentFrom}<span class="block text-xs text-orb-muted">From {copy.sentFrom}, an account that's gone</span>{/if}
+									{/if}
+								</td>
+								<td class="text-white">{copy.day}</td>
+								<td class="whitespace-nowrap text-white">{copy.credits.toLocaleString()}</td>
+								<td class="text-white">{copy.ship}</td>
+								<td class="text-white">{copy.place}</td>
+								<td class="whitespace-nowrap text-white">{Math.floor(copy.minutes / 60)} h {copy.minutes % 60} min</td>
+								<td class="text-right">
+									{#if !locked}
+										<form
+											method="POST"
+											action="?/restorePilot"
+											use:enhance={({ cancel }) => {
+												if (!confirm(`Put ${account.displayName}'s pilot back to ${when(copy.createdAt)}? What they have now is kept as a copy.`)) cancel();
+												return keep();
+											}}
+										>
+											<fieldset disabled={readOnly} class="contents">
+												<input type="hidden" name="copy" value={copy.id} />
+												<button class={BUTTON}>Restore</button>
+											</fieldset>
+										</form>
+									{/if}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		</section>
+	{/if}
 
 	<section class="admin-section-wide">
 		<div class="flex flex-wrap items-end justify-between gap-3">

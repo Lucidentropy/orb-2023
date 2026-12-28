@@ -17,6 +17,7 @@ describe('Orbital Velocity', async () => {
 	await import('./orbital-velocity/missionEscorts.mjs');
 	await import('./orbital-velocity/multiplayer.mjs');
 	await import('./orbital-velocity/server.mjs');
+	await import('./orbital-velocity/saves.mjs');
 	await import('./orbital-velocity/connection.mjs');
 	await import('./orbital-velocity/licenses.mjs');
 	await import('./orbital-velocity/projects.mjs');

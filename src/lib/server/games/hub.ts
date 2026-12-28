@@ -29,6 +29,7 @@ const LOBBY_GRACE_MS = 60_000;
 const DEFAULT_MESSAGES_PER_SECOND = 20;
 const DEFAULT_MAX_ROOMS = 100;
 const SHARED_ROOM = 'MAIN';
+const REPLACED = 'Opened somewhere else.';
 // No vowels, so room codes never spell words.
 const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 
@@ -226,6 +227,13 @@ function openRoom(game: GameDefinition, code: string, isPublic: boolean): Room |
 			const seat = room.seats.get(playerId);
 			if (seat) removeSeat(seat, reason);
 		},
+		replaced: (playerId) => {
+			const seat = room.seats.get(playerId);
+			if (!seat) return;
+			const { conn } = seat;
+			removeSeat(seat, REPLACED);
+			conn?.ws.close(GameCloseCode.Replaced, REPLACED);
+		},
 		close: (reason) => closeRoom(room, reason)
 	};
 
@@ -321,7 +329,7 @@ function onAuth(conn: Connection, token: string): void {
 	const seat = state.seats.get(claims.sub);
 	if (previous) {
 		if (seat?.conn === previous) seat.conn = null;
-		previous.ws.close(GameCloseCode.Replaced, 'Opened somewhere else.');
+		previous.ws.close(GameCloseCode.Replaced, REPLACED);
 	}
 	state.connections.set(claims.sub, conn);
 

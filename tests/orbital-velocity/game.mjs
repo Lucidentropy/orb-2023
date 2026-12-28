@@ -10,7 +10,7 @@ const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 const storagePath = path('./storage.mjs');
 const databasePath = path('./database.mjs');
 const kit = {
-	'$env/dynamic/private': 'export const env = {};',
+	'$env/dynamic/private': "export const env = { AUTH_SECRET: 'tests' };",
 	'$env/static/private': 'export const DATABASE_URL = "";',
 	// Production rules matter here. Dev mode allows refitting in flight.
 	'$app/environment': 'export const dev = false, browser = false;',
@@ -59,6 +59,7 @@ export const logic = (file) => load('/src/lib/orbitalVelocity/' + file + '.ts');
 export const page = (file) => load('/src/routes/orbital-velocity/' + file);
 export const api = (name) => load('/src/routes/api/orbital-velocity/' + name + '/+server.ts');
 export const server = (file) => load('/src/lib/server/games/' + file + '.ts');
+export const { env } = await load('$env/dynamic/private');
 export const { storage } = await load('/tests/orbital-velocity/storage.mjs');
 export const { database } = await load('/tests/orbital-velocity/database.mjs');
 

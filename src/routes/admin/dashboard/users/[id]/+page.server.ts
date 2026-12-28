@@ -8,6 +8,7 @@ import { saveProfileSettings } from '$lib/server/members/profiles';
 import { cancelFlagMessage, queueFlagMessage } from '$lib/server/orbot/flagMessages';
 import { ASSIGNABLE_ROLES, FLAGS, isFlag, type Role } from '$lib/types/auth';
 import { audit, listAudit } from '$lib/server/audit';
+import { listPilotCopies, restorePilot } from '$lib/server/admin/pilotCopies';
 import { maskAuditEntry, maskEmail, maskIp, seesPersonalData } from '$lib/server/admin/personalData';
 
 import { UUID } from '$lib/server/inputs';
@@ -18,8 +19,9 @@ export const load = async (event) => {
 	const account = await getAdminUserDetail(params.id);
 	if (!account) error(404, 'No such account');
 	const { entries: activity } = await listAudit({ userId: params.id, pageSize: 15 });
+	const pilotCopies = await listPilotCopies(params.id);
 	const currentSessionId = locals.session?.id ?? null;
-	if (seesPersonalData(event)) return { account, activity, currentSessionId };
+	if (seesPersonalData(event)) return { account, activity, pilotCopies, currentSessionId };
 	return {
 		account: {
 			...account,
@@ -27,6 +29,7 @@ export const load = async (event) => {
 			sessions: account.sessions.map((s) => ({ ...s, ip: maskIp(s.ip) }))
 		},
 		activity: activity.map(maskAuditEntry),
+		pilotCopies,
 		currentSessionId
 	};
 };
@@ -131,6 +134,17 @@ export const actions = {
 		await disableTwoFactor(event.params.id);
 		await audit(event, { action: 'admin_two_step_reset', target: await who(event.params.id) });
 		return { done: 'Two-step authentication is off. They can set it up again from their account.' };
+	},
+
+	restorePilot: async (event) => {
+		requirePermission(event, 'admin.manage');
+		const { params, request, locals } = event;
+		const { problem } = await target(params.id, locals.user?.id, { owner: true });
+		if (problem) return problem;
+		const from = await restorePilot(params.id, String((await request.formData()).get('copy') ?? ''));
+		if (!from) return fail(404, { message: 'That copy is gone. Newer ones may have taken its place.' });
+		await audit(event, { action: 'admin_pilot_restored', target: await who(params.id), details: { copyFrom: from.toISOString() } });
+		return { done: 'Pilot restored. What they had before is in the list too. If they have the game open, they need to reload it.' };
 	},
 
 	revokeSession: async (event) => {

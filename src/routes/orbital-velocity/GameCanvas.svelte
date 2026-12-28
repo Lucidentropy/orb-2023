@@ -481,6 +481,7 @@
 	} from './targeting';
 	import { TimeControl, type RunOrder } from './timeControl.svelte';
 	import { browserStorage } from './browserStorage';
+	import { storeCopySoon } from './savedCopies';
 	import { playtest } from './playtest';
 	import { VIEW_TILT, viewScale } from './view';
 	import { CRATE_WIRE, Wireframes } from './wireframe';
@@ -577,6 +578,8 @@
 			options: unknown;
 			pilot: PilotSave;
 			player: boolean | null;
+			/** The browser can keep copies of the pilot, and send them in. */
+			copies: boolean;
 		} | null;
 		/** What their account's flags let them do in the game. */
 		rights: OvRights;
@@ -4970,6 +4973,8 @@
 				refuseStart(
 					'The server is online but can’t save your progress right now. Try again in a few minutes.'
 				);
+		} else if (data.type === 'copy') {
+			if (account && !trial && !sandbox) storeCopySoon(account.id, account.name, data);
 		} else if (data.type === 'missions') {
 			if (port) missionNews = data;
 			else notify(newsLines(data).join(' · '));
@@ -9967,6 +9972,7 @@
 			<OptionsPanel
 				{options}
 				stats={loading === null ? frameStats : null}
+				copiesOf={account?.copies && !trial && !sandbox ? account.id : null}
 				onrelease={focusGame}
 				onclose={() => press(() => togglePanel('options'))}
 			/>

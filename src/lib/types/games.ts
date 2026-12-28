@@ -63,6 +63,8 @@ export interface GameRoomContext<S = unknown> {
 	/** Shown next to the room in the lobby list, such as "Waiting for players" or "Round 3". */
 	setStatus(status: string): void;
 	kick(playerId: string, reason: string): void;
+	/** Drops a player who has opened the game on another server, the way a second tab on this one does. */
+	replaced(playerId: string): void;
 	close(reason: string): void;
 }
 
@@ -94,4 +96,17 @@ export interface GameDefinition<S = unknown> {
 	/** Defaults to 100. */
 	maxRooms?: number;
 	createRoom(room: GameRoomContext<S>): GameRoomHandlers;
+}
+
+/** An earlier copy of a member's saved game. */
+export interface GameSaveCopy {
+	id: string;
+	createdAt: Date;
+	/** It's what was there before an admin put another copy back. */
+	replaced: boolean;
+	/** When the player sent it in from their browser, if they did. */
+	sentAt: Date | null;
+	/** The name of the account it's from, if that was another one that no longer exists. */
+	sentFrom: string | null;
+	save: unknown;
 }

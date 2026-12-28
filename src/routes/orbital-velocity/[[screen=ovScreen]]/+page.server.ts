@@ -14,6 +14,7 @@ import { getGameOptions } from '$lib/server/games/options';
 import { readLocalGuest, type LocalGuest } from '$lib/server/games/localGuest';
 import { ovRights } from '$lib/server/games/ovRights';
 import { getGameSave } from '$lib/server/games/saves';
+import { givesCopies } from '$lib/server/games/sealedCopies';
 import type { User } from '$lib/types/auth';
 import type { PageServerLoad } from './$types';
 
@@ -34,12 +35,28 @@ async function loadAccount({ id, displayName, flags }: User) {
 	]);
 	// Null until they've started a pilot, so the game can show them how to begin.
 	const { save } = backInGame(readPilotSave(pilot), Date.now());
-	return { id, name: displayName, guest: false, options, pilot: save, player: flags.OV_PLAYER ?? null };
+	return {
+		id,
+		name: displayName,
+		guest: false,
+		options,
+		pilot: save,
+		player: flags.OV_PLAYER ?? null,
+		copies: givesCopies()
+	};
 }
 
 /** On the dev machine a guest can start the game too, with nothing saved, so it can be tried without logging in. */
 function guestAccount({ id, displayName }: LocalGuest) {
-	return { id, name: displayName, guest: true, options: null, pilot: readPilotSave(null), player: null };
+	return {
+		id,
+		name: displayName,
+		guest: true,
+		options: null,
+		pilot: readPilotSave(null),
+		player: null,
+		copies: false
+	};
 }
 
 export const load: PageServerLoad = async (event) => {
