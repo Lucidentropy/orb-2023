@@ -178,7 +178,7 @@
 		},
 		comms: {
 			name: 'Comms',
-			tone: 'var(--game-mission)',
+			tone: 'var(--game-electronics)',
 			about: `Electronic cards cost ${BATTLE.posts.thrift} less when played in this row.`
 		}
 	};
@@ -1715,7 +1715,7 @@
 	}
 
 	.lasts.twist {
-		color: var(--game-pilot);
+		color: var(--game-crew);
 	}
 
 	.lasts.bad {

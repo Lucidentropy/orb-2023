@@ -215,12 +215,26 @@
 			{/if}
 		</div>
 	</div>
+	{#if hail.offer}
+		{@const offer = hail.offer}
+		<MissionOfferCard
+			{offer}
+			{day}
+			{why}
+			onaccept={() => onaccept(offer.id)}
+			ondecline={() => ondecline(offer.id)}
+		/>
+	{/if}
 	{#if hail.note}
 		<p class="game-item game-item-on m-0 text-white" role="status">{hail.note}</p>
 	{/if}
 	{#if choices.length}
 		<section class="flex flex-col gap-1.5">
-			{#if hail.boarded}<h3 class="game-heading mb-1">What you can take</h3>{/if}
+			{#if hail.boarded}
+				<h3 class="game-heading mb-1">What you can take</h3>
+			{:else if hail.offer}
+				<h3 class="game-heading mb-1">Something else</h3>
+			{/if}
 			<ul class="m-0 grid list-none gap-1.5 p-0 sm:grid-cols-2">
 				{#each choices as { id, label, icon, note, title, worth, why, action }, at (id)}
 					<li class="m-0">
@@ -256,18 +270,6 @@
 				</p>
 			{/if}
 		</section>
-	{/if}
-	{#if hail.offer}
-		{@const offer = hail.offer}
-		<div class="game-rule">
-			<MissionOfferCard
-				{offer}
-				{day}
-				{why}
-				onaccept={() => onaccept(offer.id)}
-				ondecline={() => ondecline(offer.id)}
-			/>
-		</div>
 	{/if}
 	{#snippet actions()}
 		<button

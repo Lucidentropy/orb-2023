@@ -56,7 +56,7 @@ const TOKENS: Record<keyof HudPalette, [string, string]> = {
 	low: ['--orb-danger', '#e05a5a'],
 	gain: ['--orb-success', '#63d363'],
 	warning: ['--orb-warning', '#ffc44d'],
-	job: ['--game-job', '#ffe14d'],
+	job: ['--game-mission', '#ffe14d'],
 	disabled: ['--game-disabled', '#9b9da1'],
 	radarShip: ['--game-radar-ship', '#a9bccf'],
 	radarObject: ['--game-radar-object', '#6d8fb8'],

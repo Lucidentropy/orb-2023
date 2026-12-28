@@ -168,7 +168,7 @@
 					<h3 class="game-heading mx-3 mt-2 mb-1">{group}</h3>
 					{#each inGroup as entry (entry.key)}
 						{@const { key, name, detail, job, distance, tone, on, pick } = entry}
-						{@const color = tone ? TONES[tone] : job ? 'var(--game-job)' : null}
+						{@const color = tone ? TONES[tone] : job ? 'var(--game-mission)' : null}
 						<button
 							class="game-menu-item shrink-0 gap-3"
 							aria-current={on}
@@ -192,7 +192,7 @@
 								aria-hidden="true"
 							></canvas>
 							<span class="min-w-0 flex-1 leading-tight">
-								<span class="block truncate {job ? 'text-(--game-job)' : 'text-white'}">{name}</span
+								<span class="block truncate {job ? 'text-(--game-mission)' : 'text-white'}">{name}</span
 								>
 								<span class="block truncate text-sm" style:color={color ?? 'var(--orb-muted)'}
 									>{detail}</span

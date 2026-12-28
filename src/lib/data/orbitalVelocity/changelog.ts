@@ -13,6 +13,8 @@ export const CHANGELOG: Release[] = [
 		changes: [
 			'What other ships say shows at the bottom left now, so it no longer covers the space around your ship. On phones and in narrow windows it’s still in the middle.',
 			'When a ship hails you, what it says stays on screen for as long as the ship waits, with the Answer hail button next to it. There’s no separate line about it at the top anymore. Ignore, below it, hides the hail.',
+			'When a ship you’re talking to has a job for you, it’s in a yellow panel at the top now, above everything else you can say.',
+			'Everything about missions is the same yellow now. On the map and in your mission list it used to be pink. Other players on the map are teal, like on the radar.',
 			'If you’d rather not be hailed at all, switch it off under Comms on the Ship page of your status (C). You can still hail other ships.',
 			'You can pick the formation your escorts fly in: Vee, Vanguard, Line, Column, Echelon or Ring. It’s under your wing on the Escorts tab of your status, along with their discipline, which is how strictly they keep to it. On Strict they circle around with you when you turn on the spot, on Steady they take their time, and on Loose they don’t mind. With None they have no places at all and just stay near you, closer the stricter they are.',
 			'The Escorts tab has large buttons for their orders now: Engage, Form up (which used to be called Formation) and Hold here. Your wing is a list below them.',

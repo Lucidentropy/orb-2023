@@ -47,6 +47,8 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 | Behind a window | `--game-scrim` | black at 40% | |
 | Hover, selected | `--game-lit`, `--game-lit-strong` | highlight at 14 and 24% | |
 | A plotted course | `--game-course` | `#34d399` | `text-(--game-course)` |
+| Missions: offers, and what they want, on the map and in flight | `--game-mission` | `#ffe14d` | `text-(--game-mission)` |
+| Another player on the map | `--game-pilot` | `--game-radar-player` | `text-(--game-pilot)` |
 | Systems with a station that pays the pilot, on the map | `--game-tribute` | `#b36bff` | `text-(--game-tribute)` |
 | The Sandbox window's second color | `--game-tool` | `#f2c98a` | |
 | Section headings | `--game-heading` | white | |
@@ -56,7 +58,7 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 
 Rules:
 
-- Blue is the interface. Other colors always mean something: green is a course, red is danger, amber is caution, and the instrument colors below belong to their bars.
+- Blue is the interface. Other colors always mean something: green is a course, yellow is a mission, red is danger, amber is caution, and the instrument colors below belong to their bars.
 - White is for the thing being looked at or the state that's on. If everything is white, nothing is.
 - The Sandbox window (`game-sandbox`) is the one place with a second color. Sand is for headings and whatever is on, gray for labels, and blue only for what can be pressed.
 - No hard-coded colors in components. If a color is missing, add a token.

@@ -9,7 +9,7 @@
 		heavy: 'var(--game-afterburner)',
 		guard: 'var(--game-shield)',
 		repair: 'var(--game-fuel)',
-		crew: 'var(--game-pilot)'
+		crew: 'var(--game-crew)'
 	};
 
 	const CARD_KINDS: Record<CardKind, string> = {
@@ -23,7 +23,7 @@
 	};
 
 	export const toneOf = ({ kind, electronic }: ArcadianCard) =>
-		electronic ? 'var(--game-mission)' : CARD_TONES[kind];
+		electronic ? 'var(--game-electronics)' : CARD_TONES[kind];
 	/** What a card's shots do, in words, or nothing if it doesn't shoot. */
 	export const statsOf = ({ hits, power, aim = 1 }: ArcadianCard) =>
 		power ? `${hits ? `${hits} × ` : ''}${power} dmg, ${Math.round(aim * 100)}% hit` : '';

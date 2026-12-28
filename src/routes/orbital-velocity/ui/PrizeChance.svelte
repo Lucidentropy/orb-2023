@@ -63,7 +63,7 @@
 		background:
 			radial-gradient(
 				circle at top right,
-				color-mix(in srgb, var(--game-pilot) 75%, transparent),
+				color-mix(in srgb, var(--game-crew) 75%, transparent),
 				transparent 95%
 			),
 			var(--orb-bg-deep);
