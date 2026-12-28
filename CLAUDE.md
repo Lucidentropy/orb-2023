@@ -92,6 +92,7 @@ By default, use git only to read (`status`, `diff`, `log`, `show`, `blame`).
 - Text sizes: `text-xs` (12px) is the smallest, badges and labels included. Use the Tailwind scale rather than arbitrary sizes like `text-[10px]` or `text-[0.65rem]`, and don't shrink shared classes with size overrides.
 - Controls are flat: no gradients on buttons, tabs, inputs or badges, and no corner larger than `rounded`. Badges are square tags, not pills. The `::` button marker is opt-in with `btn-marker`.
 - Site-wide modals use `Modal` (`$lib/components/Modal.svelte`) rather than their own overlay and dialog markup, so they all share the same pop-in animation.
+- Anything that points people to Orb's Discord is a button that opens the Discord modal (`openDiscordModal` in `$lib/stores/discord.svelte`), never a direct link to the invite. Only the modal itself links to it.
 - Fields that take a value from a known list but can also take a new one use `Combobox` (`$lib/components/Combobox.svelte`), not a `<datalist>` or a select next to a text input.
 - Give every button a `btn-*` (or `tab`, `pager-btn`) class rather than relying on the bare `<button>` look.
 - An icon next to text always gets a gap from it (`inline-flex items-center gap-2` on the parent); never let an icon touch its label.
