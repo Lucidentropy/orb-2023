@@ -143,6 +143,7 @@
 			live={roomy.current
 				? (across, angle, tilt) => preview(null, shipClass, across, angle, 'showroom', tilt)
 				: null}
+			zooms
 			class="h-72 shrink-0 lg:h-auto lg:min-h-48 lg:flex-1"
 		>
 			<div class="pointer-events-none absolute inset-x-0 top-0 p-4">

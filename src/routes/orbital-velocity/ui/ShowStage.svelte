@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { isCalm } from '../graphics';
 	import { PAD, showroom, type Box, type Showing } from '../showroom';
+	import { easeZoom, wheelFactor } from '../zoom';
 
 	/** How fast what's shown turns by itself, in radians a second. */
 	const SPIN = 0.25;
@@ -15,6 +16,7 @@
 	const DRAG = 0.008;
 	/** How long it stays where it was turned to before it goes on by itself, in ms. */
 	const HOLD = 2500;
+	const ZOOM = { least: 0.6, most: 4 };
 	/** The most pixels across the picture, since each one is read back every frame. */
 	const FINEST = 1100;
 	/** The most room it gets to turn in, as a share of the height of the stage. */
@@ -61,6 +63,7 @@
 		live?: Showing['draw'] | null;
 		/** Shows it out in space instead of on a pad. */
 		space?: boolean;
+		zooms?: boolean;
 		/** Stops drawing while something covers it. */
 		paused?: boolean;
 		class?: string;
@@ -80,6 +83,7 @@
 		draw,
 		live = null,
 		space = false,
+		zooms = false,
 		paused = false,
 		class: extra,
 		children
@@ -90,6 +94,8 @@
 	let arriving = 0;
 	let heldUntil = 0;
 	let grabbed = false;
+	let zoom = 1;
+	let zoomGoal = 1;
 	/** How big the squares are now, in meters. */
 	let square = $state(0);
 	/** Whether the game is drawing it, under the window. */
@@ -101,6 +107,7 @@
 		angle = FACING;
 		tilt = lean;
 		heldUntil = 0;
+		zoom = zoomGoal = 1;
 		arriving = isCalm() ? 0 : ARRIVAL.turn;
 	});
 
@@ -276,16 +283,17 @@
 				angle += arriving - left;
 				arriving = left;
 			}
+			zoom = easeZoom(zoom, zoomGoal, dt);
 			const { clientWidth: w, clientHeight: h } = stage;
 			if (!w || !h) return;
-			let size = Math.min(w, h * WIDEST);
+			let size = Math.min(w, h * WIDEST) * zoom;
 			let middle = h / 2;
 			let floor = middle + size * FLOOR * Math.sin(tilt);
 			let pad = size;
 			if (length && reach) {
 				const { around, above, below } = reach;
 				const tall = 2 * around * Math.cos(lean) + (above + below) * Math.sin(lean);
-				const unit = Math.min((w * WIDE) / (2 * around), (h * TALL) / tall);
+				const unit = Math.min((w * WIDE) / (2 * around), (h * TALL) / tall) * zoom;
 				size = (unit * length) / FILLS;
 				pad = (unit * 2 * around) / FILLS;
 				const upright = unit * Math.sin(tilt);
@@ -376,6 +384,11 @@
 		tilt = Math.max(LEAN.least, Math.min(LEAN.most, tilt - movementY * DRAG));
 	}
 
+	function onwheel(event: WheelEvent) {
+		event.preventDefault();
+		zoomGoal = Math.max(ZOOM.least, Math.min(ZOOM.most, zoomGoal * wheelFactor(event)));
+	}
+
 	function release() {
 		if (!grabbed) return;
 		grabbed = false;
@@ -394,11 +407,12 @@
 		class="absolute inset-0 cursor-grab touch-pan-y active:cursor-grabbing"
 		role="img"
 		aria-label={label}
-		title="Drag to turn it"
+		title={zooms ? 'Drag to turn it, scroll to zoom' : 'Drag to turn it'}
 		onpointerdown={grab}
 		onpointermove={turn}
 		onpointerup={release}
 		onpointercancel={release}
+		onwheel={zooms ? onwheel : null}
 		{@attach show}
 	>
 		<canvas class={['absolute inset-0 size-full', direct && 'hidden']}></canvas>
