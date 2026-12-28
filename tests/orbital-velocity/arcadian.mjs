@@ -81,7 +81,7 @@ const lasting = (kind, by, until = 9) => ({ kind, by, from: 0, until });
 const hits = (events, side = 'me') =>
 	events.filter((event) => event.what === 'hit' && event.side === side);
 
-describe('Arcadian Galaxy', () => {
+describe('Arcadian Stars', () => {
 	test('every card says what it does and belongs to someone who exists', () => {
 		for (const [id, card] of Object.entries(CARDS)) {
 			assert.ok(card.name && card.text, id);

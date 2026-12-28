@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { whereToFind } from '$lib/data/orbitalVelocity/arcadian';
 	import type { CardId } from '$lib/types/ovArcadian';
-	import GalaxyCard from './GalaxyCard.svelte';
+	import StarsCard from './StarsCard.svelte';
 	import HoverTip from './HoverTip.svelte';
 
 	interface Props {
@@ -14,7 +14,7 @@
 </script>
 
 <HoverTip class="block h-52">
-	<GalaxyCard {id} missing />
+	<StarsCard {id} missing />
 	<span class="sr-only">Not found yet. {hint}</span>
 	{#snippet tip()}
 		<span class="hint">

@@ -12,7 +12,7 @@
 	import type { ArcadianCard, CardId } from '$lib/types/ovArcadian';
 	import { untrack } from 'svelte';
 	import CardPicture from './ui/CardPicture.svelte';
-	import GalaxyCard, { toneOf } from './ui/GalaxyCard.svelte';
+	import StarsCard, { toneOf } from './ui/StarsCard.svelte';
 	import HoverTip from './ui/HoverTip.svelte';
 	import MissingCard from './ui/MissingCard.svelte';
 
@@ -187,7 +187,7 @@
 								onclick={click(() => takeOut(id))}>{@render small(id)}</button
 							>
 							{#snippet tip()}
-								{#if !drag}<span class="block h-64 w-44"><GalaxyCard {id} /></span>{/if}
+								{#if !drag}<span class="block h-64 w-44"><StarsCard {id} /></span>{/if}
 							{/snippet}
 						</HoverTip>
 					{/if}
@@ -229,7 +229,7 @@
 									class={['whole', all && 'all']}
 									aria-label="Put in {CARDS[id].name}. {CARDS[id].text}"
 									onpointerdown={(event) => grab(event, id, 'cards')}
-									onclick={click(() => putIn(id))}><GalaxyCard {id} /></button
+									onclick={click(() => putIn(id))}><StarsCard {id} /></button
 								>
 								<p class="m-0 pt-1 text-center text-sm text-orb-muted tabular-nums">
 									{inDeck(id)} of {owned[id]} in your deck

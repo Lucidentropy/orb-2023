@@ -4,7 +4,7 @@
 	import type { CardId } from '$lib/types/ovArcadian';
 	import type { ClassValue } from 'svelte/elements';
 	import CardPicture from './CardPicture.svelte';
-	import GalaxyCard from './GalaxyCard.svelte';
+	import StarsCard from './StarsCard.svelte';
 	import HelmetView from './HelmetView.svelte';
 	import HoverTip from './HoverTip.svelte';
 
@@ -34,7 +34,7 @@
 		<span class="sr-only">{says}</span>
 	</span>
 	{#snippet tip()}
-		<span class="block h-64 w-44"><GalaxyCard {id} /></span>
+		<span class="block h-64 w-44"><StarsCard {id} /></span>
 	{/snippet}
 </HoverTip>
 

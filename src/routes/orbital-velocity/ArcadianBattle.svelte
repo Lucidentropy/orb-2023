@@ -44,7 +44,7 @@
 	import { isCalm } from './graphics';
 	import CardPicture from './ui/CardPicture.svelte';
 	import HoverTip from './ui/HoverTip.svelte';
-	import GalaxyCard, { gistOf, statsOf, toneOf } from './ui/GalaxyCard.svelte';
+	import StarsCard, { gistOf, statsOf, toneOf } from './ui/StarsCard.svelte';
 	import Difficulty from './ui/Difficulty.svelte';
 	import HelmetView from './ui/HelmetView.svelte';
 	import HullBar from './ui/HullBar.svelte';
@@ -1073,7 +1073,7 @@
 		{#if card}
 			<div>
 				<p class="game-label m-0 mb-2">A card for you</p>
-				<div class="mx-auto h-60 w-40"><GalaxyCard id={card} /></div>
+				<div class="mx-auto h-60 w-40"><StarsCard id={card} /></div>
 			</div>
 		{/if}
 		<div class="flex flex-wrap justify-center gap-2">
@@ -1101,7 +1101,7 @@
 				{@render plate('me', 'You')}
 				{@render plate('foe', opponent.name)}
 				{#if shown}
-					<div class="played" aria-hidden="true"><GalaxyCard id={shown} /></div>
+					<div class="played" aria-hidden="true"><StarsCard id={shown} /></div>
 				{/if}
 				<div class="board" bind:this={board}>
 					<div class="grid-box" role="group" aria-label="Orders, by gunner and round">
@@ -1264,7 +1264,7 @@
 								{#if tossed.includes(at)}<span class="toss game-text">Discard</span>{/if}
 							</button>
 							{#if looking === at && drag === null}
-								<div class="large" aria-hidden="true"><GalaxyCard {id} /></div>
+								<div class="large" aria-hidden="true"><StarsCard {id} /></div>
 							{/if}
 						</div>
 					{/each}
@@ -1314,7 +1314,7 @@
 						{#if typeof looking === 'string' && drag === null}
 							<div class="large" class:plain={!CARDS[looking]} aria-hidden="true">
 								{#if CARDS[looking]}
-									<GalaxyCard id={looking} />
+									<StarsCard id={looking} />
 								{:else}
 									<p class="m-0 text-white">{NAMES[looking as BasicOrder]}</p>
 									<p class="m-0">{BASICS[looking as BasicOrder]}</p>
@@ -1428,6 +1428,7 @@
 		display: flex;
 		min-height: 100%;
 		flex-direction: column;
+		justify-content: center;
 		gap: 0.5rem;
 		padding-bottom: 0.5rem;
 	}

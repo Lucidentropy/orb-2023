@@ -30,7 +30,7 @@
 	} from '$lib/types/orbitalVelocity';
 	import type { LanguageId } from '$lib/types/ovLanguages';
 	import { onDestroy, type ComponentProps } from 'svelte';
-	import ArcadianGalaxy from './ArcadianGalaxy.svelte';
+	import ArcadianStars from './ArcadianStars.svelte';
 	import BarDice from './BarDice.svelte';
 	import BarJob from './BarJob.svelte';
 	import BarTalk from './BarTalk.svelte';
@@ -49,7 +49,7 @@
 		pilot: ComponentProps<typeof Missions>['pilot'] &
 			Pick<PilotHoldings, 'cards' | 'crew' | 'record' | 'languages'>;
 		cards: Omit<
-			ComponentProps<typeof ArcadianGalaxy>,
+			ComponentProps<typeof ArcadianStars>,
 			'star' | 'port' | 'holdings' | 'shipClass' | 'now' | 'onleave' | 'sorting'
 		>;
 		languages: PilotHoldings['languages'];
@@ -208,8 +208,9 @@
 		{
 			id: 'cards',
 			label: CARD_GAME,
-			note: cards.table?.view ? 'Your game is waiting' : 'Ship battles with cards',
-			news: !!cards.table?.view
+			note:
+				cards.table?.view && page !== 'cards' ? 'Your game is waiting' : 'Ship battles with cards',
+			news: !!cards.table?.view && page !== 'cards'
 		}
 	]);
 </script>
@@ -236,11 +237,9 @@
 	</header>
 {/snippet}
 
-{#if page !== 'cards' || !cards.table}
-	<div class="px-4 sm:px-5">
-		<PlaceTabs {tabs} bind:tab={page} label="Around the bar" {icon} />
-	</div>
-{/if}
+<div class="px-4 sm:px-5">
+	<PlaceTabs {tabs} bind:tab={page} label="Around the bar" {icon} />
+</div>
 <div
 	class={[
 		'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 sm:px-5',
@@ -361,7 +360,7 @@
 	{:else if page === 'pilots'}
 		<Hires pilots={hires} {escorts} credits={pilot.credits} {onhire} {ondismiss} />
 	{:else if page === 'cards'}
-		<ArcadianGalaxy
+		<ArcadianStars
 			{star}
 			{port}
 			holdings={pilot}

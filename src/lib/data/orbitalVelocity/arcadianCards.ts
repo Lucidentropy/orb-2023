@@ -1,6 +1,6 @@
 import type { AceId, ArcadianCard, CardId, CardRarity, LastingKind } from '$lib/types/ovArcadian';
 
-export const CARD_GAME = 'Arcadian Galaxy';
+export const CARD_GAME = 'Arcadian Stars';
 
 export const CARDS: Record<CardId, ArcadianCard> = {
 	'pulse-laser': {

@@ -2,7 +2,7 @@
 	import { CAPTAIN_CARD_IDS, cardsOf } from '$lib/data/orbitalVelocity/arcadian';
 	import { CARD_IDS, CARDS, isPerson, mostOf } from '$lib/data/orbitalVelocity/arcadianCards';
 	import type { PilotHoldings } from '$lib/types/orbitalVelocity';
-	import GalaxyCard from './ui/GalaxyCard.svelte';
+	import StarsCard from './ui/StarsCard.svelte';
 	import MissingCard from './ui/MissingCard.svelte';
 	import Segmented from './ui/Segmented.svelte';
 
@@ -73,7 +73,7 @@
 					{#each shown as id (id)}
 						<li class="m-0">
 							{#if owned[id]}
-								<div class="h-52"><GalaxyCard {id} /></div>
+								<div class="h-52"><StarsCard {id} /></div>
 							{:else}
 								<MissingCard {id} />
 							{/if}

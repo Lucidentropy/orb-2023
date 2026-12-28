@@ -11,6 +11,8 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.74',
 		date: '2026-12-27',
 		changes: [
+			'The card game in bars is called Arcadian Stars now. It used to be Arcadian Galaxy. Your cards, deck and record are the same.',
+			'The bar’s tabs stay where they are during a card game, and the page no longer jumps up when you open one.',
 			'There’s a new launcher, the Disabling torpedo tube. Its torpedoes can take a ship’s power but never break it up, so you can board it afterward. It fits the same slots as other torpedo tubes, and you need the Ordnance license.'
 		]
 	},

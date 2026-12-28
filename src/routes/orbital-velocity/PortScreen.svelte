@@ -14,7 +14,6 @@
 <script lang="ts">
 	import { magazinesOf, rearmOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
 	import { OPPONENTS } from '$lib/data/orbitalVelocity/arcadian';
-	import { CARD_GAME } from '$lib/data/orbitalVelocity/arcadianCards';
 	import { ARENA } from '$lib/data/orbitalVelocity/arena';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { crewInBar } from '$lib/data/orbitalVelocity/crew';
@@ -486,19 +485,11 @@
 {/snippet}
 
 <GameWindow
-	title={battling
-		? CARD_GAME
-		: view === 'port'
-			? port.name
-			: view === 'bar'
-				? bar.name
-				: TITLES[view]}
+	title={view === 'port' ? port.name : view === 'bar' ? bar.name : TITLES[view]}
 	kicker={view === 'port'
 		? `${system} system · ${rebuilding ? 'Derelict' : bare ? 'No port' : `Tech ${techOf(port)}`}`
-		: battling
-			? bar.name
-			: port.name}
-	prominent={!battling && (outside || view === 'bar')}
+		: port.name}
+	prominent={outside || view === 'bar'}
 	size={showroom ? 'full' : 'medium'}
 	flush={showroom || outside || view === 'bar'}
 	{aside}
