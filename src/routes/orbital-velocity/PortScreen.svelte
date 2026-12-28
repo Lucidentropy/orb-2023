@@ -18,13 +18,13 @@
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { crewInBar } from '$lib/data/orbitalVelocity/crew';
 	import { fishBuyerAt } from '$lib/data/orbitalVelocity/fishBuyers';
-	import { formatCredits, marketOf } from '$lib/data/orbitalVelocity/goods';
+	import { formatCredits, marketOf, systemOf } from '$lib/data/orbitalVelocity/goods';
 	import { unreadIn } from '$lib/data/orbitalVelocity/mail';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { pardonCost, portFaction } from '$lib/data/orbitalVelocity/law';
 	import { roomFor } from '$lib/data/orbitalVelocity/missions';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
-	import { LICENSES, techOf } from '$lib/data/orbitalVelocity/prices';
+	import { LICENSES, techOf, SHOP } from '$lib/data/orbitalVelocity/prices';
 	import {
 		deliveriesTo,
 		isDerelict,
@@ -32,6 +32,7 @@
 		PROJECTS
 	} from '$lib/data/orbitalVelocity/projects';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { classesNamed } from '$lib/data/orbitalVelocity/systemClasses';
 	import type {
 		EscortOffer,
 		SavedEscort,
@@ -67,6 +68,7 @@
 	import PortStats from './PortStats.svelte';
 	import PostOffice from './PostOffice.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
+	import HoverTip from './ui/HoverTip.svelte';
 	import Missions from './Missions.svelte';
 	import Outfitter from './Outfitter.svelte';
 	import Shipyard, { type HangarChange } from './Shipyard.svelte';
@@ -464,6 +466,24 @@
 	<BarMusic music={radio} {volume} {onvolume} {crowd} {oncrowd} onradio={onmusic} />
 {/snippet}
 
+{#snippet yardTech()}
+	{@const tech = techOf(port)}
+	{@const builds = classesNamed(systemOf(port), 'ships')}
+	<HoverTip
+		class="flex size-14 cursor-help flex-col items-center justify-center gap-0.5 border border-border-strong bg-(--game-well)"
+	>
+		<span class="game-label">Tech</span>
+		<span class="game-text text-3xl leading-none text-white">{tech}</span>
+		{#snippet tip()}
+			<span class="block border border-border bg-bg-deep px-3 py-1.5 text-orb-highlight">
+				This is a tech {tech} yard, so it sells ships up to tech {tech}.
+				{#if tech < SHOP.levels}What’s right at its level is only in stock some days.{/if}
+				{#if builds}Yards in this system only sell class {builds}.{/if}
+			</span>
+		{/snippet}
+	</HoverTip>
+{/snippet}
+
 {#snippet deskIcon(id: Desk)}
 	{#if id === 'mail'}
 		<MailIcon opened={!unread} class="size-8" />
@@ -504,7 +524,7 @@
 	size={showroom ? 'full' : 'medium'}
 	flush={showroom || outside || view === 'bar'}
 	{aside}
-	tools={view === 'bar' ? music : undefined}
+	tools={view === 'bar' ? music : view === 'shipyard' ? yardTech : undefined}
 	status={battling ? undefined : status}
 	actions={battling ? undefined : actions}
 >

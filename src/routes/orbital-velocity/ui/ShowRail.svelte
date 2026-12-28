@@ -19,9 +19,27 @@
 		note: Snippet<[Item]>;
 		/** A few words over an item's picture, such as its class. */
 		tag?: (item: Item) => string;
+		/** One or two letters in the card's bottom right corner, such as a size class. */
+		corner?: (item: Item) => string;
+		/** Gives the pictures most of the card, and lets the name overlap them a little. */
+		large?: boolean;
+		/** A right-click on an item. */
+		onmenu?: (event: MouseEvent, item: Item) => void;
 	}
 
-	let { items, picked, label, onpick, picture, image, note, tag }: Props = $props();
+	let {
+		items,
+		picked,
+		label,
+		onpick,
+		picture,
+		image,
+		note,
+		tag,
+		corner,
+		large = false,
+		onmenu
+	}: Props = $props();
 
 	/** Draws an item the first time it scrolls into view. */
 	const drawn = (item: Item) => (canvas: HTMLCanvasElement) => {
@@ -66,24 +84,91 @@
 >
 	{#each items as item (item.id)}
 		{@const src = image?.(item)}
-		<li class="m-0 w-36 shrink-0">
+		{@const words = tag?.(item)}
+		<li class={['m-0 shrink-0', large ? 'large w-40' : 'w-36']}>
 			<button
 				class="game-tile game-card"
+				title={corner ? `Class ${corner(item)}` : undefined}
 				aria-pressed={item.id === picked}
 				onclick={() => onpick(item)}
+				oncontextmenu={onmenu && ((event) => onmenu(event, item))}
 				{@attach centered(item.id === picked)}
 			>
-				{#if tag}<span class="block text-xs text-orb-muted">{tag(item)}</span>{/if}
+				{#if words}
+					<span class={['block text-xs text-orb-muted', large && 'absolute top-1.5 left-2 z-10']}
+						>{words}</span
+					>
+				{/if}
 				{#if src}
-					<img class="mx-auto block size-16" {src} alt="" loading="lazy" draggable="false" />
+					<img
+						class={['mx-auto block', large ? '-mt-2 -mb-10 aspect-square w-full' : 'size-16']}
+						{src}
+						alt=""
+						loading="lazy"
+						draggable="false"
+					/>
 				{:else}
 					<canvas class="mx-auto block size-16" aria-hidden="true" {@attach drawn(item)}></canvas>
 				{/if}
-				<span class="min-w-0">
+				<span class={['min-w-0', large && 'over relative']}>
 					<span class="game-text block truncate leading-tight text-white">{item.name}</span>
-					<span class="block truncate text-sm text-orb-muted">{@render note(item)}</span>
+					<span class={['block truncate text-sm text-orb-muted', corner && 'pr-6']}
+						>{@render note(item)}</span
+					>
 				</span>
+				{#if corner}
+					<span class="corner" aria-hidden="true">{corner(item)}</span>
+				{/if}
 			</button>
 		</li>
 	{/each}
 </ul>
+
+<style>
+	.over {
+		text-shadow:
+			0 0 0.25rem var(--orb-bg-deep),
+			0 0 0.5rem var(--orb-bg-deep);
+	}
+
+	[aria-pressed='true'] .over {
+		text-shadow:
+			0 0 0.25rem var(--game-solid),
+			0 0 0.5rem var(--game-solid);
+	}
+
+	.corner {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		display: flex;
+		width: 2.5rem;
+		height: 2.5rem;
+		align-items: flex-end;
+		justify-content: flex-end;
+		padding: 0 0.375rem 0.25rem 0;
+		background: linear-gradient(
+			135deg,
+			transparent 50%,
+			color-mix(in srgb, var(--game-solid) 35%, var(--orb-bg-deep)) 50%
+		);
+		color: white;
+		font-size: 1rem;
+		line-height: 1;
+	}
+
+	[aria-pressed='true'] .corner {
+		background: linear-gradient(135deg, transparent 50%, var(--game-solid-ink) 50%);
+		color: white !important;
+	}
+
+	@media (height < 50rem) {
+		.large {
+			width: 8rem;
+		}
+
+		.large img {
+			margin-top: -0.25rem;
+		}
+	}
+</style>

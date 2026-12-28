@@ -66,6 +66,8 @@
 		zooms?: boolean;
 		/** Stops drawing while something covers it. */
 		paused?: boolean;
+		/** A right-click on what's shown. */
+		onmenu?: (event: MouseEvent) => void;
 		class?: string;
 		/** Goes over the picture. */
 		children?: Snippet;
@@ -85,6 +87,7 @@
 		space = false,
 		zooms = false,
 		paused = false,
+		onmenu,
 		class: extra,
 		children
 	}: Props = $props();
@@ -413,6 +416,7 @@
 		onpointerup={release}
 		onpointercancel={release}
 		onwheel={zooms ? onwheel : null}
+		oncontextmenu={onmenu}
 		{@attach show}
 	>
 		<canvas class={['absolute inset-0 size-full', direct && 'hidden']}></canvas>

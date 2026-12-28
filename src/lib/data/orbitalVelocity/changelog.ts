@@ -29,7 +29,7 @@ export const CHANGELOG: Release[] = [
 			'The Kestrel is a new ship. It has a bridge at the end of a long neck and three long wings at the back, and it’s from Burch Industries now. It’s more than twice as long, so it’s class B, and it holds 80 t instead of 12. It launches two fighters, and it has a second turret and a tougher hull and shield, but it’s a little slower, turns wider and costs a lot more. If you have one, your weapons are still on it.',
 			'The Picket, the small fighter that carriers launch, is called the Windhover now and is redrawn to look like it belongs with the Kestrel, and you’ll find it under the Kestrel in the ship catalog. It’s a little faster and turns quicker too.',
 			'While you’re aboard another ship, yours stays locked to it. If it drifts, you drift along, and you’re still beside it when you leave.',
-			'The shipyard has more room for the ships. The pictures in the row are bigger, a ship’s main numbers are on its picture, and its background comes first, with the details under Specs.',
+			'The shipyard has more room for the ships. The pictures in the row are bigger, its shield, hull, guns, turrets, cargo and seats are on the large picture, and its background comes first, with the details under Specs.',
 			'Purchase in the shipyard opens a window that shows what it costs to buy a ship and keep yours, or to replace yours.',
 			'You can right-click a ship in the shipyard to buy it, replace yours with it, or switch to another ship you keep there.',
 			'You can filter the shipyard by class.',

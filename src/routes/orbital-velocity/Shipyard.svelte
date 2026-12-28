@@ -20,15 +20,22 @@
 	}
 
 	/** Which ships were shown last, kept while the window is closed. */
-	const last = $state<{ tests: boolean; kind: ShipPathId | 'all'; specials: boolean }>({
+	const last = $state<{
+		tests: boolean;
+		kind: ShipPathId | 'all';
+		letter: string;
+		specials: boolean;
+	}>({
 		tests: true,
 		kind: 'all',
+		letter: 'all',
 		specials: false
 	});
 </script>
 
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { CARGO_GROUPS, specialtyTons } from '$lib/data/orbitalVelocity/cargoGroups';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
@@ -42,22 +49,22 @@
 		whereStored
 	} from '$lib/data/orbitalVelocity/hangar';
 	import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
-	import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 	import { PICTURES, shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { shipDiscountAt } from '$lib/data/orbitalVelocity/law';
 	import {
 		cantBuyShip,
 		sellsShip,
 		shipPrice,
-		SHOP,
 		swapCost,
-		techOf,
-		tradeInOf
+		tradeInOf,
+		LICENSES,
+		SHOP,
+		shipLicenses,
+		shipTech
 	} from '$lib/data/orbitalVelocity/prices';
 	import { humanHeight, metersLong } from '$lib/data/orbitalVelocity/humanHeight';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import { systemOf } from '$lib/data/orbitalVelocity/goods';
-	import { classesNamed } from '$lib/data/orbitalVelocity/systemClasses';
 	import { SHIP_KINDS } from '$lib/data/orbitalVelocity/shipKinds';
 	import { SHIP_PATHS } from '$lib/data/orbitalVelocity/shipPaths';
 	import { TEST_SHIPS, testShipFit } from '$lib/data/orbitalVelocity/testShips';
@@ -71,25 +78,26 @@
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
 	import HumanHeight from './HumanHeight.svelte';
+	import ShipPurchase, { type Purchase } from './ShipPurchase.svelte';
 	import { reachOfPicture, type Pose, type Reach } from './shipReach';
+	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import Blocks from './ui/Blocks.svelte';
-	import Credits from './ui/Credits.svelte';
 	import Gauges, { type Gauge } from './ui/Gauges.svelte';
+	import HoverTip from './ui/HoverTip.svelte';
 	import Human from './ui/Human.svelte';
 	import MakerMark from './ui/MakerMark.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import ShowRail from './ui/ShowRail.svelte';
 	import ShowStage from './ui/ShowStage.svelte';
+	import StatusIcon, { type StatusIconId } from './ui/StatusIcon.svelte';
 	import Toggle from './ui/Toggle.svelte';
 	import TuneTabs from './ui/TuneTabs.svelte';
 
 	/** The share of its picture's size that `preview` makes a ship's length. */
 	const FILLS = 0.8;
-	/** Blocks in the bar that shows how much of the price the pilot has. */
-	const WALLET = 20;
 	const PAGES = [
-		['specs', 'Specs'],
-		['background', 'Background']
+		['background', 'Background'],
+		['specs', 'Specs']
 	] as const;
 
 	interface Props {
@@ -133,10 +141,7 @@
 	const tiers = Math.max(...every.map(({ tier }) => tier));
 	const colorOf = (id: ShipMakerId) => toHex(SHIP_MAKERS[id].drive.color);
 
-	let tech = $derived(port ? techOf(port) : Infinity);
 	let discount = $derived(port ? shipDiscountAt(port, holdings) : 0);
-	/** The classes yards in this system build, unless that's all of them. */
-	let builds = $derived(port && classesNamed(systemOf(port), 'ships'));
 	let sold = $derived(
 		every
 			.filter((ship) =>
@@ -164,7 +169,24 @@
 	);
 	let kind = $derived(kinds.some(({ id }) => id === last.kind) ? last.kind : 'all');
 	const ofKind = (ship: ShipClassId) => kind === 'all' || SHIP_KINDS[ship].includes(kind);
-	let ships = $derived(sold.filter(({ id, maker }) => (from ? maker === from : ofKind(id))));
+	const letterOf = (ship: ShipClassId) => sizeClassOf(SHIPS[ship]).letter;
+	/** The size classes there are to pick from, of the maker or kind that's shown. */
+	let letters = $derived(
+		[
+			...new Set(
+				classes
+					.filter((ship) =>
+						from && !(tests && last.tests) ? SHIPS[ship].maker === from : ofKind(ship)
+					)
+					.map(letterOf)
+			)
+		].toSorted()
+	);
+	let letter = $derived(letters.some((one) => one === last.letter) ? last.letter : 'all');
+	const ofClass = (ship: ShipClassId) => letter === 'all' || letterOf(ship) === letter;
+	let ships = $derived(
+		sold.filter(({ id, maker }) => (from ? maker === from : ofKind(id)) && ofClass(id))
+	);
 
 	/** One of the pilot's ships: the one they fly, or one `stored` at a yard. */
 	interface Owned {
@@ -193,7 +215,9 @@
 		showing === 'yours' ? (owned.find(({ id }) => id === keptId) ?? owned[0]) : null
 	);
 	const testShips = TEST_SHIPS.map((test) => ({ ...test, fit: testShipFit(test) }));
-	let testShipsShown = $derived(testShips.filter(({ shipClass }) => ofKind(shipClass)));
+	let testShipsShown = $derived(
+		testShips.filter(({ shipClass }) => ofKind(shipClass) && ofClass(shipClass))
+	);
 	const flying = ({ shipClass, fit }: (typeof testShips)[number]) =>
 		!!fit &&
 		own.shipClass === shipClass &&
@@ -208,8 +232,12 @@
 	/** The kept ship that the pilot has asked to sell, until they say they mean it. */
 	let selling = $state<string | null>(null);
 
-	/** The ship the pilot has asked to trade theirs in for, until they say they mean it. */
-	let trading = $state<ShipClassId | null>(null);
+	/** The ways to pay for the ship that's shown, while the pilot decides. */
+	let buying = $state<Purchase[] | null>(null);
+	let buyButton = $state<HTMLButtonElement>();
+	let menu = $state.raw<{ x: number; y: number; title: string; items: SpaceMenuItem[] } | null>(
+		null
+	);
 
 	let chosen = $state<ShipClassId | null>(null);
 	let ship = $derived(
@@ -290,8 +318,8 @@
 	const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
 
 	let mine = $derived(kept ? !kept.stored : tested ? flying(tested) : ship?.id === current);
-	let page = $state<(typeof PAGES)[number][0]>('specs');
-	/** The description's paragraphs. The first is all the specs page has room for. */
+	let page = $state<(typeof PAGES)[number][0]>('background');
+	/** The description's paragraphs. */
 	let story = $derived(ship ? ship.description.split(/\n{2,}/) : []);
 
 	/** A number with the highest among all ships, and what the pilot's own ship has. */
@@ -312,19 +340,53 @@
 		gauge('Turning', ({ stats }) => degrees(stats.turnRate), { unit: '°/s' })
 	]);
 	let protection = $derived([
-		gauge('Shield', ({ specs }) => specs.shield, { tone: 'var(--game-shield)', scale: 'wide' }),
-		gauge('Hull', ({ specs }) => specs.health, { tone: 'var(--game-hull)', scale: 'wide' })
+		gauge('Hull', ({ specs }) => specs.health, { tone: 'var(--game-hull)', scale: 'wide' }),
+		gauge('Shield', ({ specs }) => specs.shield, { tone: 'var(--game-shield)', scale: 'wide' })
 	]);
 	let weapons = $derived([
 		gauge('Guns', ({ specs }) => specs.guns, { scale: 'count' }),
-		gauge('Turrets', ({ specs }) => specs.turrets, { scale: 'count' }),
-		gauge('Secondaries', ({ specs }) => specs.secondaries)
+		gauge('Turrets', ({ specs }) => specs.turrets, { scale: 'count' })
 	]);
 	let room = $derived([
 		gauge('Cargo', ({ specs }) => specs.cargo, { unit: 't' }),
 		gauge('Passengers', ({ specs }) => specs.passengers),
 		gauge('Upgrades', ({ specs }) => specs.upgradeSpace, { unit: 't' })
 	]);
+	let pairs = $derived<{ label: string; counts: (Gauge & { icon: StatusIconId })[] }[]>([
+		{
+			label: 'Protection',
+			counts: [
+				{ ...protection[0], icon: 'hull' },
+				{ ...protection[1], icon: 'shield' }
+			]
+		},
+		{
+			label: 'Weapons',
+			counts: [
+				{ ...weapons[0], icon: 'guns' },
+				{ ...weapons[1], icon: 'turrets' }
+			]
+		},
+		{
+			label: 'Room',
+			counts: [
+				{ ...room[0], icon: 'cargo' },
+				{ ...room[1], icon: 'passengers' }
+			]
+		}
+	]);
+	/** Which yards sell the ship, in words. */
+	let sellers = $derived.by(() => {
+		if (!ship) return '';
+		if (ship.special || ship.notSold) return 'Yards don’t sell this ship.';
+		const tech = shipTech(ship);
+		const seller = shipLicenses(ship).flatMap((license) => LICENSES[license].from ?? [])[0];
+		if (seller)
+			return `Only ${FACTIONS[seller.faction].name}’s yards sell this ship, whatever their tech. Up to tech ${tech}, it’s only in stock some days.`;
+		if (tech < 3) return 'Every yard’s tech is high enough to sell this ship.';
+		if (tech >= SHOP.levels) return `It takes a tech ${tech} yard to sell this ship.`;
+		return `It takes a yard of tech ${tech} or higher to sell this ship. At a tech ${tech} yard it’s only in stock some days.`;
+	});
 
 	function step(by: number) {
 		renaming = null;
@@ -342,13 +404,19 @@
 	}
 
 	function buy() {
-		trading = null;
 		chosen = ship.id;
 		onswap(ship.id);
 	}
 
-	/** Buys the ship, and leaves the one the pilot flies at this yard. */
-	function buyToo() {
+	async function stopBuying() {
+		buying = null;
+		await tick();
+		buyButton?.focus();
+	}
+
+	function purchase(way: Purchase) {
+		buying = null;
+		if (way === 'replace') return buy();
 		chosen = ship.id;
 		onhangar?.({ keep: ship.id });
 	}
@@ -363,17 +431,85 @@
 		onhangar?.({ sell: id });
 	}
 
-	/** Esc closes the name field or the comparison first, before the game hears it. */
+	/** Shows one of the pilot's ships, whichever ships are shown now. */
+	function showOwned(id: string) {
+		renaming = null;
+		selling = null;
+		showing = 'yours';
+		keptId = id;
+	}
+
+	/** What can be done with one of the pilot's own ships. */
+	function ownedActions({ id, ship: mine, stored }: Owned): SpaceMenuItem[] {
+		if (!onhangar) return [];
+		const items: SpaceMenuItem[] = [];
+		if (stored && isHere(stored)) {
+			items.push({
+				label: 'Fly it',
+				action: () => (cantCarry(holdings, mine) ? showOwned(id) : fly(id))
+			});
+			items.push({
+				label: `Sell it for ${formatCredits(tradeInOf(mine))}`,
+				action: () => {
+					showOwned(id);
+					selling = id;
+				}
+			});
+		}
+		items.push({
+			label: 'Rename',
+			action: () => {
+				showOwned(id);
+				renaming = { id, name: mine.name ?? '' };
+			}
+		});
+		return items;
+	}
+
+	/** Ways to buy a ship, and the pilot's ships here that they could fly instead. */
+	function saleActions({ id }: ShipClass): SpaceMenuItem[] {
+		const ask = (ways: Purchase[]) => () => {
+			chosen = id;
+			if (!cantBuyShip(port!, SHIPS[id], holdings.licenses, holdings.day)) buying = ways;
+		};
+		const items: SpaceMenuItem[] = [];
+		if (id !== current) {
+			if (onhangar) items.push({ label: 'Buy', action: ask(['keep']) });
+			items.push({
+				label: `Replace your ${SHIPS[current].name.toLowerCase()}`,
+				action: ask(['replace'])
+			});
+		}
+		if (onhangar)
+			for (const { id: other, name, ship: mine, stored } of owned)
+				if (stored && isHere(stored))
+					items.push({
+						label: `Switch to ${name}`,
+						action: () => (cantCarry(holdings, mine) ? showOwned(other) : fly(other))
+					});
+		return items;
+	}
+
+	function openMenu(event: MouseEvent, title: string, items: SpaceMenuItem[]) {
+		const frame = (event.currentTarget as HTMLElement).closest('.game-frame');
+		if (!port || !frame || !items.length) return;
+		event.preventDefault();
+		const { left, top } = frame.getBoundingClientRect();
+		menu = { x: event.clientX - left, y: event.clientY - top, title, items };
+	}
+
+	/** Esc closes the purchase, the name field or the comparison first, before the game hears it. */
 	function onkeydowncapture(event: KeyboardEvent) {
-		if (event.key !== 'Escape' || !(measuring || renaming)) return;
+		if (event.key !== 'Escape' || !(measuring || renaming || buying)) return;
 		event.preventDefault();
 		event.stopPropagation();
-		if (renaming) void stopRenaming();
+		if (buying) void stopBuying();
+		else if (renaming) void stopRenaming();
 		else measuring = false;
 	}
 
 	function onkeydown(event: KeyboardEvent) {
-		if (measuring || event.target instanceof HTMLInputElement) return;
+		if (measuring || buying || menu || event.target instanceof HTMLInputElement) return;
 		// In the Sandbox the arrows still fly the ship.
 		if (!port || !ship || event.ctrlKey || event.altKey || event.metaKey) return;
 		if (event.key === 'ArrowLeft') step(-1);
@@ -406,6 +542,48 @@
 				{SHIP_MAKERS[from].name} · {ships.length}
 			</span>
 		{/if}
+	</div>
+{/snippet}
+
+{#snippet glance()}
+	<div class="overflow-hidden">
+		<ul class="m-0 -ml-[calc(0.75rem+1px)]! flex list-none flex-wrap gap-x-3 gap-y-2 p-0">
+			{#each pairs as { label: pair, counts } (pair)}
+				<li class="m-0 border-l border-border pl-3">
+					<ul class="m-0 flex list-none gap-2 p-0" aria-label={pair}>
+						{#each counts as { icon, label, value, unit, was } (label)}
+							<li class="m-0 min-w-12">
+								<HoverTip class="pointer-events-auto flex flex-col items-center gap-1">
+									<StatusIcon {icon} class="size-(--glance-icon,1.75rem) text-orb-highlight" />
+									<span class="sr-only">{label}</span>
+									<span
+										class="game-text text-lg leading-none whitespace-nowrap text-white tabular-nums"
+									>
+										{value.toLocaleString('en-US')}{#if unit}<span class="text-sm text-orb-muted"
+												>&nbsp;{unit}</span
+											>{/if}
+									</span>
+									{#snippet tip()}
+										<span class="block border border-border bg-bg-deep px-3 py-1.5">
+											<span class="block text-white"
+												>{label}: {value.toLocaleString('en-US')}{unit ? ` ${unit}` : ''}</span
+											>
+											{#if was !== undefined && was !== value}
+												<span class="block text-sm text-orb-muted"
+													>Your {SHIPS[current].name.toLowerCase()} has {was.toLocaleString(
+														'en-US'
+													)}{unit ? ` ${unit}` : ''}</span
+												>
+											{/if}
+										</span>
+									{/snippet}
+								</HoverTip>
+							</li>
+						{/each}
+					</ul>
+				</li>
+			{/each}
+		</ul>
 	</div>
 {/snippet}
 
@@ -449,447 +627,464 @@
 	{@const maker = SHIP_MAKERS[ship.maker]}
 	{@const size = sizeClassOf(ship)}
 	{@const yours = SHIPS[current].name.toLowerCase()}
-	<div
-		class="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 max-lg:overflow-y-auto sm:px-5 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[minmax(0,1fr)]"
-	>
-		<div class="flex min-w-0 flex-col gap-3 lg:min-h-0">
-			{#if port || tests || makers.length > 1}
-				<div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
-					{@render modes()}
-					{#if !kept && !tested && from}
-						{@render brands()}
-					{:else if !kept && kinds.length > 1}
-						<Segmented
-							label="Kind of ship"
-							options={[
-								{ id: 'all', label: `All ${classes.length}` },
-								...kinds.map(({ id, name }) => ({ id, label: name }))
-							]}
-							value={kind}
-							onpick={(id) => (last.kind = id)}
+	<div class="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4 max-lg:overflow-y-auto sm:px-5">
+		{#if port || tests || makers.length > 1}
+			<div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+				{@render modes()}
+				{#if !kept && !tested && from}
+					{@render brands()}
+				{:else if !kept && kinds.length > 1}
+					<Segmented
+						label="Kind of ship"
+						options={[
+							{ id: 'all', label: `All ${classes.length}` },
+							...kinds.map(({ id, name }) => ({ id, label: name }))
+						]}
+						value={kind}
+						onpick={(id) => (last.kind = id)}
+					/>
+				{/if}
+				{#if !kept && letters.length > 1}
+					<Segmented
+						label="Size class"
+						options={[
+							{ id: 'all', label: 'Any class' },
+							...letters.map((id) => ({ id, label: id }))
+						]}
+						value={letter}
+						onpick={(id) => (last.letter = id)}
+					/>
+				{/if}
+				{#if tests?.specials}
+					<div class="game-tone-admin contents">
+						<Toggle
+							kind="switch"
+							label="Special ships"
+							checked={last.specials && !tested}
+							onchange={showSpecials}
 						/>
-					{/if}
-					{#if tests?.specials}
-						<div class="game-tone-admin contents">
-							<Toggle
-								kind="switch"
-								label="Special ships"
-								checked={last.specials && !tested}
-								onchange={showSpecials}
-							/>
-						</div>
-					{/if}
-				</div>
-			{/if}
-			<ShowStage
-				id={ship.id}
-				label="The {ship.name}, turning"
-				light={colorOf(ship.maker)}
-				length={ship.stats.length}
-				meters={ship.meters}
-				{reach}
-				paused={measuring}
-				draw={(ctx, size, angle, tilt) => preview(ctx, ship, size, angle, 'showroom', tilt)}
-				live={turning(ship)}
-				class="h-72 shrink-0 sm:h-96 lg:h-auto lg:min-h-0 lg:flex-1"
-			>
-				<div class="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-3 p-4">
-					<div class="flex items-start gap-3">
-						<div class="emblem">
-							<span class="game-label">Class</span>
-							<span class="game-text text-3xl leading-none text-white">{size.letter}</span>
-						</div>
-						<div class="min-w-0">
-							<p class="game-kicker m-0 flex items-center gap-2">
-								<MakerMark maker={ship.maker} />
-								{#if !kept && !tested && makers.length > 1}
-									<button
-										class="ship-name maker-name"
-										title={from ? 'Show every maker’s ships' : 'Show only their ships'}
-										aria-pressed={!!from}
-										onclick={() => {
-											chosen = ship.id;
-											from = from ? null : ship.maker;
-										}}>{maker.name}</button
-									>
+					</div>
+				{/if}
+			</div>
+		{/if}
+		<div
+			class="flex flex-col gap-4 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[minmax(0,1fr)]"
+		>
+			<div class="flex min-w-0 flex-col gap-3 lg:min-h-0">
+				<ShowStage
+					id={ship.id}
+					label="The {ship.name}, turning"
+					light={colorOf(ship.maker)}
+					length={ship.stats.length}
+					meters={ship.meters}
+					{reach}
+					paused={measuring}
+					draw={(ctx, size, angle, tilt) => preview(ctx, ship, size, angle, 'showroom', tilt)}
+					live={turning(ship)}
+					onmenu={(event) =>
+						kept
+							? openMenu(event, kept.name, ownedActions(kept))
+							: openMenu(event, ship.name, saleActions(ship))}
+					class="h-72 shrink-0 sm:h-96 lg:h-auto lg:min-h-0 lg:flex-1"
+				>
+					<div class="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-3 p-4">
+						<div class="flex items-start gap-3">
+							<div class="emblem">
+								<span class="game-label">Class</span>
+								<span class="game-text text-3xl leading-none text-white">{size.letter}</span>
+							</div>
+							<div class="min-w-0">
+								<p class="game-kicker m-0 flex items-center gap-2">
+									<MakerMark maker={ship.maker} />
+									{#if !kept && !tested && makers.length > 1}
+										<button
+											class="ship-name maker-name"
+											title={from ? 'Show every maker’s ships' : 'Show only their ships'}
+											aria-pressed={!!from}
+											onclick={() => {
+												chosen = ship.id;
+												from = from ? null : ship.maker;
+											}}>{maker.name}</button
+										>
+									{:else}
+										{maker.name}
+									{/if}
+									{yoursShown?.ship.name || tested ? ship.name : ''}
+								</p>
+								{#if yoursShown && renaming?.id === yoursShown.id}
+									<form class="pointer-events-auto flex flex-wrap gap-2" onsubmit={rename}>
+										<input
+											class="game-field w-64!"
+											aria-label="Name of your {ship.name.toLowerCase()}"
+											maxlength={SHIP_NAME_MOST}
+											placeholder={ship.name}
+											autocomplete="off"
+											bind:value={renaming.name}
+											{@attach focused}
+										/>
+										<button class="game-btn-primary game-btn-small">Save</button>
+										<button
+											type="button"
+											class="game-btn-secondary game-btn-small"
+											onclick={stopRenaming}>Cancel</button
+										>
+									</form>
+								{:else if yoursShown && onhangar}
+									{@const { id, name, ship: named } = yoursShown}
+									<h3 class="game-title">
+										<button
+											class="ship-name"
+											title="Rename"
+											aria-label="{name}, rename"
+											bind:this={nameButton}
+											onclick={() => (renaming = { id, name: named.name ?? '' })}
+										>
+											{name}
+										</button>
+									</h3>
 								{:else}
-									{maker.name}
+									<h3 class="game-title">{tested?.name ?? ship.name}</h3>
 								{/if}
-								{yoursShown?.ship.name || tested ? ship.name : ''}
-							</p>
-							{#if yoursShown && renaming?.id === yoursShown.id}
-								<form class="pointer-events-auto flex flex-wrap gap-2" onsubmit={rename}>
-									<input
-										class="game-field w-64!"
-										aria-label="Name of your {ship.name.toLowerCase()}"
-										maxlength={SHIP_NAME_MOST}
-										placeholder={ship.name}
-										autocomplete="off"
-										bind:value={renaming.name}
-										{@attach focused}
-									/>
-									<button class="game-btn-primary game-btn-small">Save</button>
-									<button
-										type="button"
-										class="game-btn-secondary game-btn-small"
-										onclick={stopRenaming}>Cancel</button
+							</div>
+						</div>
+						<div class="tags flex flex-wrap gap-2">
+							<span class="game-tag">{size.name}</span>
+							<HoverTip class="game-tag pointer-events-auto gap-2">
+								Tech {shipTech(ship)}
+								<span class="block w-14"><Blocks lit={ship.tier} of={tiers} /></span>
+								{#snippet tip()}
+									<span
+										class="block border border-border bg-bg-deep px-3 py-1.5 text-base tracking-normal whitespace-normal normal-case"
+										>{sellers}</span
 									>
-								</form>
-							{:else if yoursShown && onhangar}
-								{@const { id, name, ship: named } = yoursShown}
-								<h3 class="game-title">
-									<button
-										class="ship-name"
-										title="Rename"
-										aria-label="{name}, rename"
-										bind:this={nameButton}
-										onclick={() => (renaming = { id, name: named.name ?? '' })}
-									>
-										{name}
-									</button>
-								</h3>
-							{:else}
-								<h3 class="game-title">{tested?.name ?? ship.name}</h3>
+								{/snippet}
+							</HoverTip>
+							{#if mine}
+								<span class="game-tag">Your ship</span>
+							{:else if kept?.stored}
+								<span class="game-tag">
+									{isHere(kept.stored) ? 'Kept here' : `At ${whereStored(kept.stored).port}`}
+								</span>
 							{/if}
 						</div>
 					</div>
-					<div class="flex flex-wrap gap-2">
-						<span class="game-tag">{size.name}</span>
-						<div class="game-tag gap-2">
-							Tier {ship.tier}
-							<div class="w-14"><Blocks lit={ship.tier} of={tiers} /></div>
-						</div>
-						<span class="game-tag">{metersLong(ship)} long</span>
-						{#if mine}
-							<span class="game-tag">Your ship</span>
-						{:else if kept?.stored}
-							<span class="game-tag">
-								{isHere(kept.stored) ? 'Kept here' : `At ${whereStored(kept.stored).port}`}
-							</span>
-						{/if}
+					<div class="glance pointer-events-none absolute top-4 right-4 px-3 py-2 max-sm:hidden">
+						{@render glance()}
 					</div>
-				</div>
-				{#if (kept ? owned : tested ? testShipsShown : ships).length > 1}
-					<button
-						class="game-btn-secondary game-btn-icon absolute! top-1/2 left-3"
-						aria-label="Previous ship"
-						onclick={() => step(-1)}>◀</button
-					>
-					<button
-						class="game-btn-secondary game-btn-icon absolute! top-1/2 right-3"
-						aria-label="Next ship"
-						onclick={() => step(1)}>▶</button
-					>
-				{/if}
-				<button
-					class="game-btn-secondary game-btn-small absolute! right-3 bottom-3 inline-flex items-center gap-2"
-					aria-haspopup="dialog"
-					onclick={() => (measuring = true)}
-				>
-					<Human class="h-5 text-white" />
-					Human Height
-				</button>
-				{#if measuring}
-					<HumanHeight
-						inset
-						name={ship.name}
-						human={humanHeight(ship)}
-						{measure}
-						{print}
-						onclose={() => (measuring = false)}
-					/>
-				{/if}
-			</ShowStage>
-			{#if kept}
-				<ShowRail
-					items={owned}
-					picked={kept.id}
-					label="Your ships"
-					tag={({ ship: { name, shipClass } }) =>
-						name ? SHIPS[shipClass].name : `Class ${sizeClassOf(SHIPS[shipClass]).letter}`}
-					onpick={({ id }) => (keptId = id)}
-					image={({ ship: { shipClass } }) => shipPicture(shipClass)}
-				>
-					{#snippet note(option)}
-						{#if !option.stored}
-							Flying it
-						{:else if isHere(option.stored)}
-							Kept here
-						{:else}
-							{whereStored(option.stored).port}
-						{/if}
-					{/snippet}
-				</ShowRail>
-			{:else if tested}
-				<ShowRail
-					items={testShipsShown}
-					picked={tested.id}
-					label="Test ships"
-					tag={({ shipClass }) => `Class ${sizeClassOf(SHIPS[shipClass]).letter}`}
-					onpick={({ id }) => (testId = id)}
-					image={({ shipClass }) => shipPicture(shipClass)}
-				>
-					{#snippet note(option)}
-						{flying(option) ? 'Your ship' : SHIPS[option.shipClass].name}
-					{/snippet}
-				</ShowRail>
-			{:else}
-				<ShowRail
-					items={ships}
-					picked={ship.id}
-					label={port ? 'Ships for sale' : 'Ships'}
-					tag={(option) => `Class ${sizeClassOf(option).letter}`}
-					onpick={({ id }) => (chosen = id)}
-					image={({ id }) => shipPicture(id)}
-				>
-					{#snippet note(option)}
-						{#if option.id === current}
-							Your ship
-						{:else if port}
-							{formatCredits(askingPrice(option.id))}
-						{:else}
-							{sizeClassOf(option).name}
-						{/if}
-					{/snippet}
-				</ShowRail>
-			{/if}
-		</div>
-		<div class="flex flex-col gap-3 lg:min-h-0">
-			<TuneTabs tabs={PAGES} bind:tab={page} label="About the {ship.name}" sticky={false} />
-			<div class="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-2">
-				{#if page === 'specs'}
-					<p class="m-0 line-clamp-3 shrink-0 text-orb-highlight">
-						{tested?.purpose ?? story[0]}
-					</p>
-					{#if tested?.fit}
-						<h4 class="game-heading">Fitted with</h4>
-						<p class="m-0 text-orb-muted">{fittings(tested.fit)}</p>
+					{#if (kept ? owned : tested ? testShipsShown : ships).length > 1}
+						<button
+							class="game-btn-secondary game-btn-icon absolute! top-1/2 left-3"
+							aria-label="Previous ship"
+							onclick={() => step(-1)}>◀</button
+						>
+						<button
+							class="game-btn-secondary game-btn-icon absolute! top-1/2 right-3"
+							aria-label="Next ship"
+							onclick={() => step(1)}>▶</button
+						>
 					{/if}
-					<h4 class="game-heading">Flight</h4>
-					<Gauges gauges={flight} />
-					<h4 class="game-heading">Protection</h4>
-					<Gauges gauges={protection} />
-					<h4 class="game-heading">Weapons</h4>
-					<Gauges gauges={weapons} />
-					<h4 class="game-heading">Room</h4>
-					<div class="grid grid-cols-3 gap-2">
-						{#each room as { label, value, unit, was } (label)}
-							<div class="game-readout">
-								<span class="game-label">{label}</span>
-								<span class="flex items-baseline gap-1.5">
-									<span class="game-text text-2xl leading-none text-white tabular-nums">
-										{value.toLocaleString('en-US')}
-									</span>
-									{#if unit}<span class="text-sm text-orb-subtle">{unit}</span>{/if}
-									{#if was !== undefined && value !== was}
-										<span
-											class={['ml-auto text-xs', value > was ? 'text-white' : 'text-orb-subtle']}
-											title="Your {yours} has {was.toLocaleString('en-US')}{unit ? ` ${unit}` : ''}"
-										>
-											{value > was ? '▲' : '▼'}
-										</span>
-									{/if}
-								</span>
-							</div>
-						{/each}
-					</div>
-					<p class="m-0 text-sm text-orb-muted">
-						{ship.specs.mass.toLocaleString('en-US')} t empty.
-						{#if ship.specs.cargo}
-							Built for {CARGO_GROUPS[ship.specs.specialty].name.toLowerCase()}: {ship.specs
-								.specialtyRoom} t takes 1 t of space, so it holds up to {specialtyTons(
-								ship.specs
-							).toLocaleString('en-US')} t.
-						{/if}
-					</p>
-					{#if !mine}
-						<p class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-orb-subtle">
-							Next to your {yours}:
-							<span class="inline-flex items-center gap-2">
-								<span class="w-3"><Blocks lit={1} was={0} of={1} /></span> more
-							</span>
-							<span class="inline-flex items-center gap-2">
-								<span class="w-3"><Blocks lit={0} was={1} of={1} /></span> less
-							</span>
-						</p>
+					<button
+						class="game-btn-secondary game-btn-small absolute! right-3 bottom-3 inline-flex items-center gap-2"
+						aria-haspopup="dialog"
+						onclick={() => (measuring = true)}
+					>
+						<Human class="h-5 text-white" />
+						Human Height
+					</button>
+					{#if measuring}
+						<HumanHeight
+							inset
+							name={ship.name}
+							human={humanHeight(ship)}
+							{measure}
+							{print}
+							onclose={() => (measuring = false)}
+						/>
 					{/if}
+				</ShowStage>
+				{#if kept}
+					<ShowRail
+						large
+						items={owned}
+						picked={kept.id}
+						label="Your ships"
+						tag={({ ship: { name, shipClass } }) => (name ? SHIPS[shipClass].name : '')}
+						corner={({ ship: { shipClass } }) => sizeClassOf(SHIPS[shipClass]).letter}
+						onpick={({ id }) => (keptId = id)}
+						onmenu={(event, option) => openMenu(event, option.name, ownedActions(option))}
+						image={({ ship: { shipClass } }) => shipPicture(shipClass)}
+					>
+						{#snippet note(option)}
+							{#if !option.stored}
+								Flying it
+							{:else if isHere(option.stored)}
+								Kept here
+							{:else}
+								{whereStored(option.stored).port}
+							{/if}
+						{/snippet}
+					</ShowRail>
+				{:else if tested}
+					<ShowRail
+						large
+						items={testShipsShown}
+						picked={tested.id}
+						label="Test ships"
+						corner={({ shipClass }) => sizeClassOf(SHIPS[shipClass]).letter}
+						onpick={({ id }) => (testId = id)}
+						image={({ shipClass }) => shipPicture(shipClass)}
+					>
+						{#snippet note(option)}
+							{flying(option) ? 'Your ship' : SHIPS[option.shipClass].name}
+						{/snippet}
+					</ShowRail>
 				{:else}
-					{#each story as paragraph, at (at)}
-						<p class="m-0 text-orb-highlight">{paragraph}</p>
-					{/each}
-					<h4 class="game-heading">
-						<MakerMark maker={ship.maker} />
-						{maker.name}
-					</h4>
-					<p class="m-0 text-orb-highlight">“{maker.slogan}”</p>
-					<p class="m-0 text-orb-muted">{maker.description}</p>
-					<p class="m-0 text-orb-muted">{maker.background}</p>
-					<h4 class="game-heading">{size.name}</h4>
-					<p class="m-0 text-orb-muted">{size.description}</p>
-					{#if port}
-						<h4 class="game-heading">This yard</h4>
-						<p class="m-0 text-orb-muted">
-							This is a tech {tech} yard, so it sells ships up to tier {tech}. What’s right at its
-							level is only in stock some days.
-							{#if builds}Yards in this system only sell class {builds}.{/if}
-						</p>
-					{/if}
+					<ShowRail
+						large
+						items={ships}
+						picked={ship.id}
+						label={port ? 'Ships for sale' : 'Ships'}
+						corner={(option) => sizeClassOf(option).letter}
+						onpick={({ id }) => (chosen = id)}
+						onmenu={(event, option) => openMenu(event, option.name, saleActions(option))}
+						image={({ id }) => shipPicture(id)}
+					>
+						{#snippet note(option)}
+							{#if option.id === current}
+								Your ship
+							{:else if port}
+								{formatCredits(askingPrice(option.id))}
+							{:else}
+								{sizeClassOf(option).name}
+							{/if}
+						{/snippet}
+					</ShowRail>
 				{/if}
 			</div>
-			<div class="game-rule flex shrink-0 flex-col gap-3">
-				{#if mine}
-					<p class="m-0 text-orb-muted">This is the ship you’re flying.</p>
-				{:else if kept?.stored}
-					{@const { id, stored } = kept}
-					{@const place = whereStored(stored)}
-					{@const fitted = fittings(stored.ship)}
-					{#if fitted}
-						<p class="m-0 text-sm text-orb-muted">Fitted with {fitted}.</p>
-					{/if}
-					{#if !isHere(stored)}
-						<p class="m-0 text-orb-muted">
-							It’s at {place.port} in the {place.system} system. Land there to fly it or sell it.
-						</p>
-					{:else if selling === id}
-						<p class="m-0 text-orb-highlight">
-							Sell the {ship.name.toLowerCase()} and everything on it for
-							{formatCredits(tradeInOf(stored.ship))}?
-						</p>
-						<div class="flex gap-2">
-							<button class="game-btn-primary flex-1" onclick={() => sell(id)}>Sell it</button>
-							<button class="game-btn-secondary flex-1" onclick={() => (selling = null)}>
-								Keep it
-							</button>
-						</div>
-					{:else}
-						{@const cant = cantCarry(holdings, stored.ship)}
-						{#if cant}
-							<p class="m-0 text-(--orb-warning)">{cant}.</p>
+			<div class="flex flex-col gap-3 lg:min-h-0">
+				<div class="sm:hidden">{@render glance()}</div>
+				<TuneTabs tabs={PAGES} bind:tab={page} label="About the {ship.name}" sticky={false} />
+				<div class="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-2">
+					{#if page === 'specs'}
+						{#if tested?.fit}
+							<h4 class="game-heading">Fitted with</h4>
+							<p class="m-0 text-orb-muted">{fittings(tested.fit)}</p>
 						{/if}
-						<button class="game-btn-primary" disabled={!!cant} onclick={() => fly(id)}>
-							Fly the {ship.name.toLowerCase()}
-						</button>
-						<button class="game-btn-secondary" onclick={() => (selling = id)}>
-							Sell it for {formatCredits(tradeInOf(stored.ship))}
-						</button>
-						<p class="m-0 text-sm text-orb-muted">
-							Your {yours} stays at this yard, and what’s in its hold comes with you.
-						</p>
-					{/if}
-				{:else if tests && tested}
-					{@const { fit } = tested}
-					<p class="m-0 text-orb-muted">
-						{fit
-							? 'It replaces your ship and everything on it.'
-							: 'What it’s fitted with doesn’t fit on its ship.'}
-					</p>
-					<button
-						class="game-btn-primary"
-						disabled={!fit}
-						onclick={() => fit && tests.onpick(tested, fit)}
-						>Fly the {tested.name.toLowerCase()}</button
-					>
-				{:else if !port}
-					<p class="m-0 text-orb-muted">It replaces your ship and everything on it.</p>
-					<button class="game-btn-primary" onclick={buy}>Fly the {ship.name.toLowerCase()}</button>
-				{:else}
-					{@const cost = swapCost(own, ship.id, discount)}
-					{@const blocked = cantBuyShip(port, ship, holdings.licenses, holdings.day)}
-					{@const short = cost - holdings.credits}
-					<div class="flex items-end justify-between gap-4">
-						<div class="flex min-w-0 flex-col gap-1">
-							<span class="game-label">{cost < 0 ? 'They pay you' : 'You pay'}</span>
-							<span class="text-sm text-orb-muted tabular-nums">
-								{formatCredits(askingPrice(ship.id))} less {formatCredits(tradeInOf(own))} for your
-								{yours}
-							</span>
+						<h4 class="game-heading">Flight</h4>
+						<Gauges gauges={flight} />
+						<h4 class="game-heading">Protection</h4>
+						<Gauges gauges={protection} />
+						<h4 class="game-heading">Weapons</h4>
+						<Gauges gauges={weapons} />
+						<p class="m-0 text-orb-muted">Secondaries: {ship.specs.secondaries}</p>
+						<h4 class="game-heading">Room</h4>
+						<div class="grid grid-cols-3 gap-2">
+							{#each room as { label, value, unit, was } (label)}
+								<div class="game-readout">
+									<span class="game-label">{label}</span>
+									<span class="flex items-baseline gap-1.5">
+										<span class="game-text text-2xl leading-none text-white tabular-nums">
+											{value.toLocaleString('en-US')}
+										</span>
+										{#if unit}<span class="text-sm text-orb-subtle">{unit}</span>{/if}
+										{#if was !== undefined && value !== was}
+											<span
+												class={['ml-auto text-xs', value > was ? 'text-white' : 'text-orb-subtle']}
+												title="Your {yours} has {was.toLocaleString('en-US')}{unit
+													? ` ${unit}`
+													: ''}"
+											>
+												{value > was ? '▲' : '▼'}
+											</span>
+										{/if}
+									</span>
+								</div>
+							{/each}
 						</div>
-						<span class="game-text text-3xl leading-none whitespace-nowrap text-white tabular-nums">
-							{formatCredits(Math.abs(cost))}
-						</span>
-					</div>
-					{#if cost > 0}
-						<div class="flex flex-col gap-1.5">
-							<Blocks
-								lit={Math.min(WALLET, Math.floor((holdings.credits / cost) * WALLET))}
-								of={WALLET}
-								tone={short > 0 ? 'var(--orb-warning)' : undefined}
+						<p class="m-0 text-sm text-orb-muted">
+							{ship.specs.mass.toLocaleString('en-US')} t empty.
+							{#if ship.specs.cargo}
+								Built for {CARGO_GROUPS[ship.specs.specialty].name.toLowerCase()}: {ship.specs
+									.specialtyRoom} t takes 1 t of space, so it holds up to {specialtyTons(
+									ship.specs
+								).toLocaleString('en-US')} t.
+							{/if}
+						</p>
+						<h4 class="game-heading">Dimensions</h4>
+						<p class="m-0 text-orb-muted">Length: {metersLong(ship)}</p>
+						{#if !mine}
+							<p class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-orb-subtle">
+								Next to your {yours}:
+								<span class="inline-flex items-center gap-2">
+									<span class="w-3"><Blocks lit={1} was={0} of={1} /></span> more
+								</span>
+								<span class="inline-flex items-center gap-2">
+									<span class="w-3"><Blocks lit={0} was={1} of={1} /></span> less
+								</span>
+							</p>
+						{/if}
+					{:else}
+						{#if tested}<p class="m-0 text-white">{tested.purpose}</p>{/if}
+						{#each story as paragraph, at (at)}
+							<p class="m-0 text-orb-highlight">{paragraph}</p>
+						{/each}
+						<h4 class="game-heading">
+							<MakerMark maker={ship.maker} />
+							{maker.name}
+						</h4>
+						<p class="m-0 text-orb-highlight">“{maker.slogan}”</p>
+						<p class="m-0 text-orb-muted">{maker.description}</p>
+						<p class="m-0 text-orb-muted">{maker.background}</p>
+						<h4 class="game-heading">{size.name}</h4>
+						<p class="m-0 text-orb-muted">{size.description}</p>
+					{/if}
+				</div>
+				<div class="game-rule flex shrink-0 flex-col gap-3">
+					{#if mine}
+						<p class="m-0 text-orb-muted">This is the ship you’re flying.</p>
+					{:else if kept?.stored}
+						{@const { id, stored } = kept}
+						{@const place = whereStored(stored)}
+						{@const fitted = fittings(stored.ship)}
+						{#if fitted}
+							<p class="m-0 text-sm text-orb-muted">Fitted with {fitted}.</p>
+						{/if}
+						{#if !isHere(stored)}
+							<p class="m-0 text-orb-muted">
+								It’s at {place.port} in the {place.system} system. Land there to fly it or sell it.
+							</p>
+						{:else if selling === id}
+							<p class="m-0 text-orb-highlight">
+								Sell the {ship.name.toLowerCase()} and everything on it for
+								{formatCredits(tradeInOf(stored.ship))}?
+							</p>
+							<div class="flex gap-2">
+								<button class="game-btn-primary flex-1" onclick={() => sell(id)}>Sell it</button>
+								<button class="game-btn-secondary flex-1" onclick={() => (selling = null)}>
+									Keep it
+								</button>
+							</div>
+						{:else}
+							{@const cant = cantCarry(holdings, stored.ship)}
+							{#if cant}
+								<p class="m-0 text-(--orb-warning)">{cant}.</p>
+							{/if}
+							<button class="game-btn-primary" disabled={!!cant} onclick={() => fly(id)}>
+								Fly the {ship.name.toLowerCase()}
+							</button>
+							<button class="game-btn-secondary" onclick={() => (selling = id)}>
+								Sell it for {formatCredits(tradeInOf(stored.ship))}
+							</button>
+							<p class="m-0 text-sm text-orb-muted">
+								Your {yours} stays at this yard, and what’s in its hold comes with you.
+							</p>
+						{/if}
+					{:else if tests && tested}
+						{@const { fit } = tested}
+						<p class="m-0 text-orb-muted">
+							{fit
+								? 'It replaces your ship and everything on it.'
+								: 'What it’s fitted with doesn’t fit on its ship.'}
+						</p>
+						<button
+							class="game-btn-primary"
+							disabled={!fit}
+							onclick={() => fit && tests.onpick(tested, fit)}
+							>Fly the {tested.name.toLowerCase()}</button
+						>
+					{:else if !port}
+						<p class="m-0 text-orb-muted">It replaces your ship and everything on it.</p>
+						<button class="game-btn-primary" onclick={buy}>Fly the {ship.name.toLowerCase()}</button
+						>
+					{:else}
+						{@const blocked = cantBuyShip(port, ship, holdings.licenses, holdings.day)}
+						{@const short = swapCost(own, ship.id, discount) - holdings.credits}
+						<div class="flex flex-col gap-1">
+							<div class="flex items-baseline justify-between gap-4">
+								<span class="game-label">Price</span>
+								<span
+									class="game-text text-2xl leading-none whitespace-nowrap text-white tabular-nums"
+								>
+									{formatCredits(askingPrice(ship.id))}
+								</span>
+							</div>
+							<div class="flex items-baseline justify-between gap-4">
+								<span class="game-label">Your credits</span>
+								<span class="text-sm whitespace-nowrap text-orb-muted tabular-nums"
+									>{formatCredits(holdings.credits)}</span
+								>
+							</div>
+						</div>
+						{#if blocked}
+							<p class="m-0 text-(--orb-warning)">{blocked}.</p>
+						{:else if short > 0 && !freeShops}
+							<p class="m-0 text-right text-sm text-(--orb-warning) tabular-nums">
+								{formatCredits(short)} short, even with your {yours} traded in
+							</p>
+						{/if}
+						<button
+							class="game-btn-primary"
+							aria-haspopup="dialog"
+							disabled={!!blocked}
+							bind:this={buyButton}
+							onclick={() => (buying = onhangar ? ['keep', 'replace'] : ['replace'])}
+						>
+							Purchase
+						</button>
+					{/if}
+					{#if tests && tested}
+						<div>
+							<Toggle
+								kind="switch"
+								label="Weapon cycler"
+								checked={tests.cycling}
+								onchange={tests.oncycle}
 							/>
-							<p class="m-0 flex justify-between gap-3 text-sm text-orb-muted tabular-nums">
-								<span>You have <Credits /></span>
-								{#if short > 0}
-									<span class="text-(--orb-warning)">{formatCredits(short)} short</span>
-								{/if}
+							<p class="m-0 text-sm text-orb-subtle">
+								Space fires one weapon from your first gun, and letting go puts on the next, through
+								every weapon and launcher in the game.
 							</p>
 						</div>
 					{/if}
-					{#if blocked}
-						<p class="m-0 text-(--orb-warning)">{blocked}.</p>
-					{/if}
-					{@const cant = full
-						? `You own ${FLEET.most} ships, and can’t own more`
-						: cantCarry(holdings, newShip(ship.id))}
-					{#if trading === ship.id && !blocked}
-						<p class="m-0 text-orb-highlight">
-							Trade in your {yours} and everything on it for the {ship.name.toLowerCase()}?
-						</p>
-						<div class="flex gap-2">
-							<button class="game-btn-primary flex-1" onclick={buy}>Trade it in</button>
-							<button class="game-btn-secondary flex-1" onclick={() => (trading = null)}>
-								Keep it
-							</button>
-						</div>
-					{:else}
-						<button
-							class="game-btn-primary"
-							disabled={!!blocked || (short > 0 && !freeShops)}
-							onclick={() => (trading = ship.id)}
-						>
-							Buy the {ship.name.toLowerCase()}
-						</button>
-						{#if onhangar}
-							<button
-								class="game-btn-secondary"
-								disabled={!!blocked ||
-									!!cant ||
-									(askingPrice(ship.id) > holdings.credits && !freeShops)}
-								onclick={buyToo}
-							>
-								Buy it for {formatCredits(askingPrice(ship.id))} and keep your {yours}
-							</button>
-						{/if}
-					{/if}
-					<p class="m-0 text-sm text-orb-muted">
-						It comes with its own weapons. Yours go with the old ship, which the yard takes in for
-						{Math.round(SHOP.tradeIn * 100)}% of what it and everything on it cost.
-						{#if onhangar && cant}
-							<span class="text-(--orb-warning)">{cant}.</span>
-						{:else if onhangar}
-							Or keep your {yours}, which stays at this yard until you come back for it. You own
-							{owned.length} of {FLEET.most} ships.
-						{/if}
-					</p>
-				{/if}
-				{#if tests && tested}
-					<div>
-						<Toggle
-							kind="switch"
-							label="Weapon cycler"
-							checked={tests.cycling}
-							onchange={tests.oncycle}
-						/>
-						<p class="m-0 text-sm text-orb-subtle">
-							Space fires one weapon from your first gun, and letting go puts on the next, through
-							every weapon and launcher in the game.
-						</p>
-					</div>
-				{/if}
+				</div>
 			</div>
 		</div>
 	</div>
+	{#if buying && port}
+		<ShipPurchase
+			{ship}
+			{own}
+			{holdings}
+			{freeShops}
+			{full}
+			price={askingPrice(ship.id)}
+			ways={buying}
+			onbuy={purchase}
+			onclose={stopBuying}
+		/>
+	{/if}
+	{#if menu}
+		<SpaceMenu {...menu} onclose={() => (menu = null)} />
+	{/if}
 {/if}
 
 <style>
+	.glance {
+		background: var(--game-well);
+	}
+
+	@container (height < 17rem) or (width < 48rem) {
+		.glance {
+			--glance-icon: 1.25rem;
+		}
+	}
+
+	@container (height < 17rem) {
+		.tags {
+			margin-left: 2.75rem;
+		}
+	}
+
 	.ship-name {
 		pointer-events: auto;
 		padding: 0;

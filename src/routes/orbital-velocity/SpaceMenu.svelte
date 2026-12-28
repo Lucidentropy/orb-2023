@@ -80,7 +80,7 @@
 		{@attach takeFocus}
 	>
 		<p {id} class="game-label px-3 pt-2 pb-1" style:color={known && NAME_TOKENS[known]}>{title}</p>
-		{#each items as { label, tone, action } (label)}
+		{#each items as { label, tone, action }, at (at)}
 			<button
 				class={['game-menu-item', toneClass(tone)]}
 				role="menuitem"
