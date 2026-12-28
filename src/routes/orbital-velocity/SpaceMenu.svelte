@@ -1,4 +1,5 @@
 <script module lang="ts">
+	import { NAME_TOKENS, type Known } from './names';
 	import { toneClass, type Tone } from './ui/tone';
 
 	export interface SpaceMenuItem {
@@ -14,12 +15,14 @@
 		x: number;
 		y: number;
 		title: string;
+		/** Whose ship it's about, when that gives its name a color. */
+		known?: Known;
 		items: SpaceMenuItem[];
 		/** Also called before an item's action. */
 		onclose: () => void;
 	}
 
-	let { x, y, title, items, onclose }: Props = $props();
+	let { x, y, title, known, items, onclose }: Props = $props();
 
 	const id = $props.id();
 	let roomWidth = $state(0);
@@ -76,7 +79,7 @@
 		{onkeydown}
 		{@attach takeFocus}
 	>
-		<p {id} class="game-label px-3 pt-2 pb-1">{title}</p>
+		<p {id} class="game-label px-3 pt-2 pb-1" style:color={known && NAME_TOKENS[known]}>{title}</p>
 		{#each items as { label, tone, action } (label)}
 			<button
 				class={['game-menu-item', toneClass(tone)]}

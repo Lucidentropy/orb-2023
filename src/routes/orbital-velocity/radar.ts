@@ -6,6 +6,7 @@ import type { FactionId, ShipState, SystemObject } from '$lib/types/orbitalVeloc
 import { toHex } from '$lib/orbitalVelocity/colors';
 import type { JumpBlocker } from '$lib/orbitalVelocity/jump';
 import { drawBox, type HudPalette } from './hud';
+import { nameColor, type Known } from './names';
 import { PING_SQUASH } from './pings';
 import { drawEchoes, drawSignalMark, type EchoRing } from './signals';
 import { drawBrackets } from './targeting';
@@ -26,6 +27,8 @@ export interface RadarShip {
 	ship: ShipState;
 	/** Nobody is flying it. */
 	trader: boolean;
+	/** Whose it is, when that gives it a color. */
+	known?: Known;
 	faction: FactionId | undefined;
 	targeted: boolean;
 	/** A mission is about it. */
@@ -150,15 +153,16 @@ function dotSize({ shipClass }: ShipState): number {
 
 /** The color of a ship's square and half its size, going by what the scanners can tell about it. */
 export function contactLook(
-	{ ship, trader, faction, hostile, read }: RadarShip,
+	{ ship, known, faction, hostile, read }: RadarShip,
 	{ scanMass, scanFaction }: Pick<RadarView, 'scanMass' | 'scanFaction'>,
 	palette: HudPalette
 ): { color: string; half: number } {
 	const half = scanMass && read ? dotSize(ship) : DOT_SIZE;
 	if (hostile) return { color: palette.low, half };
-	if (!trader) return { color: palette.radarPlayer, half };
-	const known = scanFaction && read && faction;
-	return { color: known ? toHex(FACTIONS[faction].color) : palette.radarShip, half };
+	const named = nameColor(palette, known);
+	if (named) return { color: named, half };
+	const scanned = scanFaction && read && faction;
+	return { color: scanned ? toHex(FACTIONS[faction].color) : palette.radarShip, half };
 }
 
 /** Dashes around everywhere ships can't jump from, leaving out those inside another part of it. */
@@ -194,7 +198,7 @@ export function drawJumpEdge(
 
 /**
  * Draws the radar around (`rx`, `ry`), with the ship in the middle and everything within
- * `RADAR_REACH` around it. Other players always have their own color, and an
+ * `RADAR_REACH` around it. Other players and special captains always have their own colors, and players an
  * arrow at the edge when they're out of its reach. Every other ship is the same square until a ping has
  * read it and a scanner can tell what it is.
  */

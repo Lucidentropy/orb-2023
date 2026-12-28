@@ -45,7 +45,8 @@ export interface MapLane {
 	/** A gate the pilot can't use, or whose far end changes. */
 	dim?: boolean;
 	course?: boolean;
-	roaming?: boolean;
+	/** The color of a travelling pilot who's on the way along it. */
+	roaming?: string;
 	grown?: number;
 }
 
@@ -63,7 +64,7 @@ export interface MapPicture {
 	nebulae: NebulaPicture[];
 	/** Darkens everything but what the pilot knows. */
 	fog: boolean;
-	colors: { course: string; roamer: string; mission: string };
+	colors: { course: string; mission: string };
 	font: string;
 }
 
@@ -439,7 +440,7 @@ function paintLayer(
 				if (onScreen(x, y, size)) ctx.drawImage(bead, x - size / 2, y - size / 2, size, size);
 			}
 		} else if (course || roaming) {
-			const color = course ? picture.colors.course : picture.colors.roamer;
+			const color = (!course && roaming) || picture.colors.course;
 			stroke(color, 8, 0.2);
 			stroke(color, 2.5, 1);
 		} else if (!from.seen && !to.seen) stroke('#5f8fb0', 1, 0.3);

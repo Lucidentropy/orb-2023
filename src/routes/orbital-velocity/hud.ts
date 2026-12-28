@@ -6,6 +6,7 @@ import {
 	type ShieldStrain
 } from '$lib/orbitalVelocity/shieldStrain';
 import { distanceText, speedText } from '$lib/orbitalVelocity/units';
+import { nameColor, type Known } from './names';
 import { drawTopView, drawWire } from './wireframe';
 
 /** Everything the instruments are drawn in, read from the tokens in gameUi.css. */
@@ -42,6 +43,9 @@ export interface HudPalette {
 	radarShip: string;
 	radarObject: string;
 	radarPlayer: string;
+	/** The name of a special captain. */
+	captain: string;
+	elite: string;
 }
 
 const TOKENS: Record<keyof HudPalette, [string, string]> = {
@@ -66,7 +70,9 @@ const TOKENS: Record<keyof HudPalette, [string, string]> = {
 	disabled: ['--game-disabled', '#9b9da1'],
 	radarShip: ['--game-radar-ship', '#a9bccf'],
 	radarObject: ['--game-radar-object', '#6d8fb8'],
-	radarPlayer: ['--game-radar-player', '#1fffe0']
+	radarPlayer: ['--game-radar-player', '#1fffe0'],
+	captain: ['--game-captain', '#9d9bff'],
+	elite: ['--game-elite', '#ff86cf']
 };
 
 /**
@@ -112,6 +118,8 @@ export interface HudBar {
 
 export interface HudTarget {
 	name: string;
+	/** Whose ship it is, when that gives its name a color. */
+	known?: Known;
 	detail: string;
 	distance: number;
 	wire: Float32Array | null;
@@ -763,9 +771,10 @@ export function drawTarget(
 	}
 	let line = bottom + 20;
 	ctx.textAlign = 'center';
-	ctx.fillStyle = disabled ? palette.disabled : ink;
+	ctx.fillStyle = disabled ? palette.disabled : (nameColor(palette, target.known) ?? ink);
 	ctx.font = `17px ${letters}`;
 	ctx.fillText(name, middle, line, inner);
+	ctx.fillStyle = disabled ? palette.disabled : ink;
 	ctx.font = `14px ${letters}`;
 	if (owner) ctx.fillText(owner, middle, (line += OWNER_ROW + 1), inner);
 	ctx.fillStyle = mood;

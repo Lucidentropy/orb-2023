@@ -42,8 +42,12 @@
 	--game-tool: #f2c98a;
 	/* A plotted course, on the map and anywhere else it shows. */
 	--game-course: #34d399;
-	/* A travelling named pilot on the map: where they are, and where they're off to. */
-	--game-roamer: #ff8a3d;
+	/* The name of a special captain, wherever it shows. */
+	--game-captain: #9d9bff;
+	/* The same for an elite captain, whose ship is too much for one player. */
+	--game-elite: #ff86cf;
+	/* A travelling one on the map: where they are, and where they're off to. */
+	--game-roamer: var(--game-captain);
 	/* Another player on the map, the same as on the radar. */
 	--game-pilot: var(--game-radar-player);
 	/* Everything about missions: offers, and what they want, on the map and in flight. */

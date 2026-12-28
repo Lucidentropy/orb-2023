@@ -62,6 +62,8 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 | A plotted course | `--game-course` | `#34d399` | `text-(--game-course)` |
 | Missions: offers, news of them on landing, and what they want, on the map and in flight | `--game-mission` | `#ffe14d` | `text-(--game-mission)` |
 | Another player on the map | `--game-pilot` | `--game-radar-player` | `text-(--game-pilot)` |
+| A special captain's name, everywhere | `--game-captain` | `#9d9bff` | `text-(--game-captain)` |
+| An elite captain's name, everywhere | `--game-elite` | `#ff86cf` | `text-(--game-elite)` |
 | Systems with a station that pays the pilot, on the map | `--game-tribute` | `#b36bff` | `text-(--game-tribute)` |
 | Tools only testers have | `--game-tester` | `#c77dff` | `game-tone-tester` |
 | Tools only admins have, or only the dev machine | `--game-admin` | `#ff9a4d` | `game-tone-admin` |
@@ -76,6 +78,7 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 Rules:
 
 - Blue is the interface. Other colors always mean something: green is a course, yellow is a mission, red is danger, amber is caution, and the instrument colors below belong to their bars.
+- **Names have colors.** Special captains are periwinkle, elite captains pink and other players teal, wherever their names show in flight (`names.ts`). Use none of them for anything else outside the card game.
 - White is for the thing being looked at or the state that's on. If everything is white, nothing is.
 - **Tester tools are purple and admin tools orange, everywhere.** Everything only they can see gets the color, so it's plain at a glance that players don't have it. `game-tone-tester` or `game-tone-admin` on a button, or around a few controls, changes the lines, text and fills inside. Entries in `RadialMenu`, `SpaceMenu` and `MainMenu` take a `tone`, and so does `GameWindow`, which colors only its kicker and streak, so what's in it still reads as usual. Something both have goes by who it's meant for. Never use the two for anything players have.
 - The Sandbox window (`game-sandbox`) is the one place with a second color. Sand is for headings and whatever is on, gray for labels, and blue only for what can be pressed.
@@ -228,7 +231,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `StarsCard` | An Arcadian Stars card. With `missing`, dashed and gray, for one the pilot hasn’t got |
 | `HoverTip` | Shows its `tip` next to it while the pointer is on it, in front of everything |
 | `CardPicture` | The picture on a card: a weapon, a helmet or an icon |
-| `TargetList` | Everything in the system that can be targeted, with outlines and distances, beside the target box |
+| `TargetList` | Everything in the system that can be targeted, with silhouettes and distances, beside the target box |
 | `PerformanceWindow` | FPS, what's in the scene and the connection, with graphs, beside the FPS and latency box. It stays open while flying. Without `at` it goes where it's put, as beside the options, and `brief` is only the FPS |
 | `LocalMap` | The square map of the system beside the instruments. Flying goes on while it's open, so it isn't a `GameWindow` |
 | `RadialMenu` | The ring of less common actions, opened with Q around the pointer |
@@ -249,6 +252,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `PlaceIcon` | A place to visit in a port |
 | `HelmetView` | A pilot's portrait, their helmet and shoulders in 3D. `live` for the one that's being looked at or is talking, still in lists. Square, sized by its class |
 | `PilotShot` | Someone talking over the radio: their `HelmetView` in a cockpit, seen by its camera |
+| `TargetIcon` | A kind of place in the target list, or a crate, in two shades of one color |
 | `StatusIcon` | Line pictures for the status window: its pages, kinds of cargo, the ship's systems and a lock |
 | `RatingBadge` | The mark of a combat rating, by its level: chevrons, then stars |
 | `DieFace` | One of the 18 symbols on the dice in bars |

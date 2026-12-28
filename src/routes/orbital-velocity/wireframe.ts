@@ -291,6 +291,36 @@ function traceTop(shape: Float32Array, fit: [number, number], noseDown: boolean)
 	return canvas;
 }
 
+/** Draws a ship from above around (`x`, `y`) in one solid color, nose up, for a picture too small for lines. */
+export function drawSilhouette(
+	ctx: CanvasRenderingContext2D,
+	shape: Float32Array,
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+	color: string
+): void {
+	const fine = ctx.getTransform().a * FINER * 2;
+	const top = heightsOf(shape, [width * fine, height * fine], false);
+	const canvas = document.createElement('canvas');
+	canvas.width = top.width;
+	canvas.height = top.height;
+	const pen = canvas.getContext('2d');
+	if (!pen) return;
+	const image = pen.createImageData(top.width, top.height);
+	top.heights.forEach((up, at) => {
+		if (up !== -Infinity) image.data[at * 4 + 3] = 255;
+	});
+	pen.putImageData(image, 0, 0);
+	pen.globalCompositeOperation = 'source-in';
+	pen.fillStyle = color;
+	pen.fillRect(0, 0, canvas.width, canvas.height);
+	const [wide, tall] = [canvas.width / fine, canvas.height / fine];
+	ctx.imageSmoothingQuality = 'high';
+	ctx.drawImage(canvas, x - wide / 2, y - tall / 2, wide, tall);
+}
+
 /**
  * Draws a ship's outline from above around (`x`, `y`), nose up or down, as big as fits in `width` by
  * `height`. `colors` are for its stern, middle and bow. The last pictures of a shape are kept.

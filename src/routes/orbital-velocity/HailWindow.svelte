@@ -61,6 +61,7 @@
 	import { heard, LANGUAGES, LEARNING, skillName } from '$lib/data/orbitalVelocity/languages';
 	import { hailNoteId } from '$lib/data/orbitalVelocity/notes';
 	import type { PilotHoldings } from '$lib/types/orbitalVelocity';
+	import { NAME_TOKENS, type Known } from './names';
 	import MissionOfferCard from './MissionOfferCard.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Meter from './ui/Meter.svelte';
@@ -70,6 +71,8 @@
 
 	interface Props {
 		hail: Hail;
+		/** Whose ship answered, when that gives their name a color. */
+		known: Known | undefined;
 		/** The pilot is in combat, so the window makes way for the ship. */
 		fighting: boolean;
 		day: number;
@@ -93,6 +96,7 @@
 
 	let {
 		hail,
+		known,
 		fighting,
 		day,
 		languages,
@@ -196,6 +200,7 @@
 
 <GameWindow
 	title={hail.name}
+	titleColor={known && NAME_TOKENS[known]}
 	kicker={hail.detail}
 	size="small"
 	flying={boarded ? undefined : fighting ? 'combat' : 'calm'}

@@ -1,4 +1,7 @@
 <script module lang="ts">
+	import type { Known } from './names';
+	import type { TargetIconId } from './ui/TargetIcon.svelte';
+
 	export interface TargetEntry {
 		key: string | object;
 		group: 'Ships' | 'Places' | 'Cargo';
@@ -9,11 +12,15 @@
 		x: number;
 		y: number;
 		distance: number;
-		tone?: 'player' | 'hostile' | 'disabled';
+		/** Whose ship it is, when that gives its name a color. */
+		known?: Known;
+		tone?: 'hostile' | 'disabled';
 		/** It's the target now. */
 		on: boolean;
-		/** Its outline, or null until that's made. */
-		wire: () => Float32Array | null;
+		/** A ship's shape from above, or null until that's made. Anything else has an icon. */
+		picture: (() => Float32Array | null) | TargetIconId;
+		/** The color of a star. */
+		color?: string;
 		pick: () => void;
 	}
 </script>
@@ -21,7 +28,9 @@
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { distanceText } from '$lib/orbitalVelocity/units';
-	import { drawWire } from './wireframe';
+	import { NAME_TOKENS } from './names';
+	import TargetIcon from './ui/TargetIcon.svelte';
+	import { drawSilhouette } from './wireframe';
 
 	interface Props {
 		/** Everything there is to pick, as it is now. */
@@ -39,20 +48,31 @@
 
 	const GROUPS = ['Ships', 'Places', 'Cargo'] as const;
 	const TONES = {
-		player: 'var(--game-radar-player)',
 		hostile: 'var(--orb-danger)',
 		disabled: 'var(--game-disabled)'
 	};
 	const REFRESH_MS = 500;
 	const PICTURE_MS = 60;
-	/** Outlines made at the same time, so that opening the list doesn't hold up the game. */
+	/** Shapes made at the same time, so that opening the list doesn't hold up the game. */
 	const AT_ONCE = 2;
-	/** Looks at an outline that isn't ready before giving up on it. */
+	/** Looks at a shape that isn't ready before giving up on it. */
 	const MOST_LOOKS = 500;
 
 	const id = $props.id();
 	const urgency = ({ job, tone, distance }: TargetEntry) =>
 		distance - (job ? 2e9 : tone === 'hostile' ? 1e9 : 0);
+	const moodOf = ({ tone, job }: TargetEntry) =>
+		tone ? TONES[tone] : job ? 'var(--game-mission)' : undefined;
+	const nameOf = ({ known, job }: TargetEntry) =>
+		job ? 'var(--game-mission)' : known ? NAME_TOKENS[known] : 'white';
+	const pictureColor = (entry: TargetEntry) =>
+		moodOf(entry) ??
+		entry.color ??
+		(entry.known
+			? NAME_TOKENS[entry.known]
+			: entry.group === 'Ships'
+				? 'var(--orb-highlight)'
+				: 'var(--game-radar-object)');
 	let entries = $state.raw<TargetEntry[]>(
 		untrack(() => list()).toSorted((a, b) => urgency(a) - urgency(b))
 	);
@@ -77,20 +97,23 @@
 	}
 
 	const pictures = new Map<TargetEntry['key'], HTMLCanvasElement>();
-	const drawn = new WeakSet<HTMLCanvasElement>();
+	/** The color each was drawn in. */
+	const drawn = new WeakMap<HTMLCanvasElement, string>();
 	const looks = new Map<TargetEntry['key'], number>();
 
 	function drawNext() {
 		let waiting = 0;
-		const quickest = entries.toSorted((a, b) => +(a.group === 'Ships') - +(b.group === 'Ships'));
-		for (const { key, wire } of quickest) {
+		for (const entry of entries) {
+			const { key, picture } = entry;
 			if (waiting === AT_ONCE) return;
 			const canvas = pictures.get(key);
 			const looked = looks.get(key) ?? 0;
-			if (!canvas || drawn.has(canvas) || looked > MOST_LOOKS) continue;
-			const lines = wire();
-			looks.set(key, looked + 1);
-			if (!lines) {
+			const color = pictureColor(entry);
+			if (!canvas || typeof picture === 'string' || drawn.get(canvas) === color) continue;
+			if (looked > MOST_LOOKS) continue;
+			const shape = picture();
+			if (!shape) {
+				looks.set(key, looked + 1);
 				waiting++;
 				continue;
 			}
@@ -99,9 +122,9 @@
 			[canvas.width, canvas.height] = [width * sharp, height * sharp];
 			const ctx = canvas.getContext('2d')!;
 			ctx.scale(sharp, sharp);
-			ctx.strokeStyle = getComputedStyle(canvas).color;
-			drawWire(ctx, lines, width / 2, height / 2, Math.min(width, height) / 2, 0);
-			drawn.add(canvas);
+			const paint = getComputedStyle(canvas).color;
+			drawSilhouette(ctx, shape, width / 2, height / 2, width - 2, height - 2, paint);
+			drawn.set(canvas, color);
 		}
 	}
 
@@ -168,8 +191,7 @@
 				{#if inGroup.length}
 					<h3 class="game-heading mx-3 mt-2 mb-1">{group}</h3>
 					{#each inGroup as entry (entry.key)}
-						{@const { key, name, detail, job, distance, tone, on, pick } = entry}
-						{@const color = tone ? TONES[tone] : job ? 'var(--game-mission)' : null}
+						{@const { key, name, detail, distance, on, picture, pick } = entry}
 						<button
 							class="game-menu-item shrink-0 gap-3"
 							aria-current={on}
@@ -183,19 +205,29 @@
 								onmenu(entry, event);
 							}}
 						>
-							<canvas
-								{@attach (canvas) => {
-									pictures.set(key, canvas);
-									return () => pictures.delete(key);
-								}}
-								class="h-10 w-12 shrink-0"
-								style:color={color ?? 'var(--orb-highlight)'}
-								aria-hidden="true"
-							></canvas>
-							<span class="min-w-0 flex-1 leading-tight">
-								<span class="block truncate {job ? 'text-(--game-mission)' : 'text-white'}">{name}</span
+							{#if typeof picture === 'string'}
+								<span
+									class="flex size-10 shrink-0 items-center justify-center"
+									style:color={pictureColor(entry)}
 								>
-								<span class="block truncate text-sm" style:color={color ?? 'var(--orb-muted)'}
+									<TargetIcon icon={picture} />
+								</span>
+							{:else}
+								<canvas
+									{@attach (canvas) => {
+										pictures.set(key, canvas);
+										return () => pictures.delete(key);
+									}}
+									class="size-10 shrink-0"
+									style:color={pictureColor(entry)}
+									aria-hidden="true"
+								></canvas>
+							{/if}
+							<span class="min-w-0 flex-1 leading-tight">
+								<span class="block truncate" style:color={nameOf(entry)}>{name}</span>
+								<span
+									class="block truncate text-sm"
+									style:color={moodOf(entry) ?? 'var(--orb-muted)'}
 									>{detail}</span
 								>
 							</span>

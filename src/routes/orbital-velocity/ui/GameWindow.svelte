@@ -5,6 +5,8 @@
 
 	interface Props {
 		title: string;
+		/** The color of the title, where it's a name that has one of its own. */
+		titleColor?: string;
 		/** A larger title, for the name of a place. */
 		prominent?: boolean;
 		/** A small title, for a window with a headline of its own inside. */
@@ -39,6 +41,7 @@
 
 	let {
 		title,
+		titleColor,
 		prominent = false,
 		caption = false,
 		kicker,
@@ -135,6 +138,7 @@
 					class={caption
 						? 'game-label m-0 bg-none p-0'
 						: ['game-title', prominent && 'game-title-large']}
+					style:color={titleColor}
 				>
 					{title}
 				</h2>
