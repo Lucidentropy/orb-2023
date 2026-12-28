@@ -407,6 +407,8 @@
 						<button class="text-btn" onclick={showDiscord}>Orb Discord</button>
 						in #orbital-velocity for access.
 					{/if}
+					This is a browser based game and needs no download to play, with varying support on mobile
+					devices.
 				</p>
 			{/if}
 		</header>
