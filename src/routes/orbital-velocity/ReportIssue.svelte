@@ -150,7 +150,7 @@
 			</label>
 			<div>
 				<Toggle
-					label="Orbot may message me on Discord with questions about this"
+					label="Orbot may message me on Discord about this"
 					checked={mayMessage}
 					disabled={!linked}
 					onchange={(on) => (mayMessage = on)}
@@ -159,8 +159,9 @@
 					{#if linked === false}
 						You need Discord linked to your Orb account for that.
 					{:else}
-						What you answer is read by whoever works on the game, and by Claude, the AI that helps
-						with it. You have to be in Orb’s Discord server to get messages.
+						It may ask you a question, and it can tell you when a fix is live. What you answer is
+						read by whoever works on the game, and by Claude, the AI that helps with it. You have to
+						be in Orb’s Discord server to get messages.
 					{/if}
 				</p>
 			</div>

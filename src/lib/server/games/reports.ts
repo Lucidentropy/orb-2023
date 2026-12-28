@@ -8,7 +8,14 @@ export interface StoredReport extends IssueReport {
 	/** Whether whoever sent it said Orbot may message them on Discord about it. */
 	mayMessage: boolean;
 	createdAt: string;
+	/** The message to whoever sent it that the fix is live, if one was queued. */
+	fixMessage: { sentAt: string | null; problem: string | null } | null;
 }
+
+const fixMessage = sql`(
+	SELECT json_build_object('sentAt', sent_at, 'problem', problem)
+	FROM game_report_fixes WHERE report_id = game_reports.id
+) AS "fixMessage"`;
 
 export async function addReport(
 	game: string,
@@ -36,7 +43,7 @@ export async function listReports(
 ): Promise<StoredReport[]> {
 	return sql<StoredReport[]>`
 		SELECT id, reporter, kind, areas, severity, happens, summary, details, context, status,
-			may_message AS "mayMessage", created_at AS "createdAt"
+			may_message AS "mayMessage", created_at AS "createdAt", ${fixMessage}
 		FROM game_reports
 		WHERE game = ${game} ${status ? sql`AND status = ${status}` : sql``}
 		ORDER BY created_at DESC
@@ -47,17 +54,31 @@ export async function listReports(
 export async function getReport(game: string, id: number): Promise<StoredReport | null> {
 	const [row] = await sql<StoredReport[]>`
 		SELECT id, reporter, kind, areas, severity, happens, summary, details, context, status,
-			may_message AS "mayMessage", created_at AS "createdAt"
+			may_message AS "mayMessage", created_at AS "createdAt", ${fixMessage}
 		FROM game_reports
 		WHERE game = ${game} AND id = ${id}
 	`;
 	return row ?? null;
 }
 
+/**
+ * Sets a report's status. Marking it fixed queues a message to its sender, if they said Orbot may, that goes out
+ * with the site's next update. Any other status drops it.
+ */
 export async function setReportStatus(game: string, id: number, status: string): Promise<boolean> {
-	const rows = await sql`
-		UPDATE game_reports SET status = ${status}, updated_at = now()
-		WHERE game = ${game} AND id = ${id}
-	`;
-	return rows.count > 0;
+	return sql.begin(async (tx) => {
+		const rows = await tx`
+			UPDATE game_reports SET status = ${status}, updated_at = now()
+			WHERE game = ${game} AND id = ${id}
+		`;
+		if (!rows.count) return false;
+		if (status !== 'fixed') await tx`DELETE FROM game_report_fixes WHERE report_id = ${id}`;
+		else
+			await tx`
+				INSERT INTO game_report_fixes (report_id)
+				SELECT id FROM game_reports WHERE id = ${id} AND may_message
+				ON CONFLICT (report_id) DO NOTHING
+			`;
+		return true;
+	});
 }

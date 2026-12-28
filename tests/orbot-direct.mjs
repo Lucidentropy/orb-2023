@@ -1,4 +1,4 @@
-// Orbot's questions about issue reports, and game news. Run with node --env-file=.env --test tests/orbot-direct.mjs.
+// Orbot's questions about issue reports, word that they're fixed, and game news. Run with node --env-file=.env --test tests/orbot-direct.mjs.
 // Everything is in temporary tables: with only pg_temp in the search path, the site's own can't be reached.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -14,7 +14,10 @@ const sql = (globalThis.directSql = postgres(process.env.DATABASE_URL, {
 	onnotice() {},
 	connection: { search_path: 'pg_temp' }
 }));
+// Built an hour from now, so everything marked during the tests is older than the build unless a test says otherwise.
+const BUILT_AT = Date.now() + 3_600_000;
 const modules = {
+	'$app/environment': `export const dev = false; export const version = '${BUILT_AT}';`,
 	'$lib/server/db': 'export const sql = globalThis.directSql;',
 	'$lib/server/orbot/lease': 'export const holdsLease = async () => globalThis.directLease;'
 };
@@ -41,6 +44,8 @@ const vite = await createServer({
 	]
 });
 const tickets = await vite.ssrLoadModule('/src/lib/server/orbot/tickets.ts');
+const fixes = await vite.ssrLoadModule('/src/lib/server/orbot/fixes.ts');
+const reports = await vite.ssrLoadModule('/src/lib/server/games/reports.ts');
 const news = await vite.ssrLoadModule('/src/lib/server/orbot/news.ts');
 
 const user = (n) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -103,18 +108,19 @@ before(async () => {
 		CREATE TABLE oauth_accounts (provider text, provider_user_id text, user_id uuid);
 		CREATE TABLE game_reports (
 			id integer PRIMARY KEY, user_id uuid, reporter text NOT NULL DEFAULT 'Pilot',
-			summary text NOT NULL DEFAULT 'It *broke*', status text NOT NULL DEFAULT 'open'
+			summary text NOT NULL DEFAULT 'It *broke*', status text NOT NULL DEFAULT 'open',
+			game text NOT NULL DEFAULT 'orbital-velocity', kind text, areas text[], severity text, happens text,
+			details text, context jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz
 		);`);
-	await sql.unsafe(
-		await readFile(new URL('../migrations/036_orbot_direct_messages.sql', import.meta.url), 'utf8')
-	);
+	for (const name of ['036_orbot_direct_messages', '037_game_report_fixes'])
+		await sql.unsafe(await readFile(new URL(`../migrations/${name}.sql`, import.meta.url), 'utf8'));
 	const [{ temporary }] = await sql`
 		SELECT bool_and(relpersistence = 't') AS temporary FROM pg_class
 		WHERE oid IN ('users'::regclass, 'game_reports'::regclass, 'orbot_news'::regclass)`;
 	assert.equal(temporary, true);
 });
 beforeEach(async () => {
-	await sql`TRUNCATE users, oauth_accounts, game_reports, game_report_questions, orbot_news, orbot_news_readers`;
+	await sql`TRUNCATE users, oauth_accounts, game_reports, game_report_questions, game_report_fixes, orbot_news, orbot_news_readers`;
 	for (const n of [1, 2, 3]) {
 		await sql`INSERT INTO users (id) VALUES (${user(n)})`;
 		await sql`INSERT INTO oauth_accounts VALUES ('discord', ${discord(n)}, ${user(n)})`;
@@ -192,6 +198,66 @@ test('a long conversation is read to its end', async () => {
 	const lines = said(await tickets.ticketConversation(ctx, 1));
 	assert.equal(lines.length, 230);
 	assert.equal(lines.at(-1), 'line 229');
+});
+
+const GAME = 'orbital-velocity';
+const mark = (id, status = 'fixed') => reports.setReportStatus(GAME, id, status);
+const fixMessage = async (id) =>
+	(await reports.listReports(GAME, null, 10)).find((report) => report.id === id).fixMessage;
+
+test('word of a fix goes once, and only to someone who said Orbot may message them', async () => {
+	await mark(1);
+	await mark(3);
+	await fixes.syncFixes(ctx);
+	await mark(1);
+	await fixes.syncFixes(ctx);
+	assert.equal(sent.length, 1);
+	assert.equal(sent[0].to, discord(1));
+	assert.match(
+		sent[0].content,
+		/report #1:.*\n\nA fix regarding an issue you submitted has been deployed to the live site\.$/
+	);
+	assert.ok((await fixMessage(1)).sentAt);
+	assert.equal(await fixMessage(2), null);
+	assert.equal(await fixMessage(3), null);
+});
+
+test('word of a fix waits for a newer build', async () => {
+	await mark(1);
+	await sql`UPDATE game_report_fixes SET queued_at = ${new Date(BUILT_AT + MINUTE)}`;
+	await fixes.syncFixes(ctx);
+	assert.equal(sent.length, 0);
+	await sql`UPDATE game_report_fixes SET queued_at = ${new Date(BUILT_AT - MINUTE)}`;
+	await fixes.syncFixes(ctx);
+	assert.equal(sent.length, 1);
+});
+
+test('reopening drops the message, and won’t fix or duplicate never send one', async () => {
+	await mark(1);
+	await mark(1, 'open');
+	await mark(2, 'wontfix');
+	await fixes.syncFixes(ctx);
+	assert.equal(sent.length, 0);
+	await mark(2, 'duplicate');
+	await fixes.syncFixes(ctx);
+	assert.equal(sent.length, 0);
+	assert.equal(await fixMessage(1), null);
+});
+
+test('word of a fix is kept while the site hands over, and says why it couldn’t go out', async () => {
+	await mark(1);
+	globalThis.directLease = false;
+	await fixes.syncFixes(ctx);
+	assert.deepEqual(await fixMessage(1), { sentAt: null, problem: null });
+	globalThis.directLease = true;
+	closed.add(discord(1));
+	await mark(4);
+	await fixes.syncFixes(ctx);
+	assert.match((await fixMessage(1)).problem, /direct messages off/);
+	assert.match((await fixMessage(4)).problem, /Discord linked/);
+	closed.clear();
+	await fixes.syncFixes(ctx);
+	assert.equal(sent.length, 0);
 });
 
 async function finished() {

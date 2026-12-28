@@ -85,6 +85,14 @@
 	const when = (date: string) =>
 		new Date(date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+	function fixMessageOf({ fixMessage }: StoredReport): string {
+		if (!fixMessage) return '';
+		const { sentAt, problem } = fixMessage;
+		if (problem) return ` · Orbot couldn’t tell them it’s fixed: ${problem}`;
+		if (sentAt) return ` · Orbot told them it’s fixed, ${when(sentAt)}`;
+		return ' · Orbot tells them it’s fixed after the next update';
+	}
+
 	async function setStatus(id: number, status: 'open' | 'fixed') {
 		saving = id;
 		failed = null;
@@ -131,7 +139,7 @@
 	<p class="m-0 text-sm wrap-anywhere text-orb-subtle">
 		#{report.id} · {report.reporter} · {when(report.createdAt)}{report.mayMessage
 			? ' · Orbot may message them'
-			: ''}
+			: ''}{fixMessageOf(report)}
 	</p>
 	<p class="m-0 text-sm wrap-anywhere text-orb-subtle">{contextOf(report)}</p>
 	<details class="text-sm text-orb-subtle">

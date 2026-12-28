@@ -29,6 +29,7 @@ import {
 	trackActivity
 } from '$lib/server/orbot/activity';
 import type { OrbotContext } from '$lib/server/orbot/context';
+import { syncFixes } from '$lib/server/orbot/fixes';
 import { greetMember } from '$lib/server/orbot/greeting';
 import {
 	lfgChannelDeleted,
@@ -370,6 +371,7 @@ function syncFeatures(ctx: OrbotContext) {
 	void syncReactivate(ctx);
 	void syncLfg(ctx);
 	syncNews(ctx);
+	void syncFixes(ctx);
 }
 
 function wire(client: Client, generation: number) {
