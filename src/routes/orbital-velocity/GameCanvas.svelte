@@ -476,6 +476,8 @@
 	const LANDED_HUD_MS = 100;
 	/** How long after the map last moved the game behind it holds still, in milliseconds. */
 	const MAP_REST_MS = 250;
+	/** How long the map stays open while it points out where new missions lead, in milliseconds. */
+	const MAP_HOLD_MS = 1200;
 	const HUD_WIDTH = 150;
 	/** The least width of the view, in pixels, for each time the instruments' drawn size. */
 	const HUD_ROOM = 480;
@@ -617,6 +619,8 @@
 	let pilots = $state(1);
 	let mapOpen = $state(false);
 	let mapMovedAt = -Infinity;
+	/** The map is pointing something out, and the player can't close it or cover it yet. */
+	let mapHeld = $state(false);
 	/** The page opens on the menu, which hides the game until it's started. */
 	let menuOpen = $state(true);
 	let started = $state(false);
@@ -5892,8 +5896,15 @@
 		events.add(text, 'quick');
 	}
 
+	/** Counts from when the map has been drawn, which takes a while on slow computers. */
+	function holdMap() {
+		mapHeld = true;
+		const release = () => setTimeout(() => (mapHeld = false), MAP_HOLD_MS);
+		requestAnimationFrame(() => requestAnimationFrame(release));
+	}
+
 	function toggleMap() {
-		if (inHyperspace || sandbox || inArena) return;
+		if (mapHeld || inHyperspace || sandbox || inArena) return;
 		mapOpen = !mapOpen;
 		if (panel === 'hail') panel = null;
 		if (!mapOpen) focusGame();
@@ -5940,6 +5951,7 @@
 
 	/** Sets off on the course if the ship can jump from here. Otherwise the course stays set. Calls off a jump that's only just begun. */
 	function startJump() {
+		if (mapHeld) return;
 		mapOpen = false;
 		focusGame();
 		if (inArena) return reply('You can’t jump out of the arena. Leave it first');
@@ -5966,6 +5978,7 @@
 
 	/** Skips the rest of the course, from wherever the ship is, for testers. */
 	function jumpToEnd() {
+		if (mapHeld) return;
 		const end = route.at(-1);
 		if (end) jumpStraightTo(end);
 	}
@@ -7380,6 +7393,7 @@
 	function onCommand(event: KeyboardEvent): boolean {
 		if (intro) return false;
 		if (event.ctrlKey || event.altKey || event.metaKey) return false;
+		if (mapHeld) return true;
 		if (event.shiftKey) {
 			if (event.key.toLowerCase() !== 'm') return false;
 			event.preventDefault();
@@ -9678,9 +9692,11 @@
 							pilots={online?.filter(({ id }) => id !== myId)}
 							onskip={rights.test ? jumpToEnd : undefined}
 							oncodex={(picked) => {
+								if (mapHeld) return;
 								toggleMap();
 								openCodex({ tab: 'systems', id: picked.id });
 							}}
+							onpointout={holdMap}
 							onmove={() => (mapMovedAt = performance.now())}
 							onclose={toggleMap}
 						/>
@@ -9811,7 +9827,7 @@
 	<div
 		bind:clientHeight={barHeight}
 		{@attach scrambleText(() => 1 - malfunctions.distortion)}
-		inert={menuOpen || !!eventShown}
+		inert={menuOpen || mapHeld || !!eventShown}
 		class={[
 			menuOpen && (boxed ? 'invisible' : 'hidden'),
 			'game-foot pointer-events-none relative flex flex-wrap items-center justify-between gap-2 text-sm *:pointer-events-auto',

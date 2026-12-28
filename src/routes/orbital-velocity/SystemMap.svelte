@@ -1,6 +1,8 @@
 <script lang="ts" module>
 	const SPREAD_AGAIN_AFTER = 3 * 60_000;
 	let lastSpread = -Infinity;
+	/** IDs of the missions whose destination has been pointed out. Read from the browser once. */
+	let pointedOut: string[] | null = null;
 </script>
 
 <script lang="ts">
@@ -96,6 +98,8 @@
 		onskip?: () => void;
 		/** Opens a system's Codex entry. */
 		oncodex?: (system: StarSystem) => void;
+		/** The destinations of new missions are being pointed out. */
+		onpointout?: () => void;
 		/** The map moved on screen. */
 		onmove?: () => void;
 		onclose: () => void;
@@ -120,6 +124,7 @@
 		onjump,
 		onskip,
 		oncodex,
+		onpointout,
 		onmove,
 		onclose
 	}: Props = $props();
@@ -176,8 +181,13 @@
 	let now = $state(Date.now());
 	let canvas = $state<HTMLCanvasElement>();
 	let nebulae = $state.raw<NebulaPicture[]>([]);
-	let theme = $state({ course: '', roamer: '', tribute: '', font: 'sans-serif' });
+	let theme = $state({ course: '', roamer: '', mission: '', tribute: '', font: 'sans-serif' });
 	let keyOpen = $state(false);
+
+	const POINTED_OUT_KEY = 'orbital-velocity:map-pointed-out';
+	const POINT_OUT_MS = 2400;
+	/** IDs of the systems that new missions lead to, while they're being pointed out. */
+	let pointing = $state.raw<string[]>([]);
 
 	const PRICES_KEY = 'orbital-velocity:map-prices';
 	/** Whether each port lists what it buys and sells, which only traders want to read. */
@@ -403,6 +413,7 @@
 			(theme = {
 				course: color('--game-course'),
 				roamer: color('--game-roamer'),
+				mission: color('--game-mission'),
 				tribute: color('--game-tribute'),
 				font: styles.fontFamily
 			});
@@ -495,6 +506,8 @@
 			.join()
 	);
 	let busy = $derived(new Set(busyIds.split(',')));
+	let wantedIds = $derived(stops.map(({ step }) => step.system ?? '').join());
+	let wantedSet = $derived(new Set(wantedIds.split(',')));
 	function rankOf(system: StarSystem): number {
 		if (system === shown) return 0;
 		if (busy.has(system.id)) return 1;
@@ -521,7 +534,8 @@
 						rings: there ? [...rings] : [],
 						ground: groundOf(system),
 						rank: rankOf(system),
-						fogged: mode === 'explored' && !there
+						fogged: mode === 'explored' && !there,
+						wanted: wantedSet.has(system.id)
 					}
 				];
 			})
@@ -578,7 +592,7 @@
 			spent += Math.min(SPREAD.longestFrame, Math.max(0, time - last));
 			last = time;
 			if (spent > 0) spread = spent / SPREAD.jump + (spent / SPREAD.speedUp) ** 2;
-			if (spread > furthest + 1) spread = Infinity;
+			if (spread > furthest + 1 || pointing.length) spread = Infinity;
 			else frame = requestAnimationFrame(grow);
 		});
 		return () => cancelAnimationFrame(frame);
@@ -668,12 +682,12 @@
 	}
 
 	/** The middle of some systems, and the zoom that fits them all in. */
-	function around(systems: StarSystem[]) {
+	function around(systems: StarSystem[], across = width) {
 		const [xs, ys] = [systems.map(({ map }) => map.x), systems.map(({ map }) => map.y)];
 		const [left, right] = [Math.min(...xs), Math.max(...xs)];
 		const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
 		const fit = Math.min(
-			(width - 120) / Math.max(1, right - left),
+			(across - 120) / Math.max(1, right - left),
 			(height - 90) / Math.max(1, bottom - top)
 		);
 		return { fit, x: (left + right) / 2, y: (top + bottom) / 2 };
@@ -682,10 +696,10 @@
 	/** Small screens can zoom out further, to fit the map in. */
 	let leastZoom = $derived(Math.min(ZOOM.least, Math.max(0.05, around(visible).fit)));
 
-	function show(systems: StarSystem[], closest: number = ZOOM.most) {
-		const { fit, x, y } = around(systems);
+	function show(systems: StarSystem[], closest: number = ZOOM.most, covered = 0) {
+		const { fit, x, y } = around(systems, width - covered);
 		zoom = Math.min(closest, Math.max(leastZoom, fit));
-		middle = { x, y };
+		middle = { x: x + covered / 2 / zoom, y };
 	}
 
 	function addToCourse(system: StarSystem) {
@@ -794,6 +808,54 @@
 		if (placed || !width || (detailsOpen && !detailsWidth)) return;
 		placed = true;
 		if (detailsOpen) untrack(() => uncover(shown));
+	});
+
+	function missionsPointedOut(): string[] {
+		try {
+			pointedOut ??= JSON.parse(browserStorage().getItem(POINTED_OUT_KEY) ?? '[]') as string[];
+		} catch {
+			pointedOut = [];
+		}
+		return pointedOut;
+	}
+
+	function rememberPointedOut(ids: string[]) {
+		pointedOut = ids;
+		try {
+			browserStorage().setItem(POINTED_OUT_KEY, JSON.stringify(ids));
+		} catch {
+			// They're only pointed out once more after a reload.
+		}
+	}
+
+	/** Lights up where new missions lead, and moves the map if any of it is out of sight. */
+	function pointOut(systems: StarSystem[]) {
+		pointing = systems.map(({ id }) => id);
+		onpointout?.();
+		const covered = detailsOpen ? detailsWidth : 0;
+		const inSight = systems.every(({ map }) => {
+			const { x, y } = place(map);
+			return x > 60 && x < width - covered - 60 && y > 80 && y < height - 60;
+		});
+		if (inSight) return;
+		show([current, ...systems], ZOOM.start, covered);
+		zoomBy(0.85, { x: (width - covered) / 2, y: height / 2 });
+	}
+
+	$effect(() => {
+		if (!width || !height || (detailsOpen && !detailsWidth)) return;
+		const before = missionsPointedOut();
+		const fresh = stops.filter(({ mission }) => !before.includes(mission.id));
+		if (!fresh.length) return;
+		rememberPointedOut(missions.map(({ id }) => id));
+		const systems = new Set(fresh.flatMap(({ step }) => byId.get(step.system ?? '') ?? []));
+		if (systems.size) untrack(() => pointOut([...systems]));
+	});
+
+	$effect(() => {
+		if (!pointing.length) return;
+		const timer = setTimeout(() => (pointing = []), POINT_OUT_MS);
+		return () => clearTimeout(timer);
 	});
 
 	function systemMenu(system: StarSystem): SpaceMenuItem[] {
@@ -1496,7 +1558,7 @@
 						? ', on your course'
 						: ''}{payersIn(system).length ? ', pays you tribute' : ''}{hasNote
 						? ', in your notes'
-						: ''}"
+						: ''}{wanted.length ? ', wanted for a mission' : ''}"
 					onclick={() => showDetails(system)}
 					oncontextmenu={(event) => openMenu(event, system)}
 				>
@@ -1521,11 +1583,12 @@
 					{#if system === shown}
 						<span class="map-brackets absolute inset-0" aria-hidden="true"></span>
 					{/if}
-					{#if wanted.length}
+					{#if pointing.includes(system.id)}
 						<span
-							class="absolute -top-2.5 left-1/2 -translate-x-1/2 text-xs leading-none text-(--game-mission)"
-							aria-hidden="true">▼</span
-						>
+							class={['map-lock', isCalm() && 'map-lock-still']}
+							style:--time="{POINT_OUT_MS}ms"
+							aria-hidden="true"
+						></span>
 					{/if}
 					{#if route.length > 1 && onRoute}
 						<span
@@ -1871,6 +1934,47 @@
 	@keyframes map-flow {
 		to {
 			transform: translateX(24px);
+		}
+	}
+
+	.map-lock {
+		position: absolute;
+		inset: -4px;
+		border: 1.5px solid var(--game-mission);
+		border-radius: 50%;
+		pointer-events: none;
+		animation: map-lock var(--time) both;
+	}
+
+	.map-lock-still {
+		animation-name: map-lock-still;
+	}
+
+	@keyframes map-lock {
+		from {
+			inset: -90px;
+			opacity: 0;
+			animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+		}
+		35%,
+		75% {
+			inset: -4px;
+			opacity: 1;
+		}
+		to {
+			inset: -4px;
+			opacity: 0;
+		}
+	}
+
+	@keyframes map-lock-still {
+		from,
+		to {
+			opacity: 0;
+		}
+		15%,
+		75% {
+			opacity: 1;
 		}
 	}
 

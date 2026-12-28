@@ -33,6 +33,8 @@ export interface MapDot {
 	/** Lower goes first when names compete for room. */
 	rank: number;
 	fogged: boolean;
+	/** Where a mission wants the pilot next. */
+	wanted: boolean;
 }
 
 export interface MapLane {
@@ -61,7 +63,7 @@ export interface MapPicture {
 	nebulae: NebulaPicture[];
 	/** Darkens everything but what the pilot knows. */
 	fog: boolean;
-	colors: { course: string; roamer: string };
+	colors: { course: string; roamer: string; mission: string };
 	font: string;
 }
 
@@ -592,6 +594,12 @@ function placeNames(
 		placed.push({ text, x, y, half, size, color, alpha, spaced });
 		return true;
 	};
+	/** An arrow that's always drawn, and that later names keep clear of. */
+	const pointAt = (x: number, y: number, color: string) => {
+		const [size, half] = [13, 7];
+		taken.push([x - half, y - size, x + half, y + 2]);
+		placed.push({ text: '▼', x, y, half, size, color, alpha: 1, spaced: false });
+	};
 	const large = Math.max(0.75, Math.min(1.5, zoom * 1.5));
 	const named = picture.dots
 		.filter(
@@ -608,7 +616,8 @@ function placeNames(
 	const nameSystem = (dot: MapDot) => {
 		const [x, y] = at(dot);
 		const size = dot.empty ? 13 : Math.max(13, Math.min(17, 13 * large));
-		const color = dot.rank === 0 ? 'white' : dot.seen && !dot.empty ? '#eaf6ff' : '#93a9bd';
+		const known = dot.seen && !dot.empty ? '#eaf6ff' : '#93a9bd';
+		const color = dot.wanted ? picture.colors.mission : dot.rank === 0 ? 'white' : known;
 		const off =
 			dot.rank === 0 ? Math.max(24, 13 * large + 6) : 13 * large + (dot.rank === 1 ? 6 : 0);
 		const alpha = dot.fogged && picture.fog ? 0.45 : 1;
@@ -620,7 +629,8 @@ function placeNames(
 			[x + beside, y + 5],
 			[x - beside, y + 5]
 		];
-		spotsFor.some(([nameX, nameY]) => write(dot.name, nameX, nameY, size, color, { alpha }));
+		const spot = spotsFor.findIndex((one) => write(dot.name, ...one, size, color, { alpha }));
+		if (dot.wanted) pointAt(x, spot === 0 ? y - off - size * 0.8 - 3 : y - 22, color);
 	};
 	first.forEach(nameSystem);
 	if (zoom < PLACE_NAMES_TO) {
