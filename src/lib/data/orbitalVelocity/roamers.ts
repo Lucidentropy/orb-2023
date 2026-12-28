@@ -17,6 +17,8 @@ export const ROAMER_STAY: [number, number] = [600, 1500];
 const PLANNING = 0.5;
 /** Milliseconds from leaving one system to arriving in the next. */
 export const ROAMER_JUMP = 8_000;
+/** Seconds before the end of a stay that their ship heads out. */
+export const DEPARTURE = 90;
 /** Each roamer starts the day somewhere new, so working out where they are never takes long. */
 const DAY = 24 * 3600_000;
 
@@ -50,6 +52,13 @@ export interface RoamerPlace {
 	until: number;
 	/** How far through the jump, 0 to 1. */
 	progress: number;
+}
+
+/** When a roamer is in a system, in milliseconds since 1970. */
+export interface RoamerStop {
+	system: StarSystem;
+	since: number;
+	until: number;
 }
 
 /** One stay in a system: when it starts and ends, and where they go after. */
@@ -166,6 +175,30 @@ export function roamerAt(roamer: Roamer, now: number): RoamerPlace | null {
 		until: leaves,
 		progress: 0
 	};
+}
+
+/** When a roamer starts over somewhere new: at midnight UTC, or a day after an admin sent them somewhere. */
+function restartsAt(roamer: Roamer, now: number): number {
+	const move = moves[roamer.pilot.id];
+	return move?.system && now >= move.at && now < move.at + DAY
+		? move.at + DAY
+		: (Math.floor(now / DAY) + 1) * DAY;
+}
+
+/** The stay a roamer is in at a time, or is jumping to, and the ones after it. */
+export function roamerStops(roamer: Roamer, now: number, count = 4): RoamerStop[] {
+	const stops: RoamerStop[] = [];
+	let at = now;
+	while (stops.length < count) {
+		const place = roamerAt(roamer, at);
+		if (!place) break;
+		const { system, phase } = place;
+		const until = Math.min(place.until, restartsAt(roamer, at));
+		const since = stops.length ? Math.max(place.since, at) : place.since;
+		if (phase !== 'jumping') stops.push({ system, since, until });
+		at = until;
+	}
+	return stops;
 }
 
 /** Where every roamer is at a time. */

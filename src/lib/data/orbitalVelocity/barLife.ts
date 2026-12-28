@@ -121,7 +121,7 @@ function runsNear(systems: StarSystem[], now: number): Run[] {
 
 /**
  * The five things to overhear in a bar, from the least useful to the most: two bits of small talk,
- * where a well-known pilot was last seen, an event or a price nearby, and the best trade run
+ * where a well-known pilot was last seen and where they're off to, an event or a price nearby, and the best trade run
  * around with its prices. Small talk fills in for whatever there isn't. The same for everyone
  * until the talk moves on.
  */
@@ -165,9 +165,9 @@ export function newsAt(system: StarSystem, port: SystemObject, turn: number): Sa
 		smallTalk(),
 		roamer
 			? {
-					text: `${roamer.roamer.pilot.name} was seen in ${roamer.system.name} not long ago.`,
+					text: `${roamer.roamer.pilot.name} was seen in ${roamer.system.name} not long ago${roamer.next ? `, and was off to ${roamer.next.name} next` : ''}.`,
 					kind: 'sighting',
-					systems: [roamer.system.id]
+					systems: [roamer.system.id, ...(roamer.next ? [roamer.next.id] : [])]
 				}
 			: smallTalk(),
 		event

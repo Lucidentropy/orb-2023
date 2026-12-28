@@ -9,7 +9,10 @@ const { deliveriesTo, isDerelict, OWN_PROJECTS, PROJECTS, projectIds, stationAt 
 	await data('projects');
 const { projectOffersAt } = await data('projectMissions');
 const { taken } = await data('missions');
-const { ROAMERS, roamerAt } = await data('roamers');
+const { ROAMERS, roamerAt, roamerStops } = await data('roamers');
+const { moveObjects } = await data('orbits');
+const { greetingFrom } = await data('hails');
+const { Traffic } = await server('orbitalVelocityTraffic');
 const { eventsAt, eventsBetween } = await data('systemEvents');
 const { SYSTEMS, pathBetween } = await data('systems/index');
 const { orbitalVelocity } = await server('orbitalVelocity');
@@ -255,6 +258,92 @@ describe('What admins change about the world', () => {
 		await change({ do: 'roamer', id, system: null });
 		run(90);
 		assert.ok(!here());
+	});
+
+	test('a travelling pilot’s next stops follow on from each other, past midnight too', () => {
+		const midnight = Date.UTC(2026, 0, 3);
+		for (const roamer of ROAMERS)
+			for (const now of [midnight - 12 * 3600_000, midnight - 1200_000, midnight - 1000]) {
+				const stops = roamerStops(roamer, now);
+				assert.equal(stops.length, 4);
+				assert.ok(stops[0].until > now);
+				for (const [i, { system, since, until }] of stops.entries()) {
+					for (const at of [since, (since + until) / 2, until - 1]) {
+						const place = roamerAt(roamer, at);
+						assert.equal(place.system, system);
+						assert.notEqual(place.phase, 'jumping');
+					}
+					if (!i) continue;
+					const gap = since - stops[i - 1].until;
+					assert.ok(gap === 8000 || since === midnight, `${roamer.pilot.name}: ${gap}`);
+				}
+			}
+	});
+
+	test('a travelling pilot’s ship is there for the whole stay, whenever someone turns up', () => {
+		const STEP = 0.1;
+		for (const roamer of ROAMERS) {
+			let at = Date.UTC(2026, 0, 2, 12);
+			const first = roamerAt(roamer, at).until;
+			const { system, since, until } = roamerAt(roamer, first + 10_000);
+			const here = (traffic) => traffic.traders.some(({ pilot }) => pilot === roamer.pilot.id);
+			for (const share of [0.1, 0.6, 0.95]) {
+				at = Math.min(since + (until - since) * share, until - 100_000);
+				const traffic = new Traffic(system, at);
+				assert.ok(here(traffic), `${roamer.pilot.name} at ${share}`);
+				for (; at < until - 90_000; at += STEP * 1000) {
+					moveObjects(system.objects, at);
+					traffic.step(at, STEP);
+					assert.ok(here(traffic), `${roamer.pilot.name} left ${(until - at) / 1000} s early`);
+				}
+				for (; at < until + 300_000 && here(traffic); at += STEP * 1000) {
+					moveObjects(system.objects, at);
+					traffic.step(at, STEP);
+				}
+				assert.ok(!here(traffic), `${roamer.pilot.name} is still there`);
+			}
+		}
+	});
+
+	test('named pilots park next to a port, clear of it, where everyone can see them', () => {
+		const place = { ...structuredClone(SYSTEMS.find(({ id }) => id === 'home')), traffic: null };
+		for (const id of ['two-penny-joe', 'captain-vesper']) {
+			let at = Date.UTC(2026, 0, 2, 12);
+			moveObjects(place.objects, at);
+			const traffic = new Traffic(place, at);
+			traffic.invite(id, at);
+			const [trader] = traffic.traders;
+			let parked = 0;
+			for (let i = 0; i < 12_000 && traffic.traders.includes(trader); i++) {
+				moveObjects(place.objects, (at += 50));
+				traffic.step(at, 0.05);
+				assert.equal(trader.ship.landed, null);
+				if (trader.plan.kind !== 'wait') continue;
+				parked++;
+				const { x, y, radius } = trader.plan.port;
+				assert.ok(Math.hypot(trader.ship.x - x, trader.ship.y - y) > radius);
+			}
+			assert.ok(parked > 500, `${id} parked for ${parked / 20} s`);
+		}
+	});
+
+	test('Milo and Mochi are with Lefty the Dingo every time, each in their own ship', (t) => {
+		const place = { ...structuredClone(SYSTEMS.find(({ id }) => id === 'home')), traffic: null };
+		const at = Date.UTC(2026, 0, 2, 12);
+		const traffic = new Traffic(place, at);
+		for (let visit = 0; visit < 50; visit++) {
+			traffic.invite('lefty-the-dingo', at);
+			const gang = traffic.traders.filter(({ leader }) => leader);
+			const called = (name) =>
+				gang.filter((one) => one.name === name).map(({ ship }) => ship.shipClass);
+			assert.deepEqual(called('Milo'), ['knucklebone']);
+			assert.deepEqual(called('Mochi'), ['hambone']);
+			assert.equal(gang.length, 2);
+			assert.ok(gang.every(({ pilot }) => !pilot));
+		}
+		t.mock.method(Math, 'random', () => 0);
+		const say = (name) => greetingFrom({ name, shipClass: 'knucklebone' });
+		for (const name of ['Milo', 'Mochi']) assert.equal(say(name), say('Somebody escort'));
 	});
 
 	test('a change that can’t be written down isn’t made', async (t) => {

@@ -14,7 +14,7 @@ import {
 } from '$lib/data/orbitalVelocity/outfits';
 import { SHIP_KINDS } from '$lib/data/orbitalVelocity/shipKinds';
 import { SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
-import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
+import { SPECIAL_PILOTS, type SpecialPilot } from '$lib/data/orbitalVelocity/specialPilots';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import {
 	pilotSkill,
@@ -1824,7 +1824,8 @@ export class NpcCombat {
 			ship,
 			info?.name ?? 'Carrier',
 			info?.faction,
-			carrier.friendly
+			carrier.friendly,
+			SPECIAL_PILOTS.find(({ id }) => id === info?.pilot)?.launches
 		);
 		if (first)
 			this.speak(carrier, wingOf(carrier.shipClass).fighters ? 'launches-fighters' : 'launches', {
@@ -1839,7 +1840,8 @@ export class NpcCombat {
 		ship: ShipState,
 		name: string,
 		faction: FactionId | undefined,
-		friendly: boolean
+		friendly: boolean,
+		own?: SpecialPilot['launches']
 	): boolean {
 		const { most, fighters, guards, craft: kinds } = wingOf(carrier.shipClass);
 		if (!most || this.time < carrier.nextLaunch) return false;
@@ -1850,11 +1852,12 @@ export class NpcCombat {
 		if (craft.length >= most) return false;
 		carrier.nextLaunch = this.time + LAUNCH_GAP * (fighters ? 1.6 : 1);
 		const n = ++carrier.launched;
-		const shipClass = kinds
+		const usual = kinds
 			? kinds[(n - 1) % kinds.length]
 			: fighters
 				? WING[Math.floor(Math.random() * WING.length)]
 				: 'drone';
+		const shipClass = own?.ship ?? usual;
 		const id = `${fighters ? 'wing' : 'drone'}-${carrier.id}-${n}`;
 		const side = n % 2 ? 1 : -1;
 		const { length } = SHIPS[carrier.shipClass].stats;
@@ -1881,7 +1884,10 @@ export class NpcCombat {
 		const kit = DRONE_KITS[shipClass] ?? (guard ? 'guard' : fighters ? 'wing' : 'drones');
 		const drone = this.fighter(id, shipClass, faction, kit);
 		const kind = `${guard ? 'guard ' : ''}${fighters ? 'fighter' : 'drone'}`;
-		drone.info = { name: `${name} ${kind} ${n}`, faction };
+		const taken = new Set(craft.map(({ info }) => info?.name));
+		const names = Array.from({ length: most }, (_, i) => `${own?.name} ${i + 1}`);
+		const free = own && names.find((one) => !taken.has(one));
+		drone.info = { name: free ?? `${name} ${kind} ${n}`, faction };
 		Object.assign(drone, {
 			guard,
 			carrier: carrier.id,

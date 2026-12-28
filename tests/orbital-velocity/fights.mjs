@@ -218,6 +218,50 @@ describe('The player’s own fighters', () => {
 	});
 });
 
+describe('Lefty the Dingo’s fighters', () => {
+	const launched = (pilot) => {
+		const combat = new NpcCombat();
+		const jawbone = { ship: 'jawbone', faction: 'pirates', count: 1, stance: 'attack' };
+		combat.spawn({ ...jawbone, arrival: 'spawn', distance: 600, pilot }, player.ship);
+		const [[carrier]] = combat.locals();
+		const wing = () =>
+			[...combat.fighters.values()].filter((one) => one.carrier === carrier && one.mood !== 'gone');
+		run(combat, 8);
+		return { combat, carrier, wing };
+	};
+	const WRATH = ['Lefty’s Wrath 1', 'Lefty’s Wrath 2', 'Lefty’s Wrath 3'];
+	const names = (wing) => wing.map(({ info }) => info.name).sort();
+
+	test('are three Wishbones with names, on Lefty’s side', () => {
+		const { combat, wing } = launched('lefty-the-dingo');
+		assert.deepEqual(names(wing()), WRATH);
+		for (const { id, shipClass, info, friendly, mood, wingmate, armament } of wing()) {
+			assert.equal(shipClass, 'wishbone');
+			assert.equal(info.faction, 'pirates');
+			assert.ok(!info.pilot && !friendly && !wingmate);
+			assert.equal(mood, 'fighting');
+			assert.ok(armament.reach > 0);
+			assert.equal(combat.isHostile(id), true);
+		}
+	});
+	test('take the number of one that was lost', () => {
+		const { combat, wing } = launched('lefty-the-dingo');
+		const lost = wing().find(({ info }) => info.name === WRATH[1]);
+		combat.destroyed(lost.id);
+		run(combat, 5);
+		assert.ok(!wing().includes(lost));
+		assert.deepEqual(names(wing()), WRATH);
+	});
+	test('only come from Lefty’s ship', () => {
+		const { wing } = launched();
+		assert.equal(wing().length, 3);
+		for (const { shipClass, info } of wing()) {
+			assert.notEqual(shipClass, 'wishbone');
+			assert.match(info.name, / fighter \d+$/);
+		}
+	});
+});
+
 describe('Rounds', () => {
 	test('one that’s still being loaded isn’t used up again by landing', () => {
 		const weapons = [{ index: 0, mount: 'secondary', weapon: WEAPONS.missile, at: [0, 0] }];

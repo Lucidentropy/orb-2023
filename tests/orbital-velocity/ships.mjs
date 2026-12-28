@@ -153,9 +153,9 @@ test('Jawbone escorts are special, a third of its length or less, and fly in its
 		assert.ok(stats.length >= SHIPS.jawbone.stats.length / 4.2, id);
 	});
 	const fleet = FLEETS.find(({ lead }) => lead === 'jawbone');
-	assert.deepEqual(fleet.escorts.map(({ ship }) => ship), ids);
+	assert.deepEqual(fleet.escorts.map(({ ship }) => ship), ['knucklebone', 'hambone']);
 	const count = (at) => fleet.escorts.reduce((sum, { count }) => sum + count[at], 0);
-	assert.deepEqual([count(0), count(1)], [2, 4]);
+	assert.deepEqual([count(0), count(1)], [2, 2]);
 	for (const { escortOf, special, id } of Object.values(SHIPS))
 		if (escortOf) assert.ok(special && SHIPS[escortOf], id);
 });

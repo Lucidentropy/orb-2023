@@ -890,17 +890,18 @@ describe('Arcadian Galaxy', () => {
 		);
 		const bar = traffic.meet(trader.id, now + INVITE_MS, now, () => true);
 		assert.ok(bar.landable && !isDerelict(bar) && !bar.gateway);
+		const parked = () => trader.plan.kind === 'wait' && trader.plan.port === bar;
 		let at = now;
-		while (trader.ship.landed !== bar.id && at < now + INVITE_MS / 2) {
+		while (!parked() && at < now + INVITE_MS / 2) {
 			at += 50;
 			moveObjects(system.objects, at);
 			traffic.step(at, 0.05);
 		}
-		assert.equal(trader.ship.landed, bar.id);
+		assert.ok(parked());
 		while (at < now + INVITE_MS - 60_000) {
 			at += 1000;
 			traffic.step(at, 1);
-			assert.equal(trader.ship.landed, bar.id);
+			assert.ok(parked());
 		}
 		const invites = [{ opponent: ready, port: bar.id, until: now + INVITE_MS }];
 		const seated = (time) => seatedAt(system, bar, now, askedTo(invites, bar.id, time));

@@ -17,7 +17,12 @@
 	import { relicOf } from '$lib/data/orbitalVelocity/relics';
 	import { EVENT_KINDS, eventsAt } from '$lib/data/orbitalVelocity/systemEvents';
 	import { eliteOf, travellersAt, type ElitesAway } from '$lib/data/orbitalVelocity/elites';
-	import type { RoamerPlace } from '$lib/data/orbitalVelocity/roamers';
+	import {
+		DEPARTURE,
+		roamerStops,
+		type RoamerPlace,
+		type RoamerStop
+	} from '$lib/data/orbitalVelocity/roamers';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS, marketOf } from '$lib/data/orbitalVelocity/goods';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
@@ -176,7 +181,10 @@
 	const PRICES_KEY = 'orbital-velocity:map-prices';
 	/** Whether each port lists what it buys and sells, which only traders want to read. */
 	let showPrices = $state(false);
+	/** Only once mounted, as the server doesn't know the player's time zone. */
+	let clock = $state.raw<Intl.DateTimeFormat>();
 	onMount(() => {
+		clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 		showPrices = browserStorage().getItem(PRICES_KEY) === 'true';
 	});
 
@@ -312,10 +320,44 @@
 	/** Travelling pilots in a system, not counting any on their way out. */
 	const roamersOf = (system: StarSystem) =>
 		roamers.filter((one) => one.system === system && one.phase !== 'jumping');
-	/** Whether a pilot has picked the jump from one of these systems to the other, or is making it. */
-	let roaming = $derived(
-		roamers.flatMap(({ system, next }) => (next ? [`${system.id}:${next.id}`] : [])).join()
+	let onSchedule = $derived(live && showLive ? roamers.filter(({ fighting }) => !fighting) : []);
+	let staysNow = $derived(
+		onSchedule.map(({ roamer, system, since }) => [roamer.pilot.id, system.id, since]).join()
 	);
+	/** Each travelling pilot's stay and the next few, worked out again once one of them moves on. */
+	let stopsOf = $derived.by(() => {
+		void staysNow;
+		return untrack(
+			() =>
+				new Map(
+					onSchedule.map(({ roamer }) => [roamer.pilot.id, roamerStops(roamer, now)] as const)
+				)
+		);
+	});
+	const dueIn = (system: StarSystem) =>
+		onSchedule.flatMap(({ roamer }) =>
+			(stopsOf.get(roamer.pilot.id) ?? [])
+				.filter((stop) => stop.system === system && stop.since > now)
+				.map((stop) => ({ roamer, stop }))
+		);
+	/** Travelling pilots whose ship is heading out or in hyperspace. */
+	let leaving = $derived(
+		roamers.flatMap(({ roamer, system, next, phase, until }) =>
+			next && (phase === 'jumping' || now >= until - DEPARTURE * 1000)
+				? [{ id: roamer.pilot.id, from: system, to: next }]
+				: []
+		)
+	);
+	let flows = $derived(
+		leaving
+			.filter(({ from, to }) => [from, to].every((one) => onMap(one) && arrived(one.id)))
+			.map(({ id, from, to }) => {
+				const [x, y] = [to.map.x - from.map.x, to.map.y - from.map.y];
+				return { id, from, length: Math.hypot(x, y), angle: Math.atan2(y, x) };
+			})
+	);
+	/** Whether a pilot is on the way from one of these systems to the other. */
+	let roaming = $derived(leaving.map(({ from, to }) => `${from.id}:${to.id}`).join());
 	let roamingLanes = $derived(new Set(roaming.split(',')));
 	const roamingBetween = (a: StarSystem, b: StarSystem) =>
 		roamingLanes.has(`${a.id}:${b.id}`) || roamingLanes.has(`${b.id}:${a.id}`);
@@ -661,6 +703,13 @@
 	function minutesLeft(until: number): string {
 		const minutes = Math.max(1, Math.round((until - now) / 60_000));
 		return minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+	}
+
+	/** From one time to another, with AM or PM once if it's the same for both. */
+	function hoursOf({ since, until }: RoamerStop, clock: Intl.DateTimeFormat): string {
+		const [from, to] = [clock.format(since), clock.format(until)];
+		const half = /\s[ap]m$/i.exec(to)?.[0];
+		return `${half && from.endsWith(half) ? from.slice(0, -half.length) : from} to ${to}`;
 	}
 
 	const secondsLeft = (until: number) => `${Math.max(0, Math.ceil((until - now) / 1000))} s`;
@@ -1074,10 +1123,11 @@
 				</p>
 			{/each}
 			{#each visiting as { roamer, next, until, fighting } (roamer.pilot.id)}
+				{@const stay = stopsOf.get(roamer.pilot.id)?.[0]}
 				<p class={['m-0', fighting ? 'map-fight' : 'text-(--game-roamer)']}>
-					★ {roamer.pilot.name} is here{fighting ? ', in a fight' : ''}{next
-						? `, leaving for ${next.name} in ${secondsLeft(until)}`
-						: ''}.
+					★ {roamer.pilot.name} is here{fighting ? ', in a fight' : ''}{clock && stay && !fighting
+						? ` until ${clock.format(stay.until)}`
+						: ''}{next ? `, leaving for ${next.name} in ${secondsLeft(until)}` : ''}.
 				</p>
 				{@const elite = eliteOf(roamer.pilot.id)}
 				{#if elite}
@@ -1088,6 +1138,13 @@
 					</p>
 				{/if}
 			{/each}
+			{#if clock}
+				{#each dueIn(system) as { roamer, stop } (`${roamer.pilot.id}:${stop.since}`)}
+					<p class="m-0 text-(--game-roamer)">
+						★ {roamer.pilot.name} is due {hoursOf(stop, clock)}.
+					</p>
+				{/each}
+			{/if}
 			{#each playing as pilot (pilot.id)}
 				<p class="m-0 text-(--game-pilot)">
 					★ {pilot.name} is here, {doingOf(system, pilot)}.
@@ -1319,6 +1376,14 @@
 							In {system.name}{fighting ? ', in a fight' : ''}
 						{/if}
 					</span>
+					{#if clock && !fighting}
+						{#each stopsOf.get(roamer.pilot.id) ?? [] as stop (stop.since)}
+							<span class="text-xs text-orb-subtle tabular-nums">
+								{stop.system.name}
+								{hoursOf(stop, clock)}
+							</span>
+						{/each}
+					{/if}
 				</button>
 			{/each}
 			{#if pilots.length}
@@ -1487,6 +1552,17 @@
 						</span>
 					{/if}
 				</button>
+			{/each}
+
+			{#each flows as { id, from, length, angle } (id)}
+				<span
+					class={['map-flow', isCalm() && 'map-flow-still']}
+					style:left="{from.map.x * zoom}px"
+					style:top="{from.map.y * zoom}px"
+					style:width="{length * zoom}px"
+					style:transform="translateY(-50%) rotate({angle}rad)"
+					aria-hidden="true"
+				></span>
 			{/each}
 
 			{#each jumping as one (one.roamer.pilot.id)}
@@ -1753,6 +1829,38 @@
 
 	.map-flyer {
 		box-shadow: 0 0 12px var(--game-roamer);
+	}
+
+	.map-flow {
+		position: absolute;
+		height: 12px;
+		overflow: hidden;
+		transform-origin: 0 50%;
+		pointer-events: none;
+		clip-path: inset(0 12px);
+	}
+
+	.map-flow::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 0 -24px;
+		background: var(--game-roamer);
+		mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12'%3E%3Cpath d='M8 1l7 5-7 5' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E")
+			0 0 / 24px 12px repeat-x;
+		animation: map-flow 0.8s linear infinite;
+	}
+
+	.map-flow-still::before {
+		inset: 0;
+		mask-position: center;
+		mask-repeat: no-repeat;
+		animation: none;
+	}
+
+	@keyframes map-flow {
+		to {
+			transform: translateX(24px);
+		}
 	}
 
 	.map-pulse {

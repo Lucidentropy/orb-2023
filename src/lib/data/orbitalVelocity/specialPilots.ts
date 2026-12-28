@@ -20,6 +20,10 @@ export interface SpecialPilot {
 	look: SavedShipLook;
 	/** Always arrives with the escorts of its ship's fleet in `FLEETS`. */
 	escorted?: boolean;
+	/** What their escorts of a class are called, if not by the pilot's name. */
+	escortNames?: Partial<Record<ShipClassId, string>>;
+	/** What their ship launches from its hangar instead of the usual craft, each with a number after the name. */
+	launches?: { ship: ShipClassId; name: string };
 	/** The ID of the one system they're ever in, where they're always around. Anywhere if left out. */
 	home?: string;
 	/** Changed from the Codex. */
@@ -264,6 +268,8 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		rarity: 'rare',
 		faction: 'pirates',
 		escorted: true,
+		escortNames: { knucklebone: 'Milo', hambone: 'Mochi' },
+		launches: { ship: 'wishbone', name: 'Lefty’s Wrath' },
 		look: {}
 	},
 	{

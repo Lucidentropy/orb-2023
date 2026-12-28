@@ -454,9 +454,8 @@ export const FLEETS: Fleet[] = [
 	{
 		lead: 'jawbone',
 		escorts: [
-			{ ship: 'knucklebone', count: [1, 2] },
-			{ ship: 'wishbone', count: [1, 1] },
-			{ ship: 'hambone', count: [0, 1] }
+			{ ship: 'knucklebone', count: [1, 1] },
+			{ ship: 'hambone', count: [1, 1] }
 		],
 		share: 0,
 		patrols: true,

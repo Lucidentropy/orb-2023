@@ -44,12 +44,15 @@ interface Hailed {
 	pilot?: string;
 }
 
+const NAMED_ESCORTS = SPECIAL_PILOTS.flatMap(({ escortNames }) => Object.values(escortNames ?? {}));
+
 /** What a ship that nobody is playing answers when it's hailed. */
 export function greetingFrom({ name, shipClass, pilot }: Hailed): string {
 	const special = SPECIAL_PILOTS.find(({ id }) => id === pilot);
 	if (special) return special.greeting;
 	const others = WARSHIPS.includes(shipClass) ? PATROL : TRADER;
-	const lines = name.endsWith(' escort') ? ESCORT : others;
+	const escort = name.endsWith(' escort') || NAMED_ESCORTS.includes(name);
+	const lines = escort ? ESCORT : others;
 	return lines[Math.floor(Math.random() * lines.length)];
 }
 
