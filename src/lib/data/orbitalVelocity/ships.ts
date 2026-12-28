@@ -61,6 +61,7 @@ import { BULK_HAULER, PATHFINDER } from './ringShips';
 import shipExhaust from './shipExhaust.json';
 import shipFlags from './shipFlags.json';
 import shipLooks from './shipLooks.json';
+import { SHIP_CAREERS } from './shipCareers';
 import { SHIP_METERS } from './shipMeters';
 import type { ShipDesign } from './shipParts';
 import shipSpecs from './shipSpecs.json';
@@ -128,6 +129,8 @@ function shipClass(design: ShipDesign): ShipClass {
 	const saved = (shipLooks as unknown as Record<ShipClassId, SavedShipLook>)[id];
 	return {
 		...design,
+		notSold: design.notSold || design.npcOnly,
+		career: SHIP_CAREERS[id],
 		meters: SHIP_METERS[id],
 		stats: shipStats[id],
 		exhaust: shipExhaust[id] as ShipExhaust,
@@ -153,14 +156,14 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	miner: shipClass(MINER),
 	'light-freighter': shipClass(LIGHT_FREIGHTER),
 	kestrel: shipClass(KESTREL),
-	lighter: shipClass(sund.tender),
+	lighter: shipClass({ ...sund.tender, npcOnly: true }),
 	moth: shipClass(MOTH),
 	puffin: shipClass(sund.pilot),
 	clipper: shipClass(CLIPPER),
 	'blockade-runner': shipClass(BLOCKADE_RUNNER),
 	corvette: shipClass(CORVETTE),
-	lancet: shipClass(LANCET),
-	nacre: shipClass({ ...sund.pearl, faction: 'white' }),
+	lancet: shipClass({ ...LANCET, npcOnly: true }),
+	nacre: shipClass({ ...sund.pearl, faction: 'white', npcOnly: true }),
 	petrel: shipClass(sund.albatross),
 	liner: shipClass(LINER),
 	tanker: shipClass(TANKER),
@@ -188,11 +191,11 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	doorstop: shipClass(catalog.doorstop),
 	azimuth: shipClass(catalog.azimuth),
 	zenith: shipClass(catalog.zenith),
-	picket: shipClass({ ...catalog.picket, notSold: true, launchedBy: 'kestrel' }),
+	picket: shipClass({ ...catalog.picket, npcOnly: true, launchedBy: 'kestrel' }),
 	sledge: shipClass(catalog.sledge),
-	bailiff: shipClass({ ...catalog.bailiff, faction: 'white' }),
+	bailiff: shipClass({ ...catalog.bailiff, faction: 'white', npcOnly: true }),
 	transit: shipClass(catalog.transit),
-	sextant: shipClass(catalog.sextant),
+	sextant: shipClass({ ...catalog.sextant, npcOnly: true }),
 	chandler: shipClass(catalog.chandler),
 	warden: shipClass(catalog.warden),
 	drover: shipClass(catalog.drover),

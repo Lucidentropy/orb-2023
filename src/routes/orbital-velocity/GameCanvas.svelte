@@ -220,6 +220,7 @@
 		ShipFit,
 		ShipState,
 		ShipStats,
+		ShipView,
 		StarSystem,
 		StoryEventId,
 		SystemObject,
@@ -882,6 +883,7 @@
 		| 'codex'
 		| 'ship-catalog'
 		| 'special-ships'
+		| 'ship-careers'
 		| 'objects'
 		| 'outfitting'
 		| 'helmets'
@@ -897,12 +899,21 @@
 		| 'shipyard'
 		| null
 	>(null);
-	/** Whether the ship catalog shows the special ships in place of the regular ones. */
-	const specialShips = $derived(panel === 'special-ships');
+	/** The address of each way the ship catalog can show the ships. */
+	const SHIP_SCREENS = {
+		regular: 'ship-catalog',
+		special: 'special-ships',
+		careers: 'ship-careers'
+	} as const satisfies Record<ShipView, Screen>;
+	/** Which ships the ship catalog shows, and how they're grouped, or null while it's closed. */
+	const shipView = $derived(
+		(Object.keys(SHIP_SCREENS) as ShipView[]).find((view) => SHIP_SCREENS[view] === panel) ?? null
+	);
 	/** Screens that fill the view, and what the loading screen says while they load. */
 	const COVERS: Partial<Record<Screen, string>> = {
 		'ship-catalog': 'Loading the ship catalog',
 		'special-ships': 'Loading the ship catalog',
+		'ship-careers': 'Loading the ship catalog',
 		objects: 'Loading the space objects',
 		outfitting: 'Loading the outfitting'
 	};
@@ -7884,6 +7895,7 @@
 	/** Whether this visitor may open a screen. The Codex would spoil the game for those who can't play yet. */
 	function mayOpen(screen: Screen): boolean {
 		if (['server', 'issues', 'special-ships'].includes(screen)) return rights.admin;
+		if (screen === 'ship-careers') return rights.test || rights.admin;
 		if (screen === 'users') return rights.accounts;
 		return rights.play || screen !== 'codex';
 	}
@@ -7999,11 +8011,11 @@
 		});
 	});
 
-	/** Changes between the regular and the special ships while the loading screen hides it. */
-	async function showSpecial(on: boolean) {
+	/** Changes what the ship catalog shows while the loading screen hides it. */
+	async function showShips(view: ShipView) {
 		const change = loadingScreen.cover('Loading the ships');
 		await change.black;
-		panel = on ? 'special-ships' : 'ship-catalog';
+		panel = SHIP_SCREENS[view];
 		await tick();
 		change.lift();
 	}
@@ -10239,8 +10251,8 @@
 					</Late>
 				{/if}
 			{/key}
-		{:else if panel === 'ship-catalog' || panel === 'special-ships'}
-			{#key specialShips}
+		{:else if shipView}
+			{#key shipView}
 				<Late
 					load={SCREENS.ships}
 					cover={COVERS['ship-catalog']}
@@ -10250,8 +10262,8 @@
 						<ShipLineup
 							{cover}
 							admin={rights.admin}
-							special={rights.admin && specialShips}
-							onspecial={rights.admin ? showSpecial : undefined}
+							view={shipView}
+							onview={mayOpen('ship-careers') ? showShips : undefined}
 							onclose={() => press(() => (panel = null))}
 						/>
 					{/snippet}

@@ -1,0 +1,141 @@
+import type { CareerId, ShipClassId } from '$lib/types/orbitalVelocity';
+
+/**
+ * The one career each ship is built for, which is its `career` in `ships.ts`, or null for one that
+ * nobody would make a living in. Special ships aren't in it yet.
+ */
+export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
+	shuttle: null,
+	onesie: null,
+	dinghy: null,
+	lighter: null,
+	nacre: null,
+	picket: null,
+	bailiff: null,
+	sextant: null,
+	lancet: null,
+
+	miner: 'miner',
+	puffin: 'miner',
+	grizzly: 'miner',
+	overburden: 'miner',
+
+	handcart: 'trader',
+	'light-freighter': 'trader',
+	moth: 'trader',
+	tanker: 'trader',
+	'heavy-freighter': 'trader',
+	drover: 'trader',
+
+	waybill: 'freight-baron',
+	'bulk-hauler': 'freight-baron',
+	caravan: 'freight-baron',
+	longhaul: 'freight-baron',
+
+	jitney: 'passengers',
+	transit: 'passengers',
+	petrel: 'passengers',
+	liner: 'passengers',
+
+	scout: 'explorer',
+	pathfinder: 'explorer',
+	sounding: 'explorer',
+
+	courier: 'runner',
+	clipper: 'runner',
+	azimuth: 'runner',
+	kestrel: 'runner',
+	'blockade-runner': 'runner',
+
+	doorstop: 'fighter-pilot',
+	fighter: 'fighter-pilot',
+	'heavy-fighter': 'fighter-pilot',
+	gunboat: 'fighter-pilot',
+	zenith: 'fighter-pilot',
+	sledge: 'fighter-pilot',
+
+	truncheon: 'patrol-captain',
+	corvette: 'patrol-captain',
+	chandler: 'patrol-captain',
+	warden: 'patrol-captain',
+	destroyer: 'patrol-captain',
+
+	mortar: 'commander',
+	caliper: 'commander',
+	cruiser: 'commander',
+	bellwether: 'commander',
+	mantle: 'commander',
+	battlecruiser: 'commander',
+
+	nutcracker: 'fleet-captain',
+	crucible: 'fleet-captain',
+	dreadnought: 'fleet-captain',
+	anvil: 'fleet-captain',
+	breakwater: 'fleet-captain',
+	spearhead: 'fleet-captain'
+};
+
+/**
+ * How good each ship is at its career next to the others in it, from 1 to 6, whatever it costs. The best
+ * one always gets 6. These are estimates made by hand, so check them when a ship's stats change.
+ */
+export const SHIP_RATINGS: Partial<Record<ShipClassId, number>> = {
+	miner: 1,
+	puffin: 1,
+	grizzly: 3,
+	overburden: 6,
+
+	handcart: 1,
+	'light-freighter': 2,
+	moth: 3,
+	tanker: 4,
+	'heavy-freighter': 5,
+	drover: 6,
+
+	waybill: 3,
+	'bulk-hauler': 3,
+	caravan: 2,
+	longhaul: 6,
+
+	jitney: 1,
+	petrel: 3,
+	transit: 1,
+	liner: 6,
+
+	scout: 2,
+	pathfinder: 5,
+	sounding: 6,
+
+	courier: 2,
+	clipper: 3,
+	azimuth: 3,
+	'blockade-runner': 5,
+	kestrel: 6,
+
+	doorstop: 1,
+	fighter: 4,
+	'heavy-fighter': 5,
+	zenith: 5,
+	gunboat: 6,
+	sledge: 3,
+
+	truncheon: 2,
+	corvette: 3,
+	chandler: 2,
+	warden: 5,
+	destroyer: 6,
+
+	mortar: 2,
+	caliper: 3,
+	bellwether: 3,
+	cruiser: 4,
+	mantle: 5,
+	battlecruiser: 6,
+
+	nutcracker: 1,
+	crucible: 2,
+	anvil: 4,
+	dreadnought: 5,
+	breakwater: 5,
+	spearhead: 6
+};

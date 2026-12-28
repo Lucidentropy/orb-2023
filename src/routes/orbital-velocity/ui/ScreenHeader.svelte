@@ -12,12 +12,25 @@
 		children?: Snippet;
 		/** Buttons beside the close button. */
 		tools?: Snippet;
+		/** Its height in pixels, with the fade under it. */
+		height?: number;
 	}
 
-	let { title, hint, alert = false, onclose, children, tools }: Props = $props();
+	let {
+		title,
+		hint,
+		alert = false,
+		onclose,
+		children,
+		tools,
+		height = $bindable(0)
+	}: Props = $props();
 </script>
 
-<header class="head pointer-events-none absolute inset-x-0 top-0 z-10 px-4 pt-4 pb-10 sm:px-5">
+<header
+	bind:offsetHeight={height}
+	class="head pointer-events-none absolute inset-x-0 top-0 z-10 px-4 pt-4 pb-10 sm:px-5"
+>
 	<div class="game-window-head items-start! max-sm:flex-wrap max-sm:gap-2!">
 		<div class="w-fit min-w-0 max-sm:contents">
 			<h2 class="game-title max-sm:flex-1">{title}</h2>
@@ -48,7 +61,7 @@
 
 <style>
 	.head {
-		background: linear-gradient(rgb(0 0 0 / 0.95), rgb(0 0 0 / 0.8) 55%, transparent);
+		background: linear-gradient(rgb(0 0 0 / 0.95), rgb(0 0 0 / 0.8) var(--header-solid, 55%), transparent);
 	}
 
 	.hint {

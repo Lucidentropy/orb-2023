@@ -3461,6 +3461,22 @@ export interface ShipMaker {
 	drive: { name: string; color: LinearColor };
 }
 
+/** What the ship catalog shows: the regular ships, the special ones, or the regular ones by career. */
+export type ShipView = 'regular' | 'special' | 'careers';
+
+/** A way to make a living, described in `careers.ts`. */
+export type CareerId =
+	| 'miner'
+	| 'trader'
+	| 'freight-baron'
+	| 'passengers'
+	| 'explorer'
+	| 'runner'
+	| 'fighter-pilot'
+	| 'patrol-captain'
+	| 'commander'
+	| 'fleet-captain';
+
 export interface ShipClass {
 	id: ShipClassId;
 	name: string;
@@ -3471,6 +3487,8 @@ export interface ShipClass {
 	description: string;
 	/** The role it's designed for, in a few words. Only admins see it in the game, but it's on the Ships poster. */
 	purpose?: string;
+	/** The career it's built for, from `shipCareers.ts`, or null if it isn't for any. */
+	career?: CareerId | null;
 	/** What inspired it, such as “Planet Express from Futurama”. Like `purpose`, only admins see it. */
 	reference?: string;
 	/** How long it really is, in meters, from `shipMeters.ts`. `stats.length` is how big it's drawn. */
@@ -3488,6 +3506,8 @@ export interface ShipClass {
 	special?: boolean;
 	/** Kept out of shipyards but nowhere else, such as an escape pod. */
 	notSold?: boolean;
+	/** Flown by NPCs only, as it's on no career's way up. That makes it `notSold` too, but it can be captured. */
+	npcOnly?: boolean;
 	/** For ships that only one faction flies. */
 	faction?: FactionId;
 	/** What it counts for in a fight and toward a combat rating. Worked out from its tier if left out. */

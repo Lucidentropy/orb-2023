@@ -5,6 +5,7 @@ export const SCREENS = [
 	'how-to-play',
 	'ship-catalog',
 	'special-ships',
+	'ship-careers',
 	'objects',
 	'outfitting',
 	'helmets',

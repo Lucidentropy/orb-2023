@@ -13,15 +13,26 @@
 	import { humanHeight, metersLong } from '$lib/data/orbitalVelocity/humanHeight';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { PICTURES, SHEET_SCALES, shipPicture } from '$lib/data/orbitalVelocity/pictures';
-	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
-	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import {
-		classLabel,
-		classRange,
-		SIZE_CLASSES,
-		sizeClassOf
-	} from '$lib/data/orbitalVelocity/sizeClasses';
-	import type { ShipClass, ShipClassId, ShipState } from '$lib/types/orbitalVelocity';
+		CAREERS,
+		careerNeeds,
+		careerShips,
+		fallsShort,
+		SHARED_MISSIONS
+	} from '$lib/data/orbitalVelocity/careers';
+	import { SHIP_RATINGS } from '$lib/data/orbitalVelocity/shipCareers';
+	import { shipPrice } from '$lib/data/orbitalVelocity/prices';
+	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
+	import { SHIP_ACCENTS, SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
+	import { classLabel, classRange, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import type {
+		CareerId,
+		ShipClass,
+		ShipClassId,
+		ShipState,
+		ShipView
+	} from '$lib/types/orbitalVelocity';
 	import { isCalm } from './graphics';
 	import type { Cover } from './loadingScreen.svelte';
 	import { Pinch } from './pinch';
@@ -32,6 +43,7 @@
 	import { ShipRenderer } from './shipRenderer';
 	import { Stage } from './stage';
 	import StatBars from './ui/StatBars.svelte';
+	import StatusIcon, { type StatusIconId } from './ui/StatusIcon.svelte';
 	import { VIEW_TILT } from './view';
 
 	/** Width of the sheet the ships are laid out on, and the space around it and between ships. */
@@ -44,15 +56,31 @@
 	const NAMES = 86;
 	/** More space under each row for what each ship is for, which only admins see. */
 	const PURPOSES = 44;
+	/** More space under each ship with a career for each line of its stats, and the least width it gets for them. */
+	const STAT_LINE = 42;
+	const STATS_WIDE = 330;
 	const BETWEEN = 30;
 	/** Length of a square of the grid, and how many squares there are between the brighter lines. */
 	const SQUARE = 100;
 	const BRIGHT = 5;
-	/** Pixels at the top and bottom of the view that the title and the buttons cover. */
+	/** The least pixels the title covers at the top of the view, and those the buttons cover at the bottom. */
 	const TOP = 116;
 	const BOTTOM = 72;
+	/** Height of the fade under the title, which ships can show through. */
+	const HEADER_FADE = 40;
 	/** Names are left out when the sheet is smaller than this, as they'd run into each other. */
 	const NAMED = 0.42;
+	/**
+	 * How much the sheet is enlarged with careers on it, which can't be zoomed. At 1 the ships are the size
+	 * they fly at, and text needs less of the sheet than when it's opened smaller, by `CAREERS_TEXT`.
+	 */
+	const CAREERS_ZOOM = 1;
+	const CAREERS_TEXT = 0.56;
+	/** Pixels across for the box about the careers: at least, at most, and with two columns. Then pixels around it. */
+	const GUIDE_WIDTH = [345, 460, 760];
+	const GUIDE_SPACE = 28;
+	/** About how tall that box is with one column and with two. */
+	const GUIDE_TALL = [2080, 1250];
 	/** Pixels a heading needs to fit beside the sheet. */
 	const HEADING_WIDTH = 410;
 	/** How much further than it opened the sheet is enlarged by the time its edges can reach the middle. */
@@ -93,18 +121,37 @@
 	/** Milliseconds to wait for the pictures before opening without them. */
 	const PATIENCE = 6000;
 
+	/** What admins can show in place of the regular ships, and testers the careers. */
+	const VIEWS = [
+		['special', 'Special ships'],
+		['careers', 'Careers']
+	] as const;
+
+	const CAREER_ICONS: Record<CareerId, StatusIconId> = {
+		miner: 'minerals',
+		trader: 'cargo',
+		'freight-baron': 'freight',
+		passengers: 'passengers',
+		explorer: 'survey',
+		runner: 'engines',
+		'fighter-pilot': 'guns',
+		'patrol-captain': 'signal',
+		commander: 'shield',
+		'fleet-captain': 'escorts'
+	};
+
 	interface Props {
 		/** Hides the screen until it's lifted. */
 		cover: Cover | null;
-		/** Lets the special ships be shown in place of the regular ones. */
+		/** Shows what only admins see, such as what each ship is for. */
 		admin: boolean;
-		/** Shows only the special ships, and their escorts. */
-		special?: boolean;
-		onspecial?: (special: boolean) => void;
+		/** The regular ships, only the special ones, or the regular ones grouped by career. */
+		view?: ShipView;
+		onview?: (view: ShipView) => void;
 		onclose: () => void;
 	}
 
-	let { cover, admin, special = false, onspecial, onclose }: Props = $props();
+	let { cover, admin, view: showing = 'regular', onview, onclose }: Props = $props();
 
 	$effect(() => {
 		if (opened || trouble) cover?.lift();
@@ -113,12 +160,17 @@
 
 	const leadOf = ({ escortOf, launchedBy }: ShipClass) => escortOf ?? launchedBy;
 
+	const byCareer = untrack(() => showing === 'careers');
+
 	/** Every ship shown from shortest to longest, each escort with the ship it flies with. */
 	const slots = untrack(() =>
 		codexSections(admin)
 			.find(({ id }) => id === 'ships')!
 			.entries.map((entry) => ({ entry, ship: SHIPS[entry.id as ShipClassId] }))
-			.filter(({ ship }) => !!(SHIPS[leadOf(ship) ?? ship.id] ?? ship).special === special)
+			.filter(
+				({ ship }) =>
+					!!(SHIPS[leadOf(ship) ?? ship.id] ?? ship).special === (showing === 'special')
+			)
 			.sort((a, b) => a.ship.meters - b.ship.meters)
 	);
 	type Slot = (typeof slots)[number];
@@ -139,26 +191,58 @@
 	const captionOf = (id: string) => notes[id].purpose || notes[id].reference;
 	const under = untrack(() => NAMES + (admin ? PURPOSES : 0));
 
-	/** The escorts of each ship that has any on the sheet, which lie under it rather than in a group. */
+	/** The escorts of each ship that has any on the sheet, which lie under it unless it's sorted by career. */
 	const escorts = new Map<number, number[]>();
 	slots.forEach(({ ship }, i) => {
 		const lead = slots.findIndex((slot) => slot.ship.id === leadOf(ship));
-		if (lead >= 0) escorts.set(lead, [...(escorts.get(lead) ?? []), i]);
+		if (lead >= 0 && !byCareer) escorts.set(lead, [...(escorts.get(lead) ?? []), i]);
 	});
 	const escorting = new Set([...escorts.values()].flat());
 	const roleOf = (i: number) => {
 		const { ship } = slots[i];
 		const lead = leadOf(ship);
-		return escorting.has(i) && lead
+		return (byCareer || escorting.has(i)) && lead
 			? `${SHIPS[lead].name} ${ship.escortOf ? 'escort' : 'fighter'}`
 			: '';
 	};
 
-	/** Where a ship's middle is on the sheet, and the room it has across. */
+	interface StatLine {
+		label: string;
+		text: string;
+		/** How much more it is than on the ship before it in the career. */
+		gain: number;
+		/** Whether it's less than the career needs. */
+		short: boolean;
+	}
+
+	const amount = (value: number) => value.toLocaleString('en-US');
+
+	/** The stats that matter in its career, for each ship that has one. */
+	const careerStats: Partial<Record<ShipClassId, StatLine[]>> = byCareer
+		? Object.fromEntries(
+				CAREERS.flatMap((career) =>
+					careerShips(career).map((ship, i, all) => [
+						ship.id,
+						[
+							{ label: 'Price', text: formatCredits(shipPrice(ship.id)), gain: 0, short: false },
+							...career.stats.map((stat) => ({
+								label: stat.label,
+								text: amount(stat.value(ship)) + (stat.unit ? ` ${stat.unit}` : ''),
+								gain: i ? stat.value(ship) - stat.value(all[i - 1]) : 0,
+								short: fallsShort(stat, ship)
+							}))
+						]
+					])
+				)
+			)
+		: {};
+
+	/** Where a ship's middle is on the sheet, the room it has across, and the space for text under it. */
 	interface Place extends Reach {
 		x: number;
 		y: number;
 		room: number;
+		under: number;
 	}
 
 	interface Group {
@@ -179,8 +263,61 @@
 		order: number[];
 	}
 
+	const isNpcs = ({ npcOnly, escortOf }: ShipClass) => !!(npcOnly || escortOf);
+
+	/** The ships that aren't escorts, in the groups they're laid out in. */
+	function groupShips(alone: number[]) {
+		if (!byCareer)
+			return SIZE_CLASSES.map((sizeClass) => ({
+				id: sizeClass.id as string,
+				name: classLabel(sizeClass),
+				lengths: classRange(sizeClass),
+				members: alone.filter((i) => sizeClassOf(slots[i].ship).id === sizeClass.id)
+			}));
+		return [
+			{
+				id: 'start',
+				name: 'Starting ship',
+				about: 'Where every pilot begins, before a career',
+				members: alone.filter((i) => slots[i].ship.id === STARTING_SHIP)
+			},
+			...CAREERS.map((career) => ({
+				id: career.id as string,
+				name: career.name,
+				about: `${career.about} · ${careerNeeds(career)}`,
+				members: careerShips(career).flatMap((ship) =>
+					alone.filter((i) => slots[i].ship === ship)
+				)
+			})),
+			{
+				id: 'npc',
+				name: 'NPC only',
+				about: 'Not for sale, as they’re on no career’s way up',
+				members: alone.filter((i) => isNpcs(slots[i].ship))
+			},
+			{
+				id: 'none',
+				name: 'Other craft',
+				about: 'Without a career',
+				members: alone.filter(
+					(i) =>
+						slots[i].ship.id !== STARTING_SHIP &&
+						!careerStats[slots[i].ship.id] &&
+						!isNpcs(slots[i].ship)
+				)
+			}
+		].map(({ id, name, about, members }) => ({
+			id,
+			name,
+			members,
+			lengths: [`${members.length} ${members.length === 1 ? 'ship' : 'ships'}`, about]
+				.filter(Boolean)
+				.join(' · ')
+		}));
+	}
+
 	/**
-	 * Lays the ships out in a group for each size class. Escorts lie under the ship they fly with, wherever that is. Rows are `wider` times as wide.
+	 * Lays the ships out in a group for each size class or career. Escorts lie under the ship they fly with, wherever that is. Rows are `wider` times as wide.
 	 */
 	function layOut(reaches: Reach[], wider = 1): Sheet {
 		const places: Place[] = [];
@@ -188,13 +325,19 @@
 		const order: number[] = [];
 		const alone = slots.flatMap((_, i) => (escorting.has(i) ? [] : [i]));
 		const shown = alone;
-		const narrowest = NARROWEST;
+		const text = byCareer && wider === 1 ? CAREERS_TEXT : 1;
+		const linesOf = ({ id }: ShipClass) =>
+			(careerStats[id]?.length ?? 0) + (byCareer && SHIP_RATINGS[id] ? 1 : 0);
 		const escortRoom = (i: number) => Math.max(reaches[i].left + reaches[i].right, NARROWEST);
 		/** The width of a ship's escorts side by side. */
 		const escortsRoom = (i: number) =>
 			(escorts.get(i) ?? []).reduce((sum, escort) => sum + escortRoom(escort) + GAP, -GAP);
 		const roomFor = (i: number) =>
-			Math.max(reaches[i].left + reaches[i].right, narrowest, escortsRoom(i));
+			Math.max(
+				reaches[i].left + reaches[i].right,
+				byCareer ? STATS_WIDE * text : NARROWEST,
+				escortsRoom(i)
+			);
 
 		/** Fills rows with ships from `y` down, and returns where the last one ends. */
 		const fill = (members: number[], start: number, most: number, y: number) => {
@@ -211,7 +354,10 @@
 			}
 			for (const row of rows) {
 				const rooms = row.map(roomFor);
-				const spare = (most - rooms.reduce((sum, room) => sum + room, 0)) / row.length;
+				const below = (under + Math.max(...row.map((i) => linesOf(slots[i].ship))) * STAT_LINE) * text;
+				const spare = byCareer
+					? GAP
+					: (most - rooms.reduce((sum, room) => sum + room, 0)) / row.length;
 				y += Math.max(...row.map((i) => reaches[i].top + reaches[i].bottom));
 				let x = start;
 				const middles: number[] = [];
@@ -223,11 +369,12 @@
 						...reaches[i],
 						x: middle + (left - right) / 2,
 						y: y - bottom,
-						room: rooms[n]
+						room: rooms[n],
+						under: below
 					};
 					x += rooms[n] + spare;
 				});
-				y += under;
+				y += below;
 				// Escorts go in a row of their own, right under the ship they fly with.
 				const flying = row.flatMap((i) => escorts.get(i) ?? []);
 				order.push(...row, ...flying);
@@ -242,7 +389,8 @@
 							...reaches[i],
 							x: x + room / 2 + (left - right) / 2,
 							y: y - bottom,
-							room
+							room,
+							under
 						};
 						x += room + GAP;
 					}
@@ -252,21 +400,22 @@
 			return y;
 		};
 
-		const most = Math.max(SHEET * wider - GAP * 2, ...shown.map(roomFor));
+		const sections = groupShips(shown);
+		// Careers wrap at the edge of the view, except on the poster, where each fits in one row.
+		const wraps = byCareer && wider === 1;
+		const longest =
+			byCareer && !wraps
+				? sections.map(({ members }) => members.reduce((sum, i) => sum + roomFor(i) + GAP, 0))
+				: shown.map((i) => roomFor(i) + (wraps ? GAP : 0));
+		const most = Math.max(
+			(wraps ? width / CAREERS_ZOOM : SHEET * wider) - GAP * 2,
+			...longest
+		);
 		let y = 0;
-		SIZE_CLASSES.forEach((sizeClass) => {
-			const { id } = sizeClass;
-			const members = shown.filter((i) => sizeClassOf(slots[i].ship).id === id);
+		sections.forEach(({ id, name, lengths, members }) => {
 			if (!members.length) return;
-			groups.push({
-				id,
-				name: classLabel(sizeClass),
-				lengths: classRange(sizeClass),
-				x: GAP,
-				y,
-				width: most
-			});
-			y = fill(members, GAP, most, y + HEADING) + BETWEEN;
+			groups.push({ id, name, lengths, x: GAP, y, width: most });
+			y = fill(members, GAP, most, y + HEADING * text) + BETWEEN;
 		});
 		return { width: most + GAP * 2, height: y - BETWEEN, places, groups, order };
 	}
@@ -274,6 +423,11 @@
 	let root: HTMLElement;
 	let width = $state(0);
 	let height = $state(0);
+	let headerHeight = $state(0);
+	/** Pixels the title covers at the top of the view, which are more when its hint wraps. */
+	let covered = $state(TOP);
+	/** The size of the view when the sheet was last fitted to it. */
+	let fitted = [0, 0];
 	let sheet = $state.raw<Sheet | null>(null);
 	let trouble = $state('');
 	/** How far the screen is through loading, from 0 to 1, and whether it's done and showing the ships. */
@@ -330,26 +484,68 @@
 		height / 2 + view.rise - view.y * view.zoom
 	]);
 
+	/** The height of the box about the careers. */
+	let guideHeight = $state(0);
+	/** Where that box goes: on the right if the ships beside it leave room, or else under all of them. */
+	const guide = $derived.by(() => {
+		if (!byCareer || !sheet) return null;
+		const { places } = sheet;
+		const [least, most, double] = GUIDE_WIDTH;
+		const end = width - GUIDE_SPACE;
+		const freeBeside = (tall: number) =>
+			end -
+			GUIDE_SPACE -
+			CAREERS_ZOOM *
+				Math.max(
+					...places
+						.filter(({ y, top }) => (y - top) * CAREERS_ZOOM < tall)
+						.map(({ x, left, right, room }) => x + (right - left + room) / 2)
+				);
+		const [one, two] = GUIDE_TALL.map(freeBeside);
+		if (two >= double) return { x: end - double, y: GUIDE_SPACE, width: double, columns: 2 };
+		if (one >= least) {
+			const across = Math.min(most, one);
+			return { x: end - across, y: GUIDE_SPACE, width: across, columns: 1 };
+		}
+		const across = Math.min(GUIDE_WIDTH[2] * 2, end - GUIDE_SPACE);
+		return {
+			x: GUIDE_SPACE,
+			y: sheet.height * CAREERS_ZOOM + GUIDE_SPACE,
+			width: across,
+			columns: Math.max(1, Math.floor(across / least))
+		};
+	});
+	/** How much further down the sheet goes with the box under it. */
+	const extra = $derived(
+		guide && guide.y > GUIDE_SPACE ? (guideHeight + GUIDE_SPACE * 2) / CAREERS_ZOOM : 0
+	);
+
 	/** Whether the sheet is too small for text among the ships, and whether headings fit beside it then. */
 	const tiny = $derived(view.zoom < NAMED - 0.001);
 	const beside = $derived(tiny && corner[0] + GAP * view.zoom > HEADING_WIDTH);
 
 	/** How much the sheet is enlarged when the screen opens. */
-	const opening = (across: number) => Math.max(NAMED, Math.min(1, width / across));
+	const opening = (across: number) =>
+		byCareer ? CAREERS_ZOOM : Math.max(NAMED, Math.min(1, width / across));
 
 	/**
-	 * Keeps the edges of the sheet at the edges of the view, and centers it where it's smaller. Zoomed in
-	 * further than it opened, its edges can go as far as the middle of the view, unless it's `snug`.
+	 * Keeps the edges of the sheet at the edges of the view, and centers it where it's smaller, or puts
+	 * careers on the left. Zoomed in further than it opened, its edges can go as far as the middle of the
+	 * view, unless it's `snug`.
 	 */
 	function within({ x, y, zoom }: typeof goal, snug = false): typeof goal {
 		const keep = (value: number, least: number, most: number) =>
-			least > most ? (least + most) / 2 : Math.max(least, Math.min(most, value));
+			least > most
+				? byCareer
+					? least
+					: (least + most) / 2
+				: Math.max(least, Math.min(most, value));
 		const [across, down] = [width / 2 / zoom, height / 2 / zoom];
-		const [side, end] = [sheet?.width ?? SHEET, sheet?.height ?? 0];
+		const [side, end] = [sheet?.width ?? SHEET, (sheet?.height ?? 0) + extra];
 		const loose = snug ? 0 : Math.max(0, Math.min(1, (zoom / opening(side) - 1) / LOOSENS));
 		return {
 			x: keep(x, across * (1 - loose), side - across * (1 - loose)),
-			y: keep(y, (down - TOP / zoom) * (1 - loose), end - (down - BOTTOM / zoom) * (1 - loose)),
+			y: keep(y, (down - covered / zoom) * (1 - loose), end - (down - BOTTOM / zoom) * (1 - loose)),
 			zoom
 		};
 	}
@@ -358,12 +554,13 @@
 	const smallest = () =>
 		Math.min(
 			width / (sheet?.width ?? SHEET),
-			(height - TOP - BOTTOM) / (sheet?.height ?? 1),
+			(height - covered - BOTTOM) / (sheet?.height ?? 1),
 			NAMED
 		);
 
 	/** Zooms the sheet, keeping what's (`x`, `y`) pixels from the middle of the view in place. */
 	function zoomSheet(by: number, x = 0, y = 0) {
+		if (byCareer) return;
 		const zoom = Math.max(smallest(), Math.min(LARGEST, goal.zoom * by));
 		const moved = 1 / goal.zoom - 1 / zoom;
 		speed = [0, 0];
@@ -470,6 +667,10 @@
 	function onwheel(event: WheelEvent) {
 		event.preventDefault();
 		const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 32 : 1;
+		if (byCareer && picked === null) {
+			speed = [0, 0];
+			return moveSheet(event.deltaX * unit, event.deltaY * unit);
+		}
 		zoomAt(Math.exp(-event.deltaY * unit * 0.0015), event.clientX, event.clientY);
 	}
 
@@ -549,11 +750,22 @@
 
 	$effect(() => {
 		// Fits the new size of the view.
-		void [width, height];
+		void [width, height, headerHeight, sheet, picked];
 		untrack(() => {
 			if (!sheet) return;
 			if (picked !== null) goal.zoom = zoomFor(slots[picked]);
-			else goal = within({ ...goal, zoom: Math.max(smallest(), goal.zoom) });
+			else {
+				if (byCareer && fitted[0] && fitted[0] !== width) sheet = layOut(slots.map(reachOf));
+				const was = covered;
+				covered = Math.max(TOP, headerHeight - HEADER_FADE);
+				let [x, y] = [goal.x, goal.y - (covered - was) / goal.zoom];
+				if (byCareer && fitted[0]) {
+					x += (width - fitted[0]) / 2 / goal.zoom;
+					y += (height - fitted[1]) / 2 / goal.zoom;
+				}
+				goal = within({ x, y, zoom: Math.max(smallest(), goal.zoom) });
+				fitted = [width, height];
+			}
 		});
 	});
 
@@ -885,7 +1097,10 @@
 	bind:this={root}
 	bind:clientWidth={width}
 	bind:clientHeight={height}
-	class="lineup absolute inset-0 z-30 m-0 overflow-hidden rounded-none border-0 p-0 outline-none"
+	class={[
+		'lineup absolute inset-0 z-30 m-0 overflow-hidden rounded-none border-0 p-0 outline-none',
+		byCareer && 'careers'
+	]}
 	aria-label="Ship catalog"
 	tabindex="-1"
 	{onkeydown}
@@ -898,7 +1113,7 @@
 			dragging ? 'cursor-grabbing' : 'cursor-grab'
 		]}
 		role="group"
-		aria-label="Every ship at the size it flies at, grouped by size class"
+		aria-label="Every ship at the size it flies at, grouped by {byCareer ? 'career' : 'size class'}"
 		{onwheel}
 		{onpointerdown}
 		{onpointermove}
@@ -924,7 +1139,7 @@
 						class={['group-line pointer-events-none absolute', picked !== null && 'opacity-0']}
 						style:left="{x}px"
 						style:top="{y}px"
-						style:width="{across}px"
+						style:width="{byCareer ? Math.max(across, width / CAREERS_ZOOM - x * 2) : across}px"
 					>
 						<h3
 							class={[
@@ -942,8 +1157,10 @@
 					</div>
 				{/each}
 				{#each slots as { ship, entry }, i (ship.id)}
-					{@const { x, y, left, right, top, bottom, room } = sheet.places[i]}
+					{@const { x, y, left, right, top, bottom, room, under } = sheet.places[i]}
 					{@const role = roleOf(i)}
+					{@const stats = careerStats[ship.id]}
+					{@const rating = byCareer ? SHIP_RATINGS[ship.id] : undefined}
 					<button
 						class={['ship absolute', picked !== null && picked !== i && 'opacity-15']}
 						style:left="{x + (right - left - room) / 2}px"
@@ -952,7 +1169,7 @@
 						style:height="{top + bottom + under}px"
 						aria-label="{entry.name}, {sizeClassOf(ship).name}, {metersLong(ship)} long{role
 							? `, ${role}`
-							: ''}{ship.special ? ', special' : ''}"
+							: ''}{ship.special ? ', special' : ''}{rating ? `, rated ${rating} of 6` : ''}"
 						aria-pressed={picked === i}
 						onclick={() => (picked === i ? close() : pick(i))}
 						onfocus={(e) => {
@@ -975,26 +1192,95 @@
 						<span
 							class={[
 								'name pointer-events-none absolute left-1/2 text-lg leading-tight whitespace-nowrap',
-								ship.special ? 'text-warning' : 'text-white',
+								ship.special && !byCareer ? 'text-warning' : 'text-white',
 								(picked !== null || tiny) && 'opacity-0'
 							]}
 							style:top="calc({top + bottom}px + 10px * min(1, var(--text-scale)))"
 							aria-hidden="true"
 						>
 							{entry.name}
+							{#if rating}
+								<span class="block text-center text-sm text-orb-highlight"
+									>{'★'.repeat(rating)}<span class="opacity-25">{'★'.repeat(6 - rating)}</span></span
+								>
+							{/if}
 							{#if role}
 								<span class="block text-sm font-normal text-orb-muted">{role}</span>
 							{/if}
-							{#if captionOf(ship.id)}
+							{#if captionOf(ship.id) || stats}
 								<span
-									class="absolute top-full left-1/2 w-32 -translate-x-1/2 text-center text-xs font-normal whitespace-normal text-orb-muted"
-									>{captionOf(ship.id)}</span
+									class="absolute top-full left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 text-xs font-normal text-orb-muted"
 								>
+									<span class="w-32 text-center whitespace-normal">{captionOf(ship.id)}</span>
+									{#if stats}
+										<span class="grid grid-cols-[auto_auto_auto] gap-x-2 text-sm tabular-nums">
+											{#each stats as { label, text, gain, short } (label)}
+												<span>{label}</span>
+												<span class={['text-right', short ? 'text-warning' : 'text-white']}>{text}</span>
+												<span
+													class={gain < 0 ? 'text-(--orb-danger)' : 'text-(--orb-success)'}
+													>{gain ? `${gain > 0 ? '+' : '−'}${amount(Math.abs(gain))}` : ''}</span
+												>
+											{/each}
+										</span>
+									{/if}
+								</span>
 							{/if}
 						</span>
 					</button>
 				{/each}
 			</div>
+			{#if guide && picked === null}
+				<div
+					bind:offsetHeight={guideHeight}
+					class="game-frame pointer-events-none absolute! p-4"
+					style:left="{corner[0] + guide.x}px"
+					style:top="{corner[1] + guide.y}px"
+					style:width="{guide.width}px"
+				>
+					<h3 class="m-0 text-lg font-semibold text-white">How each career plays</h3>
+					<p class="m-0 text-sm text-orb-muted">
+						A draft. Most of the edges aren’t in the game yet, and missions in
+						<em class="text-(--game-mission)">yellow</em> are ideas.
+					</p>
+					<p class="m-0 mt-2 text-sm text-white">
+						<span class="font-semibold text-(--game-mission)">Missions for every ship:</span>
+						{SHARED_MISSIONS.join(', ')}. A career’s own missions come on top and pay more.
+					</p>
+					<ul
+						class="m-0 mt-3 grid list-none gap-x-6 p-0 text-sm leading-snug"
+						style:grid-template-columns="repeat({guide.columns}, minmax(0, 1fr))"
+					>
+						{#each CAREERS as { id, name, plays, edge, missions, earn, spend } (id)}
+							<li class="flex gap-3 border-t border-(--orb-border-faint) py-2.5">
+								<span
+									class="flex size-10 shrink-0 items-center justify-center border border-(--orb-border-faint) text-orb-highlight"
+								>
+									<StatusIcon icon={CAREER_ICONS[id]} class="size-6" />
+								</span>
+								<div class="min-w-0">
+									<p class="m-0 text-base font-semibold text-white">{name}</p>
+									<p class="m-0 text-orb-muted">{plays}</p>
+									<p class="m-0 text-white">
+										<span class="font-semibold text-orb-highlight">Edge:</span>
+										{edge}
+									</p>
+									<p class="m-0 text-white">
+										<span class="font-semibold text-(--game-mission)">Missions:</span>
+										{missions.now.join(', ')}{missions.now.length ? ', ' : ''}<em
+											class="text-(--game-mission)">{missions.ideas.join(', ')}</em
+										>
+									</p>
+									<p class="m-0 flex flex-wrap gap-x-4 text-orb-muted">
+										<span><span class="text-(--orb-success)">Earns:</span> {earn}</span>
+										<span><span class="text-(--orb-danger)">Spends:</span> {spend}</span>
+									</p>
+								</div>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
 		{/if}
 		<canvas
 			bind:this={screen}
@@ -1003,8 +1289,20 @@
 		></canvas>
 	</div>
 
+	{#snippet careerNames()}
+		<ul class="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0" aria-label="All careers">
+			{#each CAREERS as career (career.id)}
+				<li class="whitespace-nowrap text-white">
+					{career.name}
+					<span class="text-orb-muted tabular-nums">{careerShips(career).length}</span>
+				</li>
+			{/each}
+		</ul>
+	{/snippet}
+
 	<ScreenHeader
-		title="Ship catalog"
+		bind:height={headerHeight}
+		title={byCareer ? 'Careers' : 'Ship catalog'}
 		hint={trouble ||
 			(!opened
 				? 'Loading…'
@@ -1012,9 +1310,12 @@
 					? solid !== picked && !drawable
 						? 'Loading…'
 						: `Drag to turn the ship, ${touch.current ? 'pinch' : 'scroll'} to zoom.`
-					: `Every ship at the size it flies at, where big ones are shrunk the most. Drag to move, ${touch.current ? 'pinch' : 'scroll'} to zoom.`)}
+					: byCareer
+						? 'Ships by career, best last, with what each one gains over the one before. Yellow numbers are less than the career needs. Stars are how good a ship is at its career next to the others in it.'
+						: `Every ship at the size it flies at, where big ones are shrunk the most. Drag to move, ${touch.current ? 'pinch' : 'scroll'} to zoom.`)}
 		alert={!!trouble}
 		{onclose}
+		children={byCareer && picked === null ? careerNames : undefined}
 	>
 		{#snippet tools()}
 			{#if dev && admin}
@@ -1022,12 +1323,18 @@
 					<RebuildPictures />
 				{/await}
 			{/if}
-			{#if onspecial}
-				<button
-					class="game-btn-secondary game-tone-admin"
-					aria-pressed={special}
-					onclick={() => onspecial(!special)}>{special ? 'Regular ships' : 'Special ships'}</button
-				>
+			{#if onview}
+				{#each VIEWS.filter(([id]) => admin || id === 'careers') as [id, label] (id)}
+					<button
+						class={[
+							'game-btn-secondary',
+							id === 'careers' ? 'game-tone-tester' : 'game-tone-admin'
+						]}
+						aria-pressed={showing === id}
+						onclick={() => onview(showing === id ? 'regular' : id)}
+						>{showing === id ? 'Regular ships' : label}</button
+					>
+				{/each}
 			{/if}
 			<button
 				class="game-btn-secondary max-sm:hidden"
@@ -1182,6 +1489,25 @@
 			transparent
 		);
 		transition: opacity 0.2s ease;
+	}
+
+	.careers {
+		--header-solid: calc(100% - 2.5rem);
+	}
+
+	.careers .grid-lines {
+		--line: color-mix(in srgb, var(--orb-highlight) 7%, transparent);
+		--line-bright: color-mix(in srgb, var(--orb-highlight) 14%, transparent);
+	}
+
+	.careers .group-line {
+		height: calc(3px * var(--text-scale));
+		background: linear-gradient(
+			to right,
+			var(--orb-highlight),
+			color-mix(in srgb, var(--orb-highlight) 45%, transparent)
+		);
+		box-shadow: 0 0 12px color-mix(in srgb, var(--orb-highlight) 45%, transparent);
 	}
 
 	.group-name {
