@@ -50,7 +50,15 @@ export default defineConfig({
 	// Found late otherwise: Vite re-bundles them on the first page load and reloads mid-hydration,
 	// which can leave two copies of Svelte in the browser (effect_orphan errors).
 	optimizeDeps: {
-		include: ['svelte-awesome/components/Icon.svelte', 'svelte-awesome/icons', 'webamp']
+		include: [
+			'@fortawesome/free-brands-svg-icons',
+			'@fortawesome/free-solid-svg-icons',
+			'gsap',
+			'svelte-awesome',
+			'svelte-awesome/components/Icon.svelte',
+			'svelte-awesome/icons',
+			'webamp'
+		]
 	},
 	server: {
 		host: true,

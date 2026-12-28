@@ -35,8 +35,16 @@
 			location.href = navigation.to.url.href;
 			return new Promise<void>(() => {});
 		}
+		openedInPlace = true;
 		return pageTransition(navigation);
 	});
+
+	// The play server can't tell open tabs that it restarted, so the next page they open brings a second copy of
+	// Svelte, which fails with this error. Loading that page in full puts the tab back on one copy.
+	let openedInPlace = false;
+	function reloadOldTab(error: unknown) {
+		if (dev && openedInPlace && String(error).includes('effect_orphan')) location.reload();
+	}
 </script>
 
 <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -63,7 +71,7 @@
         <Header hidden={page.data?.hideHeader} />
     {/if}
     <div class={['flex-1', page.data?.fillPage && 'min-h-96']} data-page-slot="">
-        <svelte:boundary>
+        <svelte:boundary onerror={reloadOldTab}>
             {@render children()}
             {#snippet failed(error: unknown)}
                 <div class="px-4">
