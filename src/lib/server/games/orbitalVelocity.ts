@@ -1233,7 +1233,7 @@ export const orbitalVelocity = {
 		}
 
 		const tell = (id: string, news: MissionNews) => {
-			if (news.done.length || news.failed.length || news.notes.length)
+			if (news.done.length || news.failed.length || news.notes.length || news.asides?.length)
 				room.send(id, { type: 'missions', ...news });
 		};
 
@@ -2173,7 +2173,8 @@ export const orbitalVelocity = {
 			}
 			room.send(player.id, holdings(save));
 			room.send(player.id, { type: 'escorts', escorts: save.escorts });
-			if (removed.length) tell(player.id, { done: [], failed: [], notes: [removedNote(removed)] });
+			if (removed.length)
+				tell(player.id, { done: [], failed: [], notes: [], asides: [removedNote(removed)] });
 			if (!left) return;
 			// Not a count that a game which lost its connection may still be sending.
 			account.swaps = Date.now();

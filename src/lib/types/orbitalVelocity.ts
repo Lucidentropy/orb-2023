@@ -2589,6 +2589,8 @@ export interface StoryEvent {
 	helmet?: PilotHelmet;
 	/** Shows the artifact that the word `artifact` names. */
 	artifact?: boolean;
+	/** Offers a mission, so it's in the color of one. */
+	mission?: boolean;
 	/** At least one has to work whatever the pilot has. */
 	choices: [StoryChoice, StoryChoice?, StoryChoice?];
 }
@@ -3256,6 +3258,8 @@ export interface MissionNews {
 	failed: Mission[];
 	/** Things said along the way, such as passengers coming aboard. */
 	notes: string[];
+	/** News that isn't about a mission, such as mail. */
+	asides?: string[];
 }
 
 /** What comes out of a ship's engines. Widths are in engine radii and times in seconds. */

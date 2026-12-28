@@ -22,6 +22,11 @@
 	let asked = $derived(STORY_EVENTS[event.id]);
 	let words = $derived(event.words ?? {});
 	let only = $derived(asked.choices.length === 1);
+	/** Events that a mission brings up are sent with its title. */
+	let mission = $derived(!!words.mission || !!asked.mission);
+	let kicker = $derived(
+		fill([mission && 'Mission', asked.kicker].filter(Boolean).join(' · '), words)
+	);
 
 	let dialog: HTMLElement;
 	const openedAt = performance.now();
@@ -55,12 +60,15 @@
 	aria-modal="true"
 	aria-label={fill(asked.title, words)}
 	tabindex="-1"
-	class="outline-none [--game-panel:var(--orb-bg-deep)] [--game-scrim:rgb(0_0_0/0.65)]"
+	class={[
+		'outline-none [--game-panel:var(--orb-bg-deep)] [--game-scrim:rgb(0_0_0/0.65)]',
+		mission && 'mission'
+	]}
 	{@attach (node) => node.focus({ preventScroll: true })}
 >
 	<GameWindow
 		title={fill(asked.title, words)}
-		kicker={asked.kicker}
+		{kicker}
 		size="small"
 		actions={only ? confirm : undefined}
 	>
@@ -109,3 +117,18 @@
 		>{fill(asked.choices[0].label, words)}</button
 	>
 {/snippet}
+
+<style>
+	.mission {
+		--orb-highlight: var(--game-mission);
+		--orb-border: color-mix(in srgb, var(--game-mission) 80%, transparent);
+		--orb-border-strong: var(--game-mission);
+		--orb-border-faint: color-mix(in srgb, var(--game-mission) 45%, transparent);
+		--orb-muted: color-mix(in srgb, var(--game-mission) 60%, #8f9bab);
+		--game-panel: color-mix(in srgb, var(--game-mission) 7%, var(--orb-bg-deep));
+		--game-bar: color-mix(in srgb, var(--game-mission) 5%, transparent);
+		--game-lit: color-mix(in srgb, var(--game-mission) 20%, transparent);
+		--game-lit-strong: color-mix(in srgb, var(--game-mission) 34%, transparent);
+		--game-glow: 0 0 0.75rem var(--game-mission);
+	}
+</style>

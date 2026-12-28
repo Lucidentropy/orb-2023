@@ -15,6 +15,7 @@ export const CHANGELOG: Release[] = [
 			'When a ship hails you, what it says stays on screen for as long as the ship waits, with the Answer hail button next to it. There’s no separate line about it at the top anymore. Ignore, below it, hides the hail.',
 			'When a ship you’re talking to has a job for you, it’s in a yellow panel at the top now, above everything else you can say.',
 			'Everything about missions is the same yellow now. On the map and in your mission list it used to be pink. Other players on the map are teal, like on the radar.',
+			'When you land, messages about your missions are yellow too, so you can tell them from other news. So is someone asking to fly along with you.',
 			'If you’d rather not be hailed at all, switch it off under Comms on the Ship page of your status (C). You can still hail other ships.',
 			'You keep flying and shooting while you’re hailing someone, so you can try to pay off a pirate in the middle of a fight. When you’re in combat, the hail window shrinks and moves to the left, out of your ship’s way. It only has what helps in a fight then, such as paying them off, repairs or fuel. Jobs, language lessons and card games wait. A few seconds after the fight it’s back in the middle. The number keys pick what to say, Shift with a number fires that slot, and Y hangs up. If a fight breaks out while you talk, what you can say changes with it.',
 			'You can try hailing stars and black holes. We’re not sure why you would.',

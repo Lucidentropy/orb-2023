@@ -151,6 +151,7 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 	},
 	'allies-pair': {
 		title: 'Going the same way',
+		mission: true,
 		kicker: 'On the radio',
 		text: [
 			'“{who} here, with {other}. We’re headed for {to}, and nobody likes this stretch alone. Mind if we tag along?”',
@@ -167,6 +168,7 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 	},
 	'allies-hauler': {
 		title: 'A hauler on its own',
+		mission: true,
 		kicker: 'On the radio',
 		text: [
 			'“This is {who}. I’ve got a hold full of pumps for {to}, and an escort that never turned up. Let me follow you there and I’ll pay {pay}.”'
@@ -182,6 +184,7 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 	},
 	'allies-patrol': {
 		title: 'A patrol with time to spare',
+		mission: true,
 		kicker: '{navy}',
 		text: [
 			'“{who}, {navy} patrol. I’ve been posted to {to}, and nobody’s meant to fly alone this week, me included. Want some company?”'

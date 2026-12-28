@@ -3521,13 +3521,7 @@
 		const joins = `${name} (${role.toLowerCase()}) has joined your crew`;
 		const text = seated ? joins : `${joins}, but every seat is taken for now`;
 		if (panel === 'hail' && hail?.boarded) hail = { ...hail, helmet, text: quote, note: text };
-		else if (port)
-			missionNews = {
-				done: missionNews?.done ?? [],
-				failed: missionNews?.failed ?? [],
-				notes: [...(missionNews?.notes ?? []), `${text}. “${quote}”`]
-			};
-		else notify(`${text}. “${quote}”`);
+		else addNews(`${text}. “${quote}”`);
 	}
 
 	/** Boards the targeted derelict, once the own ship is alongside it and moving with it. */
@@ -4840,8 +4834,8 @@
 	/** Says something along with the news in port, or on its own in space. */
 	function addNews(note: string) {
 		if (!port) return notify(note);
-		const { done = [], failed = [], notes = [] } = missionNews ?? {};
-		missionNews = { done, failed, notes: [...notes, note] };
+		const { done = [], failed = [], notes = [], asides = [] } = missionNews ?? {};
+		missionNews = { done, failed, notes, asides: [...asides, note] };
 	}
 
 	/** The server wouldn't sell what the pilot tried to buy, so the ship goes back to what it was. */
@@ -5822,13 +5816,14 @@
 	}
 
 	/** Sends a trade or a mission to the server, which answers with what the pilot has afterwards. */
-	const newsLines = ({ done, failed, notes }: MissionNews) => [
+	const newsLines = ({ done, failed, notes, asides = [] }: MissionNews) => [
 		...done.map(
 			({ title, pay, license }) =>
 				`Mission done: ${title}, ${formatCredits(pay)}${license ? ` and the ${LICENSES[license].name}` : ''}`
 		),
 		...failed.map(({ title }) => `Mission failed: ${title}`),
-		...notes
+		...notes,
+		...asides
 	];
 
 	/** Sets a course to a system by the fewest jumps. */

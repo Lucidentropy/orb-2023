@@ -47,7 +47,7 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 | Behind a window | `--game-scrim` | black at 40% | |
 | Hover, selected | `--game-lit`, `--game-lit-strong` | highlight at 14 and 24% | |
 | A plotted course | `--game-course` | `#34d399` | `text-(--game-course)` |
-| Missions: offers, and what they want, on the map and in flight | `--game-mission` | `#ffe14d` | `text-(--game-mission)` |
+| Missions: offers, news of them on landing, and what they want, on the map and in flight | `--game-mission` | `#ffe14d` | `text-(--game-mission)` |
 | Another player on the map | `--game-pilot` | `--game-radar-player` | `text-(--game-pilot)` |
 | Systems with a station that pays the pilot, on the map | `--game-tribute` | `#b36bff` | `text-(--game-tribute)` |
 | Tools only testers have | `--game-tester` | `#c77dff` | `game-tone-tester` |

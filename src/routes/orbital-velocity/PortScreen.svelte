@@ -417,8 +417,9 @@
 		const done = news.done.filter((mission) => !read?.done.includes(mission));
 		const failed = news.failed.filter((mission) => !read?.failed.includes(mission));
 		const notes = news.notes.filter((note) => !read?.notes.includes(note));
-		const count = done.length + failed.length + notes.length;
-		return count ? { done, failed, notes, count } : null;
+		const asides = (news.asides ?? []).filter((note) => !read?.asides?.includes(note));
+		const count = done.length + failed.length + notes.length + asides.length;
+		return count ? { done, failed, notes, asides, count } : null;
 	});
 
 	$effect(() => {
@@ -596,14 +597,15 @@
 					>
 						<ul
 							class="pointer-events-auto m-auto flex w-full max-w-xl list-none flex-col gap-1.5 p-0 *:bg-bg-deep/90 *:shadow-[0_0.5rem_1.75rem_0.375rem_rgb(0_0_0/0.9)]"
-							aria-label="Missions"
+							aria-label="News"
 						>
 							{#each messages.done as mission (mission.id)}
-								<li class="game-item game-item-on m-0">
+								<li class="mission game-item m-0">
+									<span class="game-label block text-(--game-mission)">Mission done</span>
 									<span class="game-text block text-lg text-white">
 										{mission.title} · {formatCredits(mission.pay)}
 									</span>
-									<span class="text-orb-highlight">{mission.done}</span>
+									<span class="text-white">{mission.done}</span>
 									{#if mission.license}
 										<span class="block text-white">
 											You now hold the {LICENSES[mission.license].name}.
@@ -612,12 +614,19 @@
 								</li>
 							{/each}
 							{#each messages.notes as note (note)}
-								<li class="game-item m-0 text-orb-highlight">{note}</li>
+								<li class="mission game-item m-0 text-white">
+									<span class="game-label block text-(--game-mission)">Mission</span>
+									{note}
+								</li>
 							{/each}
 							{#each messages.failed as mission (mission.id)}
-								<li class="game-error m-0">
+								<li class="mission game-item m-0 text-(--orb-danger-muted)">
+									<span class="game-label block text-(--game-mission)">Mission failed</span>
 									Too late for “{mission.title}”. {mission.failed ?? 'Nobody pays for this one.'}
 								</li>
+							{/each}
+							{#each messages.asides as note (note)}
+								<li class="game-item m-0 text-orb-highlight">{note}</li>
 							{/each}
 						</ul>
 					</div>
@@ -662,6 +671,12 @@
 </GameWindow>
 
 <style>
+	.mission {
+		border-color: color-mix(in srgb, var(--game-mission) 45%, transparent);
+		border-left: 4px solid var(--game-mission);
+		background: color-mix(in srgb, var(--game-mission) 9%, var(--orb-bg-deep));
+	}
+
 	.about {
 		text-shadow: 0 0 0.75rem var(--orb-bg-deep);
 	}
