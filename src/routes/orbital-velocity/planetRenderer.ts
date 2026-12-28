@@ -309,6 +309,23 @@ function featureUniforms(features: PlanetFeatures | null, seconds: number): Unif
 	};
 }
 
+const isStar = ({ surface }: Planet) => surface.type === 'star';
+
+/** The shaders planets are drawn with: which planets need each, and the vertex shader if it has its own. */
+const PASSES: [
+	name: 'surface' | 'atmosphere' | 'rings' | 'star' | 'plume' | 'flare',
+	fragment: string,
+	needs: (planet: Planet) => boolean,
+	vertex?: string
+][] = [
+	['surface', SURFACE_FRAGMENT, (planet) => !isStar(planet)],
+	['atmosphere', ATMOSPHERE_FRAGMENT, (planet) => !isStar(planet) && !!planet.atmosphere],
+	['rings', RING_FRAGMENT, (planet) => !isStar(planet) && !!planet.rings],
+	['star', STAR_FRAGMENT, isStar],
+	['plume', PLUME_FRAGMENT, (planet) => !isStar(planet) && thrownOf(planet) > 0],
+	['flare', FLARE_FRAGMENT, isStar, FLARE_VERTEX]
+];
+
 /** Draws planets in 3D. Each one's ground and clouds are generated once, then turned every frame. */
 export class PlanetRenderer {
 	private programs = new Map<string, Promise<Program>>();
@@ -348,10 +365,19 @@ export class PlanetRenderer {
 		return this.baked.length;
 	}
 
-	async start(pause: Pause): Promise<void> {
+	/**
+	 * `sparing` compiles only the shaders these planets need as they are now, one after another, for
+	 * browsers where that holds up the page.
+	 */
+	async start(pause: Pause, sparing = false): Promise<void> {
 		this.pause = pause;
 		if (!this.planets.length) return;
-		await this.prepare(this.planets);
+		try {
+			await this.prepare(this.planets, sparing);
+		} catch (err) {
+			if (this.disposed) return;
+			throw err;
+		}
 		for (const planet of this.planets) {
 			if (this.disposed) return;
 			const baked = await this.generate(planet);
@@ -404,24 +430,20 @@ export class PlanetRenderer {
 	}
 
 	/** Compiles and loads everything these planets are drawn with. */
-	private async prepare(planets: Planet[]): Promise<void> {
+	private async prepare(planets: Planet[], sparing = false): Promise<void> {
 		await this.pause();
 		if (this.disposed) return;
 		if (!this.stage.gl.getExtension('EXT_color_buffer_float'))
 			throw new Error('No float render targets');
 		const recipes = planets.map(({ surface }) => planetRecipe(surface));
 		warmPlanetShaders(recipes.flatMap(({ height, color }) => (height ? [height, color] : [color])));
-		[this.surface, this.atmosphere, this.rings, this.star, this.plume, this.flare] =
-			await Promise.all([
-				...[
-					SURFACE_FRAGMENT,
-					ATMOSPHERE_FRAGMENT,
-					RING_FRAGMENT,
-					STAR_FRAGMENT,
-					PLUME_FRAGMENT
-				].map((fragment) => this.compile(fragment)),
-				this.compile(FLARE_FRAGMENT, FLARE_VERTEX)
-			]);
+		const load = async ([name, fragment, , vertex]: (typeof PASSES)[number]) => {
+			this[name] = await this.compile(fragment, vertex);
+		};
+		if (sparing) {
+			for (const pass of PASSES) if (planets.some(pass[2])) await load(pass);
+		} else await Promise.all(PASSES.map(load));
+		if (this.disposed) return;
 		await this.loadDetail('grain');
 		if (this.disposed) return;
 		if (planets.some(hasRocks)) await this.moonlets.start(this.pause);
@@ -568,9 +590,10 @@ export class PlanetRenderer {
 	private compile(fragment: string, vertex = PLANET_VERTEX): Promise<Program> {
 		let program = this.programs.get(fragment);
 		if (!program) {
-			const compiled = this.pause().then(() =>
-				compileInBackground(this.stage.gl, vertex, fragment)
-			);
+			const compiled = this.pause().then(() => {
+				if (this.disposed) throw new Error('The planet isn’t needed any more');
+				return compileInBackground(this.stage.gl, vertex, fragment);
+			});
 			program = compiled.then((program) => ({ program, locations: new Map() }));
 			this.programs.set(fragment, program);
 		}

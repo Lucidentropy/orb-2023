@@ -8,10 +8,11 @@ import { MENU_SEEDS } from '$lib/data/orbitalVelocity/menuSeeds';
 import { NO_FEATURES, PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
 import { OPEN_RINGS } from '$lib/data/orbitalVelocity/systems/generate';
 import type { Planet, PlanetLook } from '$lib/types/orbitalVelocity';
+import { compilesInBackground } from './compileProgram';
 import { graphics, isCalm } from './graphics';
 import { loadingScreen } from './loadingScreen.svelte';
 import { gentle, nextFrame, type Pause } from './pause';
-import { warmPlanetShaders } from './planetMaps';
+import { stopPlanetWork, warmPlanetShaders } from './planetMaps';
 import { PlanetRenderer } from './planetRenderer';
 import { planetRecipe } from './planetTypes';
 import { between, seededRandom, type Random } from '$lib/orbitalVelocity/random';
@@ -44,6 +45,14 @@ const SETTLE_MS = 1500;
 const FADE_OUT_MS = 1800;
 const FADE_IN_MS = 2200;
 const CLOSEST = 6;
+/**
+ * Where compiling holds up the page, how long the planet waits before it starts loading, and how long
+ * the pointer and keys have to be still before each step, so that the menu can be used first.
+ */
+const HEAD_START_MS = 1500;
+const STILL_MS = 600;
+/** Lets clicks through between two of those steps. */
+const BREATHER_MS = 30;
 
 export const newMenuSeed = () => Math.floor(Math.random() * MENU_SEEDS);
 
@@ -220,9 +229,26 @@ function makePlanet(stage: Stage, pause: Pause, seed: number) {
 	const planet = randomPlanet(seededRandom(seed));
 	const renderer = new PlanetRenderer(stage, { objects: [planet] });
 	renderer
-		.start(pause)
+		.start(pause, !compilesInBackground(stage.gl))
 		.catch((err) => console.error('[orbital-velocity] menu planet failed:', err));
 	return { planet, renderer, seed };
+}
+
+/** A pause that lasts until the player has left the pointer and keys alone for a moment. */
+function whenStill() {
+	let stillAt = performance.now() + HEAD_START_MS;
+	const stir = () => (stillAt = Math.max(stillAt, performance.now() + STILL_MS));
+	const events = ['pointermove', 'pointerdown', 'keydown'];
+	for (const event of events) window.addEventListener(event, stir);
+	const pause: Pause = async () => {
+		do
+			await new Promise((resolve) =>
+				setTimeout(resolve, Math.max(BREATHER_MS, stillAt - performance.now()))
+			);
+		while (performance.now() < stillAt);
+	};
+	const dispose = () => events.forEach((event) => window.removeEventListener(event, stir));
+	return { pause, dispose };
 }
 
 /** The wheel zooms around the pointer, starting from the planet. Zooming all the way out puts it back. */
@@ -297,7 +323,9 @@ export function menuPlanet(
 	const stage = Stage.create(canvas, true);
 	if (!stage) return { show: () => {}, dispose: () => {} };
 	const settled = afterPaint();
-	let shown = makePlanet(stage, () => settled.then(nextFrame), seed);
+	const background = compilesInBackground(stage.gl);
+	const still = whenStill();
+	let shown = makePlanet(stage, () => settled.then(background ? nextFrame : still.pause), seed);
 	let next: typeof shown | null = null;
 	let opacity = 1;
 
@@ -337,7 +365,7 @@ export function menuPlanet(
 		const rows = Math.round(canvas.clientHeight * scale);
 		if (!columns || !rows || !at.width || opacity === 0) return;
 		if (madeAt === Infinity && shown.renderer.made) {
-			if (!warmed) warmEveryKind();
+			if (!warmed && background) warmEveryKind();
 			warmed = true;
 			madeAt = now;
 		}
@@ -345,9 +373,9 @@ export function menuPlanet(
 			heard = true;
 			onshown();
 		}
-		const still = isCalm() && now - madeAt > SETTLE_MS;
+		const settledDown = isCalm() && now - madeAt > SETTLE_MS;
 		const wanted = [columns, rows, at.x, at.y, at.width, graphics.planetDetail].join();
-		if (still && drawn === wanted) return;
+		if (settledDown && drawn === wanted) return;
 		drawn = wanted;
 		if (canvas.width !== columns) canvas.width = columns;
 		if (canvas.height !== rows) canvas.height = rows;
@@ -373,6 +401,8 @@ export function menuPlanet(
 		cancelAnimationFrame(frame);
 		place.removeEventListener('dblclick', change);
 		zoom.dispose();
+		still.dispose();
+		stopPlanetWork();
 		shown.renderer.dispose();
 		next?.renderer.dispose();
 		stage.dispose();

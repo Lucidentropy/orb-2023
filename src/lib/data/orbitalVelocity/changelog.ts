@@ -20,7 +20,8 @@ export const CHANGELOG: Release[] = [
 			'Once you have a name for fighting, someone much better than the usual pirates may come for you in lawless space. They work alone, and they don’t give up easily.',
 			'If your shield goes down in a fight, warships close by may join in on your side, as long as their faction has nothing against you. After a fight, or when you’re low on fuel, a passing ship may come over and help you out for free. The better a faction likes you, the likelier its ships are to help.',
 			'Get lost far out in one of the systems of the Inner Run and a patrol boat may come and check on you. They can show you the way to the closest port, and spare you some fuel.',
-			'A few captains have been known to turn up out of nowhere when a pilot is attacked. Nobody knows how they find out.'
+			'A few captains have been known to turn up out of nowhere when a pilot is attacked. Nobody knows how they find out.',
+			'You can click Start game right after the page opens. It no longer waits for the planet on the title screen, mostly in Firefox.'
 		]
 	},
 	{

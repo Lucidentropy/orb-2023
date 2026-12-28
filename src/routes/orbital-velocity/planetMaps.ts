@@ -4,7 +4,10 @@ import type { Pause } from './pause';
 import type { Stage } from './stage';
 
 /** Waits for a reply from the worker, or null where it can't make maps. */
-let worker: { post: (request: Omit<BakeRequest, 'id'>) => Promise<BakeReply | null> } | null = null;
+let worker: {
+	post: (request: Omit<BakeRequest, 'id'>) => Promise<BakeReply | null>;
+	stop: () => void;
+} | null = null;
 let workerFailed = typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined';
 
 function bakeWorker() {
@@ -12,12 +15,15 @@ function bakeWorker() {
 	let next = 0;
 	const waiting = new Map<number, (reply: BakeReply | null) => void>();
 	const thread = new Worker(new URL('./planetBakeWorker.ts', import.meta.url), { type: 'module' });
-	const giveUp = () => {
-		workerFailed = true;
+	const end = () => {
 		worker = null;
 		for (const resolve of waiting.values()) resolve(null);
 		waiting.clear();
 		thread.terminate();
+	};
+	const giveUp = () => {
+		workerFailed = true;
+		end();
 	};
 	thread.onerror = giveUp;
 	thread.onmessage = ({ data }: MessageEvent<BakeReply>) => {
@@ -34,7 +40,10 @@ function bakeWorker() {
 				const id = next++;
 				waiting.set(id, resolve);
 				thread.postMessage({ ...request, id });
-			})
+			}),
+		stop: () => {
+			if (waiting.size) end();
+		}
 	};
 	return worker;
 }
@@ -42,6 +51,11 @@ function bakeWorker() {
 /** Compiles the shaders for these kinds of ground ahead of time, where that doesn't hold up the page. */
 export function warmPlanetShaders(fragments: string[]): void {
 	void bakeWorker()?.post({ warm: fragments });
+}
+
+/** Drops everything the worker still has to do. Planets that are still wanted ask for their maps again. */
+export function stopPlanetWork(): void {
+	worker?.stop();
 }
 
 /** Hands a map to the graphics card a face at a time, as each takes a while in some browsers. */
@@ -84,8 +98,12 @@ export async function bakeMaps(
 	color: WebGLTexture | null = null
 ): Promise<BakedMaps<WebGLTexture>> {
 	// Cities read a color map, and only the worker's own can be read there.
-	const reply = job.cities && !job.ground ? null : await bakeWorker()?.post({ job });
+	const inWorker = !job.cities || !!job.ground;
+	let reply: BakeReply | null = null;
+	while (inWorker && !reply && !workerFailed && !stopped())
+		reply = (await bakeWorker()?.post({ job })) ?? null;
 	if (!reply || !('maps' in reply)) {
+		if (stopped()) return { color: null, normal: null, clouds: null, cities: null };
 		return new Bakery(stage.gl, pause, stopped).make(job, color);
 	}
 	const { maps } = reply as { maps: FaceMaps };

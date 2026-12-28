@@ -12,6 +12,7 @@
 	import { MENU_PLANET_ROOM, START_SIZE, menuPlanet, newMenuSeed } from './menuPlanet';
 	import IconFlyout from './ui/IconFlyout.svelte';
 	import LikePlanet from './ui/LikePlanet.svelte';
+	import { loadingScreen } from './loadingScreen.svelte';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 
 	interface Item {
@@ -44,6 +45,8 @@
 		started: boolean;
 		/** The loading screen is in front of the menu. */
 		loading: boolean;
+		/** The game is about to start, so the planet gives up its loading and makes room for it. */
+		starting: boolean;
 		/** Shown under the title. */
 		note: string;
 		/** Why the game can't start, shown in place of the note, or empty. */
@@ -69,6 +72,7 @@
 		items,
 		started,
 		loading,
+		starting,
 		note,
 		problem,
 		behind,
@@ -266,6 +270,10 @@
 	let showPlanet: (seed: number) => void = () => {};
 
 	const phone = new MediaQuery('pointer: coarse');
+	/** A planet that's already there stays until the loading screen hides it. */
+	let planetWanted = $derived(
+		!(behind && phone.current) && !(starting && (!planetShown || loadingScreen.phase === 'black'))
+	);
 
 	function planet(canvas: HTMLCanvasElement) {
 		const first = untrack(() => seed) ?? newMenuSeed();
@@ -361,7 +369,7 @@
 			class={['absolute inset-0 transition-opacity duration-200', behind && 'opacity-25']}
 			aria-hidden="true"
 		>
-			{#if !(behind && phone.current)}
+			{#if planetWanted}
 				<canvas class="planet-view h-full w-full" {@attach planet}></canvas>
 			{/if}
 		</div>
@@ -449,6 +457,7 @@
 							class={['entry font-display uppercase', toneClass(tone)]}
 							class:active={i === active}
 							disabled={href ? undefined : disabled}
+							data-start={!started && i === 0 ? '' : undefined}
 							aria-keyshortcuts={key}
 							aria-label={choices ? `${label}: ${choices.find(({ on }) => on)?.label}` : undefined}
 							onclick={action}
@@ -765,6 +774,10 @@
 		translate: 0.5rem 0;
 	}
 
+	:global([data-early-start='wanted']) .menu:not(.calm) .entry[data-start] {
+		animation: wait 0.5s ease-in-out infinite alternate;
+	}
+
 	.entry:has(+ div) {
 		padding-right: 0.5rem;
 	}
@@ -840,6 +853,12 @@
 	.calm .marker,
 	.calm .entry {
 		transition: none;
+	}
+
+	@keyframes wait {
+		to {
+			opacity: 0.4;
+		}
 	}
 
 	@keyframes circle {

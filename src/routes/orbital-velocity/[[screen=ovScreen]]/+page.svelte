@@ -91,6 +91,14 @@
 	{#each TITLE_FONTS as href (href)}
 		<link rel="preload" as="font" type="font/woff2" crossorigin="anonymous" {href} />
 	{/each}
+	<!-- Remembers a click on Start game from before the page's own code runs, for `takeEarlyStart`. -->
+	<script>
+		if (document.readyState === 'loading')
+			addEventListener('click', ({ target }) => {
+				const { dataset } = document.documentElement;
+				if (!dataset.earlyStart && target.closest('[data-start]')) dataset.earlyStart = 'wanted';
+			});
+	</script>
 </svelte:head>
 
 <GameFrame title="Orbital Velocity" small={!data.fillPage}>

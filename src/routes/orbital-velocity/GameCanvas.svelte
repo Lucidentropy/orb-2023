@@ -440,6 +440,7 @@
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import { isMissionSquad, MISSION_SQUADS } from '$lib/data/orbitalVelocity/missionShips';
 	import { browserTrouble } from './browserCheck';
+	import { takeEarlyStart } from './earlyStart';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
 	import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
 	import { isNoticed, relicOf } from '$lib/data/orbitalVelocity/relics';
@@ -9472,7 +9473,8 @@
 	}
 
 	onMount(() => {
-		if (trial || sandbox) startGame();
+		const early = takeEarlyStart();
+		if (trial || sandbox || early) startGame();
 		else if (account && rights.play && options.current.autoLoad && !returned) loadWanted = true;
 		return () => {
 			clearTimeout(serverWait);
@@ -10393,6 +10395,7 @@
 			changes={pageItem('changes')}
 			{started}
 			loading={loadHidden}
+			starting={startWhenReady}
 			note={started
 				? 'The game keeps going while the menu is open.'
 				: account && !rights.play
