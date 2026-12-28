@@ -38,7 +38,8 @@ export const CHANGELOG: Release[] = [
 			'Ships in the star guides is called Ship catalog now. The arrows to the previous and next ship are on either side of the ship, and they go through the ships row by row, from left to right. The headings say which class the ships are in, from A for small craft to F for supercapitals.',
 			'Radar pings and the ripples of jumping ships shouldn’t slow the game to a crawl in Firefox and Waterfox on Linux anymore.',
 			'The Clipper, the Transit and the Liner have new looks, after three ships from the first Escape Velocity. The Clipper is a silver jet with sickle wings, the Transit has big windows and wings that bend down, and the Liner has a smooth round nose, a big bridge, gold trim, four large pods and one enormous engine. The town under its glass roof is still there. They fly the same as before.',
-			'The Overburden has a new front that looks like it eats rocks. Each arm is a row of tall spiked crushers that turn inward, with a ramp and a glowing grate between them where the drill used to be. The hold is longer too, but it carries the same as before and flies the same.'
+			'The Overburden has a new front that looks like it eats rocks. Each arm is a row of tall spiked crushers that turn inward, with a ramp and a glowing grate between them where the drill used to be. The hold is longer too, but it carries the same as before and flies the same.',
+			'The Controls window no longer opens by itself when you start the game. It’s in the menu, or press H.'
 		]
 	},
 	{

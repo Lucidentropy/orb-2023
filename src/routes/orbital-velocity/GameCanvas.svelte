@@ -591,7 +591,6 @@
 	const SHIELD_SPEED = 15;
 	const EXPLORED_KEY = 'orbital-velocity:explored';
 	const CHARTED_KEY = 'orbital-velocity:charted';
-	const HELPED_KEY = 'orbital-velocity-helped';
 	/** How the pilot has each ship's hardpoints firing, by ship class. */
 	const FIRE_MODES_KEY = 'orbital-velocity:fire-modes';
 	/** Times a second the ship status window is brought up to date. */
@@ -3266,7 +3265,6 @@
 						await new Promise((resolve) => setTimeout(resolve, 50));
 					if (intro) finishIntro('port', false);
 					if (menuOpen) closeMenu();
-					if (panel === 'controls') panel = null;
 				},
 				look: lookAround,
 				system: () => system.id,
@@ -7648,16 +7646,7 @@
 
 	function closeMenu() {
 		menuOpen = false;
-		if (!started) {
-			started = true;
-			if (sandbox) return focusGame();
-			try {
-				if (!intro && !localStorage.getItem(HELPED_KEY)) panel = 'controls';
-				localStorage.setItem(HELPED_KEY, '1');
-			} catch {
-				// Without storage, the controls only open when asked for.
-			}
-		}
+		started = true;
 		focusGame();
 	}
 
