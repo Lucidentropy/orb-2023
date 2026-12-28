@@ -276,7 +276,9 @@ describe('Ports behind something', () => {
 		assert.match(targetHint(port, ship({ x: x + 900, y }), objects), /away$/);
 		assert.equal(isOccluded({ ...port, gateway: { system: 'sol' } }, objects), false);
 		moveObjects(objects, 0);
-		assert.match(targetHint(port, ship({ x: port.x, y: port.y }), objects), /^Ready|^Slow/);
+		const over = ship({ x: port.x, y: port.y });
+		assert.match(targetHint(port, over, objects), /^Ready|^Slow/);
+		assert.match(targetHint(port, over, objects, 0, true), /^Ask to dock at/);
 	});
 
 	test('the way out is where the port comes back into view', () => {

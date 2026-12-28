@@ -52,11 +52,13 @@ export function targetHint(
 	object: SystemObject,
 	ship: ShipState,
 	objects: SystemObject[],
-	extra = 0
+	extra = 0,
+	mustAsk = false
 ): string {
 	const state = object.landable || object.gateway ? approach(object, ship, extra) : 'far';
 	const land = object.gateway ? 'enter' : object.kind === 'station' ? 'dock at' : 'land on';
 	if (state !== 'far' && isOccluded(object, objects)) return OCCLUDED;
+	if (state !== 'far' && mustAsk) return `Ask to ${land} ${object.name} (L)`;
 	if (state === 'ready') return `Ready to ${land} ${object.name} (L)`;
 	if (state === 'fast') return `Slow down to ${land} ${object.name}`;
 	return `${object.name} · ${distanceText(distanceTo(object, ship))} away`;

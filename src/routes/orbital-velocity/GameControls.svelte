@@ -49,7 +49,7 @@
 				{
 					keys: ['L'],
 					action:
-						'Land on the planet or station you’ve picked, once you’re over it and flying slowly. With a nav computer, the ship flies there first. With none picked, it picks the closest. In port, take off. Gateways and wormholes work the same way.'
+						'Ask the planet or station you’ve picked for clearance to land. Press it again to land, once you’re over it and flying slowly. With a nav computer, the ship flies there first. With none picked, it asks the closest. In port, take off. Gateways, wormholes and places where nobody lives don’t need asking.'
 				},
 				{
 					keys: ['M'],

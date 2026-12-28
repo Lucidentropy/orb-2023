@@ -28,6 +28,7 @@ export const CHANGELOG: Release[] = [
 			'Purchase in the shipyard opens a window that shows what it costs to buy a ship and keep yours, or to replace yours.',
 			'You can right-click a ship in the shipyard to buy it, replace yours with it, or switch to another ship you keep there.',
 			'You can filter the shipyard by class.',
+			'You ask before you land now. The first L asks the planet or station for clearance, and the next one lands you. It tells you beforehand if you’re not welcome, if warships there are after you, or if you’d be arrested for what’s in your hold. Land in the right-click and Q menus asks and lands in one go, unless there’s a warning.',
 			'Right-click the target box to hail, land, follow and so on, the same as right-clicking the target itself.',
 			'Radar pings and the ripples of jumping ships shouldn’t slow the game to a crawl in Firefox and Waterfox on Linux anymore.'
 		]

@@ -61,7 +61,7 @@ export const INTRO: IntroStep[] = [
 	{
 		shows: 'job',
 		says: 'I’ve got four tons of coffee for the landing crew on Orb Prime, and they’re getting unbearable about it. It’s right outside, and it’s hard to miss a planet. Want the job?',
-		note: 'L undocks. Up speeds up, left and right turn you, and down turns you around so you can slow down. Once you’re over the planet and going slowly, L lands. H lists every key.',
+		note: 'L undocks. Up speeds up, left and right turn you, and down turns you around so you can slow down. L asks a planet if you can land, and once you’re over it and going slowly, L again lands. H lists every key.',
 		choices: [
 			{ label: 'I’ll take it', opens: 'port', takesJob: true },
 			{ label: 'I’ll find my own work', opens: 'missions' }
