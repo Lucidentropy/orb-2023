@@ -4125,6 +4125,7 @@
 			);
 			if (rock) items.push({ label: 'Break it up', action: () => breakRock(rock) });
 		}
+		items.push(...radialEntry({ x, y }));
 		const title = onShip
 			? SHIPS[shipClass].name
 			: other
@@ -4306,12 +4307,13 @@
 				object
 					? { label: 'Fly there', action: () => flyTo(object) }
 					: { label: 'Fly here', action: () => flyTo({ x: spot.x, y: spot.y }) },
-				{ label: 'List everything here', action: () => void tick().then(openTargets) }
+				{ label: 'List everything here', action: () => void tick().then(openTargets) },
+				...radialEntry()
 			]
 		};
 	}
 
-	/** Opens a menu with one thing in it where an instrument was right-clicked. */
+	/** Opens a menu for an instrument where it was right-clicked. */
 	function offerOne(
 		{ clientX, clientY }: MouseEvent,
 		title: string,
@@ -4323,7 +4325,7 @@
 			x: clientX - edge.left,
 			y: clientY - edge.top,
 			title,
-			items: [{ label, action }]
+			items: [{ label, action }, ...radialEntry()]
 		};
 	}
 
@@ -4594,12 +4596,32 @@
 		return (rights.test || rights.edit || rights.admin) && nothingInFront();
 	}
 
-	function openRadial(keyDown: boolean) {
+	function openRadial(keyDown: boolean, at = pointer) {
 		if (jump || !(mayOpenRadial() || mayOpenPortRadial())) return;
 		drag = held = null;
 		spaceMenu = null;
 		casting = false;
-		radial = { items: port ? portItems() : radialItems(pointer), held: keyDown };
+		radial = { items: port ? portItems() : radialItems(at), held: keyDown };
+	}
+
+	/** Opens the radial menu from a right-click menu, wherever Q would open it. */
+	function radialEntry(at = pointer): SpaceMenuItem[] {
+		if (jump || !(mayOpenRadial() || mayOpenPortRadial())) return [];
+		return [{ label: 'Open radial menu', action: () => openRadial(false, at) }];
+	}
+
+	function openPortMenu(event: MouseEvent) {
+		if (!port || event.defaultPrevented) return;
+		const items = radialEntry();
+		if (!items.length) return;
+		event.preventDefault();
+		const edge = canvas.getBoundingClientRect();
+		spaceMenu = {
+			x: event.clientX - edge.left,
+			y: event.clientY - edge.top,
+			title: port.name,
+			items
+		};
 	}
 
 	function closeRadial() {
@@ -9709,7 +9731,7 @@
 				onclose={closeTargets}
 			/>
 		{/if}
-		{#if spaceMenu}
+		{#if spaceMenu && !port}
 			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />
 		{/if}
 		{#if radial && !port}
@@ -10160,7 +10182,9 @@
 					'invisible'
 			]}
 			inert={panel === 'music'}
+			role="group"
 			aria-live="polite"
+			oncontextmenu={openPortMenu}
 		>
 			{#key edits}{#if port && intro}
 					{@const here = port}
@@ -10237,7 +10261,7 @@
 								view={portView}
 								ready={loading === null}
 								aside={panel === 'system' || panel === 'ship'}
-								covered={!!panel || mapOpen || !!eventShown || !!radial}
+								covered={!!panel || mapOpen || !!eventShown || !!radial || !!spaceMenu}
 								portrait={(ctx, ...framing) => scene.portrait(ctx, here, ...framing)}
 								preview={drawPreview}
 								previewWeapon={drawWeapon}
@@ -10362,6 +10386,11 @@
 			Orbital Velocity v{VERSION}
 		</p>
 	</div>
+	{#if spaceMenu && port}
+		<div class="absolute inset-0 z-35" style:bottom={boxed ? `${barHeight}px` : null}>
+			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />
+		</div>
+	{/if}
 	{#if radial && port}
 		<div
 			class="absolute inset-0 z-35 bg-(--game-scrim)"
