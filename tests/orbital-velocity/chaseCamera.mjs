@@ -1,9 +1,51 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { page, ship } from './game.mjs';
+import { close, page, ship } from './game.mjs';
 
 const { ChaseCamera, sceneryHeight } = await page('chaseCamera.ts');
 const { stopAtPlanet } = await page('chaseCollision.ts');
+const { HyperspaceRenderer } = await page('hyperspace.ts');
+
+test('the jump camera swings behind the ship while keeping its nose lined up with the portal', () => {
+	const [w, h] = [1280, 720];
+	for (const bearing of [0, Math.PI / 2, Math.PI - 0.001, Math.PI, (7 * Math.PI) / 6]) {
+		let portal;
+		const renderer = new HyperspaceRenderer({
+			scale: 1,
+			gl: {
+				useProgram() {},
+				uniform1f() {},
+				uniform2f(uniform, x, y) {
+					if (uniform === 'focus') portal = [w / 2 + (x * h) / 2, h / 2 - (y * h) / 2];
+				},
+				uniform3fv() {},
+				drawArrays() {}
+			},
+			startPicture() {},
+			paint() {}
+		});
+		renderer.program = {};
+		renderer.at.uFocus = 'focus';
+		const own = ship({ angle: bearing });
+		const system = { sky: {} };
+		const jump = { bearing, from: system, to: system, opening: { outer: 0, inner: 0 } };
+		let previous = bearing;
+		for (let frame = 1; frame < 180; frame++) {
+			jump.opening.outer = Math.min(1, (frame / 90) ** 1.5);
+			jump.opening.inner = Math.max(0, (frame - 90) / 90);
+			const { x, y, view } = renderer.draw(jump, 1 / 60, w, h, own, [625, 350], 1);
+			const noseX = Math.sin(view.heading);
+			const noseY = -Math.cos(view.heading) * Math.cos(view.tilt);
+			const [dx, dy] = [portal[0] - x, portal[1] - y];
+			close(dx * noseY - dy * noseX, 0);
+			assert.ok(dx * noseX + dy * noseY > 0);
+			const projected = Math.atan2(noseX, -noseY);
+			assert.ok(Math.cos(projected - previous) > Math.cos(0.09));
+			if (frame === 90) assert.ok(-noseY > 0 && Math.abs(noseX) < 0.06);
+			previous = projected;
+		}
+	}
+});
 
 test('only scenery rocks project to stable heights above and below the flight plane', () => {
 	const camera = new ChaseCamera({ x: 0, y: 0, angle: 0 }, 100, 1280, 720, 1);

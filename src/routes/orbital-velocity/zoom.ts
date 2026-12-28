@@ -39,7 +39,9 @@ const startZoom = (length: number): number => (NORMAL_LENGTH / length) ** EVENIN
 
 /** How close the view is to the ship. 1 is normal size. */
 export class Zoom {
-	now = 1;
+	/** Ordinary flight zoom, including the wheel and Sandbox framing. */
+	flight = 1;
+	private closeUp = 1;
 	/** The log of what the wheel has been turned to, against where the view starts for the ship. */
 	private wanted = 0;
 	private sinceWheel = Infinity;
@@ -49,6 +51,16 @@ export class Zoom {
 	/** `free` lets the wheel go past the limits, as in the Sandbox. */
 	constructor(private free = false) {}
 
+	get now(): number {
+		return this.flight * this.closeUp;
+	}
+
+	/** A temporary camera move layered over the pilot's selected zoom. */
+	frameShip(dt: number, length: number, pixels = 0): void {
+		const goal = isCalm() ? 1 : Math.max(1, pixels / (length * this.flight));
+		this.closeUp = easeZoom(this.closeUp, goal, dt, pixels ? 0.17 : 0.3);
+	}
+
 	/** Zooms to anything, or back to what suits the ship. */
 	hold(zoom: number | null): void {
 		this.held = zoom && Math.min(FREE.closest, Math.max(FREE.farthest, zoom));
@@ -56,7 +68,7 @@ export class Zoom {
 	}
 
 	wheel(event: WheelEvent): void {
-		if (this.free) return this.hold((this.held ?? this.now) * wheelFactor(event));
+		if (this.free) return this.hold((this.held ?? this.flight) * wheelFactor(event));
 		this.wanted += Math.log(wheelFactor(event));
 		this.sinceWheel = 0;
 	}
@@ -64,7 +76,7 @@ export class Zoom {
 	/** `length` is how long the ship is at normal size, which sets where the view starts and its limits. */
 	step(dt: number, length: number): void {
 		if (this.held !== null) {
-			this.now = easeZoom(this.now, this.held, dt, SETTLE_EASE);
+			this.flight = easeZoom(this.flight, this.held, dt, SETTLE_EASE);
 			return;
 		}
 		const start = startZoom(length);
@@ -79,6 +91,6 @@ export class Zoom {
 		const shown = this.wanted - past + STRETCH * Math.tanh(past / (2 * STRETCH));
 		const snaps = Math.abs(shown) < SNAP;
 		const goal = start * Math.exp(snaps ? 0 : shown);
-		this.now = easeZoom(this.now, goal, dt, settling ? SETTLE_EASE : EASE);
+		this.flight = easeZoom(this.flight, goal, dt, settling ? SETTLE_EASE : EASE);
 	}
 }

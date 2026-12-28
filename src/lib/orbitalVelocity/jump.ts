@@ -149,6 +149,12 @@ export interface JumpOptions {
 	straight?: boolean;
 	/** Multiplies the seconds it takes to charge, and those in hyperspace. */
 	time?: number;
+	/** Minimum seconds from setting off to charging. Counts while steering and loading. */
+	plotSeconds?: number;
+	/** Minimum seconds inside the tunnel, even with a faster drive. */
+	minimumTunnel?: number;
+	/** Multiplies launch and arrival time to give the camera room to move. */
+	transitionTime?: number;
 	/** Whether the other system has loaded. The ship stops and turns, then waits for it before it charges. */
 	ready?: () => boolean;
 }
@@ -164,6 +170,7 @@ export class Jump {
 	charge = 0;
 	bearing: number;
 	private elapsed = 0;
+	private plotting = 0;
 	private origin = { x: 0, y: 0 };
 	private arrival: number;
 	/** How far beside its usual spot it arrives, for ships that jump in together. */
@@ -173,6 +180,10 @@ export class Jump {
 	/** Leaves out the rushing movement, for people who prefer less motion. */
 	readonly calm: boolean;
 	private readonly time: number;
+	private readonly plotSeconds: number;
+	private readonly tunnelSeconds: number;
+	private readonly launchSeconds: number;
+	private readonly arrivalSeconds: number;
 	private readonly straight: boolean;
 	private readonly ready: () => boolean;
 	/** The speed it still had as it left, as after a running start. */
@@ -188,6 +199,9 @@ export class Jump {
 			running = false,
 			straight = false,
 			time = 1,
+			plotSeconds = 0,
+			minimumTunnel = 0,
+			transitionTime = 1,
 			ready = () => true
 		}: JumpOptions
 	) {
@@ -195,6 +209,10 @@ export class Jump {
 		this.arrival = Math.max(ARRIVAL_DISTANCE, jumpDistance + ARRIVAL_ROOM);
 		this.calm = calm;
 		this.time = time;
+		this.plotSeconds = plotSeconds;
+		this.tunnelSeconds = Math.max(minimumTunnel, TUNNEL_SECONDS * time);
+		this.launchSeconds = LAUNCH_SECONDS * transitionTime;
+		this.arrivalSeconds = ARRIVE_SECONDS * transitionTime;
 		this.straight = straight;
 		this.ready = ready;
 		if (running) this.phase = 'turn';
@@ -269,9 +287,14 @@ export class Jump {
 		return true;
 	}
 
-	/** Whether it's stopped and turned, and only waits for the other system to load. */
+	/** How much of the minimum plotting time has run, independently of loading. */
+	get plotProgress(): number {
+		return this.plotSeconds ? Math.min(1, this.plotting / this.plotSeconds) : 1;
+	}
+
+	/** Whether it is aligned and waiting on the course calculation or destination scene. */
 	get waiting(): boolean {
-		return this.phase === 'charge' && !this.ready();
+		return this.phase === 'charge' && (this.plotProgress < 1 || !this.ready());
 	}
 
 	/** The speed that stretches the stars. They already start to while the ship is still charging. */
@@ -305,20 +328,28 @@ export class Jump {
 		}
 	}
 
+	/** How far through the drive's launch the ship is, 0 to 1. */
+	get launchProgress(): number {
+		return this.phase === 'launch' ? Math.min(1, this.elapsed / this.launchSeconds) : 0;
+	}
+
 	/** How far hyperspace has opened up from the point ahead, and the hole it closes with, 0 to 1. */
 	get opening(): { outer: number; inner: number } {
 		const part = (from: number, to: number, length: number) =>
 			Math.min(1, Math.max(0, (this.elapsed / length - from) / (to - from)));
-		if (this.phase === 'launch') return { outer: part(0.5, 1, LAUNCH_SECONDS) ** 1.6, inner: 0 };
-		if (this.phase === 'enter') return { outer: part(0.55, 1, ENTER_SECONDS) ** 1.6, inner: 0 };
+		if (this.phase === 'launch')
+			return { outer: part(0.3, 1, this.launchSeconds) ** 1.5, inner: 0 };
+		if (this.phase === 'enter') return { outer: part(0.42, 1, ENTER_SECONDS) ** 1.5, inner: 0 };
 		if (this.phase === 'tunnel') return { outer: 1, inner: 0 };
-		if (this.phase === 'arrive') return { outer: 1, inner: part(0, 0.5, ARRIVE_SECONDS) };
+		if (this.phase === 'arrive')
+			return { outer: 1, inner: part(0, 0.76, this.gated ? EXIT_SECONDS : this.arrivalSeconds) };
 		return { outer: 0, inner: 0 };
 	}
 
 	/** Moves the ship on. */
 	step(dt: number, stats: ShipStats): void {
 		this.elapsed += dt;
+		if (this.preparing) this.plotting += dt;
 		const { ship } = this;
 		if (this.phase === 'reverse') this.reverse(dt, stats);
 		else if (this.phase === 'brake') this.brake(dt, stats);
@@ -327,11 +358,10 @@ export class Jump {
 			if (this.face(this.bearing, dt, stats)) this.next('charge');
 		} else if (this.phase === 'charge') {
 			this.coast(dt);
-			if (this.ready()) this.fill(dt);
+			if (!this.waiting) this.fill(Math.min(dt, this.plotting - this.plotSeconds));
 		} else if (this.phase === 'launch') this.launch();
 		else if (this.phase === 'enter') this.enter(dt, stats);
-		else if (this.phase === 'tunnel' && this.elapsed > TUNNEL_SECONDS * this.time)
-			this.next('arrive');
+		else if (this.phase === 'tunnel' && this.elapsed >= this.tunnelSeconds) this.next('arrive');
 		if (this.phase === 'arrive' && this.gates) this.leaveGate(this.gates.exit);
 		else if (this.phase === 'arrive') this.arrive(stats);
 		const braking = this.phase === 'brake';
@@ -409,9 +439,9 @@ export class Jump {
 	}
 
 	private launch(): void {
-		const t = Math.min(1, this.elapsed / LAUNCH_SECONDS);
+		const t = this.launchProgress;
 		const run = this.calm ? 0 : RUN;
-		this.place(this.origin, run * t ** 4, ((run * 4) / LAUNCH_SECONDS) * t ** 3);
+		this.place(this.origin, run * t ** 4, ((run * 4) / this.launchSeconds) * t ** 3);
 		this.ship.x += this.drift.x * this.elapsed;
 		this.ship.y += this.drift.y * this.elapsed;
 		this.ship.vx += this.drift.x;
@@ -447,15 +477,15 @@ export class Jump {
 	}
 
 	private arrive({ maxSpeed }: Pick<ShipStats, 'maxSpeed'>): void {
-		const left = 1 - Math.min(1, this.elapsed / ARRIVE_SECONDS);
+		const left = 1 - Math.min(1, this.elapsed / this.arrivalSeconds);
 		const run = this.calm ? 0 : RUN;
 		const cruise = maxSpeed * ARRIVAL_SPEED;
 		const [dx, dy] = this.direction;
 		const end = this.returns
 			? this.origin
 			: { x: -dx * this.arrival + this.beside.x, y: -dy * this.arrival + this.beside.y };
-		const behind = cruise * ARRIVE_SECONDS * left + run * left ** 4;
-		this.place(end, -behind, cruise + ((run * 4) / ARRIVE_SECONDS) * left ** 3);
+		const behind = cruise * this.arrivalSeconds * left + run * left ** 4;
+		this.place(end, -behind, cruise + ((run * 4) / this.arrivalSeconds) * left ** 3);
 		if (left) return;
 		this.ship.jumping = false;
 		this.next('done');

@@ -185,6 +185,26 @@ describe('Flight and docking', () => {
 			assert.ok(start * length >= before * lengths[i - 1], 'and still looks bigger');
 		}
 	});
+
+	test('a jump starts a smooth close-up and restores the pilot’s chosen zoom', () => {
+		const zoom = new Zoom(true);
+		const length = 40;
+		const dt = 1 / 60;
+		zoom.hold(1.5);
+		for (let frame = 0; frame < 180; frame++) zoom.step(dt, length);
+		close(zoom.now, 1.5);
+		zoom.frameShip(dt, length, 120);
+		assert.ok(zoom.now > 1.5 && zoom.now < 3);
+		for (let frame = 0; frame < 180; frame++) zoom.frameShip(dt, length, 120);
+		close(zoom.now, 3);
+		close(zoom.flight, 1.5);
+		zoom.frameShip(dt, length);
+		assert.ok(zoom.now > 1.5 && zoom.now < 3);
+		for (let frame = 0; frame < 180; frame++) zoom.frameShip(dt, length);
+		close(zoom.now, 1.5);
+		zoom.frameShip(dt, length, 50);
+		close(zoom.now, 1.5);
+	});
 });
 
 describe('Ports behind something', () => {
@@ -394,6 +414,42 @@ describe('Hyperspace', () => {
 		assert.ok(jump.waiting && jump.charge === 0 && s.x === x && s.jumping);
 		loaded = true;
 		advance(jump, 'launch');
+	});
+
+	test('plotting overlaps a cold load and a fast drive still gets a minimum tunnel sequence', () => {
+		const dt = 1 / 60;
+		let loaded = true;
+		const start = () =>
+			new Jump(west, east, ship({ angle: Math.PI / 2 }), {
+				jumpDistance: 1000,
+				running: true,
+				time: 0.5,
+				plotSeconds: 1.25,
+				minimumTunnel: 2.75,
+				ready: () => loaded
+			});
+		const warm = start();
+		for (let frame = 0; frame < 60; frame++) warm.step(dt, stats);
+		assert.ok(warm.waiting);
+		close(warm.plotProgress, 0.8);
+		assert.equal(warm.charge, 0);
+		for (let frame = 0; frame < 20; frame++) warm.step(dt, stats);
+		assert.ok(warm.charge > 0);
+		const cold = start();
+		loaded = false;
+		for (let frame = 0; frame < 120; frame++) cold.step(dt, stats);
+		assert.ok(cold.waiting);
+		assert.equal(cold.plotProgress, 1);
+		assert.equal(cold.charge, 0);
+		loaded = true;
+		cold.step(dt, stats);
+		assert.ok(cold.charge > 0);
+		advance(cold, 'tunnel');
+		for (let frame = 0; frame < 164; frame++) cold.step(dt, stats);
+		assert.equal(cold.phase, 'tunnel');
+		cold.step(dt, stats);
+		if (cold.phase === 'tunnel') cold.step(dt, stats);
+		assert.equal(cold.phase, 'arrive');
 	});
 
 	test('launch commits the jump and reduced motion reaches the same inbound trajectory', () => {

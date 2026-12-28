@@ -244,6 +244,7 @@
 	} from '$lib/data/orbitalVelocity/sizeClasses';
 
 	import { DevActivity } from '$lib/client/devActivity.svelte';
+	import { drawJumpDestination, gaugeFits, JumpGauge } from './jumpGauge';
 	import { JumpOuts } from './jumpOuts';
 	import { JumpRipples, type Ripple } from './jumpRipples';
 	import { Effects } from './effects/effects';
@@ -264,7 +265,7 @@
 	import { loadingScreen, type Cover } from './loadingScreen.svelte';
 	import { gentle, nextFrame } from './pause';
 	import { PlayerOptions } from './playerOptions.svelte';
-	import { addCharge, chargeRing, drawChargeRing, HyperspaceRenderer } from './hyperspace';
+	import { HyperspaceRenderer, jumpShipPixels, type TunnelShot } from './hyperspace';
 	import {
 		drawBars,
 		drawCourse,
@@ -1324,6 +1325,7 @@
 	/** How much of the bottom of the view the buttons and the secondaries take up. */
 	const floorOf = () => (boxed ? 8 : barHeight) + (slotsShown ? slotsHeight : 0);
 	const events = new EventLog();
+	const jumpGauge = new JumpGauge();
 	const radio = new Radio();
 
 	const keys = {
@@ -4596,12 +4598,13 @@
 				return {
 					label: `${other.name}, ${to.name}`,
 					action: () => {
-						hail = null;
+						panel = hail = null;
 						goThrough(gate, exit);
 					}
 				};
 			})
 		};
+		openChannel();
 	}
 
 	function goThrough(gate: SystemObject, exit: Gateway | undefined) {
@@ -5986,6 +5989,7 @@
 		if (!condition.canJump) return reply(NO_JUMP_FUEL);
 		if (distanceToJumpRange(system, me, jumpDistanceOf(ownShip), heavyAround())) {
 			gravityGrid?.sweep();
+			jumpGauge.tooClose(course);
 			return;
 		}
 		beginJump(course);
@@ -6027,13 +6031,18 @@
 			? { runningJump: false, jumpTime: 1 }
 			: effectsOf(ownShip);
 		const { retroThrusters, inertialess } = effectsOf(ownShip);
+		const calm = isCalm();
 		setOff(
 			new Jump(system, course, me, {
 				jumpDistance: jumpDistanceOf(ownShip),
-				calm: isCalm(),
+				calm,
 				running: runningJump,
 				straight: retroThrusters || inertialess,
 				time: jumpTime,
+				plotSeconds: 1.25 * jumpTime,
+				minimumTunnel: 2.75 * jumpTime,
+				transitionTime: calm ? 1 : 1.45,
+				// Scene rehearsal reads back from the same GPU context that draws hyperspace.
 				ready: () => course === system || (spare?.system === course && spare.scene.ready)
 			})
 		);
@@ -6546,12 +6555,12 @@
 
 	/** Makes the planet in the middle of the view sharp enough for how close it is, as the Sandbox can zoom in further. */
 	function sharpenSandbox() {
-		if (!sandbox || zoom.now <= 1 || remaking) return;
+		if (!sandbox || zoom.flight <= 1 || remaking) return;
 		const [x, y] = [eye().x + shift.x, eye().y + shift.y];
 		const near = system.objects.find(
 			(object) => object.kind === 'planet' && Math.hypot(object.x - x, object.y - y) < object.radius
 		);
-		if (near?.kind === 'planet') scene.sharpen(near, near.radius * zoom.now * viewScale());
+		if (near?.kind === 'planet') scene.sharpen(near, near.radius * zoom.flight * viewScale());
 	}
 
 	const SYSTEM_DOWN: Record<ShipSystem, string> = {
@@ -8090,13 +8099,16 @@
 		ctx: CanvasRenderingContext2D,
 		{ highlight, job, letters, outline }: HudPalette,
 		w: number,
-		h: number
+		h: number,
+		/** Leaves out what the boxes at the side and the jump gauge already say. */
+		brief: boolean
 	): number {
 		const lines: string[] = [];
 		let wanted: string | null = null;
 		if (jump) {
-			const done = Math.floor((spare?.scene.progress ?? 0) * 100);
-			if (jump.waiting) lines.push(`Plotting the jump to ${jump.to.name} · ${done}%`);
+			const loaded = jump.returns ? 1 : spare?.system === jump.to ? spare.scene.progress : 0;
+			const plotted = Math.floor(Math.min(jump.plotProgress, loaded) * 100);
+			if (jump.waiting) lines.push(`Plotting the jump to ${jump.to.name} · ${plotted}%`);
 			else if (jump.hint) lines.push(jump.hint);
 		} else if (!port) {
 			if (casting) lines.push('Pick a spot to cast the line');
@@ -8110,7 +8122,7 @@
 					? `${target.name} · Hail it (Y)`
 					: targetHint(target, me, system.objects, reachFor(target));
 				if (jobPorts.has(target.id)) wanted = hint;
-				lines.push(hint);
+				if (!brief || wanted || !hint.endsWith(' away')) lines.push(hint);
 			}
 			for (const { planet, cover } of probes?.underWay() ?? [])
 				lines.push(
@@ -8120,7 +8132,7 @@
 			if (beyond) {
 				const done = Math.floor((spare?.scene.progress ?? 0) * 100);
 				lines.push(`Opening the way to ${beyond.name} · ${done}%`);
-			} else if (course) {
+			} else if (course && !brief) {
 				const later = route.length > 1 ? ` · ${route.length - 1} more after that` : '';
 				lines.push(jumpHint(system, course, me, jumpDistanceOf(ownShip), heavyAround()) + later);
 			}
@@ -8446,7 +8458,15 @@
 				closeMenu();
 			}
 			moveCamera(real);
+			const w = canvas.clientWidth;
+			const h = canvas.clientHeight;
 			zoom.step(real, statsOf(ownShip).length);
+			const jumpCloseUp = jump && !jump.calm && !jump.gated && jump.phase !== 'arrive';
+			zoom.frameShip(
+				real,
+				lengthOf(me),
+				jumpCloseUp ? jumpShipPixels(Math.min(w, h), SHIPS[me.shipClass].meters) : 0
+			);
 			sharpenSandbox();
 			followPointer();
 			if (loading === null) {
@@ -8462,8 +8482,6 @@
 			tellShip(now);
 
 			const dpr = viewScale();
-			const w = canvas.clientWidth;
-			const h = canvas.clientHeight;
 			const [columns, rows] = [Math.round(w * dpr), Math.round(h * dpr)];
 			const resized = canvas.width !== columns || canvas.height !== rows;
 			if (resized) {
@@ -8663,13 +8681,32 @@
 			defenses.smoke(effects, now, dt);
 			if (inPort) effects.skip();
 			else if (!covered) effects.draw();
+			let tunnelShot: TunnelShot | null = null;
 			const drawOwn = () => {
 				if (inPort || shipScale <= 0.01 || death?.gone || hidePlayer) return;
-				placeShip(me, shipScale * (jump?.scale ?? 1), (view) => {
+				const draw = (view?: ShipCameraView) => {
 					stage.alpha = fade.shown * (spotted ? Math.max(SPOTTED_GHOST, cloak.shown) : cloak.shown);
 					const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
 					ships.strainShield(myId, heatOf(condition.strain), condition.shield > 0);
 					ships.draw(myId, mine, 0, 0, ownPaint(), light, ownWeapons(), undefined, view);
+				};
+				if (!tunnelShot) return placeShip(me, shipScale * (jump?.scale ?? 1), draw);
+				const { x, y, scale, blend, view } = tunnelShot;
+				const pixels = lengthOf(me) * scale;
+				const color = SHIPS[me.shipClass].exhaust.color;
+				stage.within(() => {
+					if (!cloak.on && !jump?.gated) {
+						const dx = Math.sin(view.heading);
+						const dy = -Math.cos(view.heading) * Math.cos(view.tilt);
+						const tailX = x - dx * pixels * 0.48;
+						const tailY = y - dy * pixels * 0.48;
+						const strength = blend * fade.shown;
+						stage.lights.glow(tailX, tailY, pixels * 0.4, color, strength * 0.64);
+						stage.lights.draw();
+					}
+					stage.translate(x, y);
+					stage.zoom(scale);
+					draw(view);
 				});
 			};
 			const showCrates = crates.count && !covered && !inHyperspace && !inPort;
@@ -8857,14 +8894,19 @@
 				);
 			}
 			if (jump) {
-				const { length } = SHIPS[me.shipClass].stats;
-				hyperspace.draw(jump, dt, w, h);
-				if (covered) effects.draw();
-				zoomed(() => {
-					addCharge(stage, wide / 2, tall / 2, jump!, length);
-					stage.lights.draw();
-				});
-				drawChargeRing(marks, w / 2, h / 2, jump, chargeRing(length) * near);
+				tunnelShot = hyperspace.draw(
+					jump,
+					dt,
+					w,
+					h,
+					me,
+					onScreen(me),
+					near * shipScale * jump.scale
+				);
+				if (covered && !inPort) {
+					if (tunnelShot) effects.skip();
+					else effects.draw();
+				}
 			}
 			if (!ownDrawn) drawOwn();
 			if (options.current.ownRing && !inPort && !jump && !inHyperspace && !death && !hidePlayer)
@@ -8996,7 +9038,39 @@
 				height: Math.round(height * hudSize)
 			}));
 			if (JSON.stringify(boxes) !== JSON.stringify(hudBoxes)) hudBoxes = boxes;
-			const hints = drawHints(marks, palette, w, h);
+			const plotted = Math.min(
+				jump?.plotProgress ?? 0,
+				jump?.returns ? 1 : spare && spare.system === jump?.to ? spare.scene.progress : 0
+			);
+			const gaugeRoom = {
+				left: HUD_GAP,
+				right: w - right - HUD_GAP * 2,
+				top: Math.max(h * 0.2, events.area ? events.area.y + events.area.height + HUD_SEAM : 0),
+				middle: w / 2,
+				tall: h
+			};
+			const gauge = inPort
+				? null
+				: jumpGauge.draw(
+						marks,
+						{
+							jump,
+							course: port || death ? null : course,
+							later: jump && jump.to !== course ? 0 : route.length - 1,
+							plotted,
+							away: () => distanceToJumpRange(system, me, jumpDistanceOf(ownShip), heavyAround())
+						},
+						gaugeRoom,
+						hudSize,
+						palette,
+						now / 1000,
+						isCalm()
+					);
+			const roomy = gaugeFits(gaugeRoom);
+			const destination =
+				!inPort && !gauge && jump && drawJumpDestination(marks, jump, gaugeRoom, palette);
+			const told = destination || (jump && !jump.gated && roomy);
+			const hints = told ? 0 : drawHints(marks, palette, w, h, roomy);
 			const left = w - (w - hud.left) * hudSize;
 			const column = { x: left, y: 0, width: w - left, height: hud.bottom * hudSize };
 			if (garbled) {
@@ -9048,7 +9122,8 @@
 					[
 						{ x: w - right, y: 0, width: right, height: hud.bottom * hudSize },
 						// The buttons beside the instruments.
-						{ x: w - right - besides, y: 0, width: besides, height: HUD_GAP + 40 }
+						{ x: w - right - besides, y: 0, width: besides, height: HUD_GAP + 40 },
+						...(gauge ? [gauge] : [])
 					]
 				);
 			onMessage =
