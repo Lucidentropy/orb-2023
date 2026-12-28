@@ -2779,6 +2779,7 @@ export type LetterId =
 	| 'welcome'
 	| 'alpha'
 	| 'tester'
+	| 'tester-careers'
 	| 'first-job'
 	| 'first-loss'
 	| 'relay'

@@ -47,9 +47,9 @@ describe('Mail', () => {
 		assert.match(mailNote(['welcome', 'alpha']), /10,000 cr inside/);
 		assert.doesNotMatch(mailNote(['welcome']), /inside/);
 	});
-	test('only testers get the tester letter, whatever day it is', () => {
+	test('only testers get the tester letters, whatever day it is', () => {
 		const later = { ...pilot, day: 30 };
-		assert.deepEqual(ids(withMail(later, true).mail), ['welcome', 'tester']);
+		assert.deepEqual(ids(withMail(later, true).mail), ['welcome', 'tester', 'tester-careers']);
 		assert.deepEqual(ids(withMail(later).mail), ['welcome']);
 		assert.equal(withMail(NEW_PILOT, true), NEW_PILOT);
 		const had = withMail(later, true);
@@ -154,14 +154,14 @@ describe('Mail on the server', () => {
 		assert.deepEqual(one.mail(), [{ id: 'welcome', day: 2, read: true }]);
 		assert.deepEqual(one.told(), ['welcome']);
 	});
-	test('a pilot who becomes a tester later gets the letter once', async () => {
+	test('a pilot who becomes a tester later gets the letters once', async () => {
 		const before = await fly({ day: 9 });
 		await before.land('orb-station');
 		assert.deepEqual(before.told(), ['welcome']);
 		const after = await fly(before.leave(), ['test']);
 		await after.land(null);
 		await after.land('orb-station');
-		assert.deepEqual(after.told(), ['tester']);
+		assert.deepEqual(after.told(), ['tester', 'tester-careers']);
 	});
 	test('the money in a letter is paid once, when it’s first opened at a post office', async () => {
 		const one = await fly({ introduced: false });
