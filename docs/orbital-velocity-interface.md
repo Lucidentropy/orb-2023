@@ -149,6 +149,7 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
   - `small` (42rem wide) is only as high as what's inside, for something short that comes up while playing: a hail, a boarded ship, the ship being destroyed, a message beacon, who's online, reporting an issue, an event dialog.
   - `medium` (64rem wide, 53rem high) is what a window is if nothing is set: ports, the bar, the status window, Options, How to Play. The height doesn't change with what's inside, so nothing jumps between tabs, and longer content scrolls.
   - `full` takes all the room there is, up to 112rem wide: the shipyard, the outfitter, the map, the Codex.
+- **Flying on:** `flying` is for a window the pilot uses while flying, which is only a hail so far. Clicks in it leave the keyboard to the game. With `calm` it looks like any other window. With `combat` it moves and scales into a narrower one (28rem) at the top left, or at the bottom in narrow views, and dims nothing behind it.
 - **Edges:** `flush` lets what's inside, such as a map, reach the edges and scroll by itself.
 - **List beside detail** is the standard shape for anything with many entries: cards or tiles on the left, and on the right a picture in a well, then `EntryDetails`, then stats. On a phone the detail goes on top.
 

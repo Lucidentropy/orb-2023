@@ -2564,8 +2564,10 @@
 	}
 
 	/** Whether the ship that's hailing the pilot has left, or is in no state to talk. */
-	const callerGone = (id: string) =>
-		inHyperspace || !traders.has(id) || !!combat.downOf(id) || combat.isHostile(id);
+	const callerGone = (id: string) => silent(id) || combat.isHostile(id);
+
+	/** Whether a ship can't answer the radio, or not anymore. */
+	const silent = (id: string) => inHyperspace || !traders.has(id) || !!combat.downOf(id);
 
 	/** Switches whether ships that nobody is playing may hail the pilot or say hello. */
 	function setComms(comms: boolean) {
@@ -2644,6 +2646,7 @@
 		};
 		const register: HailOption = {
 			label: 'Register · free',
+			calm: true,
 			icon: 'held',
 			note: 'Hector stops asking',
 			action: () => {
@@ -2651,9 +2654,14 @@
 				answer(HECTOR_SAYS.registered);
 			}
 		};
-		const later: HailOption = { label: 'Not yet', action: () => answer(HECTOR_SAYS.later) };
+		const later: HailOption = {
+			label: 'Not yet',
+			calm: true,
+			action: () => answer(HECTOR_SAYS.later)
+		};
 		const why: HailOption = {
 			label: 'Why do you ask?',
+			calm: true,
 			action: () => answer(HECTOR_SAYS.why, [register, later])
 		};
 		return hector.registered ? [] : [register, later, why];
@@ -3109,8 +3117,23 @@
 		else sendToServer({ type: 'mission', fought: true });
 	}
 
+	/** How long a pilot counts as in combat after the last hit, or after nobody is fighting them anymore. */
+	const COMBAT_MS = 5000;
+	let combatUntil = 0;
+	let inCombat = $state(false);
+
+	/** Any ship that's fighting the pilot keeps them in combat, and so does every hit between them and another ship. */
+	function watchCombat() {
+		const engaged = inReach().some(
+			([id]) => combat.isHostile(id) && !combat.downOf(id) && !combat.isRunning(id)
+		);
+		if (engaged) combatUntil = time.now() + COMBAT_MS;
+		inCombat = time.now() < combatUntil;
+	}
+
 	/** There was a shot between the own ship and another, which some passengers mind. */
 	function sawFight() {
+		combatUntil = time.now() + COMBAT_MS;
 		const upset = (mission: Mission) =>
 			(mission.loaded && mission.calm && !mission.disturbed) || minds(mission, 'fight');
 		if (holdings.missions.some(upset)) tellMissions('fought');
@@ -3700,6 +3723,7 @@
 					: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass })),
 			voice: escort ? null : voiceFor(targetShip),
 			helmet: helmetFor(targetShip),
+			hostile: combat.isHostile(targetShip),
 			options: shipOptions(targetShip)
 		};
 		const shark = SHARKS.find(({ id }) => id === trader.pilot);
@@ -3709,8 +3733,33 @@
 			sendToServer({ type: 'cards', hailed: targetShip === hector.ship ? HECTOR : targetShip });
 		if (!angry && !escort && (shipHasJob(targetShip) || sandboxNow?.mission?.giver === targetShip))
 			sendToServer({ type: 'mission', hail: targetShip });
-		releaseKeys();
+		openChannel();
+	}
+
+	/** Opens the channel to whoever answered. The pilot goes on flying meanwhile. */
+	function openChannel() {
 		panel = 'hail';
+		focusGame();
+	}
+
+	/** Closes the channel once one end can't talk anymore, and changes the subject if a fight starts or ends. */
+	function watchChannel() {
+		if (panel !== 'hail' || !hail || hail.boarded) return;
+		const { id } = hail;
+		const ship = hail.hostile !== undefined;
+		if (port || inHyperspace || condition.derelict || (ship && silent(id))) {
+			panel = null;
+			return;
+		}
+		const hostile = combat.isHostile(id);
+		if (!ship || hostile === hail.hostile) return;
+		hail = {
+			...hail,
+			hostile,
+			text: (hostile && combat.answer(id)) || hail.text,
+			offer: hostile ? undefined : hail.offer,
+			options: shipOptions(id)
+		};
 	}
 
 	function writeDownHail() {
@@ -5015,6 +5064,7 @@
 		if (pays)
 			options.push({
 				label: 'Stop taking tribute',
+				calm: true,
 				icon: 'standing',
 				note: `It pays you ${formatCredits(tributeOf(place))} a day`,
 				action: () => ask({ type: 'tribute', port: place.id, step: 'release' })
@@ -5059,8 +5109,7 @@
 	function hailPort(place: SystemObject) {
 		if (!portFaction(place, system)) return reply(`Nobody answers from ${place.name}`);
 		hail = portHail(place);
-		releaseKeys();
-		panel = 'hail';
+		openChannel();
 	}
 
 	const answers = (place: SystemObject) =>
@@ -5077,13 +5126,13 @@
 			text: relic.says,
 			options: relic.asks.map(({ label, answer }) => ({
 				label,
+				calm: true,
 				action: () => {
 					if (hail?.port === place) hail = { ...hail, note: answer };
 				}
 			}))
 		};
-		releaseKeys();
-		panel = 'hail';
+		openChannel();
 	}
 
 	/** What's left to take off a boarded ship. */
@@ -5186,6 +5235,7 @@
 		)
 			options.push({
 				label: voiceFor(id)?.common === 'fluent' ? `Ask for some ${name}` : 'Ask for a translation',
+				calm: true,
 				icon: 'talk',
 				note: `You pick up a bit of ${name}`,
 				title: `They explain what they’re saying, and you pick up a bit of ${name}. Each ship teaches you once.`,
@@ -5203,6 +5253,7 @@
 		)
 			options.push({
 				label: waiting === 1 ? 'Show them a note' : `Show them ${waiting} notes`,
+				calm: true,
 				icon: 'notes',
 				note: `They put ${waiting === 1 ? 'it' : 'them'} into Common for you`,
 				title: `They put your notes in ${name} into Common, and you pick up some of it along the way. Each ship does this once.`,
@@ -5246,6 +5297,7 @@
 		if (player && !cardInvites.some((one) => one.opponent === player.id && one.until > Date.now()))
 			options.unshift({
 				label: ASK_FOR_GAME,
+				calm: true,
 				icon: 'cards',
 				note: 'In a bar around here',
 				action: () => sendToServer({ type: 'cards', meet: id })
@@ -5843,6 +5895,7 @@
 	function toggleMap() {
 		if (inHyperspace || sandbox || inArena) return;
 		mapOpen = !mapOpen;
+		if (panel === 'hail') panel = null;
 		if (!mapOpen) focusGame();
 	}
 
@@ -7338,7 +7391,7 @@
 			l: () => portView === 'port' && land(),
 			m: toggleMap,
 			j: startJump,
-			y: hailTarget,
+			y: () => (panel === 'hail' ? (panel = null) : hailTarget()),
 			b: board,
 			f: fadeOut,
 			g: deployCraft,
@@ -8910,6 +8963,8 @@
 			if (!inHyperspace) announceArrivals();
 			if (!inHyperspace) passBeacons();
 			if (radio.caller && callerGone(radio.caller)) radio.endHail();
+			watchCombat();
+			watchChannel();
 			events.draw(
 				marks,
 				{
@@ -9430,6 +9485,7 @@
 				{#snippet children(HailWindow)}
 					<HailWindow
 						hail={answered}
+						fighting={inCombat}
 						{loot}
 						languages={holdings.languages}
 						notes={holdings.notes}

@@ -11,6 +11,8 @@
 		note?: string;
 		/** The same in full, for the tooltip. */
 		title?: string;
+		/** It's left out while the pilot is in combat. */
+		calm?: boolean;
 		action: () => void;
 	}
 
@@ -39,6 +41,8 @@
 		translated?: boolean;
 		/** The pilot is aboard, looking through the lockers. */
 		boarded?: boolean;
+		/** Whether they're fighting the pilot, when it's a ship that answered. */
+		hostile?: boolean;
 		/** What came of the last thing the pilot tried, or what's aboard. */
 		note?: string;
 		options?: HailOption[];
@@ -66,6 +70,8 @@
 
 	interface Props {
 		hail: Hail;
+		/** The pilot is in combat, so the window makes way for the ship. */
+		fighting: boolean;
 		day: number;
 		/** How much of each language the pilot knows. */
 		languages: PilotHoldings['languages'];
@@ -87,6 +93,7 @@
 
 	let {
 		hail,
+		fighting,
 		day,
 		languages,
 		notes,
@@ -109,6 +116,10 @@
 	let skill = $derived(hail.voice ? (languages[hail.voice.language] ?? 0) : 0);
 	let words = $derived(heard(hail.text, hail.voice, skill));
 
+	/** Over the radio the pilot goes on flying, and the keys stay with the ship. */
+	let boarded = $derived(!!hail.boarded);
+	/** In combat it's the small window at the side. */
+	let compact = $derived(!boarded && fighting);
 	/** Someone answered, rather than a gate or whoever is aboard a wreck. */
 	let answered = $derived((!!hail.helmet || !!hail.port) && !hail.boarded);
 	/** Small talk in plain Common isn't worth a note. */
@@ -116,7 +127,9 @@
 	let noteId = $derived(hailNoteId({ from: hail.name, said: hail.text }));
 	let kept = $derived(notes.some(({ id }) => id === noteId));
 
-	let options = $derived(hail.options ?? []);
+	let options = $derived((hail.options ?? []).filter(({ calm }) => !calm || !compact));
+	/** A job can wait until the fight is over. */
+	let job = $derived(compact ? undefined : hail.offer);
 
 	/** What there is to take, from the label of the option that takes it. */
 	function withoutTake(label: string) {
@@ -150,17 +163,17 @@
 		)
 	]);
 
-	/** The number of a choice picks it. */
+	/** The number of a choice picks it. The other numbers do nothing meanwhile, so none fires by mistake. */
 	function onKey(event: KeyboardEvent) {
 		if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
 		if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
 			return;
 		const wanted = Number(/^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1]);
-		const choice = choices[wanted - 1];
-		if (!choice) return;
+		if (!wanted || !choices.length) return;
 		event.preventDefault();
 		event.stopPropagation();
-		if (!choice.why) choice.action();
+		const choice = choices[wanted - 1];
+		if (choice && !choice.why) choice.action();
 	}
 
 	const SIZE = 96;
@@ -181,17 +194,26 @@
 
 <svelte:window onkeydowncapture={onKey} />
 
-<GameWindow title={hail.name} kicker={hail.detail} size="small" {onclose}>
-	<div class="flex flex-wrap items-start gap-3 sm:flex-nowrap sm:gap-4">
+<GameWindow
+	title={hail.name}
+	kicker={hail.detail}
+	size="small"
+	flying={boarded ? undefined : fighting ? 'combat' : 'calm'}
+	{onclose}
+>
+	<div class={['flex flex-wrap items-start gap-3', !compact && 'sm:flex-nowrap sm:gap-4']}>
 		{#if hail.helmet}
 			<PilotShot helmet={hail.helmet} class="w-32 shrink-0 sm:w-36" />
 		{/if}
 		<canvas
-			class={['game-well size-24 shrink-0', hail.helmet && 'sm:order-last']}
+			class={['game-well size-24 shrink-0', !compact && hail.helmet && 'sm:order-last']}
 			aria-hidden="true"
 			{@attach draw}
 		></canvas>
-		<div class="flex min-w-0 basis-full flex-col gap-2 sm:flex-1 sm:basis-0" role="status">
+		<div
+			class={['flex min-w-0 basis-full flex-col gap-2', !compact && 'sm:flex-1 sm:basis-0']}
+			role="status"
+		>
 			<div class="text-xl leading-snug text-white">
 				{#if answered && (foreign || kept)}
 					<WriteDown {kept} {onkeep}>{@render said()}</WriteDown>
@@ -215,8 +237,8 @@
 			{/if}
 		</div>
 	</div>
-	{#if hail.offer}
-		{@const offer = hail.offer}
+	{#if job}
+		{@const offer = job}
 		<MissionOfferCard
 			{offer}
 			{day}
@@ -232,10 +254,10 @@
 		<section class="flex flex-col gap-1.5">
 			{#if hail.boarded}
 				<h3 class="game-heading mb-1">What you can take</h3>
-			{:else if hail.offer}
+			{:else if job}
 				<h3 class="game-heading mb-1">Something else</h3>
 			{/if}
-			<ul class="m-0 grid list-none gap-1.5 p-0 sm:grid-cols-2">
+			<ul class={['m-0 grid list-none gap-1.5 p-0', !compact && 'sm:grid-cols-2']}>
 				{#each choices as { id, label, icon, note, title, worth, why, action }, at (id)}
 					<li class="m-0">
 						<button
@@ -275,7 +297,7 @@
 		<button
 			class="game-btn-secondary"
 			onclick={onclose}
-			{@attach (node) => node.focus({ preventScroll: true })}
+			{@attach boarded && ((node: HTMLElement) => node.focus({ preventScroll: true }))}
 			>{hail.leave ?? 'Close channel'}</button
 		>
 		{#if hail.capture !== undefined}

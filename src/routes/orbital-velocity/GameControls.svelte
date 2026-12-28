@@ -131,7 +131,7 @@
 				{
 					keys: ['Y'],
 					action:
-						'Hail the ship, planet or station you have targeted. Answer hail beside a message opens the channel to a ship that’s calling you, and Ignore hides it.'
+						'Hail the ship, planet or station you have targeted. Answer hail beside a message opens the channel to a ship that’s calling you, and Ignore hides it. You keep flying while you talk: the number keys pick what to say, Shift with a number uses that slot, and Y hangs up.'
 				},
 				{
 					keys: ['B'],

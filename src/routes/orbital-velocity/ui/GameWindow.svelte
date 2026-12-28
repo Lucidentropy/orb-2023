@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { isCalm } from '../graphics';
 
 	interface Props {
 		title: string;
@@ -16,6 +17,8 @@
 		aside?: boolean | 'narrow';
 		/** What's inside reaches the edges and scrolls by itself, such as a map. */
 		flush?: boolean;
+		/** The pilot goes on flying, so it leaves the keys to the game. In combat it moves clear of the ship, gets narrower and dims nothing. */
+		flying?: 'calm' | 'combat';
 		/** Adds the cross in the corner. Esc is the caller's to handle. */
 		onclose?: () => void;
 		children: Snippet;
@@ -36,6 +39,7 @@
 		size = 'medium',
 		aside = false,
 		flush = false,
+		flying,
 		onclose,
 		children,
 		beside,
@@ -45,19 +49,66 @@
 	}: Props = $props();
 
 	const id = $props.id();
+
+	/** Clicks in the window don't take the focus, which would let go of every key the ship is flown with. */
+	function keepFocus(node: HTMLElement) {
+		const stay = (event: MouseEvent) => event.preventDefault();
+		node.addEventListener('mousedown', stay);
+		return () => node.removeEventListener('mousedown', stay);
+	}
+
+	const MORPH: KeyframeAnimationOptions = {
+		duration: 450,
+		easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+	};
+	let frame: HTMLElement;
+	/** Where the window was just before `flying` changed. */
+	let was: DOMRect | undefined;
+	let morph: Animation | undefined;
+
+	$effect.pre(() => {
+		void flying;
+		was = frame?.getBoundingClientRect();
+	});
+
+	/** Moves and scales the window from where it was to its new place and size. */
+	$effect(() => {
+		void flying;
+		if (!was || isCalm()) return;
+		morph?.cancel();
+		const now = frame.getBoundingClientRect();
+		const from = `translate(${was.x - now.x}px, ${was.y - now.y}px) scale(${was.width / now.width}, ${was.height / now.height})`;
+		morph = frame.animate({ transformOrigin: ['0 0', '0 0'], transform: [from, 'none'] }, MORPH);
+		// The text breaks into other lines at the new size, so it fades in rather than jumping.
+		for (const part of frame.querySelectorAll(':scope > :not(.surface)'))
+			part.animate({ opacity: [0, 1] }, MORPH);
+	});
 </script>
 
 <div
 	class={[
-		'game-window-layer pointer-events-none! absolute inset-0 z-30 flex items-center justify-center p-2 sm:p-6',
+		'game-window-layer pointer-events-none! absolute inset-0 z-30 flex p-2 sm:p-6',
+		flying === 'combat'
+			? 'items-end justify-center lg:items-start lg:justify-start'
+			: 'items-center justify-center',
 		aside === 'narrow' ? 'sm:pl-82' : aside && 'sm:pl-126',
 		beside && '@container'
 	]}
 >
-	<div class="game-window-back scrim" aria-hidden="true"></div>
+	<div
+		class={[
+			'game-window-back scrim',
+			flying === 'combat' && 'opacity-0',
+			flying && !isCalm() && 'transition-opacity duration-450'
+		]}
+		aria-hidden="true"
+	></div>
 	<section
+		bind:this={frame}
+		{@attach flying && keepFocus}
 		class={[
 			'game-frame window pointer-events-auto isolate m-0 max-h-full w-full rounded-none',
+			flying === 'combat' && 'sm:max-lg:max-h-1/2 lg:max-w-md',
 			{
 				small: 'max-w-2xl',
 				medium: 'h-[min(100%,53rem)] max-w-5xl',
