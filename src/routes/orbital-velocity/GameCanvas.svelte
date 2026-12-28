@@ -821,10 +821,15 @@
 	} | null>(null);
 	$effect(() => {
 		if (mayOpenRadial()) return;
-		radial = null;
+		if (!mayOpenPortRadial()) radial = null;
 		casting = false;
 		targetsOpen = false;
 		localMapOpen = false;
+	});
+	/** Landing and taking off change what the ring offers. */
+	$effect(() => {
+		void port;
+		radial = null;
 	});
 	/** Whether the next click says where to cast the fishing line. */
 	let casting = $state(false);
@@ -3904,6 +3909,12 @@
 				icon: RADIAL_ICONS.home,
 				action: () => void leaveArena()
 			});
+		return [...items, ...toolItems()];
+	}
+
+	/** The rings for testers and admins. */
+	function toolItems(): RadialItem[] {
+		const items: RadialItem[] = [];
 		if (rights.test && !inArena)
 			items.push({
 				label: 'Tester',
@@ -4038,17 +4049,31 @@
 		return items;
 	}
 
-	function mayOpenRadial() {
-		if (port || inHyperspace || menuOpen || mapOpen || deathReport) return false;
+	/** What the radial menu offers while landed. With only one ring of tools, it opens on that. */
+	function portItems(): RadialItem[] {
+		const tools = toolItems();
+		return (tools.length === 1 && tools[0].items) || tools;
+	}
+
+	function nothingInFront() {
+		if (inHyperspace || menuOpen || mapOpen || deathReport) return false;
 		return !panel || panel === 'sandbox';
 	}
 
+	const mayOpenRadial = () => !port && nothingInFront();
+
+	/** Only testers and admins can open it while landed, on the port's main page. */
+	function mayOpenPortRadial() {
+		if (!port || portView !== 'port' || intro || locked) return false;
+		return (rights.test || rights.edit || rights.admin) && nothingInFront();
+	}
+
 	function openRadial(keyDown: boolean) {
-		if (!mayOpenRadial() || jump) return;
+		if (jump || !(mayOpenRadial() || mayOpenPortRadial())) return;
 		drag = held = null;
 		spaceMenu = null;
 		casting = false;
-		radial = { items: radialItems(pointer), held: keyDown };
+		radial = { items: port ? portItems() : radialItems(pointer), held: keyDown };
 	}
 
 	function closeRadial() {
@@ -8746,7 +8771,7 @@
 		{#if spaceMenu}
 			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />
 		{/if}
-		{#if radial}
+		{#if radial && !port}
 			<RadialMenu {...radial} key="q" onclose={closeRadial} />
 		{/if}
 	</div>
@@ -9163,7 +9188,8 @@
 		<div
 			class={[
 				'pointer-events-none! absolute inset-0 z-25',
-				(mapOpen || panel === 'status' || panel === 'codex') && 'invisible'
+				(mapOpen || panel === 'status' || panel === 'codex' || panel === 'shipyard') &&
+					'invisible'
 			]}
 			inert={panel === 'music'}
 			aria-live="polite"
@@ -9243,7 +9269,7 @@
 								view={portView}
 								ready={loading === null}
 								aside={panel === 'system' || panel === 'ship'}
-								covered={!!panel || mapOpen || !!eventShown}
+								covered={!!panel || mapOpen || !!eventShown || !!radial}
 								portrait={(ctx, ...framing) => scene.portrait(ctx, here, ...framing)}
 								preview={drawPreview}
 								previewWeapon={drawWeapon}
@@ -9368,6 +9394,14 @@
 			Orbital Velocity v{VERSION}
 		</p>
 	</div>
+	{#if radial && port}
+		<div
+			class="absolute inset-0 z-35 bg-(--game-scrim)"
+			style:bottom={boxed ? `${barHeight}px` : null}
+		>
+			<RadialMenu {...radial} key="q" onclose={closeRadial} />
+		</div>
+	{/if}
 	{#if eventShown}
 		{#key eventShown.id}
 			<div class="absolute inset-0 z-40">
