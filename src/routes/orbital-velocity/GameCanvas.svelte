@@ -21,6 +21,7 @@
 	import { NEW_PILOT, newShip, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { FACTIONS, STARTING_STANDING } from '$lib/data/orbitalVelocity/factions';
 	import { AILMENTS, HAZARDS, type EffectNow } from '$lib/data/orbitalVelocity/ailments';
+	import { landingWarnings } from '$lib/data/orbitalVelocity/clearance';
 	import { boardedLine, greetingFrom, silenceFrom } from '$lib/data/orbitalVelocity/hails';
 	import {
 		heardText,
@@ -124,6 +125,10 @@
 	import { CARD_GAME, CARDS } from '$lib/data/orbitalVelocity/arcadianCards';
 	import { ARENA, ARENA_SYSTEM, waveAt, waveSquad } from '$lib/data/orbitalVelocity/arena';
 	import { backInGame } from '$lib/data/orbitalVelocity/questShip';
+	import { prisonIn } from '$lib/data/orbitalVelocity/prisonPlaces';
+	import { PRISON_RADIO } from '$lib/data/orbitalVelocity/prisonRadio';
+	import { PrisonWatch } from '$lib/orbitalVelocity/prisonWatch';
+	import { PRISON_TRANSPORT } from '$lib/data/orbitalVelocity/traffic';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 	import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
@@ -198,6 +203,7 @@
 		OvMovesMessage,
 		OvShipsMessage,
 		PilotHoldings,
+		StampId,
 		Planet,
 		PilotSave,
 		PortSpot,
@@ -373,6 +379,8 @@
 		TRIAL_DAYS
 	} from '$lib/data/orbitalVelocity/hector';
 	import { EventLog, Radio, type EventWeight, type RadioCall } from './messages';
+	import { iconOf } from './ui/TargetIcon.svelte';
+	import { KNOWN, knownPilot, mentionsIn, nameColor, type Known } from './names';
 	import PerformanceWindow from './PerformanceWindow.svelte';
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
 	import { beaconSpot } from '$lib/data/orbitalVelocity/beacons';
@@ -443,6 +451,7 @@
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { encounterLeaves } from '$lib/data/orbitalVelocity/spaceEncounters';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
+	import { STAMP_IDS, stampName } from '$lib/data/orbitalVelocity/stamps';
 	import { titled, TITLES } from '$lib/data/orbitalVelocity/titles';
 	import { crewHelmet, HELMETS, helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
@@ -733,6 +742,7 @@
 		day: saved.day,
 		surveys: saved.surveys,
 		artifacts: saved.artifacts,
+		stamps: saved.stamps,
 		licenses: saved.licenses,
 		dominated: saved.dominated,
 		hangar: saved.hangar,
@@ -897,6 +907,7 @@
 		x: number;
 		y: number;
 		title: string;
+		known?: Known;
 		items: SpaceMenuItem[];
 	} | null>(null);
 	/** Whether the list of everything to target is open. */
@@ -1255,6 +1266,8 @@
 	const LAWFUL = (Object.keys(FACTIONS) as FactionId[]).filter((id) => id !== 'pirates');
 	/** The ports that took money to let the pilot land, and the day they did. */
 	const cleared = new Map<string, number>();
+	/** The port that last said the pilot can land, and what it warned them about. */
+	let clearance: { port: string; warnings: string } | null = null;
 	/** When ships of a faction that was paid off may come for the pilot again. */
 	const truces = new Map<FactionId, number>();
 	const TRUCE_MS = 90_000;
@@ -1399,6 +1412,7 @@
 	const events = new EventLog();
 	const jumpGauge = new JumpGauge();
 	const radio = new Radio();
+	const prisonWatch = new PrisonWatch();
 
 	const keys = {
 		left: false,
@@ -1680,6 +1694,13 @@
 		return traders.get(id)?.name ?? players.find((player) => player.id === id)?.name ?? '';
 	}
 
+	/** Whose ship it is, if it's someone whose name has a color of its own. */
+	function knownAs(id: string): Known | undefined {
+		const trader = traders.get(id);
+		if (!trader) return 'player';
+		return knownPilot(trader.pilot);
+	}
+
 	/** What other players are called on their ships. */
 	const playerLabel = (id: string) => titled(nameOf(id), titles.get(id));
 
@@ -1883,6 +1904,8 @@
 		port || inHyperspace ? null : (radio.speakerAt(x, y) ?? events.speakerAt(x, y));
 
 	function aimAtSpeaker(id: string) {
+		const place = system.objects.find((object) => id === `port:${object.id}`);
+		if (place) return aimAt(place);
 		const ship = shown.find(([other]) => other === id)?.[1];
 		if (ship && canTarget(ship) && !unseen(id)) aimAtShip(id);
 		else reply('That ship can’t be targeted any more');
@@ -2485,6 +2508,7 @@
 			stepSiege();
 			if (!sandbox || sandboxNow?.traffic) callWithJob(staying);
 			greetPlayer(staying);
+			listenToPrison(dt, staying);
 		}
 		stepHector(
 			dt,
@@ -2702,6 +2726,54 @@
 			say(id, nameOf(id), fill(pilot.opener, words));
 			return;
 		}
+	}
+
+	/** Passes on what the watch post and the guards say in a system with a prison colony. */
+	function listenToPrison(dt: number, around: [string, ShipState][]) {
+		const prison = prisonIn(system.id);
+		if (!prison) return;
+		const planet = system.objects.find(({ id }) => id === prison.object);
+		const isGuard = (id: string) => {
+			const { behaviorClass, name } = traders.get(id) ?? {};
+			return (
+				behaviorClass === 'patrol' || behaviorClass === 'navy' || name === PRISON_TRANSPORT.name
+			);
+		};
+		const call = prisonWatch.step(dt, {
+			quiet:
+				options.current.comms &&
+				!cloak.hidden &&
+				!radio.caller &&
+				!combat.hunting &&
+				!around.some(([id]) => combat.isHostile(id)),
+			colony:
+				planet && !planet.landable ? { distance: howFar(planet), radius: planet.radius } : null,
+			guards: around.flatMap(([id, ship]) =>
+				factions.get(id) === prison.faction &&
+				isGuard(id) &&
+				!combat.downOf(id) &&
+				!unseen(id) &&
+				howFar(ship) < PRISON_RADIO.reach
+					? [id]
+					: []
+			)
+		});
+		if (!call) return;
+		if (call.from) return say(call.from, nameOf(call.from), call.text);
+		const post = system.objects.find(
+			(place) => place.kind === 'station' && place.stationClass === 'fortress' && !place.landable
+		);
+		if (!post) return;
+		const helmet = crewHelmet(post.id, prison.faction);
+		time.hear(`${post.name}: ${call.text}`);
+		radio.add({
+			speaker: `port:${post.id}`,
+			name: post.name,
+			text: call.text,
+			color: toHex(FACTIONS[prison.faction].color),
+			hostile: false,
+			helmet: () => helmetPictures.of(helmet)
+		});
 	}
 
 	const hectorSays = (line: string) =>
@@ -2958,6 +3030,7 @@
 		const call: RadioCall = {
 			speaker: id,
 			name,
+			known: knownAs(id),
 			text: heardText(text, voice, voice ? (holdings.languages[voice.language] ?? 0) : 0),
 			color: scanned && faction ? toHex(FACTIONS[faction].color) : undefined,
 			hostile: combat.isHostile(id),
@@ -4114,11 +4187,7 @@
 			if (object.landable || object.gateway)
 				items.push({
 					label: object.gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
-					action: () => {
-						if (fliesByClick()) return flyTo(object, true);
-						aimAt(object);
-						land();
-					}
+					action: () => pickLanding(object)
 				});
 			if (canSurvey(object) && effectsOf(ownShip).probes)
 				items.push({ label: 'Send probe', action: () => launchProbe(object, at) });
@@ -4186,11 +4255,8 @@
 				: crate
 					? crateText(crate)
 					: (object?.name ?? (rock ? rockName(rock) : 'Open space'));
-		if (items.length) spaceMenu = { x, y, title, items };
+		if (items.length) spaceMenu = { x, y, title, known: other ? knownAs(other) : undefined, items };
 	}
-
-	/** The longest edges of a ship that its small outline in the list has room for. */
-	const LIST_EDGES = 260;
 
 	/** Whether a mission is about this ship: any of a squad to destroy, or the one to board. */
 	function isMissionShip(id: string): boolean {
@@ -4213,7 +4279,7 @@
 			.map(([id, ship]): TargetEntry => {
 				const down = combat.downOf(id);
 				const hostile = combat.isHostile(id);
-				const player = !traders.has(id);
+				const known = knownAs(id);
 				const state = down ? DOWN_LABELS[down] : hostile ? 'Hostile' : null;
 				const job = isMissionShip(id);
 				return {
@@ -4221,16 +4287,14 @@
 					group: 'Ships',
 					name: nameOf(id),
 					job,
-					detail: [job && 'Mission', player && 'Player', SHIPS[ship.shipClass].name, state]
+					known,
+					detail: [job && 'Mission', known && KNOWN[known], SHIPS[ship.shipClass].name, state]
 						.filter(Boolean)
 						.join(' · '),
 					...away(ship),
-					tone: down ? 'disabled' : hostile ? 'hostile' : player ? 'player' : undefined,
+					tone: down ? 'disabled' : hostile ? 'hostile' : undefined,
 					on: id === targetShip,
-					wire: () =>
-						wires
-							.ship(ship.shipClass, ships.lookOf(id, ship.shipClass))
-							?.subarray(0, LIST_EDGES * 6) ?? null,
+					picture: () => wires.shape(ship.shipClass, ships.lookOf(id, ship.shipClass)),
 					pick: () => aimAtShip(id)
 				};
 			});
@@ -4238,6 +4302,7 @@
 			.filter(({ untargetable }) => !untargetable)
 			.map((object): TargetEntry => {
 				const job = jobPorts.has(object.id);
+				const star = starColor(object);
 				return {
 					key: object,
 					group: 'Places',
@@ -4246,7 +4311,8 @@
 					detail: job ? `Mission · ${kindOf(object)}` : kindOf(object),
 					...away(object),
 					on: object === target,
-					wire: () => wires.object(object),
+					picture: iconOf(object),
+					color: star ? toHex(star) : undefined,
 					pick: () => aimAt(object)
 				};
 			});
@@ -4258,7 +4324,7 @@
 				detail: crateDetail(crate),
 				...away(crate),
 				on: crate === targetCrate,
-				wire: () => CRATE_WIRE,
+				picture: 'crate',
 				pick: () => aimAtCrate(crate)
 			})
 		);
@@ -4277,7 +4343,7 @@
 
 	/** Opens a menu of what can be done with something in the target list, which stays open behind it. */
 	function offerTarget(
-		{ key, name, pick }: TargetEntry,
+		{ key, name, known, pick }: TargetEntry,
 		{ clientX, clientY, currentTarget }: MouseEvent & { currentTarget: HTMLElement }
 	) {
 		const object = system.objects.find((one) => one === key);
@@ -4296,6 +4362,7 @@
 			x: clientX - edge.left,
 			y: clientY - edge.top,
 			title: name,
+			known,
 			items: items.map(({ label, action }) => ({
 				label,
 				action: () => {
@@ -4355,6 +4422,7 @@
 			x: clientX - edge.left,
 			y: clientY - edge.top,
 			title: near?.name ?? 'Open space',
+			known: near?.known,
 			items: [
 				...(near ? [{ label: 'Target', action: near.pick }] : []),
 				object
@@ -4555,7 +4623,7 @@
 				items.push({
 					label: object.gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
 					icon: RADIAL_ICONS.land,
-					action: land
+					action: () => pickLanding(object)
 				});
 		}
 		const ship = targetShip;
@@ -4787,6 +4855,81 @@
 		});
 	}
 
+	/** Why a port won't let the pilot land and what they can do about it, or null if it will. */
+	function refusalOf(place: SystemObject): string | null {
+		const blocked = landingBlock(place);
+		if (!blocked || licenseMissing('ports', place.id, holdings.licenses)) return blocked;
+		return `${blocked}. Hail it (Y) to pay for clearance`;
+	}
+
+	/** What a port that lets the pilot land warns them about. */
+	function warningsOf(place: SystemObject): string[] {
+		const warnings = landingWarnings({ ...holdings, ship: ownShip }, place, system, atTruce);
+		if (siege) warnings.push(`Landing gives up your fight for tribute from ${siege.port.name}`);
+		return warnings;
+	}
+
+	const giveClearance = (place: SystemObject) =>
+		(clearance = { port: place.id, warnings: warningsOf(place).join() });
+
+	/** Whether the pilot has an answer from a port that still holds. */
+	const isClear = (place: SystemObject) =>
+		clearance?.port === place.id &&
+		clearance.warnings === warningsOf(place).join() &&
+		!landingBlock(place);
+
+	/** Whether a port wants to be asked before the pilot lands. Where nobody lives, there's nobody to ask. */
+	const mustAsk = (place: SystemObject) =>
+		!place.gateway && !!portFaction(place, system) && !isClear(place);
+
+	/** Asks a port for clearance and passes on its answer. True if nothing speaks against landing. */
+	function askToLand(place: SystemObject): boolean {
+		const refusal = refusalOf(place);
+		if (refusal) {
+			clearance = null;
+			notify(refusal, 'alert');
+			return false;
+		}
+		giveClearance(place);
+		const warnings = warningsOf(place);
+		const wait = isOccluded(place, system.objects) ? `. ${OCCLUDED}, so wait for it to clear` : '';
+		if (!warnings.length) notify(`${place.name}: You’re clear to land (L)${wait}`);
+		else
+			notify(
+				`${place.name}: You can land, but be warned. ${warnings.join('. ')}. Ask again to land anyway (L)${wait}`,
+				'alert'
+			);
+		return !warnings.length;
+	}
+
+	const canDecideToLand = () => !port && !shuttle && !jump && !condition.derelict;
+
+	/** Asks the target for clearance the first time, and lands the next. Without one, picks the closest place to land. */
+	function askOrLand() {
+		if (canDecideToLand()) {
+			if (!target?.landable && !target?.gateway) {
+				autopilot = follow = null;
+				const closest = closestLandable(system.objects, me);
+				aimAt(closest);
+				if (closest && mustAsk(closest)) askToLand(closest);
+				return;
+			}
+			if (mustAsk(target)) {
+				askToLand(target);
+				return;
+			}
+		}
+		land();
+	}
+
+	/** Lands at a place picked from a menu. Asking and landing are one step, unless there's something to know first. */
+	function pickLanding(place: SystemObject) {
+		aimAt(place);
+		if (canDecideToLand() && mustAsk(place) && !askToLand(place)) return;
+		if (fliesByClick()) flyTo(place, true);
+		else land();
+	}
+
 	/** Lands on the target, flying there first if it's out of reach. Without one, targets the closest place to land. Takes off when landed. */
 	function land() {
 		if (jump) return;
@@ -4809,16 +4952,12 @@
 			const occluded = isOccluded(target, system.objects);
 			if (!occluded && approach(target, me, reachFor(target)) === 'fast') return;
 			if (target.gateway) return enterGate(target);
-			const blocked = landingBlock(target);
-			if (blocked)
-				return notify(
-					licenseMissing('ports', target.id, holdings.licenses)
-						? blocked
-						: `${blocked}. Hail it (Y) to pay for clearance`
-				);
+			const refusal = refusalOf(target);
+			if (refusal) return notify(refusal, 'alert');
 			if (occluded) return fliesByClick() ? flyTo(target, true) : reply(OCCLUDED);
 			if (siege) combat.callOff(`siege:${sieges}`);
 			loseSiege();
+			clearance = null;
 			cloak.drop();
 			if (sendsShuttle(SHIPS[shipClass])) shuttle = { place: target, up: false, at: time.now() };
 			else {
@@ -4967,6 +5106,7 @@
 				day,
 				surveys,
 				artifacts,
+				stamps,
 				licenses,
 				dominated,
 				hangar,
@@ -4993,6 +5133,11 @@
 			const had = holdings.deeds;
 			const read = holdings.events[0];
 			earned = [...earned, ...deeds.filter((id) => !had.includes(id))];
+			const stamped = Object.keys(stamps) as StampId[];
+			newStamps = [
+				...newStamps,
+				...stamped.filter((id) => holdings.stamps[id] === undefined && !newStamps.includes(id))
+			];
 			holdings = {
 				credits,
 				cargo,
@@ -5004,6 +5149,7 @@
 				day,
 				surveys,
 				artifacts,
+				stamps,
 				licenses,
 				dominated,
 				hangar,
@@ -5179,6 +5325,7 @@
 			cleared.set(data.port, holdings.day);
 			const place = system.objects.find(({ id }) => id === data.port);
 			if (!place) return;
+			giveClearance(place);
 			notify(`${place.name} will let you land`);
 			if (hail?.port === place)
 				hail = portHail(place, 'Fine. Come in quietly, and don’t make us regret it.');
@@ -5433,7 +5580,7 @@
 						: blocked
 							? 'You are not welcome here. Turn around.'
 							: `You’re clear to land. Welcome to ${place.name}.`),
-			note: blocked && !text ? blocked : undefined,
+			note: text ? undefined : (blocked ?? (warningsOf(place).join('. ') || undefined)),
 			options
 		};
 	}
@@ -5442,6 +5589,7 @@
 	function hailPort(place: SystemObject) {
 		if (!portFaction(place, system)) return reply(`Nobody answers from ${place.name}`);
 		hail = portHail(place);
+		if (!landingBlock(place)) giveClearance(place);
 		openChannel();
 	}
 
@@ -6191,10 +6339,14 @@
 		if (JSON.stringify(port) !== before) edits++;
 	}
 
+	/** The special captains and other players that a message is about. */
+	const namesIn = (text: string) =>
+		mentionsIn(text, untrack(() => players).filter(({ id }) => id !== myId));
+
 	/** Tells the pilot something in the box at the top of the view. */
 	function notify(text: string, weight?: EventWeight, speaker?: string) {
 		time.tell(speaker ? `${nameOf(speaker)}: ${text}` : text);
-		events.add(text, weight, speaker);
+		events.add(text, weight, speaker, namesIn(text));
 	}
 
 	/** Changes the graphics preset for a player who hasn't picked one, and says so once it has settled. */
@@ -6215,6 +6367,16 @@
 
 	/** What the pilot has done and hasn't been told about, as a port's window would cover it. */
 	let earned = $state.raw<DeedId[]>([]);
+	let newStamps = $state.raw<StampId[]>([]);
+
+	$effect(() => {
+		if (!newStamps.length || port || panel) return;
+		const count = Object.keys(holdings.stamps).length;
+		const names = newStamps.map(stampName).join(', ');
+		const text = `New ${newStamps.length > 1 ? 'stamps' : 'stamp'}: ${names}. You have ${count} of ${STAMP_IDS.length}`;
+		newStamps = [];
+		untrack(() => notify(text));
+	});
 
 	$effect(() => {
 		if (!earned.length || port || panel) return;
@@ -6235,7 +6397,7 @@
 	/** Answers a key or a click, which only needs a glance. */
 	function reply(text: string) {
 		time.hear(text);
-		events.add(text, 'quick');
+		events.add(text, 'quick', undefined, namesIn(text));
 	}
 
 	/** Counts from when the map has been drawn, which takes a while on slow computers. */
@@ -6490,6 +6652,7 @@
 		// A gateway can come out somewhere that the course has nothing to do with.
 		route = route[0] === system ? route.slice(1) : [];
 		inHyperspace = false;
+		clearance = null;
 		follow?.arrived();
 		pilots = 1;
 		explore(system.id);
@@ -6518,6 +6681,7 @@
 			moveObjects(jump.to.objects, time.date());
 		} else if (jump.phase === 'arrive') {
 			enterSystem(jump.to);
+			prisonWatch.enter(system.id, true);
 		} else if (jump.phase === 'done') {
 			notify(
 				jump.gated
@@ -7857,7 +8021,7 @@
 		}
 		const commands: Record<string, () => void> = {
 			// Taking off is only for the port's main page, so it can't happen by accident in the others.
-			l: () => portView === 'port' && land(),
+			l: () => portView === 'port' && askOrLand(),
 			m: toggleMap,
 			j: startJump,
 			y: () => (panel === 'hail' ? (panel = null) : hailTarget()),
@@ -8384,7 +8548,7 @@
 		return [
 			landingBlock(place)
 				? { label: 'Port', value: 'Closed to you', mood: 'bad' }
-				: { label: 'Port', value: 'Open' },
+				: { label: 'Port', value: isClear(place) ? 'Clear to land' : 'Open' },
 			...(shops.length ? [{ label: 'Sells', value: shops.join(', ') }] : [])
 		];
 	}
@@ -8409,6 +8573,7 @@
 				: sizeClassOf(SHIPS[ship.shipClass]).name;
 			return {
 				name: shipName ?? nameOf(targetShip),
+				known: knownAs(targetShip),
 				owner: shipName
 					? `${traders.has(targetShip) ? 'Pilot' : 'Player'}: ${nameOf(targetShip)}`
 					: faction
@@ -8522,6 +8687,7 @@
 				.map(([id, ship]) => ({
 					ship,
 					trader: traders.has(id),
+					known: knownAs(id),
 					faction: factions.get(id),
 					targeted: id === targetShip,
 					hostile: combat.isHostile(id),
@@ -8602,7 +8768,7 @@
 					(!traders.has(id) || ((combat.isHostile(id) || id === targetShip) && canTarget(ship)))
 			)
 			.map(([id, ship]) => {
-				const up = traders.has(id) ? palette.highlight : palette.radarPlayer;
+				const up = nameColor(palette, knownAs(id)) ?? palette.highlight;
 				const calm = combat.downOf(id) ? palette.disabled : up;
 				const mood = combat.isHostile(id) ? palette.low : calm;
 				const color = isMissionShip(id) ? palette.job : mood;
@@ -8648,7 +8814,7 @@
 			if (target) {
 				const hint = relicOf(target)
 					? `${target.name} · Hail it (Y)`
-					: targetHint(target, me, system.objects, reachFor(target));
+					: targetHint(target, me, system.objects, reachFor(target), mustAsk(target));
 				if (jobPorts.has(target.id)) wanted = hint;
 				if (!brief || wanted || !hint.endsWith(' away')) lines.push(hint);
 			}
@@ -9380,7 +9546,7 @@
 				const hostile = combat.isHostile(id);
 				const down = combat.downOf(id);
 				const player = !traders.has(id);
-				const calm = player ? palette.radarPlayer : palette.highlight;
+				const calm = nameColor(palette, knownAs(id)) ?? palette.highlight;
 				const job = isMissionShip(id);
 				const state = down ? palette.disabled : hostile ? palette.low : calm;
 				const mood = job ? palette.job : state;
@@ -10188,6 +10354,7 @@
 				{#snippet children(HailWindow)}
 					<HailWindow
 						hail={answered}
+						known={knownAs(answered.id)}
 						fighting={inCombat}
 						{loot}
 						languages={holdings.languages}
@@ -10586,7 +10753,7 @@
 			<button class="game-btn-secondary" onclick={() => press(sendPing)}>Ping</button>
 			<button class="game-btn-secondary" onclick={() => press(selectNext)}>Target</button>
 			<button class="game-btn-secondary" onclick={hailTarget}>Hail</button>
-			<button class="game-btn-secondary" onclick={() => press(land)}>Land</button>
+			<button class="game-btn-secondary" onclick={() => press(askOrLand)}>Land</button>
 			<button class="game-btn-secondary" onclick={startJump}>Jump</button>
 			<button class="game-btn-secondary" onclick={() => openRadial(false)}>More</button>
 		</div>

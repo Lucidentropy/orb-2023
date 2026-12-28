@@ -7,6 +7,7 @@ import { MISSIONS } from './missions';
 import { JUMP_FUEL } from './outfits';
 import { REGIONS } from './regions';
 import { SHIPS } from './ships';
+import { STAMP_JUMPS } from './stamps';
 import { SYSTEMS } from './systems';
 import { TRIBUTE } from './tribute';
 
@@ -55,7 +56,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 				'Slow down early',
 				'There’s no drag in space, so you keep drifting until you push the other way. Hold Down to turn around, then Up to brake. Black holes also pull on your ship a little when you’re close.'
 			],
-			['Land', 'Once you’re over the planet and going slowly, press L.'],
+			[
+				'Land',
+				'Press L to ask the planet or station if you can land. It tells you if you’re not welcome, or if there’s something you should know first. Once you’re over it and going slowly, press L again. Or right-click it and pick Land.'
+			],
 			[
 				'Get more work',
 				'Look at Missions and Trade in the port. Take something that goes one jump away.'
@@ -290,6 +294,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			[
 				'Achievements and milestones',
 				'Milestones add up as you play, like landing 200 times. Achievements are harder, like surviving 20 days without losing your ship. Each earns you a title to go by, and most earn you a helmet too. The Achievements tab of your status shows how far along you are, and you pick your title on its Pilot page.'
+			],
+			[
+				'Stamps',
+				`You get a stamp the first time you fly into a system with a kind of star you haven’t seen, and for landing at stations at least ${STAMP_JUMPS} jumps from Home. The Stamps tab of your status has the ones you’ve got, and hints for the rest.`
 			]
 		]
 	},

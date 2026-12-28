@@ -616,6 +616,7 @@ export type PilotHoldings = Pick<
 	| 'day'
 	| 'surveys'
 	| 'artifacts'
+	| 'stamps'
 	| 'licenses'
 	| 'dominated'
 	| 'hangar'
@@ -798,6 +799,34 @@ export interface Signal {
 	x: number;
 	y: number;
 }
+
+/** The kinds of star there's a stamp for. Each has an entry in `STAR_STAMPS`. */
+export type StarStampKind =
+	| 'yellow'
+	| 'orange'
+	| 'red'
+	| 'blue'
+	| 'red-dwarf'
+	| 'white-dwarf'
+	| 'red-giant'
+	| 'blue-giant'
+	| 'double'
+	| 'feeding'
+	| 'flattened'
+	| 'young'
+	| 'dusty'
+	| 'nova'
+	| 'dimming'
+	| 'neutron-star'
+	| 'black-hole'
+	| 'microquasar'
+	| 'planetary-nebula'
+	| 'lobed-nebula'
+	| 'pinwheel'
+	| 'remnant';
+
+/** A stamp for a kind of star, or for a station by its ID. */
+export type StampId = `star:${StarStampKind}` | `port:${string}`;
 
 /** Whoever made some of the artifacts. */
 export type ArtifactMakerId = 'lamplighters' | 'quiet' | 'countkeepers';
@@ -2513,6 +2542,8 @@ export interface PilotSave {
 	surveys: string[];
 	/** The artifacts the pilot has found, oldest first. */
 	artifacts: ArtifactId[];
+	/** The stamps the pilot has, with the day they got each. 0 is from before there were stamps. */
+	stamps: Partial<Record<StampId, number>>;
 	/** The IDs of the hidden signals the pilot has already found, the latest ones. */
 	signals: string[];
 	/** The licenses the pilot holds. */
@@ -2553,7 +2584,7 @@ export interface PilotSave {
 	mail: ReceivedLetter[];
 	/** What the pilot has yet to answer, the first one first. */
 	events: PendingEvent[];
-	/** Set while the pilot is locked up at the prison colony. */
+	/** Set while the pilot is locked up at a prison colony. */
 	sentence: Sentence | null;
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
@@ -2569,9 +2600,18 @@ export type StoryEventId =
 	| 'prison-wrench'
 	| 'prison-tray'
 	| 'prison-letter'
+	| 'prison-parade'
+	| 'prison-vote'
+	| 'prison-coin'
+	| 'prison-plant'
+	| 'prison-caller'
+	| 'prison-meter'
 	| 'freed'
 	| 'fine-paid'
 	| 'escaped'
+	| 'escaped-shuttle'
+	| 'escaped-courier'
+	| 'escaped-barge'
 	| 'artifact-found'
 	| 'recorder-found'
 	| AllyEventId
@@ -2603,7 +2643,7 @@ export type EncounterId =
 /** Those, and the dialog that says how one went. */
 export type EncounterEventId = EncounterId | 'encounter-over';
 
-/** What a pilot at the prison colony still has to do to get out. */
+/** What a pilot at a prison colony still has to do to get out. */
 export interface Sentence {
 	/** Who locked them up. */
 	faction: FactionId | null;
@@ -2613,12 +2653,52 @@ export interface Sentence {
 	/** How many people there owe the pilot one. */
 	favors: number;
 	shifts: number;
+	/** The work there is and the way to sneak out, both drawn when they were locked up. */
+	jobs: PrisonJobId[];
+	escape: PrisonEscapeId;
 }
 
-export type PrisonJobId = 'quarry' | 'laundry' | 'kitchen';
+export type PrisonJobId =
+	| 'quarry'
+	| 'laundry'
+	| 'kitchen'
+	| 'march'
+	| 'boots'
+	| 'minutes'
+	| 'coins'
+	| 'receipts'
+	| 'weeds'
+	| 'tasting'
+	| 'calls'
+	| 'dishes'
+	| 'drill'
+	| 'store'
+	| 'pile'
+	| 'fence'
+	| 'hole'
+	| 'potatoes'
+	| 'mop'
+	| 'buttons'
+	| 'books'
+	| 'haircuts'
+	| 'socks';
 
-/** Paying the rest of the sentence off, or going out with the laundry. */
-export type PrisonExit = 'fine' | 'cart';
+export type PrisonEscapeId = 'laundry' | 'shuttle' | 'courier' | 'barge';
+
+/** Paying the rest of the sentence off, or sneaking out. */
+export type PrisonExit = 'fine' | 'escape';
+
+/** Where a faction locks people up. */
+export interface PrisonColony {
+	name: string;
+	description: string;
+	/** The planet it's on, or one of its own that isn't on any map. */
+	place: { system: string; object: string } | Planet;
+	/** Work that only this one has, besides the common jobs. */
+	jobs?: PrisonJobId[];
+	/** What only goes wrong at this one. */
+	incident?: StoryEventId;
+}
 
 export interface PrisonJob {
 	name: string;

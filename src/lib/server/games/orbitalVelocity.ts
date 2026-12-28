@@ -139,6 +139,7 @@ import {
 	isHeld,
 	isPrisonJob,
 	PRISON,
+	PRISON_ESCAPES,
 	PRISON_JOBS
 } from '$lib/data/orbitalVelocity/prison';
 import { changeSpares, readSpareChange, removedNote } from '$lib/data/orbitalVelocity/spares';
@@ -811,6 +812,7 @@ export const orbitalVelocity = {
 			day,
 			surveys,
 			artifacts,
+			stamps,
 			licenses,
 			dominated,
 			hangar,
@@ -846,6 +848,7 @@ export const orbitalVelocity = {
 			day,
 			surveys,
 			artifacts,
+			stamps,
 			licenses,
 			dominated,
 			hangar,
@@ -2314,21 +2317,22 @@ export const orbitalVelocity = {
 			keep(id, account, after);
 		}
 
-		/** Counts a shift at the prison colony, or lets the pilot out if they can leave that way. */
+		/** Counts a shift at a prison colony, or lets the pilot out if they can leave that way. */
 		function prison(id: string, account: Account, update: Record<string, unknown>): void {
 			const save = account.save!;
 			if (!save.sentence) return;
 			if ('work' in update) {
-				if (!isPrisonJob(update.work)) return;
+				if (!isPrisonJob(update.work) || !save.sentence.jobs.includes(update.work)) return;
 				const shift = PRISON_JOBS[update.work].seconds * 1000 * PRISON.slack;
 				if (!due(account, 'prison', shift)) return refuse(id, 'That shift isn’t over yet');
 				return keep(id, account, afterShift(save, update.work));
 			}
-			if (update.leave !== 'fine' && update.leave !== 'cart') return;
+			if (update.leave !== 'fine' && update.leave !== 'escape') return;
 			const paying = update.leave === 'fine';
 			const after = paying ? finePaid(save) : escaped(save);
 			if (typeof after === 'string') return refuse(id, after);
-			keep(id, account, withEvent(after, paying ? 'fine-paid' : 'escaped'));
+			const ending = paying ? 'fine-paid' : PRISON_ESCAPES[save.sentence.escape].event;
+			keep(id, account, withEvent(after, ending));
 		}
 
 		function gift(

@@ -38,6 +38,7 @@
 	import { ratingOf } from '$lib/data/orbitalVelocity/law';
 	import { MISSIONS } from '$lib/data/orbitalVelocity/missions';
 	import { toughnessOf } from '$lib/data/orbitalVelocity/outfits';
+	import { STAMP_IDS } from '$lib/data/orbitalVelocity/stamps';
 	import { titled } from '$lib/data/orbitalVelocity/titles';
 	import type {
 		CountryId,
@@ -66,6 +67,7 @@
 	import PilotTab from './PilotTab.svelte';
 	import ShipTab from './ShipTab.svelte';
 	import SkillsTab from './SkillsTab.svelte';
+	import StampsTab from './StampsTab.svelte';
 	import StandingTab from './StandingTab.svelte';
 	import StatusRail, { type StatusTab } from './StatusRail.svelte';
 	import Credits from './ui/Credits.svelte';
@@ -178,6 +180,7 @@
 		skills: 'Skills',
 		achievements: 'Achievements',
 		artifacts: 'Artifacts',
+		stamps: 'Star stamps',
 		cards: CARD_GAME,
 		weapons: 'Weapons',
 		cargo: 'Cargo',
@@ -196,6 +199,7 @@
 		achievements:
 			'Things to aim for as you play. Each one earns you a title, and most a helmet too.',
 		artifacts: 'Strange old things hidden around the galaxy. The ones you find are yours to keep.',
+		stamps: 'Stamps for the kinds of star you’ve seen and the faraway stations you’ve landed at.',
 		cards: `Your cards for ${CARD_GAME}, the card game played in every bar.`,
 		ship: 'The shape your ship is in, how it flies and what’s fitted to it.',
 		weapons: 'The weapons on your ship, and whether each one fires by itself or when you do.',
@@ -219,6 +223,7 @@
 		artifacts: holdings.artifacts.length
 			? `${holdings.artifacts.length}/${ARTIFACT_IDS.length}`
 			: '',
+		stamps: `${Object.keys(holdings.stamps).length}/${STAMP_IDS.length}`,
 		cards: `${Object.keys(cardsOf(holdings)).length}/${CARD_IDS.length}`,
 		crew: `${aboard(holdings.crew, ship.shipClass).length}/${seatsOn(ship.shipClass)}`,
 		escorts: escorts.length ? String(escorts.length) : '',
@@ -272,6 +277,8 @@
 					<AchievementsTab {pilot} {holdings} />
 				{:else if tab === 'artifacts'}
 					<ArtifactsTab {holdings} />
+				{:else if tab === 'stamps'}
+					<StampsTab {holdings} />
 				{:else if tab === 'cards'}
 					<CardsTab {holdings} />
 				{:else if tab === 'ship'}

@@ -19,6 +19,7 @@ import { STANDING_LIMIT, STANDINGS } from './record';
 import { SHIPS } from './ships';
 import { flyingOf, missionEscorts } from './hiredEscorts';
 import { sizeClassOf } from './sizeClasses';
+import { readStamps, withStamps } from './stamps';
 import { surveyedPlanet } from './survey';
 import { SYSTEMS } from './systems';
 
@@ -497,7 +498,7 @@ function withDone(save: PilotSave): PilotSave {
 	};
 }
 
-/** A pilot's save after a change to it, with what that adds to their milestones and achievements. */
+/** A pilot's save after a change to it, with what that adds to their milestones, achievements and stamps. */
 export function withDeeds(before: PilotSave, next: PilotSave, destroyed?: ShipClassId): PilotSave {
 	const grew = (id: RecordId) => Math.max(0, (next.record[id] ?? 0) - (before.record[id] ?? 0));
 	const days = Math.max(0, next.day - before.day);
@@ -506,7 +507,7 @@ export function withDeeds(before: PilotSave, next: PilotSave, destroyed?: ShipCl
 	const visited =
 		next.visited.includes(system) || !isSystem(system) ? next.visited : [...next.visited, system];
 	const same = runs === next.runs && visited === next.visited;
-	return withDone(same ? next : { ...next, runs, visited });
+	return withDone(withStamps(same ? next : { ...next, runs, visited }));
 }
 
 /**
@@ -538,6 +539,7 @@ export function readDeeds(value: Record<string, unknown>, save: PilotSave): Pilo
 		),
 		visited: [...new Set(been)]
 	};
+	read.stamps = readStamps(value.stamps, read);
 	const helmets = ALL_DEEDS.flatMap(({ id, helmet }): HelmetId[] =>
 		helmet && read.deeds.includes(id) ? [helmet] : []
 	);

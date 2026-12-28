@@ -56,6 +56,7 @@ import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
 import { COMPLAINTS } from './tours';
 import { portNamed } from './tribute';
 import { readSignals } from './signals';
+import { stampsAt } from './stamps';
 import { surveyedPlanet } from './survey';
 import { findSystem, STARTING_SYSTEM } from './systems';
 import { readTitle } from './titles';
@@ -88,6 +89,7 @@ export const NEW_PILOT: PilotSave = {
 	escorts: [],
 	surveys: [],
 	artifacts: [],
+	stamps: Object.fromEntries(stampsAt(STARTING_SYSTEM.id, null).map((id) => [id, 1])),
 	signals: [],
 	licenses: [],
 	dominated: [],
@@ -150,6 +152,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 			? [...new Set(value.surveys.filter((id): id is string => !!surveyedPlanet(id)))]
 			: [],
 		artifacts: readArtifacts(value.artifacts),
+		stamps: {},
 		signals: readSignals(value.signals),
 		licenses: Array.isArray(value.licenses) ? [...new Set(value.licenses.filter(isLicense))] : [],
 		dominated: Array.isArray(value.dominated)
