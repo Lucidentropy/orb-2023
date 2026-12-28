@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { ACHIEVEMENTS, MILESTONES } from '$lib/data/orbitalVelocity/deeds';
-	import { HELMETS, OPEN_HELMETS, RESERVED_HELMETS } from '$lib/data/orbitalVelocity/helmets';
+	import {
+		FOUND_HELMETS,
+		HELMETS,
+		OPEN_HELMETS,
+		RESERVED_HELMETS
+	} from '$lib/data/orbitalVelocity/helmets';
 	import { helmetPicture } from '$lib/data/orbitalVelocity/pictures';
 	import type { Deed, HelmetId } from '$lib/types/orbitalVelocity';
 	import GameWindow from './ui/GameWindow.svelte';
@@ -24,6 +29,11 @@
 		['Achievements', 'These are hard to pull off.', earnedBy(ACHIEVEMENTS)],
 		['Milestones', 'You get these as you play.', earnedBy(MILESTONES)],
 		[
+			'Found by luck',
+			'You can’t earn these. You have to come across them.',
+			FOUND_HELMETS.map((id) => ({ id }))
+		],
+		[
 			'One of a kind',
 			'You can’t wear these, but you might meet someone who does.',
 			RESERVED_HELMETS.map((id) => ({ id }))
@@ -38,7 +48,7 @@
 			<p class="m-0 text-sm text-orb-muted">{note}</p>
 			<ul class="m-0 grid list-none gap-2 p-0 md:grid-cols-2">
 				{#each entries as { id, deed } (id)}
-					{@const { name, about } = HELMETS[id]}
+					{@const { name, about, found } = HELMETS[id]}
 					<li class="game-item m-0 flex items-center gap-3">
 						<img
 							class="block size-24 shrink-0"
@@ -54,6 +64,8 @@
 								<div class="text-white">
 									{deed.name ? `${deed.name}: ${deed.how}` : deed.how}
 								</div>
+							{:else if found}
+								<div class="text-white">{found}</div>
 							{/if}
 						</div>
 					</li>

@@ -303,6 +303,9 @@ export type OrbitalVelocityClientMessage =
 			shipClass?: ShipClassId;
 			/** What destroyed the pilot's own ship, when it's `lost`. */
 			report?: DeathReport;
+			/** Where the rock was, when it's `rock`. */
+			x?: number;
+			y?: number;
 	  }
 	/** The pilot has their ship back after losing it, at a friendly port they picked if there's an `at`. */
 	| { type: 'respawned'; at?: PortPlace }
@@ -748,7 +751,14 @@ export interface AdriftCrate extends CrateMotion {
 	age: number;
 	/** The ID of the pilot who put it out of their hold. */
 	by?: string;
+	/** Something rare that was in a rock, in place of any goods. */
+	find?: RockFind;
+	/** The ID of the only pilot who sees it and can pick it up. */
+	finder?: string;
 }
+
+/** What a rock has in it once in a long while. */
+export type RockFind = { card: CardId } | { helmet: HelmetId };
 
 /** A computer-flown ship that was destroyed or robbed, as the pilot who did it saw it. */
 export interface LostShip extends CrateMotion {
@@ -920,7 +930,8 @@ export type HelmetId =
 	| 'twoface'
 	| 'piggy'
 	| 'cards'
-	| 'turret';
+	| 'turret'
+	| 'geode';
 
 /** Milestones add up while playing. */
 export type MilestoneId =
@@ -999,6 +1010,8 @@ export interface HelmetType {
 	about: string;
 	/** What earns it, for one that has to be earned first. */
 	unlock?: DeedId;
+	/** Where it turns up, for one that's only found by luck. */
+	found?: string;
 	/** Nobody has it on without picking it, crews included. */
 	picked?: boolean;
 	/** Made for one of the pilots with a name of their own. Players never get to wear it. */
@@ -1043,7 +1056,7 @@ export type OvOutcome =
 	| { type: 'spoke'; to: string; language: LanguageId; worked: boolean }
 	/** Cargo left the hold for space, or came in from it. */
 	| { type: 'jettisoned'; good: GoodId; tons: number }
-	| { type: 'scooped'; good: GoodId; tons: number; spare?: Spare }
+	| { type: 'scooped'; good: GoodId; tons: number; spare?: Spare; find?: RockFind }
 	/** Someone else already had the crate. */
 	| { type: 'missed' }
 	/** A space fish came aboard, or there was no room for it. */
@@ -1565,8 +1578,14 @@ export type MissileBody = 'standard' | 'micro' | 'dart' | 'cruise' | 'sprint' | 
 /** Every model a shot can be drawn with: the missile bodies, and those of torpedoes, mines, bombs, drones, the bobber on a fishing line and message beacons. */
 export type ShotModelId = MissileBody | 'torpedo' | 'mine' | 'bomb' | 'drone' | 'sputnik' | 'beacon' | 'crate' | FindModelId;
 
-/** Those of what hidden signals come from, and of each artifact. */
-export type FindModelId = ArtifactId | 'relic' | 'strongbox' | 'recorder';
+/** Those of what hidden signals come from, of each artifact, and of what rocks have in them once in a long while. */
+export type FindModelId =
+	| ArtifactId
+	| 'relic'
+	| 'strongbox'
+	| 'recorder'
+	| 'stars-card'
+	| 'stray-helmet';
 
 /**
  * What a part of a shot's model is painted with. `warhead` is the weapon's own color, `lamp` a light

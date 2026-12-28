@@ -110,6 +110,8 @@
 		<div class="text-sm text-orb-muted tabular-nums">
 			{progressOf(deed, holdings).toLocaleString('en-US')} of {deed.count.toLocaleString('en-US')}
 		</div>
+	{:else}
+		<div class="text-white">{HELMETS[one].found}</div>
 	{/if}
 {/snippet}
 
@@ -138,10 +140,10 @@
 			{#if locked}<span class="game-tag game-tag-warning">Locked</span>{/if}
 		</div>
 		<p class="m-0 text-orb-highlight">{about.about}</p>
-		{#if goal}
+		{#if locked}
 			<div class="flex flex-col gap-1.5" role="status">
 				{@render task(shown.id)}
-				<Meter value={progressOf(goal, holdings)} most={goal.count} />
+				{#if goal}<Meter value={progressOf(goal, holdings)} most={goal.count} />{/if}
 			</div>
 		{/if}
 		{#if picked && refused}
@@ -231,7 +233,7 @@
 					<button
 						class="game-tile game-card p-0!"
 						aria-pressed={one === shown.id}
-						aria-label={mine ? name : `${name}, locked. ${deedFor(one)?.how}`}
+						aria-label={mine ? name : `${name}, locked. ${deedFor(one)?.how ?? HELMETS[one].found}`}
 						onclick={() => pick(one)}
 						onpointerenter={(event) => explain(one, event)}
 						onpointerleave={() => (note = null)}

@@ -317,6 +317,11 @@ export const HELMETS: Record<HelmetId, HelmetType> = {
 		about: 'Three big guns that only fire when it’s your turn. Mind your head in doorways.',
 		unlock: 'card-streak'
 	},
+	geode: {
+		name: 'Geode',
+		about: 'Plain rock on the outside. You’d have to break a lot of them to find another one.',
+		found: 'Turns up inside an asteroid, once in a very long while'
+	},
 	admiral: {
 		name: 'Flag Officer',
 		about: 'Finely crafted for a special someone. It’s out there somewhere.',
@@ -352,22 +357,27 @@ export const HELMETS: Record<HelmetId, HelmetType> = {
 export const HELMET_IDS = Object.keys(HELMETS) as HelmetId[];
 
 /** The ones anybody can wear from the start. */
-export const OPEN_HELMETS = HELMET_IDS.filter((id) => !HELMETS[id].unlock && !HELMETS[id].reserved);
+export const OPEN_HELMETS = HELMET_IDS.filter(
+	(id) => !HELMETS[id].unlock && !HELMETS[id].found && !HELMETS[id].reserved
+);
 const CAT_STAND_IN: HelmetId = 'fishbowl';
 /** What people wear who haven't picked one, and crews that fly for nobody. */
 const USUAL_HELMETS = [...OPEN_HELMETS.filter((id) => !HELMETS[id].picked), CAT_STAND_IN];
 export const EARNED_HELMETS = HELMET_IDS.filter((id) => HELMETS[id].unlock);
+export const FOUND_HELMETS = HELMET_IDS.filter((id) => HELMETS[id].found);
 export const RESERVED_HELMETS = HELMET_IDS.filter((id) => HELMETS[id].reserved);
 
 /** All that a player could ever wear, in the order the Pilot page has them. */
-export const PLAYER_HELMETS = [...OPEN_HELMETS, ...EARNED_HELMETS];
+export const PLAYER_HELMETS = [...OPEN_HELMETS, ...EARNED_HELMETS, ...FOUND_HELMETS];
 
-/** Whether a player who has earned these may wear a helmet. */
+/** Whether a player who has earned or found these may wear a helmet. */
 export const mayWear = (id: HelmetId, earned: HelmetId[]): boolean =>
-	!HELMETS[id].reserved && (!HELMETS[id].unlock || earned.includes(id));
+	!HELMETS[id].reserved && ((!HELMETS[id].unlock && !HELMETS[id].found) || earned.includes(id));
 
 export const readEarned = (value: unknown): HelmetId[] =>
-	Array.isArray(value) ? EARNED_HELMETS.filter((id) => value.includes(id)) : [];
+	Array.isArray(value)
+		? [...EARNED_HELMETS, ...FOUND_HELMETS].filter((id) => value.includes(id))
+		: [];
 
 export const HELMET_COLORS: Record<HelmetColor, string> = {
 	shell: 'Helmet',

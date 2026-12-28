@@ -28,7 +28,8 @@ export const CHANGELOG: Release[] = [
 			'In the Planet Creator, Randomize can move every slider, color and switch now. Desert worlds can get craters, canyons and volcanoes, stars can get spots, discs and a second star, and an aurora isn’t always green.',
 			'Planet Creator seeds are shorter after you use Randomize, 13 to 20 letters most of the time. Older seeds still open the same planets.',
 			'Buttons are easier to tell from the blue text around them. They’re solid now, whatever you’ve picked is bright blue, and a lighter color slides across when you point at one.',
-			'If you lose the connection for more than a few seconds, other ships fade out instead of hanging there without moving. They come back when the connection does. Your escorts and anyone fighting you stay.'
+			'If you lose the connection for more than a few seconds, other ships fade out instead of hanging there without moving. They come back when the connection does. Your escorts and anyone fighting you stay.',
+			'Now and then a card for Arcadian Stars floats out of an asteroid you break. A few of them are rare, and one can’t be found anywhere else. If you’re very lucky, it’s a helmet you can’t get any other way. Fly over it to pick it up.'
 		]
 	},
 	{

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { data, page, server } from './game.mjs';
+import { setImmediate } from 'node:timers/promises';
+import { data, page, server, ship, storage } from './game.mjs';
 
 const { ASTEROID_CLASSES, ASTEROID_LAYERS, ROCK_KINDS } = await data('asteroids');
 const { ASTEROID_SETUPS, readRocks, rocksFrom, setupOf } = await data('asteroidSetups');
@@ -13,6 +14,11 @@ const { asteroidSteps, scatterAsteroids } = await page('asteroids.ts');
 const { breakRock } = await page('rockPieces.ts');
 const { Crates } = await page('crates.ts');
 const { Markets } = await server('ovMarkets');
+const { CARDS } = await data('arcadianCards');
+const { FOUND_HELMETS, mayWear } = await data('helmets');
+const { NEW_PILOT, readPilotSave } = await data('pilotSave');
+const { findIn, ROCK_FINDS, withRockFind } = await data('rockFinds');
+const { orbitalVelocity } = await server('orbitalVelocity');
 
 const ports = SYSTEMS.flatMap((system) => system.objects.map((port) => ({ system, port })));
 const field = (changes) => ({
@@ -157,5 +163,86 @@ describe('What comes out of rocks', () => {
 		const [{ port }] = theirs;
 		const sold = new Markets(true).trade(port, 'platinum', -10);
 		assert.ok(sold > GOODS.platinum.base * 12);
+	});
+});
+
+describe('Rare finds in rocks', () => {
+	const [geode] = FOUND_HELMETS;
+	const { helmet, rare, card: usual } = ROCK_FINDS;
+	const rareRoll = helmet + rare / 2;
+	const cardAt = (roll, save = NEW_PILOT) => findIn(save, () => roll)?.card;
+
+	test('nearly every rock has nothing, and the rest a helmet, a rare card or the usual kind', () => {
+		assert.deepEqual([helmet, rare, usual], [1 / 5000, 1 / 1000, 1 / 500]);
+		assert.equal(
+			findIn(NEW_PILOT, () => helmet + rare + usual + 1e-9),
+			null
+		);
+		assert.deepEqual(
+			findIn(NEW_PILOT, () => 0),
+			{ helmet: geode }
+		);
+		assert.equal(CARDS[cardAt(rareRoll)].rarity, 'rare');
+		assert.equal(CARDS[cardAt(helmet + rare + usual / 2)].rarity, 'uncommon');
+	});
+	test('System crash is in a tenth of the rare ones, once', () => {
+		const roll = helmet + rare / 20;
+		assert.equal(cardAt(roll), 'system-crash');
+		const found = withRockFind(NEW_PILOT, { card: 'system-crash' });
+		assert.equal(CARDS[cardAt(roll, found)].rarity, 'rare');
+	});
+	test('the helmet is found once, is kept, and does no deed', () => {
+		const found = withRockFind(NEW_PILOT, { helmet: geode });
+		assert.ok(!mayWear(geode, NEW_PILOT.helmets) && mayWear(geode, found.helmets));
+		const read = readPilotSave(JSON.parse(JSON.stringify(found)));
+		assert.deepEqual([read.helmets, read.deeds], [[geode], []]);
+		assert.equal(
+			findIn(found, () => 0),
+			null
+		);
+	});
+	test('only the pilot who broke the rock sees what fell out and can take it', async (t) => {
+		storage.reset();
+		let sent = [];
+		const room = orbitalVelocity.createRoom({
+			players: new Map(),
+			send: (id, message) => sent.push({ id, message }),
+			sendAll: (ids, message) => ids.forEach((id) => sent.push({ id, message }))
+		});
+		const [ann, bob] = ['ann', 'bob'].map((id) => ({
+			id,
+			name: id,
+			connected: true,
+			guest: true,
+			rights: []
+		}));
+		for (const player of [ann, bob]) room.join(player);
+		await setImmediate();
+		for (const player of [ann, bob])
+			room.message(player, { type: 'ship', system: 'home', ...ship({ x: 900 }) });
+		const say = (player, message) => {
+			sent = [];
+			room.message(player, message);
+		};
+		const got = (id, type) =>
+			sent.filter((one) => one.id === id && one.message.type === type).map((one) => one.message);
+		const luck = t.mock.method(Math, 'random', () => rareRoll);
+		say(ann, { type: 'record', event: 'rock', x: 1000, y: 50 });
+		luck.mock.restore();
+		const [{ crates }] = got('ann', 'crates');
+		const [{ id, find, x, y }] = crates;
+		assert.ok(Math.hypot(x - 1000, y - 50) < 5);
+		assert.equal(got('bob', 'crates').length, 0);
+		room.connection(bob);
+		assert.equal(got('bob', 'crates').at(-1).crates.length, 0);
+		say(bob, { type: 'scoop', crate: id });
+		assert.equal(got('bob', 'missed').length, 1);
+		say(ann, { type: 'scoop', crate: id });
+		await setImmediate();
+		assert.deepEqual(got('ann', 'scooped')[0].find, find);
+		assert.equal(got('ann', 'pilot')[0].cards.found[find.card], 1);
+		assert.deepEqual(got('ann', 'found')[0].cards, [find.card]);
+		say(ann, { type: 'scoop', crate: id });
+		assert.equal(got('ann', 'missed').length, 1);
 	});
 });

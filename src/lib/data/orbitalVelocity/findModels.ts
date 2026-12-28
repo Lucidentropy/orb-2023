@@ -68,7 +68,7 @@ const model = (parts: ShotModel['parts'], tumble = 0.16, roll = 0.3): ShotModel 
 	parts
 });
 
-/** What hidden signals turn out to be, as they drift in space, and each artifact up close. */
+/** What hidden signals turn out to be and what rare rocks have in them, as they drift in space, and each artifact up close. */
 export const FIND_MODELS: Record<FindModelId, ShotModel> = {
 	relic: model([
 		turned(
@@ -129,6 +129,41 @@ export const FIND_MODELS: Record<FindModelId, ShotModel> = {
 		box('dark', [0.5, 0.12, 0.34], [0, -0.3, 0]),
 		bar('steel', [0, 0.3, 0], [0.12, 0.66, 0], 0.018),
 		turned('lamp', ball(0.05, 0, 4), { at: [0.12, 0.66, 0] })
+	]),
+	'stars-card': model([
+		box('pale', [0.64, 0.94, 0.04], [0, 0, 0]),
+		box('dark', [0.56, 0.86, 0.06], [0, 0, 0]),
+		box('warhead', [0.46, 0.42, 0.08], [0, 0.17, 0]),
+		box('lamp', [0.14, 0.14, 0.1], [0, 0.17, 0]),
+		box('pale', [0.4, 0.05, 0.08], [0, -0.16, 0]),
+		box('steel', [0.4, 0.03, 0.08], [0, -0.26, 0]),
+		box('steel', [0.4, 0.03, 0.08], [0, -0.33, 0])
+	]),
+	'stray-helmet': model([
+		turned(
+			'steel',
+			[
+				[-0.42, 0],
+				[-0.38, 0.17],
+				[-0.24, 0.32],
+				[0, 0.39],
+				[0.2, 0.37],
+				[0.32, 0.29]
+			],
+			{ sides: 18 }
+		),
+		turned(
+			'dark',
+			[
+				[0.3, 0.32],
+				[0.38, 0.32]
+			],
+			{ sides: 18 }
+		),
+		box('dark', [0.6, 0.3, 0.2], [0, 0.02, 0.27]),
+		box('lamp', [0.5, 0.2, 0.22], [0, 0.02, 0.28]),
+		box('warhead', [0.09, 0.2, 0.2], [0.38, -0.02, 0]),
+		box('warhead', [0.09, 0.2, 0.2], [-0.38, -0.02, 0])
 	]),
 	'cold-lantern': model([
 		turned('steel', [

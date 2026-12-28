@@ -30,6 +30,7 @@ import {
 } from '$lib/data/orbitalVelocity/languages';
 import { fishFits, roomFor } from '$lib/data/orbitalVelocity/missions';
 import { bootyOf, cratesOf, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
+import { withRockFind } from '$lib/data/orbitalVelocity/rockFinds';
 import { MOST_SPARES, spareName } from '$lib/data/orbitalVelocity/spares';
 import {
 	afterPaying,
@@ -415,7 +416,12 @@ export class Dealings {
 	private grab(id: string, save: PilotSave, which: unknown): void {
 		const crate = this.room.crate(id, which);
 		if (!crate) return this.room.send(id, { type: 'missed' });
-		const { good, tons, spare } = crate;
+		const { good, tons, spare, find } = crate;
+		if (find) {
+			this.room.settle(id, crate, true);
+			this.room.keep(id, withRockFind(save, find));
+			return this.room.send(id, { type: 'scooped', good, tons, find });
+		}
 		const fits =
 			tons <= roomFor(save, spare ? null : good) && (!spare || save.spares.length < MOST_SPARES);
 		if (!fits || !this.room.due(id, 'scoop', GAP.scoop)) {

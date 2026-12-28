@@ -160,6 +160,7 @@ import {
 	WRECKED_INTERNALS
 } from '$lib/data/orbitalVelocity/shipLoss';
 import { cratesOf, bootyOf, PLUNDER, spillOf } from '$lib/data/orbitalVelocity/plunder';
+import { findIn } from '$lib/data/orbitalVelocity/rockFinds';
 import { readSpot } from '$lib/data/orbitalVelocity/portSpots';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { systemRadius } from '$lib/data/orbitalVelocity/systemEdge';
@@ -338,6 +339,8 @@ const ASTRAY_GAP = 5000;
 const PING_SLACK = 0.9;
 /** How much further off than it has to be a ship may be when it picks something up, in pixels, as its place lags behind. */
 const SIGNAL_SLACK = 600;
+/** The furthest from their ship that a pilot can say a rock they broke was, in pixels. */
+const ROCK_REACH = 3000;
 /** The least time between two flags from one pilot, in ms. */
 const FLAG_GAP = FLAG_SECONDS * 1000 * PING_SLACK;
 const MINUTE = 60_000;
@@ -1026,7 +1029,10 @@ export const orbitalVelocity = {
 			},
 			canPay: (credits, cost) => canPay(credits, cost, rules()),
 			jettison: putOverboard,
-			crate: (id, crate) => adrift.find(pilots.get(id)?.system?.id ?? '', crate),
+			crate(id, which) {
+				const crate = adrift.find(pilots.get(id)?.system?.id ?? '', which);
+				return crate?.finder && crate.finder !== id ? null : crate;
+			},
 			settle(id, crate, taken) {
 				const { system } = pilots.get(id) ?? {};
 				if (!system) return;
@@ -1503,7 +1509,8 @@ export const orbitalVelocity = {
 			event: unknown,
 			faction: unknown,
 			shipClass?: unknown,
-			killedBy?: unknown
+			killedBy?: unknown,
+			place: { x?: unknown; y?: unknown } = {}
 		): void {
 			if (!isCombatRecord(event)) return;
 			const now = Date.now();
@@ -1523,6 +1530,33 @@ export const orbitalVelocity = {
 				standing: standingAfter(save.standing, event, side)
 			};
 			keep(id, account, next, event === 'destroyed' ? known : undefined);
+			if (event === 'rock') openRock(id, account.save!, place);
+		}
+
+		/** Sets what was in a rock adrift, if it had something rare in it. Only the pilot who broke it sees that. */
+		function openRock(id: string, save: PilotSave, place: { x?: unknown; y?: unknown }): void {
+			const { system, ship } = pilots.get(id) ?? {};
+			if (!system || !ship || ship.landed || ship.jumping) return;
+			const find = findIn(save);
+			if (!find) return;
+			const [x, y] = [finite(place.x), finite(place.y)];
+			const known = x !== null && y !== null && Math.hypot(x - ship.x, y - ship.y) <= ROCK_REACH;
+			const way = Math.random() * Math.PI * 2;
+			const crate: LooseCrate = {
+				good: 'luxuries',
+				tons: 0,
+				find,
+				finder: id,
+				x: known ? x : ship.x,
+				y: known ? y : ship.y,
+				vx: Math.sin(way) * 40,
+				vy: -Math.cos(way) * 40
+			};
+			room.send(id, {
+				type: 'crates',
+				system: system.id,
+				crates: adrift.add(system.id, [crate])
+			});
 		}
 
 		/** What's kept of the harm to a pilot's own ship, so that loading the game again doesn't undo it. */
@@ -1848,7 +1882,7 @@ export const orbitalVelocity = {
 			room.send(id, {
 				type: 'crates',
 				system: system.id,
-				crates: adrift.in(system.id),
+				crates: adrift.in(system.id).filter(({ finder }) => !finder || finder === id),
 				all: true
 			});
 		}
@@ -2604,7 +2638,8 @@ export const orbitalVelocity = {
 						update.event,
 						update.faction,
 						update.shipClass,
-						update.report
+						update.report,
+						update
 					);
 				if (update.type === 'breakup' || update.type === 'spill') return lost(player.id, update);
 				if (update.type === 'haul') return haul(player.id, update);

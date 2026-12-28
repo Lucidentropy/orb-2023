@@ -1,5 +1,6 @@
 import { GOODS } from '$lib/data/orbitalVelocity/goods';
 import { LODE_COLORS } from '$lib/data/orbitalVelocity/mining';
+import { rockFindName } from '$lib/data/orbitalVelocity/rockFinds';
 import { spareName } from '$lib/data/orbitalVelocity/spares';
 import { fromHex } from '$lib/orbitalVelocity/colors';
 import { CRATE_DRAG, CRATE_LIFE, MOST_ADRIFT } from '$lib/orbitalVelocity/drift';
@@ -9,6 +10,7 @@ import type {
 	CrateMotion,
 	GoodId,
 	LinearColor,
+	RockFind,
 	Spare
 } from '$lib/types/orbitalVelocity';
 import { shownAs } from './shotDrawing';
@@ -27,6 +29,8 @@ const SIZE = 9;
 const CRATE_SIZES = [9, 19];
 const FULL = 40;
 const SMALLEST = 7;
+/** The same for something rare out of a rock. */
+const FIND = { size: 34, smallest: 22 };
 /** How long a tractor beam's pull lasts after it lets go, in seconds, and how fast it brings a crate in. */
 const HAUL_SECONDS = 0.3;
 const HAUL = { speed: 140, perPull: 1 / 12, gives: 4 };
@@ -55,6 +59,8 @@ export interface Crate {
 	tons: number;
 	/** Equipment, for a crate that has that in it and none of the good. */
 	spare?: Spare;
+	/** Something special out of a rock, in place of any goods. */
+	find?: RockFind;
 	age: number;
 	turn: number;
 	loose?: boolean;
@@ -91,11 +97,16 @@ const COLORS: Partial<Record<GoodId, string>> = {
 };
 const PLAIN: LinearColor = [0.6, 0.6, 0.62];
 const GEAR = shownAs(fromHex('#ffc83d'));
+const PRIZE = shownAs(fromHex('#c77dff'));
 const paints = new Map<GoodId, LinearColor>();
 
 /** What's in a crate, by name. */
-export const crateName = ({ good, spare }: Pick<Crate, 'good' | 'spare'>): string =>
-	spare ? spareName(spare) : GOODS[good].name;
+export const crateName = ({ good, spare, find }: Pick<Crate, 'good' | 'spare' | 'find'>): string =>
+	find ? rockFindName(find) : spare ? spareName(spare) : GOODS[good].name;
+
+/** The same with how much of it there is. */
+export const crateText = (crate: Crate): string =>
+	crate.find ? crateName(crate) : `${crateName(crate)} · ${crate.tons} t`;
 
 function paintOf(good: GoodId): LinearColor {
 	let paint = paints.get(good);
@@ -125,11 +136,11 @@ export class Crates {
 	/** Adds crates the server says are adrift, in place of the ones known so far if it's `all` of them. */
 	receive(crates: AdriftCrate[], all: boolean, me: string): void {
 		if (all) this.drifting = this.drifting.filter(({ loose }) => loose);
-		for (const { id, by, age, good, tons, spare, x, y, vx, vy } of crates) {
+		for (const { id, by, age, good, tons, spare, find, x, y, vx, vy } of crates) {
 			this.remove(id);
 			const turn = ((hashText(id) % 1000) / 1000) * Math.PI;
 			const waited = by === me ? age - OWN_WAIT : age;
-			this.drifting.push({ id, good, tons, spare, x, y, vx, vy, age: waited, turn });
+			this.drifting.push({ id, good, tons, spare, find, x, y, vx, vy, age: waited, turn });
 		}
 		if (this.drifting.length > MOST_ADRIFT)
 			this.drifting.splice(0, this.drifting.length - MOST_ADRIFT);
@@ -264,9 +275,23 @@ export class Crates {
 	addModels(stage: Stage, cx: number, cy: number, near: number, calm: boolean): void {
 		for (const crate of this.drifting) {
 			if (crate.loose) continue;
-			const size =
-				Math.max(sizeOf(crate), SMALLEST / near) * Math.min(1, (CRATE_LIFE - crate.age) / FADING);
+			const left = Math.min(1, (CRATE_LIFE - crate.age) / FADING);
 			const seed = crate.turn / Math.PI;
+			if (crate.find) {
+				const size = Math.max(FIND.size, FIND.smallest / near) * left;
+				const [x, y] = [cx + crate.x, cy + crate.y];
+				stage.shotModels.add(
+					'card' in crate.find ? 'stars-card' : 'stray-helmet',
+					x,
+					y,
+					{ length: size, width: size },
+					PRIZE,
+					{ heading: seed * 0.8, age: calm ? 0 : crate.age, seed: 0, lamp: 0.8, motor: 0 }
+				);
+				stage.lights.glow(x, y, size * 1.6, PRIZE, 0.4 * left);
+				continue;
+			}
+			const size = Math.max(sizeOf(crate), SMALLEST / near) * left;
 			stage.shotModels.add(
 				'crate',
 				cx + crate.x,
@@ -284,7 +309,7 @@ export class Crates {
 		}
 	}
 
-	/** Draws the lumps out of rocks over the game, and what's in the `named` crates under them. */
+	/** Draws the lumps out of rocks over the game, and what's in the `named` crates and rare finds under them. */
 	draw(
 		ctx: CanvasRenderingContext2D,
 		onScreen: (place: { x: number; y: number }) => [number, number],
@@ -299,13 +324,15 @@ export class Crates {
 		ctx.font = `12px ${letters}`;
 		ctx.textAlign = 'center';
 		for (const crate of this.drifting) {
-			if (!crate.loose && !named.has(crate)) continue;
+			if (!crate.loose && !crate.find && !named.has(crate)) continue;
 			const [x, y] = onScreen(crate);
 			if (x < -40 || y < -40 || x > ctx.canvas.width + 40 || y > ctx.canvas.height + 40) continue;
 			const near = scaleAt(crate);
 			if (!crate.loose) {
-				const below = Math.max(sizeOf(crate) * near, SMALLEST) + 14;
-				ctx.fillText(`${crateName(crate)} · ${crate.tons} t`, x, y + below);
+				const size = crate.find
+					? Math.max(FIND.size * near, FIND.smallest) / 2
+					: Math.max(sizeOf(crate) * near, SMALLEST);
+				ctx.fillText(crateText(crate), x, y + size + 14);
 				continue;
 			}
 			ctx.save();

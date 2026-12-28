@@ -34,7 +34,8 @@ import {
 	can,
 	cone,
 	shark,
-	duck
+	duck,
+	geode
 } from './helmetModelsDeeds';
 import {
 	riot,
@@ -1061,7 +1062,8 @@ const DESIGNS: Record<HelmetId, (shape: Shape) => void> = {
 	twoface,
 	piggy,
 	cards,
-	turret
+	turret,
+	geode
 };
 
 export function helmetShape(id: HelmetId): Model {

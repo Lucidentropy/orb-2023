@@ -158,6 +158,50 @@ export function boulder(shape: Shape): void {
 	mouth(shape, shell, [-0.5, -0.62], 0.2);
 }
 
+/** A round stone broken open at the front, with rings of color and crystals around the face. */
+export function geode(shape: Shape): void {
+	let shell: Form = block(1.12, 1.08, 1.1, 2);
+	for (let plane = 0; plane < 60; plane++) {
+		const y = 1 - ((plane + 0.5) / 60) * 2;
+		const angle = plane * 2.39996;
+		const wide = Math.sqrt(1 - y * y);
+		const deep = 1 + 0.06 * Math.abs(Math.sin(plane * 5.1));
+		shell = cut(shell, [Math.cos(angle) * wide, y, Math.sin(angle) * wide], deep, 0.02);
+	}
+	shell = cut(shell, [0, 0.12, 1], 0.86, 0.02);
+	shell = cut(shell, [0, -1, 0], 0.88);
+	shape.add('shell', whole(shell, 132, 92));
+	const ring = (size: number): Spot[] =>
+		outline([0, 0.1], 0.66 * size, 0.5 * size, { square: 2.2 });
+	shape
+		.add('trim', trimOn(shell, ring(1), 0.05, 0.03))
+		.add('metal', trimOn(shell, ring(0.88), 0.03, 0.022))
+		.add('trim', trimOn(shell, ring(0.78), 0.03, 0.03))
+		.add('visor', plate(shell, ring(0.7), 0.016, 0.03), { lies: true });
+	const spots = ring(0.72);
+	for (let step = 0; step < spots.length; step += 4) {
+		const long = 0.16 + 0.12 * Math.abs(Math.sin(step * 3.7));
+		const wide = 0.05 + 0.02 * Math.abs(Math.cos(step * 2.3));
+		const [across, up] = spots[step];
+		shape.add(
+			'light',
+			facing(
+				on(shell, spots[step], -0.03),
+				[-across * 0.7, (0.1 - up) * 0.7, 1],
+				turned(
+					[
+						[wide, 0],
+						[wide * 1.1, long * 0.65],
+						[0, long]
+					],
+					6
+				)
+			)
+		);
+	}
+	mouth(shape, shell, [-0.62, -0.74], 0.18);
+}
+
 /** A mailbox with the flag up. */
 export function mailbox(shape: Shape): void {
 	const [wide, deep, low] = [0.88, 1.12, 0.8];

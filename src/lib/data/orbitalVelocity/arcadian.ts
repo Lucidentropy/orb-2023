@@ -727,7 +727,9 @@ export function whereToFind(id: CardId): string {
 	if (crew) return CREW[crew].hint;
 	return rarity === 'uncommon'
 		? 'Boarding, missions and surveys turn it up now and then.'
-		: 'Hard to find. Artifacts often have a card with them.';
+		: rarity === 'legendary'
+			? 'They say it’s inside an asteroid somewhere.'
+			: 'Hard to find. Artifacts often have a card with them.';
 }
 
 function whereabouts({ id, name, ship, home, rarity }: SpecialPilot): string {
@@ -797,11 +799,12 @@ const ODDS: Record<CardRarity, number> = { common: 0, uncommon: 72, rare: 28, le
 /** A card that turns up by chance: never one that belongs to somebody, or that the pilot has enough of. */
 export function strayCard(
 	save: Pick<PilotSave, 'cards' | 'crew'>,
-	random = Math.random
+	random = Math.random,
+	odds = ODDS
 ): CardId | null {
 	const owned = cardsOf(save);
 	const left = CARD_IDS.filter((id) => !isPerson(id) && (owned[id] ?? 0) < mostOf(id));
-	const weights = left.map((id) => ODDS[CARDS[id].rarity] / countOf(CARDS[id].rarity));
+	const weights = left.map((id) => odds[CARDS[id].rarity] / countOf(CARDS[id].rarity));
 	let at = random() * weights.reduce((sum, weight) => sum + weight, 0);
 	return left.find((_, index) => weights[index] > 0 && (at -= weights[index]) <= 0) ?? null;
 }
@@ -815,8 +818,7 @@ export const FINDS: Partial<Record<RecordId, number>> = {
 	missionsDone: 0.08,
 	planetsSurveyed: 0.12,
 	piratesDestroyed: 0.03,
-	fishCaught: 0.01,
-	rocksBroken: 0.003
+	fishCaught: 0.01
 };
 
 /** A pilot's save after a change to it, with any card that turned up along the way. */

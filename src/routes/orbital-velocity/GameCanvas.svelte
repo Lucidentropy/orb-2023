@@ -330,6 +330,7 @@
 	import BeaconWindow from './BeaconWindow.svelte';
 	import { Probes } from './probes';
 	import { LODE_COLORS, lodeOf, MINING_SHIPS } from '$lib/data/orbitalVelocity/mining';
+	import { rockFindName } from '$lib/data/orbitalVelocity/rockFinds';
 	import { npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
 	import { GravityGrid } from './gravityGrid';
 	import { PingRings } from './pingRings';
@@ -428,7 +429,7 @@
 	} from '$lib/data/orbitalVelocity/tribute';
 	import { Cloak, hasCloak, NpcCloaks } from './cloak';
 	import { jammingText, npcJamming } from '$lib/data/orbitalVelocity/jamming';
-	import { type Crate, crateName, Crates } from './crates';
+	import { type Crate, crateName, Crates, crateText } from './crates';
 	import { PatrolScans } from './patrolScans';
 	import { contrabandIn, npcScanner } from '$lib/data/orbitalVelocity/scanners';
 	import { contrabandFound, isSuspect } from '$lib/data/orbitalVelocity/patrols';
@@ -3077,6 +3078,7 @@
 			adrift: crates.crates.map((crate) => ({
 				good: crate.good,
 				spare: crate.spare,
+				find: crate.find,
 				tons: crate.tons,
 				x: Math.round(crate.x),
 				y: Math.round(crate.y),
@@ -3477,7 +3479,7 @@
 			}
 			if (rock) {
 				if (own && broke) {
-					record('rock');
+					record('rock', null, undefined, rock);
 					mineRock(rock);
 				}
 				showImpact(effects, hit, 'rock');
@@ -4211,7 +4213,7 @@
 				key: crate,
 				group: 'Cargo',
 				name: crateName(crate),
-				detail: `Crate of ${crate.tons} t`,
+				detail: crateDetail(crate),
 				...away(crate),
 				on: crate === targetCrate,
 				wire: () => CRATE_WIRE,
@@ -4356,7 +4358,8 @@
 		});
 	}
 
-	const crateText = (crate: Crate) => `${crateName(crate)} · ${crate.tons} t`;
+	const crateDetail = ({ find, tons }: Crate) =>
+		find ? ('card' in find ? CARD_GAME : 'Helmet') : `Crate of ${tons} t`;
 
 	function rockName({ material, mixed }: Asteroid): string {
 		if (!effectsOf(ownShip).scoop) return 'Asteroid';
@@ -4982,7 +4985,11 @@
 		} else if (data.type === 'beacons') {
 			if (data.system === system.id) beacons.receive(data.beacons);
 		} else if (data.type === 'crates') {
-			if (data.system === system.id && !inHyperspace) crates.receive(data.crates, !!data.all, myId);
+			if (data.system === system.id && !inHyperspace) {
+				crates.receive(data.crates, !!data.all, myId);
+				if (!data.all && data.crates.some(({ find }) => find))
+					notify('Something fell out of that rock. Fly over it to pick it up');
+			}
 		} else if (data.type === 'crate') {
 			if (data.to) crates.move(data.id, data.to);
 			else crates.remove(data.id);
@@ -5136,6 +5143,12 @@
 			notify(`${data.tons} t of ${GOODS[data.good].name.toLowerCase()} put out of the hold`);
 		} else if (data.type === 'scooped') {
 			scooping = 0;
+			if (data.find) {
+				// The server says which cards turned up by itself.
+				if ('helmet' in data.find)
+					notify(`You found the ${rockFindName(data.find)}. It’s on your Pilot page`);
+				return;
+			}
 			notify(
 				data.tons
 					? data.spare
@@ -5780,10 +5793,12 @@
 	}
 
 	/** Tons of what's in a crate that still fit in the hold. */
-	const roomForCrate = ({ good, spare }: Crate) =>
-		spare && holdings.spares.length >= MOST_SPARES
-			? 0
-			: roomFor({ ship: ownShip, ...holdings }, spare ? null : good);
+	const roomForCrate = ({ good, spare, find }: Crate) =>
+		find
+			? Infinity
+			: spare && holdings.spares.length >= MOST_SPARES
+				? 0
+				: roomFor({ ship: ownShip, ...holdings }, spare ? null : good);
 
 	/** Moves the crates drifting about, and takes aboard the one the ship flew over. */
 	function stepCrates(dt: number) {
@@ -6043,7 +6058,12 @@
 	}
 
 	/** Tells the server about something the pilot did in a fight, for their record and standing. */
-	function record(event: CombatRecord, faction?: FactionId | null, shipClass?: ShipClassId) {
+	function record(
+		event: CombatRecord,
+		faction?: FactionId | null,
+		shipClass?: ShipClassId,
+		at?: { x: number; y: number }
+	) {
 		const own = event === 'downed' || event === 'lost';
 		if (cycling || (sandbox && !sandboxNow?.mission && !sandboxNow?.law && !own)) return;
 		sendToServer({
@@ -6051,7 +6071,8 @@
 			event,
 			faction: faction ?? null,
 			...(event === 'destroyed' && shipClass ? { shipClass } : {}),
-			...(event === 'lost' ? { report: keptReport() } : {})
+			...(event === 'lost' ? { report: keptReport() } : {}),
+			...(at ? { x: at.x, y: at.y } : {})
 		});
 	}
 
@@ -8268,7 +8289,7 @@
 			return {
 				name: crateName(targetCrate),
 				owner: 'Adrift',
-				detail: `Crate of ${tons} t${tons > room ? ' · No room for it' : ''}`,
+				detail: `${crateDetail(targetCrate)}${tons > room ? ' · No room for it' : ''}`,
 				distance: Math.hypot(targetCrate.x - me.x, targetCrate.y - me.y),
 				wire: CRATE_WIRE
 			};
