@@ -34,6 +34,7 @@ export const CHANGELOG: Release[] = [
 			'When a ship runs into the edge of a system, yours or anyone else’s, a faint grid lights up there.',
 			'Ships that lose power stop at the edge of the system instead of floating past it, and ships that run from you or keep their distance turn back before they get there.',
 			'Enemies come closer to big ships now. Fighters used to turn away from a Dreadnought before most of its turrets, or even their own guns, could reach.',
+			'Ships of very different sizes have a harder time making each other out. From two size classes apart, turrets and missiles need to be closer before they lock on, up to 40% closer between the smallest and the biggest ships, and other ships notice you from less far away. It works both ways, until one of you fires: that gives a ship away for 5 seconds. The box under the radar says when your target is hard to lock on to.',
 			'When you’re far out, an arrow at the edge of the screen points back to the center of the system and says how far it is.',
 			'The planet on the title screen shows up sooner the first time you open the game, mostly on Windows.',
 			'Landing on a planet no longer freezes Firefox on Windows. You see the planet from space there instead of the landing field. In other browsers on Windows, the landing field shows up sooner the first time.',

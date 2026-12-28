@@ -14,6 +14,7 @@ const { NpcCombat } = await page('npcCombat.ts');
 const { NpcPilot } = await page('npcPilot.ts');
 const { SHIP_ARMS } = await data('shipArms');
 const { SHIPS } = await data('ships');
+const { sightBetween } = await data('sizeClasses');
 const { shortestTurn } = await logic('flight');
 
 describe('Collisions and debris', () => {
@@ -285,6 +286,49 @@ describe('Turret handling', () => {
 			assert.ok(readFit('breakwater', fit));
 		}
 		assert.ok(stockFit('evensong').mounts.includes('naval-battery'));
+	});
+});
+
+describe('Ships of very different sizes', () => {
+	const range = rangeOf(WEAPONS['laser-turret']) * 0.9;
+	const mounted = { index: 0, mount: 'turret', weapon: { ...WEAPONS['laser-turret'], spread: 0 } };
+	const rocks = { within: () => [], strike: () => null };
+	/** Whether a turret on one ship fires at another whose edge is at a share of its range. */
+	function fires(from, at, share, seen = {}, shots = new Shots()) {
+		const size = SHIPS[at].stats.length;
+		const y = -(range * share + size / 2);
+		shots.ships = [{ id: 'foe', x: 0, y, size, shipClass: at, hostile: true, ...seen }];
+		for (let i = 0; i < 60; i++)
+			shots.fire(ship({ shipClass: from }), [mounted], true, 1 / 60, rocks, () => [0, 0]);
+		return shots.lit;
+	}
+
+	test('make each other out from less far away, the same both ways', () => {
+		const from = (one, other) => sightBetween(SHIPS[one], SHIPS[other]);
+		assert.equal(from('fighter', 'fighter'), 1);
+		assert.equal(from('fighter', 'corvette'), 1);
+		assert.equal(from('fighter', 'dreadnought'), 0.7);
+		assert.equal(from('spearhead', 'fighter'), 0.6);
+		assert.equal(from('fighter', 'spearhead'), 0.6);
+	});
+	test('keep turrets quiet until they are closer', () => {
+		for (const [one, other] of [
+			['dreadnought', 'fighter'],
+			['fighter', 'dreadnought']
+		]) {
+			assert.equal(fires(one, other, 0.8), false);
+			assert.equal(fires(one, other, 0.6), true);
+		}
+		assert.equal(fires('dreadnought', 'anvil', 0.95), true);
+	});
+	test('give themselves away for a while by firing', () => {
+		assert.equal(fires('dreadnought', 'fighter', 0.8, { lit: true }), true);
+		const shots = new Shots();
+		fires('fighter', 'fighter', 0.5, {}, shots);
+		shots.dim(4);
+		assert.equal(shots.lit, true);
+		shots.dim(2);
+		assert.equal(shots.lit, false);
 	});
 });
 

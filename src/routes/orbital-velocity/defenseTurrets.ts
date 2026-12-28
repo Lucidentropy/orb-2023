@@ -90,7 +90,7 @@ export class DefenseTurrets {
 		return turrets.flatMap(({ id, turret, state, mounted, shots }) => {
 			const weapons = turret.broken ? [] : [mounted];
 			const enemy = foe && angry.has(turret.faction) ? foe : null;
-			shots.ships = enemy ? [{ ...enemy, hostile: true }] : [];
+			shots.ships = enemy ? [{ ...enemy, hostile: true, lit: true }] : [];
 			shots.locked = enemy?.id ?? null;
 			shots.ignoreRocks = !!enemy;
 			shots.clearsRocks = true;

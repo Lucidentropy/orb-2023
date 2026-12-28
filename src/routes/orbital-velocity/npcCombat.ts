@@ -76,6 +76,7 @@ import { FiringOrders, unharmedRocks } from './otherShots';
 import type { ShipRenderer, ShownWeapon } from './shipRenderer';
 import { Shots, type SeenShip, type ShotHit, type Threat } from './shots';
 import { npcJamming } from '$lib/data/orbitalVelocity/jamming';
+import { sightBetween } from '$lib/data/orbitalVelocity/sizeClasses';
 import type { Stage } from './stage';
 
 /** The share of its shield and hull that a ship puts up with being shot at before it shoots back. */
@@ -728,6 +729,10 @@ export class NpcCombat {
 		known.shots.careful = true;
 		this.fighters.set(id, known);
 		return known;
+	}
+
+	isLit(id: string): boolean {
+		return !!this.fighters.get(id)?.shots.lit;
 	}
 
 	/** The weapons to draw on a ship, turned as they are. */
@@ -1599,17 +1604,20 @@ export class NpcCombat {
 	 */
 	ambush(
 		around: [string, ShipState][],
-		player: { x: number; y: number; shield: number; shipClass: ShipClassId },
+		player: { x: number; y: number; shield: number; shipClass: ShipClassId; lit?: boolean },
 		faction: FactionId,
 		chance: number,
 		warships = false
 	): void {
 		const theirs = (id: string) =>
 			(this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction) === faction;
+		const notices = (state: ShipState) => {
+			const sight = player.lit ? 1 : sightBetween(SHIPS[state.shipClass], SHIPS[player.shipClass]);
+			return Math.hypot(state.x - player.x, state.y - player.y) <= AMBUSH_REACH * sight;
+		};
 		let strength = 0;
 		for (const [id, state] of around) {
-			if (!theirs(id) || Math.hypot(state.x - player.x, state.y - player.y) > AMBUSH_REACH)
-				continue;
+			if (!theirs(id) || !notices(state)) continue;
 			const known = this.fighters.get(id);
 			if (known && (isDown(known) || known.mood === 'gone' || known.friendly || known.wingmate))
 				continue;
@@ -1617,8 +1625,7 @@ export class NpcCombat {
 		}
 		if (this.playerStrength(player) > strength * FACTIONS[faction].law.odds) return;
 		for (const [id, state] of around) {
-			if (Math.hypot(state.x - player.x, state.y - player.y) > AMBUSH_REACH) continue;
-			if (!theirs(id)) continue;
+			if (!theirs(id) || !notices(state)) continue;
 			if (Math.random() >= chance) continue;
 			const fighter = this.fighter(id, state.shipClass, faction);
 			if (isAngry(fighter) || isDown(fighter) || fighter.mood === 'gone') continue;
@@ -1756,7 +1763,12 @@ export class NpcCombat {
 				}))
 				.filter(({ far }) => far < FEUD.reach)
 				.sort((a, b) => a.far - b.far);
-			const mark = close.find((other) => atOdds(faction, other.faction));
+			const mark = close.find((other) => {
+				if (!atOdds(faction, other.faction)) return false;
+				if (other.fighter.shots.lit) return true;
+				const sight = sightBetween(SHIPS[ship.shipClass], SHIPS[other.ship.shipClass]);
+				return other.far < FEUD.reach * sight;
+			});
 			if (!mark || Math.random() >= chance) continue;
 			const strengthIn = (side: FactionId) =>
 				close.reduce(
@@ -2036,6 +2048,8 @@ export class NpcCombat {
 			shield: full ? fighter.shield / full : 0,
 			shielded: fighter.shield > 0,
 			jam: npcJamming(id, fighter.shipClass, fighter.info?.faction),
+			shipClass: fighter.shipClass,
+			lit: fighter.shots.lit,
 			covers: (x, y) => renderer.covers(ship, x - ship.x, y - ship.y, fighter.shield > 0)
 		};
 	}
@@ -2060,6 +2074,10 @@ export class NpcCombat {
 		return Math.min(1, 0.25 + (0.75 * (this.time - craft.born)) / EMERGING);
 	}
 
+	private sightOf({ shipClass }: ShipState, foe: Foe): number {
+		return foe.shipClass ? sightBetween(SHIPS[shipClass], SHIPS[foe.shipClass]) : 1;
+	}
+
 	private sighting(fighter: Fighter, from: ShipState, foe: Foe, around: ShipState[]): Sighting {
 		const [dx, dy] = [foe.x - from.x, foe.y - from.y];
 		return {
@@ -2069,6 +2087,7 @@ export class NpcCombat {
 			),
 			distance: Math.hypot(dx, dy) - foe.size / 2,
 			size: foe.size,
+			sight: foe.lit ? 1 : this.sightOf(from, foe),
 			relative: Math.hypot(foe.vx - from.vx, foe.vy - from.vy),
 			off: Math.abs(shortestTurn(from.angle, Math.atan2(dx, -dy))),
 			shield: foe.shield,
@@ -2126,7 +2145,7 @@ export class NpcCombat {
 		const { drive, turn } = partEffects(fighter.parts);
 		const ails = ailing(fighter);
 		pilot.cripple(drive * ails.drive, turn * heatEffects(fighter.heat).turn);
-		const quarry: Quarry | null = foe && { ...foe };
+		const quarry: Quarry | null = foe && { ...foe, sight: this.sightOf(ship, foe) };
 		const far = quarry ? Math.hypot(quarry.x - ship.x, quarry.y - ship.y) : Infinity;
 		ship.thrust = false;
 		switch (fighter.mood) {
@@ -2335,6 +2354,7 @@ export class NpcCombat {
 		}
 		for (const fighter of this.fighters.values()) {
 			const { shots, shipClass, id, friendly, remote } = fighter;
+			shots.dim(dt);
 			if (remote) {
 				hits.push(...this.replay(fighter, remote, dt, here, player, rocks, renderer));
 				continue;
@@ -3275,7 +3295,7 @@ export class NpcCombat {
 		const foe =
 			(target && target === player?.id ? player : this.players.get(target ?? '')) ??
 			(mark && this.fighters.has(target!) ? this.foeOf(target!, mark, renderer) : null);
-		shots.ships = foe ? [{ ...foe, hostile: true }] : [];
+		shots.ships = foe ? [{ ...foe, hostile: true, lit: true }] : [];
 		shots.locked = foe?.id ?? null;
 		shots.threats = [];
 		shots.finder = (x, y) => (foe?.covers(x, y) ? foe.id : null);

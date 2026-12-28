@@ -227,6 +227,7 @@
 		landingRoom,
 		sendsShuttle,
 		SHUTTLE_SECONDS,
+		sightBetween,
 		sizeClassOf
 	} from '$lib/data/orbitalVelocity/sizeClasses';
 
@@ -1997,6 +1998,15 @@
 	/** Whether anything can fight the pilot just now. */
 	let fightable = false;
 
+	const firedLately = (id: string) => combat.isLit(id) || !!otherShots.shotsOf(id)?.lit;
+
+	function sightText(id: string, { shipClass }: ShipState): string {
+		const sight = sightBetween(SHIPS[ownShip.shipClass], SHIPS[shipClass]);
+		if (sight === 1 || combat.wingmateOf(id) || combat.downOf(id)) return '';
+		if (firedLately(id)) return 'Firing gave it away';
+		return `Lock range down ${Math.round((1 - sight) * 100)}%`;
+	}
+
 	/** Another player, as the ships that fight them here see them. */
 	function otherFoe(id: string, ship: ShipState): Foe {
 		const shielded = shieldUp(id, ship);
@@ -2010,6 +2020,8 @@
 			name: nameOf(id),
 			shield: shielded ? 1 : 0,
 			shielded,
+			shipClass: ship.shipClass,
+			lit: !!otherShots.shotsOf(id)?.lit,
 			covers: (x, y) => ships.covers(ship, x - ship.x, y - ship.y, shielded)
 		};
 	}
@@ -2047,6 +2059,8 @@
 			vx: ship.vx,
 			vy: ship.vy,
 			size: SHIPS[ship.shipClass].stats.length,
+			shipClass: ship.shipClass,
+			lit: firedLately(id),
 			hostile: combat.isHostile(id),
 			shielded: shieldUp(id, ship),
 			jam: traders.has(id) ? npcJamming(id, ship.shipClass, factions.get(id)) : undefined,
@@ -2077,6 +2091,7 @@
 		);
 		if (keys.fire || launching) leftAloneUntil = 0;
 		if (cloak.on && (keys.fire || launching)) dropCloak('Firing gives you away');
+		shots.dim(dt);
 		shots.fire(me, weapons, trigger, dt, scene.asteroids, (weapon, shot) =>
 			ships.muzzle(myId, me, weapon, shot)
 		);
@@ -2119,6 +2134,8 @@
 						shield: condition.shield / (toughnessOf(ownShip).shield || 1),
 						shielded: condition.shield > 0,
 						jam: effectsOf(ownShip).jam,
+						shipClass: me.shipClass,
+						lit: shots.lit,
 						hurt:
 							condition.shield < toughnessOf(ownShip).shield * 0.97 ||
 							condition.health < condition.hull,
@@ -2135,7 +2152,7 @@
 					(by) =>
 						shots.ships
 							.filter(({ id }) => id !== by)
-							.map((ship) => ({ ...ship, hostile: combat.isAfter(ship.id, by) })),
+							.map((ship) => ({ ...ship, hostile: combat.isAfter(ship.id, by), lit: true })),
 					(by) => (x, y) =>
 						around.find(
 							([id, ship]) =>
@@ -7528,6 +7545,7 @@
 						? cargoLine(bootyOf(targetShip, ship.shipClass, factions.get(targetShip)).cargo)
 						: '',
 					searchText(targetShip, ship),
+					sightText(targetShip, ship),
 					jams,
 					scanner ? `Has a ${OUTFITS[scanner].name.toLowerCase()}` : ''
 				].filter(Boolean),

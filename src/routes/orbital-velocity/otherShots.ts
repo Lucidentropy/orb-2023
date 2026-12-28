@@ -108,6 +108,7 @@ export class OtherShots {
 		const field = unharmedRocks(rocks);
 		const here = new Map(players);
 		for (const [id, { shots, weapons, aim, orders }] of this.gunners) {
+			shots.dim(dt);
 			const state = here.get(id);
 			if (!shots.busy && !(state && (aim || orders.waiting))) continue;
 			shots.ships = seenBy(id);

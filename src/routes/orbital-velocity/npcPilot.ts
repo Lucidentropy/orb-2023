@@ -95,6 +95,7 @@ export interface Quarry {
 	vy: number;
 	/** Its length, in pixels. */
 	size: number;
+	sight?: number;
 }
 
 const headingOf = (x: number, y: number) => Math.atan2(x, -y);
@@ -159,7 +160,7 @@ export class NpcPilot {
 					: this.tactic === 'standoff'
 						? launcherRange * 0.6
 						: gunRange * 0.5;
-		return Math.max(want, this.stats.length / 2 + 60);
+		return Math.max(want * (quarry.sight ?? 1), this.stats.length / 2 + 60);
 	}
 
 	/**

@@ -133,6 +133,16 @@ export const shortClassTag = (id: SizeClassId | null) =>
 export const bigEnough = (ship: Pick<ShipClass, 'meters'>, id: SizeClassId) =>
 	SIZE_CLASSES.indexOf(sizeClassOf(ship)) >= SIZE_CLASSES.indexOf(sizeClassById(id));
 
+const SIGHT = [1, 1, 0.9, 0.8, 0.7, 0.6];
+
+export const sightBetween = (
+	one: Pick<ShipClass, 'meters'>,
+	other: Pick<ShipClass, 'meters'>
+): number =>
+	SIGHT[
+		Math.abs(SIZE_CLASSES.indexOf(sizeClassOf(one)) - SIZE_CLASSES.indexOf(sizeClassOf(other)))
+	];
+
 /** Whether a ship is too big to land, and sends its shuttle down instead. */
 export const sendsShuttle = (ship: Pick<ShipClass, 'meters'>) =>
 	sizeClassOf(ship).lands === 'shuttle';

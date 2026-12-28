@@ -9,6 +9,7 @@ import {
 } from '$lib/data/orbitalVelocity/weaponEffects';
 import { JAMMING, lockOf } from '$lib/data/orbitalVelocity/jamming';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { sightBetween } from '$lib/data/orbitalVelocity/sizeClasses';
 import { WEAPON_MODELS } from '$lib/data/orbitalVelocity/weaponModels';
 import { rangeOf, smokeTrail, WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
@@ -16,6 +17,7 @@ import type {
 	Asteroid,
 	FireMode,
 	Jamming,
+	ShipClassId,
 	ShipState,
 	TurretHandling,
 	Weapon
@@ -58,6 +60,8 @@ export interface SeenShip extends Place {
 	mend?: boolean;
 	/** What it does to missiles that are after it. */
 	jam?: Jamming;
+	shipClass?: ShipClassId;
+	lit?: boolean;
 }
 
 /** A missile, torpedo or bomb on its way, which something else can shoot down. */
@@ -173,6 +177,7 @@ interface Salvo {
 	wait: number;
 }
 
+const LIT_SECONDS = 5;
 const FLASH_SECONDS = 0.2;
 /** Seconds for barrels to slide back out. */
 const RECOIL_SECONDS = 0.16;
@@ -314,6 +319,7 @@ export class Shots {
 	/** The ship that fires these, which its own drones stay with, and the ID they mend it by. */
 	private home: ShipState | null = null;
 	owner: string | null = null;
+	private glow = 0;
 	/** Beams that hit something, for `step` to hand on. */
 	private beamHits: ShotHit[] = [];
 	/** The hardpoints that have fired since the others were last told. */
@@ -354,6 +360,19 @@ export class Shots {
 	/** How many shots are in the air. */
 	get inFlight(): number {
 		return this.shots.length;
+	}
+
+	get lit(): boolean {
+		return this.glow > 0;
+	}
+
+	dim(dt: number): void {
+		this.glow = Math.max(0, this.glow - dt);
+	}
+
+	private sight({ shipClass, lit }: SeenShip): number {
+		if (lit || !shipClass || !this.home) return 1;
+		return sightBetween(SHIPS[this.home.shipClass], SHIPS[shipClass]);
 	}
 
 	/** Whether anything it fired is still around. */
@@ -420,11 +439,14 @@ export class Shots {
 			if (threat) return threat;
 		}
 		if (targets !== 'rocks') {
-			const locked = alone ? [] : this.ships.filter(({ id }) => id === this.locked);
+			const clear = this.ships.filter(
+				(one) => away(from, one) - edge(one) < range * this.sight(one)
+			);
+			const locked = alone ? [] : clear.filter(({ id }) => id === this.locked);
 			const ship =
 				closest(locked, edge) ??
 				closest(
-					this.ships.filter(({ hostile }) => hostile),
+					clear.filter(({ hostile }) => hostile),
 					edge
 				);
 			if (ship) return shipMark(ship);
@@ -649,6 +671,7 @@ export class Shots {
 		const barrel = this.fired[index] ?? 0;
 		this.fired[index] = barrel + 1;
 		this.recoils[index] = 1;
+		if (!weapon.mends && !weapon.repairs && !this.hauling[index]) this.glow = LIT_SECONDS;
 		// One light per weapon, or fast ones would pile up into a flicker.
 		this.flashes = this.flashes.filter((flash) => flash.weapon.index !== index);
 		this.flashes.push({ weapon: mounted, shot: barrel, left: FLASH_SECONDS });
@@ -987,7 +1010,9 @@ export class Shots {
 		if (seeker.ships) {
 			const fits = ({ size }: SeenShip) =>
 				size >= seeker.smallest && size <= (seeker.largest ?? Infinity);
-			const able = this.ships.filter(fits);
+			const able = this.ships.filter(
+				(one) => fits(one) && away(shot, one) < range * this.sight(one)
+			);
 			const ship =
 				nearest(able.filter(({ id }) => id === this.locked)) ??
 				nearest(able.filter(({ hostile }) => hostile));

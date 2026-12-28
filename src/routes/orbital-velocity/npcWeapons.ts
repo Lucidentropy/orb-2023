@@ -45,6 +45,7 @@ export interface Sighting {
 	distance: number;
 	/** The target's length, in pixels. */
 	size: number;
+	sight?: number;
 	/** How fast the target moves next to the shooter, in pixels per second. */
 	relative: number;
 	/** Radians from the shooter's nose to the target, 0 to π. */
@@ -316,8 +317,9 @@ export class WeaponSense {
 		if ((this.holds[index] ?? 0) > seen.time || !this.loaded(mounted)) return false;
 		if (useOf(weapon) !== 'defense' && this.wary(index, weapon, seen)) return false;
 		const range = rangeOf(weapon);
-		const share = seen.distance / range;
 		const { seeker } = weapon;
+		const turret = mounted.mount === 'turret' || mounted.mount === 'heavy';
+		const share = seen.distance / (range * (turret ? 1 : (seen.sight ?? 1)));
 		// Turrets turn to the target by themselves, and guided secondaries leave toward it.
 		const fixed = mounted.mount === 'gun' || (mounted.mount === 'secondary' && !seeker);
 		const off = fixed ? seen.off : 0;
