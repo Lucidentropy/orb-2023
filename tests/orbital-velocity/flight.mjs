@@ -179,6 +179,7 @@ describe('Flight and docking', () => {
 	});
 
 	test('the view goes by size without jumps, and every ship gets the same room to zoom', () => {
+		const onesie = SHIPS.onesie.stats.length;
 		const zoomOf = (length, deltaY) => {
 			const zoom = new Zoom();
 			zoom.wheel({ deltaY, deltaMode: 0 });
@@ -188,11 +189,13 @@ describe('Flight and docking', () => {
 		const lengths = Object.values(SHIPS)
 			.map(({ stats }) => stats.length)
 			.toSorted((a, b) => a - b);
+		assert.ok(Math.abs(zoomOf(onesie, 0) * onesie - 80) < 1);
+		assert.ok(lengths[1] >= 15, 'only the Onesie starts right up close');
 		for (const [i, length] of lengths.entries()) {
 			const start = zoomOf(length, 0);
 			assert.ok(Math.abs(zoomOf(length, 5000) * 1.6 - start) < 0.02 * start);
 			assert.ok(Math.abs(zoomOf(length, -5000) / 2.25 - start) < 0.02 * start);
-			if (!i) continue;
+			if (!i || lengths[i - 1] === onesie) continue;
 			const before = zoomOf(lengths[i - 1], 0);
 			assert.ok(start <= before, 'a bigger ship is seen from farther away');
 			assert.ok(start * length >= before * lengths[i - 1], 'and still looks bigger');

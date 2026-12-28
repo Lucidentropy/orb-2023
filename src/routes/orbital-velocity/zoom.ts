@@ -4,6 +4,8 @@ import { isCalm } from './graphics';
 const NORMAL_LENGTH = 150;
 /** How strongly the view makes up for a ship's size: 0 not at all, and 1 until all look equally long. */
 const EVENING = 0.15;
+const TINY_BELOW = 15;
+const TINY_LENGTH = 80;
 /** How many times closer and farther than where the view starts the wheel can get. */
 const CLOSER = 2.25;
 const FARTHER = 1.6;
@@ -35,7 +37,8 @@ export function easeZoom(now: number, goal: number, dt: number, ease = EASE): nu
 }
 
 /** How close the view starts to a ship `length` long, which the wheel snaps back to. */
-const startZoom = (length: number): number => (NORMAL_LENGTH / length) ** EVENING;
+const startZoom = (length: number): number =>
+	length < TINY_BELOW ? TINY_LENGTH / length : (NORMAL_LENGTH / length) ** EVENING;
 
 /** How close the view is to the ship. 1 is normal size. */
 export class Zoom {

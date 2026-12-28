@@ -323,10 +323,10 @@
 		"specialtyRoom": 3
 	},
 	"liner": {
-		"health": 340,
+		"health": 800,
 		"healthRepair": 0,
-		"shield": 300,
-		"shieldRecharge": 4,
+		"shield": 500,
+		"shieldRecharge": 6,
 		"cargo": 70,
 		"passengers": 400,
 		"fuel": 9,

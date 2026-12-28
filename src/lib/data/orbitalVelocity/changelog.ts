@@ -14,6 +14,7 @@ export const CHANGELOG: Release[] = [
 			'You can sell space fish now. In some bars there’s someone who buys them, and Orb Station always has one. Others pay more, up to 120 cr a fish.',
 			'Switches and checkboxes show whether they’re on or off again. The knob and the mark had gone missing, like on Let ships hail you.',
 			'The Liner takes a lot more to bring down. Its hull went from 340 to 800 and its shield from 300 to 500, and the shield comes back faster.',
+			'The view is right up close to the Onesie again, so everything around you looks huge.',
 			'If the server can’t save your progress, a message tells you, also in flight. It keeps trying, and the message goes away once you’re saved.',
 			'There are six more prison colonies, on planets all over the map. Where you end up depends on who arrests you, and each has work and trouble of its own. You can fly past most of them, but they don’t take visitors. The work you can do and the way to sneak out are different each time you’re locked up. Expect patrols, prison transports and a warning on the radio when you get there.',
 			'You can collect stamps now. There’s one for each kind of star, for the first time you fly into a system that has it, and one for each station at least 7 jumps from Home, for landing there. They’re on the new Stamps tab of your status. Stars you’ve already seen count.',
