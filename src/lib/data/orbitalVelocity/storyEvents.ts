@@ -12,6 +12,7 @@ import { formatCredits } from './goods';
 import { isObject } from './lookTuning';
 import { cargoText } from './missions';
 import { daysOff, lockUp, shiftWorked, withFavors } from './prison';
+import { ENCOUNTER_EVENTS } from './spaceEncounters';
 
 const LOAN = 500;
 
@@ -197,7 +198,8 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 			},
 			{ label: 'I’d rather fly alone' }
 		]
-	}
+	},
+	...ENCOUNTER_EVENTS
 };
 
 const INCIDENTS: StoryEventId[] = ['prison-wrench', 'prison-tray', 'prison-letter'];

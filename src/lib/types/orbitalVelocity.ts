@@ -2574,10 +2574,34 @@ export type StoryEventId =
 	| 'escaped'
 	| 'artifact-found'
 	| 'recorder-found'
-	| AllyEventId;
+	| AllyEventId
+	| EncounterEventId;
 
 /** Someone who offers to fly with the pilot for a while. */
 export type AllyEventId = 'allies-pair' | 'allies-hauler' | 'allies-patrol';
+
+/** What a pilot can run into on the way. Each has an entry in `ENCOUNTERS`. */
+export type EncounterId =
+	| 'encounter-stalled'
+	| 'encounter-pod'
+	| 'encounter-derelict'
+	| 'encounter-derelict-inside'
+	| 'encounter-toll'
+	| 'encounter-form'
+	| 'encounter-fever'
+	| 'encounter-race'
+	| 'encounter-crates'
+	| 'encounter-pilgrims'
+	| 'encounter-box'
+	| 'encounter-countdown'
+	| 'encounter-captains'
+	| 'encounter-thirsty'
+	| 'encounter-stowaway'
+	| 'encounter-tanker'
+	| 'encounter-collector';
+
+/** Those, and the dialog that says how one went. */
+export type EncounterEventId = EncounterId | 'encounter-over';
 
 /** What a pilot at the prison colony still has to do to get out. */
 export interface Sentence {

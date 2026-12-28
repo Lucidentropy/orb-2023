@@ -213,6 +213,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 | Missions from bars, hailed ships and boarded ships | `src/lib/data/orbitalVelocity/missionEncounters.ts` |
 | Mission chains (story steps and the bits they set) | `src/lib/data/orbitalVelocity/missionStories.ts` |
 | The ships missions bring in: targets and hunters | `src/lib/data/orbitalVelocity/missionShips.ts` |
+| Encounters on the way, with choices | `src/lib/data/orbitalVelocity/spaceEncounters.ts` |
 | Surveying planets: planet types, pay, where a probe lands, coverage | `src/lib/data/orbitalVelocity/survey.ts` |
 | Survey probes in flight and each planet's survey under way | `src/routes/orbital-velocity/probes.ts` |
 | The scan lines drawn over a planet | `src/routes/orbital-velocity/scanShell.ts` |
@@ -779,6 +780,10 @@ Something that happens to a pilot and that they have to acknowledge or decide, w
 - **From a mission:** `events` in the offer, such as `{ failed: 'some-id' }`. The moments are `taken` (accepted from a board, a bar or a ship), `arrived` (first landing at `to`), `late` (a timed delivery's clock ran out), `done` and `failed` (not when it's given up). `{mission}` and `{cargo}` in the text become its title and cargo. The dialog is yellow (`--game-mission`) for any event sent with a `mission` word, and for those with `mission: true` in `STORY_EVENTS`, which offer one.
 - **From anywhere else on the server:** `withEvent(save, 'some-id', words)` before `keep`. An event that's already waiting isn't added twice.
 - **Allies** (`allies.ts`): after `ALLIES.chance` of the jumps, someone asks to fly along to a port up to four jumps away (`allyEvent`), unless the pilot has mission ships already. Saying yes makes it a mission with `escorts`, from the words the event was sent with (`joined`). A choice's `does` gets those as its second argument.
+- **Encounters** (`spaceEncounters.ts`): after `ENCOUNTER.chance` of the jumps, unless an ally turned up, the pilot runs into something from `ENCOUNTERS` (`encounterIn`). Not in a borrowed ship, and none of the last eight in the same visit. To add one, put its ID in `EncounterId` and an entry in `ENCOUNTERS`. Each choice has `outcomes`, drawn by `weight` on the server when it's picked, which can pay, load cargo, change standing, give fuel, lead into another encounter (`next`) or bring pirates (`ambush`). A choice can cost credits or cargo, or need a crew member. One without any of those always has to be there.
+  - **Amounts** go by the size of the ship: `{price}` is half the pay of a usual job for it (`CLASS_WORK`), and `{tons}` is 5% of its hold, up to 25 t.
+  - **Where:** `lawful` ones need a faction other than pirates in charge, and `wild` ones never happen in the Inner Run, where pilots start. Anything with an `ambush` has to be `wild`. Ships without a weapon are never ambushed.
+  - **How it went** is a second dialog (`encounter-over`). Fuel and pirates come once the pilot has read it (`leaveEncounter` in `GameCanvas.svelte`).
 - **When it opens:** `offerEvent` in `GameCanvas.svelte` waits for a quiet moment: not in hyperspace, during a hail or the introduction, while the ship is lost, or in flight with someone attacking. In port it opens right away. The game keeps going behind it, but its keys wait. Several come one after the other.
 - **Server:** the browser sends `{ type: 'event', answer, choice }`, which only counts for the first one waiting. `does` runs on the server.
 - **Trying them:** the buttons under Event dialog on the Sandbox's Scene tab, or `{"do": "event", "what": "sample-choice"}`. The `sample` ones are only for that.

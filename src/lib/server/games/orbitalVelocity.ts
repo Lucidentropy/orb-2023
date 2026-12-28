@@ -171,6 +171,12 @@ import {
 	withEvent,
 	withMissionEvents
 } from '$lib/data/orbitalVelocity/storyEvents';
+import {
+	ENCOUNTER,
+	encounterIn,
+	encounterWords,
+	isEncounter
+} from '$lib/data/orbitalVelocity/spaceEncounters';
 import { EVENT_KINDS } from '$lib/data/orbitalVelocity/systemEvents';
 import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { HOME_SYSTEM } from '$lib/data/orbitalVelocity/systems/home';
@@ -303,6 +309,8 @@ interface Account {
 	taken: Set<string>;
 	/** Missions someone has offered them in person, which they can still take. */
 	offered: Map<string, MissionOffer>;
+	/** The last encounters they've had this visit, latest first. */
+	met: string[];
 	/** When each kind of fight report was last taken, so a browser can't pile them up. */
 	reported: Map<string, number>;
 	/** When their time flown was last counted. */
@@ -2191,7 +2199,9 @@ export const orbitalVelocity = {
 						const [to] = isAllyEvent(step.what)
 							? portsWithin(sandbox!.system, null, 0).concat(portsWithin(HOME_SYSTEM, null, 0))
 							: [];
-						const words = to && allyWords(Math.random, sandbox!.system, to);
+						const words = isEncounter(step.what)
+							? encounterWords(Math.random, sandbox!.system, account.save)
+							: to && allyWords(Math.random, sandbox!.system, to);
 						keep(id, account, withEvent(account.save, step.what, words));
 						continue;
 					}
@@ -2527,6 +2537,7 @@ export const orbitalVelocity = {
 					tests: inSandbox || player.rights.includes('test'),
 					taken: new Set<string>(),
 					offered: new Map<string, MissionOffer>(),
+					met: [],
 					reported: new Map<string, number>(),
 					playedAt: Date.now(),
 					clockedAt: Date.now(),
@@ -2765,8 +2776,14 @@ export const orbitalVelocity = {
 					const met =
 						!sandbox && Math.random() < ALLIES.chance
 							? allyEvent(Math.random, system, account.save)
-							: null;
-					if (met) keep(player.id, account, withEvent(account.save, met.id, met.words));
+							: !sandbox && Math.random() < ENCOUNTER.chance
+								? encounterIn(Math.random, system, account.save, account.met)
+								: null;
+					if (met) {
+						if (isEncounter(met.id))
+							account.met = [met.id, ...account.met].slice(0, ENCOUNTER.remembered);
+						keep(player.id, account, withEvent(account.save, met.id, met.words));
+					}
 					if (changed)
 						room.send(player.id, {
 							type: 'escorts',

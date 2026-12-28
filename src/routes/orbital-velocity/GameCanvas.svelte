@@ -441,6 +441,7 @@
 	import { contrabandFound, isSuspect } from '$lib/data/orbitalVelocity/patrols';
 	import { TargetScan } from './targetScan';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
+	import { encounterLeaves } from '$lib/data/orbitalVelocity/spaceEncounters';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
 	import { titled, TITLES } from '$lib/data/orbitalVelocity/titles';
 	import { crewHelmet, HELMETS, helmetOf } from '$lib/data/orbitalVelocity/helmets';
@@ -4990,6 +4991,7 @@
 				escorts: carriers
 			} = data;
 			const had = holdings.deeds;
+			const read = holdings.events[0];
 			earned = [...earned, ...deeds.filter((id) => !had.includes(id))];
 			holdings = {
 				credits,
@@ -5026,6 +5028,7 @@
 				escorts: carriers
 			};
 			counter.set(credits);
+			if (read?.id === 'encounter-over' && waiting[0]?.id !== read.id) leaveEncounter(read.words);
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'elites') {
 			elitesAway = data.away;
@@ -7400,6 +7403,18 @@
 			return;
 		eventOpen = next;
 		eventRefused = '';
+	}
+
+	/** Fills the tank after an encounter that left some fuel, and brings out whoever was lying in wait. */
+	function leaveEncounter(words: Record<string, string> = {}) {
+		const { fuel, hunters } = encounterLeaves(words);
+		condition.fuel = Math.min(fuelCapacityOf(ownShip), condition.fuel + fuel * JUMP_FUEL);
+		if (!hunters || port || inHyperspace || death) return;
+		const { squad, name } = hunters;
+		const arrived = combat.hunt(MISSION_SQUADS[squad], me, HUNTER_DISTANCE[0], undefined, { name });
+		notify(`It was a trap. ${name} is coming for you`, 'alert');
+		addLocalShips();
+		for (const [id, ship] of arrived) dressNpc(id, ship.shipClass);
 	}
 
 	function answerEvent(choice: number) {

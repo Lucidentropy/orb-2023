@@ -21,6 +21,7 @@
 
 	let asked = $derived(STORY_EVENTS[event.id]);
 	let words = $derived(event.words ?? {});
+	let paragraphs = $derived(asked.text.map((one) => fill(one, words)).filter(Boolean));
 	let only = $derived(asked.choices.length === 1);
 	/** Events that a mission brings up are sent with its title. */
 	let mission = $derived(!!words.mission || !!asked.mission);
@@ -80,8 +81,8 @@
 				<ArtifactView id={words.artifact} class="size-32 sm:size-40" />
 			{/if}
 			<div class="flex min-w-0 basis-full flex-col gap-3 sm:flex-1 sm:basis-0">
-				{#each asked.text as paragraph, at (at)}
-					<p class="m-0 text-xl leading-snug text-white">{fill(paragraph, words)}</p>
+				{#each paragraphs as paragraph, at (at)}
+					<p class="m-0 text-xl leading-snug text-white">{paragraph}</p>
 				{/each}
 			</div>
 		</div>
