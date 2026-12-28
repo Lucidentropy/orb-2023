@@ -2,6 +2,7 @@ import { OWN_PROJECTS, setProjects } from '$lib/data/orbitalVelocity/projects';
 import { setRoamers } from '$lib/data/orbitalVelocity/roamers';
 import { setEvents } from '$lib/data/orbitalVelocity/systemEvents';
 import { sql } from '$lib/server/db';
+import { gameEdits, onEdits } from '$lib/server/games/ovEdits';
 import { runMigrations } from '$lib/server/migrate';
 import type {
 	RoamerMove,
@@ -48,7 +49,8 @@ export function worldChanges(now = Date.now()): WorldChanges {
 	return {
 		projects: Object.fromEntries(projects),
 		events: [...kept.event.values()].filter(({ end }) => end > now - EVENT_KEPT_MS),
-		roamers: Object.fromEntries(kept.roamer)
+		roamers: Object.fromEntries(kept.roamer),
+		edits: gameEdits()
 	};
 }
 
@@ -59,6 +61,8 @@ function apply(news?: string): void {
 	setRoamers(roamers);
 	for (const tell of listeners) tell(news);
 }
+
+onEdits(() => apply());
 
 /** Calls back whenever an admin changes something, with any news of it for players. */
 export function onWorldChange(tell: (news?: string) => void): () => void {

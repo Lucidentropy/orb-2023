@@ -66,7 +66,8 @@ describe('Added and modified dates', () => {
 	});
 
 	test('only admins get to see what things are named after', () => {
-		const shown = (admin) => JSON.stringify(codexSections(admin));
+		const explored = SYSTEMS.map(({ id }) => id);
+		const shown = (admin) => JSON.stringify(codexSections({ admin, dates: null, explored }));
 		assert.ok(shown(true).includes('Planet Express from Futurama'));
 		assert.ok(shown(true).includes('Megathron from EVE Online'));
 		assert.ok(!shown(false).includes('Megathron from EVE Online'));

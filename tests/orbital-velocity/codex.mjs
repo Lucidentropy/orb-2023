@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { data } from './game.mjs';
+
+const { codexSections } = await data('codex');
+const { activeEdits, currentValue, editFields, mayBe, setGameEdit, setGameEdits } =
+	await data('gameEdits');
+const { SHIPS } = await data('ships');
+const { OUTFITS } = await data('outfits');
+const { WEAPONS } = await data('weapons');
+const { GOODS } = await data('goods');
+const { FACTIONS } = await data('factions');
+const { HELMETS } = await data('helmets');
+const { SPECIAL_PILOTS } = await data('specialPilots');
+const { SYSTEMS } = await data('systems/index');
+const { relicOf } = await data('relics');
+
+const HOME = SYSTEMS[0].id;
+const all = codexSections({ admin: true, dates: null, explored: [HOME] });
+const open = codexSections({ admin: false, dates: null, explored: [HOME] });
+const everywhere = codexSections({
+	admin: false,
+	dates: null,
+	explored: SYSTEMS.map(({ id }) => id)
+});
+const entriesOf = (sections, id) => sections.find((section) => section.id === id).entries;
+const idsOf = (sections, id) => new Set(entriesOf(sections, id).map((entry) => entry.id));
+
+describe('the Codex', () => {
+	test('has a page for everything there is', () => {
+		const weaponsShown = new Set(entriesOf(all, 'weapons').map(({ weapon }) => weapon));
+		const equipment = new Set([...idsOf(all, 'weapons'), ...idsOf(all, 'outfitting')]);
+		for (const id of Object.keys(SHIPS)) assert(idsOf(all, 'ships').has(id), id);
+		for (const id of Object.keys(OUTFITS)) assert(equipment.has(id), id);
+		for (const { weapon } of Object.values(OUTFITS))
+			if (weapon) assert(weaponsShown.has(weapon), weapon);
+		for (const id of Object.keys(GOODS)) assert(idsOf(all, 'goods').has(id), id);
+		for (const id of Object.keys(FACTIONS)) assert(idsOf(all, 'factions').has(id), id);
+		for (const id of Object.keys(HELMETS)) assert(idsOf(all, 'helmets').has(id), id);
+	});
+
+	test('has a page of its own for each entry, with nothing broken in it', () => {
+		for (const { id, entries } of all) {
+			assert.equal(new Set(entries.map((entry) => entry.id)).size, entries.length, id);
+			for (const { name, facts, text = [], tables = [], description = '', note = '' } of entries) {
+				const words = [name, description, note, ...text, ...facts.flat()];
+				for (const { head, rows } of tables)
+					for (const row of rows) {
+						assert.equal(row.length, head.length, `${id}: ${name}`);
+						words.push(...row);
+					}
+				for (const word of words) {
+					assert.equal(typeof word, 'string', `${id}: ${name}`);
+					assert.doesNotMatch(word, /undefined|NaN|\[object/, `${id}: ${name}`);
+				}
+			}
+		}
+	});
+
+	test('keeps secrets from players, wherever they have been', () => {
+		const shown = JSON.stringify(everywhere);
+		assert(everywhere.every(({ entries }) => entries.every(({ secret }) => !secret)));
+		for (const { id, special, reference, purpose } of Object.values(SHIPS)) {
+			if (special) assert(!idsOf(everywhere, 'ships').has(id), id);
+			if (reference) assert(!shown.includes(JSON.stringify(reference)), reference);
+			if (purpose) assert(!shown.includes(JSON.stringify(['Purpose', purpose])), purpose);
+		}
+		for (const { id, ship, rarity } of SPECIAL_PILOTS)
+			if (rarity !== 'common' || SHIPS[ship].special)
+				assert(!idsOf(everywhere, 'pilots').has(id), id);
+		const relics = SYSTEMS.flatMap(({ objects }) => objects.filter(relicOf));
+		assert(relics.length);
+		const places = new Set(entriesOf(everywhere, 'places').map(({ name }) => name));
+		for (const { name } of relics) assert(!places.has(name), name);
+	});
+
+	test('shows systems, places and kinds of stations only once a player has been there', () => {
+		assert.deepEqual([...idsOf(open, 'systems')], [HOME]);
+		assert(idsOf(open, 'stations').size < idsOf(everywhere, 'stations').size);
+		const counts = entriesOf(open, 'stations').flatMap(({ facts }) =>
+			facts.filter(([label, value]) => label === 'Seen in' && /more/.test(value))
+		);
+		assert.deepEqual(counts, []);
+	});
+});
+
+describe('changes made in the Codex', () => {
+	const change = (value, was = GOODS.water.base) => ({
+		kind: 'good',
+		id: 'water',
+		field: 'base',
+		value,
+		was
+	});
+
+	test('change the game and can be put back', () => {
+		const own = GOODS.water.base;
+		setGameEdits([change(own + 5)]);
+		assert.equal(GOODS.water.base, own + 5);
+		setGameEdits([{ ...change(own + 7), was: own }]);
+		assert.equal(GOODS.water.base, own + 7);
+		setGameEdit({ ...change(null), was: own });
+		assert.equal(GOODS.water.base, own);
+		assert.deepEqual(activeEdits(), []);
+	});
+
+	test('no longer count once the code has another value', () => {
+		const own = GOODS.water.base;
+		setGameEdits([change(own + 5, own - 1)]);
+		assert.equal(GOODS.water.base, own);
+	});
+
+	test('stay within limits and leave IDs alone', () => {
+		const shield = editFields('ship', 'shuttle').find(({ path }) => path === 'specs.shield');
+		assert(mayBe(shield, 100));
+		for (const value of [-1, 1e9, NaN, '100', null]) assert(!mayBe(shield, value), String(value));
+		for (const { path } of editFields('ship', 'shuttle')) assert.notEqual(path, 'id');
+		const before = SHIPS.shuttle.id;
+		setGameEdits([
+			{ kind: 'ship', id: 'shuttle', field: 'id', value: 'other', was: before },
+			{ kind: 'ship', id: '__proto__', field: 'name', value: 'x', was: '' },
+			{ kind: 'story', id: '__proto__', field: 'story', value: 'x', was: '' }
+		]);
+		assert.equal(SHIPS.shuttle.id, before);
+		assert.deepEqual(activeEdits(), []);
+	});
+
+	test('cover every weapon in the game', () => {
+		for (const id of Object.keys(WEAPONS)) assert(editFields('weapon', id).length, id);
+	});
+
+	test('can be a story for a page', () => {
+		setGameEdit({ kind: 'story', id: 'goods:water', field: 'story', value: 'Wet.', was: '' });
+		assert.equal(currentValue('story', 'goods:water', 'story'), 'Wet.');
+		setGameEdits([]);
+		assert.equal(currentValue('story', 'goods:water', 'story'), '');
+	});
+});

@@ -179,6 +179,7 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 - **Market** (`Trade.svelte`) is a commodities board, after Elite Dangerous: no pictures, short rows under a heading for each kind of cargo (`CARGO_GROUPS`), and the picked row filled in. Each price has its difference from the good's usual price (`base`), in green when it's over and red when it's under, with an arrow and a bar. What stands out here is over the board, and the picked good, its range and the orders are at the right. On a phone the orders are a short bar that stays at the bottom.
 
 - **Status** is a rail beside a page: cards with a picture for the pilot and the ship, and the other pages under short headings, each with an icon. The pages read at a glance, like an inventory: pictures, large numbers, `Blocks` and squares with dashed ones for what's free, rather than lists of names and values. On a phone the rail lies flat along the top.
+- **The Codex** is a rail beside a page too, under chapter headings, with cards for a section and an article for an entry: text on the left, the picture and a table of facts on the right. Names of other entries are underlined links. On narrow screens the rail is a row at the top.
 
 Full-screen viewers (Ships, Outfitting, Space objects) use `ScreenHeader` instead: the same title, streak and ✕ over the view, a hint line under it, and a `game-frame` panel on the right for the picked entry.
 

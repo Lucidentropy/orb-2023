@@ -55,7 +55,10 @@ describe('System map and generation', () => {
 			const home = findSystem('home');
 			home.objects.push(relic);
 			try {
-				const named = (admin) => JSON.stringify(codexSections(admin)).includes(relic.name);
+				const named = (admin) =>
+					JSON.stringify(codexSections({ admin, dates: null, explored: ['home'] })).includes(
+						relic.name
+					);
 				assert.ok(!named(false) && named(true), id);
 			} finally {
 				home.objects.pop();

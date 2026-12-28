@@ -46,7 +46,8 @@ describe('Page loading and title screen', () => {
 			fillPage: true,
 			hideHeader: false,
 			rights: NO_RIGHTS,
-			account: null
+			account: null,
+			edits: []
 		});
 		const { body } = render(Page, { props: { data } });
 		assert.match(body, /Log in to start/);

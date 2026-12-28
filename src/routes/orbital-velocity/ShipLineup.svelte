@@ -164,7 +164,7 @@
 
 	/** Every ship shown from shortest to longest, each escort with the ship it flies with. */
 	const slots = untrack(() =>
-		codexSections(admin)
+		codexSections({ admin, dates: null, explored: [] })
 			.find(({ id }) => id === 'ships')!
 			.entries.map((entry) => ({ entry, ship: SHIPS[entry.id as ShipClassId] }))
 			.filter(

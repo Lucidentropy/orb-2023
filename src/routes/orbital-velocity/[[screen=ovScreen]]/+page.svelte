@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import GameFrame from '$lib/components/GameFrame.svelte';
@@ -9,6 +10,7 @@
 		SMALL_VIEW,
 		VIEW_COOKIE
 	} from '$lib/data/orbitalVelocity/viewSize';
+	import { setSharedEdits } from '$lib/data/orbitalVelocity/gameEdits';
 	import { NEW_PILOT } from '$lib/data/orbitalVelocity/pilotSave';
 	import { SANDBOX_SYSTEM } from '$lib/data/orbitalVelocity/sandbox';
 	import { SANDBOX_SCREEN } from '$lib/data/orbitalVelocity/screens';
@@ -22,6 +24,7 @@
 	];
 
 	let { data } = $props();
+	untrack(() => setSharedEdits(data.edits));
 
 	/** Goes up each time a player returns to the title screen, which starts over with a fresh game. */
 	let visit = $state(0);

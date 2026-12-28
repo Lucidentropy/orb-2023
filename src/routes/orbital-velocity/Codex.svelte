@@ -1,270 +1,315 @@
 <script lang="ts">
-	import TuneTabs from './ui/TuneTabs.svelte';
-	import { onMount, untrack } from 'svelte';
-	import { codexSections, type CodexEntry } from '$lib/data/orbitalVelocity/codex';
-	import type { CodexEdit } from '$lib/data/orbitalVelocity/codexEdits';
+	import { onMount, tick, untrack } from 'svelte';
+	import type { ComponentProps } from 'svelte';
+	import { codexSections } from '$lib/data/orbitalVelocity/codex';
+	import { codexLinks, type CodexPage } from '$lib/data/orbitalVelocity/codexLinks';
+	import type { CodexEntry } from '$lib/data/orbitalVelocity/codexTypes';
+	import { setStories, STORIES } from '$lib/data/orbitalVelocity/gameEdits';
 	import type { DateBook } from '$lib/data/orbitalVelocity/dates';
-	import { weaponPicture as savedPicture } from '$lib/data/orbitalVelocity/pictures';
-	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
-	import type {
-		FactionId,
-		ShipClass,
-		ShipMakerId,
-		StarSystem,
-		Weapon
-	} from '$lib/types/orbitalVelocity';
+	import type { StarSystem } from '$lib/types/orbitalVelocity';
+	import CodexArticle from './CodexArticle.svelte';
 	import CodexBrowser from './CodexBrowser.svelte';
+	import CodexCards from './CodexCards.svelte';
 	import CodexDates from './CodexDates.svelte';
+	import CodexHome from './CodexHome.svelte';
 	import CodexMap from './CodexMap.svelte';
-	import CodexShips from './CodexShips.svelte';
+	import CodexRail from './CodexRail.svelte';
+	import type CodexStage from './CodexStage.svelte';
+	import { loadStories } from './saveTuning';
 	import GameWindow from './ui/GameWindow.svelte';
-	import MakerMark from './ui/MakerMark.svelte';
-	import { planetView } from './planetView';
-	import { saveCodexEdit } from './saveTuning';
-	import WeaponTuner from './WeaponTuner.svelte';
-	import LiveryEditor from './LiveryEditor.svelte';
-	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import PrevNext from './ui/PrevNext.svelte';
 
-	/** How fast weapons turn in their pictures, in radians a second. */
-	const SPIN = 0.6;
 	const DATES = 'dates';
+	const MAP = 'systems';
+	/** The most that a search shows. */
+	const MOST_FOUND = 120;
 
-	interface Props {
-		/** Shows the controls for changing entries. */
+	interface Props extends Pick<ComponentProps<typeof CodexStage>, 'preview' | 'previewWeapon'> {
+		/** Shows what players aren't told. */
 		admin: boolean;
-		/** The tab to open on, and the entry in it. */
+		/** Shows the controls for changing entries. */
+		creator: boolean;
+		/** Shows the tools that write the game's source files. */
+		local: boolean;
+		/** The section to open on, and the entry in it. */
 		start?: { tab: string; id?: string };
 		/** Where the player is, and where they've been. */
 		current: StarSystem;
 		explored: string[];
-		/** Draws a ship in the middle of a square canvas `size` CSS pixels wide. Returns false until it can. */
-		preview: (
-			ctx: CanvasRenderingContext2D,
-			ship: ShipClass,
-			size: number,
-			angle?: number,
-			id?: string,
-			tilt?: number
-		) => boolean;
-		/** Draws a weapon on its own the same way. */
-		previewWeapon: (
-			ctx: CanvasRenderingContext2D,
-			weapon: Weapon,
-			size: number,
-			angle: number,
-			tilt?: number
-		) => boolean;
 		/** Called when a slider is let go. */
 		onrelease: () => void;
 		onclose: () => void;
 	}
 
-	let { admin, start, current, explored, preview, previewWeapon, onrelease, onclose }: Props =
-		$props();
+	let {
+		admin,
+		creator,
+		local,
+		start,
+		current,
+		explored,
+		preview,
+		previewWeapon,
+		onrelease,
+		onclose
+	}: Props = $props();
 
 	let changed = $state(0);
-	const sections = $derived.by(() => {
-		void changed;
-		return codexSections(admin, dates);
-	});
 	let dates = $state.raw<DateBook | null>(null);
 	onMount(async () => {
+		void showStories();
 		if (admin) dates = (await import('$lib/data/orbitalVelocity/dates.json')).default as DateBook;
 	});
-	let shown = $state(untrack(() => start?.tab) ?? 'ships');
-	let search = $state('');
-
-	const section = $derived(sections.find(({ id }) => id === shown) ?? sections[0]);
-	const found = $derived.by(() => {
-		const words = search.trim().toLowerCase();
-		return sections
-			.flatMap(({ entries }) => entries)
-			.filter(({ name, description, facts }) =>
-				[name, description ?? '', ...facts.flat()].join(' ').toLowerCase().includes(words)
-			);
+	/** Shows the admin what a player would see. */
+	let asPlayer = $state(false);
+	let stories = $state.raw<Record<string, string>>({});
+	const readStories = () =>
+		(stories = Object.fromEntries(Object.entries(STORIES).map(([id, { story }]) => [id, story])));
+	/** The Codex is fine without them, so a failure isn't shown. */
+	async function showStories() {
+		try {
+			setStories(await loadStories());
+			readStories();
+		} catch (err) {
+			console.error('Loading the stories failed:', err);
+		}
+	}
+	const known = $derived([...new Set([...explored, current.id])]);
+	const sections = $derived.by(() => {
+		void changed;
+		return codexSections({
+			admin: admin && !asPlayer,
+			dates: admin && !asPlayer ? dates : null,
+			explored: known
+		}).map((section) => ({
+			...section,
+			entries: section.entries.map((entry) => {
+				const story = stories[`${section.id}:${entry.id}`];
+				return story ? { ...entry, story: story.split(/\n\s*\n/) } : entry;
+			})
+		}));
 	});
+	const links = $derived(codexLinks(sections));
 
-	async function send(entry: CodexEntry, values: CodexEdit) {
-		await saveCodexEdit(entry, values);
-		changed++;
+	/** The pages that led here, with how far down each was. The last one is open. */
+	let trail = $state.raw<{ page: CodexPage | null; top: number }[]>([
+		{ page: untrack(() => (start ? { section: start.tab, id: start.id } : null)), top: 0 }
+	]);
+	const page = $derived(trail.at(-1)!.page);
+	let search = $state('');
+	const words = $derived(search.trim().toLowerCase());
+	const section = $derived(sections.find(({ id }) => id === page?.section));
+	const entry = $derived(page?.id ? section?.entries.find(({ id }) => id === page.id) : undefined);
+	let scroller = $state<HTMLElement>();
+
+	function open(next: CodexPage | null) {
+		const here = { ...trail.at(-1)!, top: scroller?.scrollTop ?? 0 };
+		search = '';
+		trail = [...trail.slice(0, -1), here, { page: next, top: 0 }];
+		scroller?.scrollTo(0, 0);
 	}
 
-	function turning(weapon: Weapon) {
-		return (canvas: HTMLCanvasElement) => {
-			const ctx = canvas.getContext('2d')!;
-			let frame = 0;
-			const draw = (now: number) => {
-				const dpr = window.devicePixelRatio || 1;
-				const size = canvas.clientWidth;
-				const pixels = Math.round(size * dpr);
-				if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
-				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-				ctx.clearRect(0, 0, size, size);
-				previewWeapon(ctx, weapon, size, (now / 1000) * SPIN);
-				frame = requestAnimationFrame(draw);
-			};
-			frame = requestAnimationFrame(draw);
-			return () => cancelAnimationFrame(frame);
+	/** Turns to the entry before or after, without a page to come back to for each. */
+	function turn(id: string) {
+		trail = [...trail.slice(0, -1), { page: { section: page!.section, id }, top: 0 }];
+		scroller?.scrollTo(0, 0);
+	}
+
+	async function back() {
+		if (words) {
+			search = '';
+			return;
+		}
+		if (trail.length < 2) return;
+		trail = trail.slice(0, -1);
+		await tick();
+		scroller?.scrollTo(0, trail.at(-1)!.top);
+	}
+
+	/** The browser's Back arrives as an Escape that nobody pressed, and goes back a page before it closes the Codex. */
+	function onkeydowncapture(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || event.isTrusted || event.defaultPrevented) return;
+		if (trail.length < 2 && !words) return;
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		void back();
+	}
+
+	const found = $derived.by(() => {
+		if (!words) return [];
+		const rank = ({ name, description, note, text, story, facts }: CodexEntry) => {
+			const title = name.toLowerCase();
+			if (title.startsWith(words)) return 0;
+			if (title.includes(words)) return 1;
+			const rest = [description, note, ...(text ?? []), ...(story ?? []), ...facts.flat()]
+				.join(' ')
+				.toLowerCase();
+			return rest.includes(words) ? 2 : -1;
 		};
-	}
+		return sections
+			.flatMap(({ id, entries }) =>
+				entries.map((entry) => ({ section: id, entry, rank: rank(entry) }))
+			)
+			.filter(({ rank }) => rank >= 0)
+			.sort((a, b) => a.rank - b.rank);
+	});
+	const titleOf = (id: string) => sections.find((one) => one.id === id)?.title ?? '';
 </script>
 
-{#snippet weaponThumb(entry: CodexEntry)}
-	{#if entry.weapon}
-		<img
-			class="mx-auto block size-20"
-			src={savedPicture(entry.weapon)}
-			alt=""
-			loading="lazy"
-			draggable="false"
-		/>
-	{/if}
-{/snippet}
+<svelte:window {onkeydowncapture} />
 
-{#snippet weaponTuner({ weapon, name }: CodexEntry)}
-	{#if weapon}
-		{#key weapon}
-			<div class="game-rule">
-				<WeaponTuner
-					weapon={WEAPONS[weapon]}
-					{name}
-					onrelease={() => {
-						changed++;
-						onrelease();
-					}}
-				/>
-			</div>
-		{/key}
-	{/if}
-{/snippet}
-
-{#snippet liveryEditor({ id }: CodexEntry)}
-	{#if Object.hasOwn(FACTIONS, id)}
-		{#key id}
-			<div class="game-rule">
-				<LiveryEditor faction={id as FactionId} />
-			</div>
-		{/key}
-	{/if}
-{/snippet}
-
-{#snippet makerMark({ id, edit }: CodexEntry)}
-	{#if edit === 'maker'}
-		<MakerMark maker={id as ShipMakerId} class="size-12" />
-	{/if}
-{/snippet}
-
-{#snippet planetPicture(entry: CodexEntry)}
-	{#if entry.planet}
-		{#key entry.id}
-			<div class="game-well">
-				<canvas
-					class="block aspect-square w-full opacity-0 transition-opacity duration-700 motion-reduce:transition-none"
-					aria-label="{entry.name}, turning"
-					{@attach planetView(entry.planet)}
-				></canvas>
-			</div>
-		{/key}
-	{/if}
-{/snippet}
-
-{#snippet weaponPicture(entry: CodexEntry)}
-	{#if entry.weapon}
-		{#key entry.weapon}
-			<div class="game-well">
-				<canvas
-					class="block aspect-square w-full"
-					aria-label="The {entry.name}, turning"
-					{@attach turning(WEAPONS[entry.weapon])}
-				></canvas>
-			</div>
-		{/key}
-	{/if}
-{/snippet}
-
-<GameWindow title="Codex" size="full" {onclose}>
+<GameWindow title="Codex" size="full" flush {onclose}>
 	{#snippet tools()}
-		{#if dates}
-			<button
-				class="game-btn-secondary max-sm:hidden"
-				aria-pressed={shown === DATES && !search.trim()}
-				onclick={() => {
-					shown = shown === DATES ? 'ships' : DATES;
-					search = '';
-				}}>Added and changed</button
-			>
+		{#if admin || creator}
+			<div class="game-tone-admin flex gap-2 max-md:hidden">
+				<button
+					class="game-btn-secondary"
+					aria-pressed={asPlayer}
+					title="Shows what a player who has been where you have would see"
+					onclick={() => (asPlayer = !asPlayer)}
+				>
+					As a player
+				</button>
+				{#if dates && !asPlayer}
+					<button
+						class="game-btn-secondary"
+						aria-pressed={page?.section === DATES && !words}
+						onclick={() => open({ section: DATES })}
+					>
+						Added and changed
+					</button>
+				{/if}
+			</div>
 		{/if}
 		<input
-			class="game-field w-36 sm:w-56"
+			class="game-field w-36 sm:w-64"
 			type="search"
 			placeholder="Search everything"
 			aria-label="Search the Codex"
 			bind:value={search}
 		/>
 	{/snippet}
-	<TuneTabs
-		label="What to look up"
-		sticky={false}
-		tabs={sections.map(({ id, title, entries }) => [id, title, entries.length] as const)}
-		tab={search.trim() ? null : shown}
-		onpick={(id) => {
-			shown = id;
-			search = '';
-		}}
-	/>
-	{#if search.trim()}
-		{#key search}
-			<CodexBrowser
-				entries={found}
-				noun="entry"
-				{admin}
-				onsave={send}
-				visual={weaponPicture}
-				mark={makerMark}
-			/>
-		{/key}
-	{:else if shown === DATES && dates}
-		<CodexDates {dates} />
-	{:else if shown === 'ships'}
-		<CodexShips
-			entries={section.entries}
-			{admin}
-			start={start?.tab === 'ships' ? start.id : undefined}
-			{preview}
-			{onrelease}
-			onsave={send}
+	<div class="flex min-h-0 flex-1 max-lg:flex-col">
+		<CodexRail
+			{sections}
+			current={words ? '' : page?.section}
+			onpick={(id) => open(id ? { section: id } : null)}
 		/>
-	{:else if shown === 'systems'}
-		<CodexMap
-			{admin}
-			{current}
-			{explored}
-			start={start?.tab === 'systems' ? start.id : undefined}
-			entries={section.entries}
-			{onrelease}
-		/>
-	{:else}
-		{#key shown}
-			<CodexBrowser
-				entries={section.entries}
-				noun={section.title.toLowerCase().replace(/s$/, '')}
-				{admin}
-				onsave={send}
-				visual={shown === 'weapons'
-					? weaponPicture
-					: shown === 'places'
-						? planetPicture
-						: undefined}
-				thumb={shown === 'weapons' ? weaponThumb : undefined}
-				mark={makerMark}
-				tuner={!admin
-					? undefined
-					: shown === 'weapons'
-						? weaponTuner
-						: shown === 'factions'
-							? liveryEditor
-							: undefined}
-			/>
-		{/key}
-	{/if}
+		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+			{#if page || words}
+				<div class="flex shrink-0 items-center gap-3 px-4 pb-3 sm:px-5">
+					<button
+						class="game-btn-secondary game-btn-small"
+						disabled={trail.length < 2 && !words}
+						onclick={back}
+					>
+						◀ Back
+					</button>
+					<nav
+						class="game-text flex min-w-0 flex-wrap items-baseline gap-x-2"
+						aria-label="Where you are"
+					>
+						{#if words}
+							<span class="text-white">Search</span>
+							<span class="text-orb-subtle">{found.length} found</span>
+						{:else if section}
+							{#if entry}
+								<button class="crumb" onclick={() => open({ section: section.id })}>
+									{section.title}
+								</button>
+								<span class="text-orb-subtle" aria-hidden="true">/</span>
+								<span class="text-white">{entry.name}</span>
+							{:else}
+								<span class="text-white">{section.title}</span>
+							{/if}
+						{:else if page?.section === DATES}
+							<span class="text-white">Added and changed</span>
+						{/if}
+					</nav>
+					{#if section && entry && !words && section.id !== MAP}
+						<div class="ml-auto shrink-0">
+							<PrevNext
+								index={section.entries.indexOf(entry)}
+								count={section.entries.length}
+								noun={section.noun}
+								onpick={(at) => turn(section.entries[at].id)}
+							/>
+						</div>
+					{/if}
+				</div>
+			{/if}
+			<div class="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-5" bind:this={scroller}>
+				{#if words}
+					{#if found.length}
+						<CodexCards
+							label="Found"
+							entries={found.slice(0, MOST_FOUND)}
+							subtitle={(_, id) => titleOf(id)}
+							onopen={open}
+						/>
+					{:else}
+						<p class="game-empty">Nothing matches that.</p>
+					{/if}
+				{:else if page?.section === DATES && dates}
+					<CodexDates {dates} />
+				{:else if page?.section === MAP && section}
+					{#key page}
+						<CodexMap
+							admin={local && !asPlayer}
+							{current}
+							{explored}
+							start={page.id}
+							entries={section.entries}
+							{onrelease}
+						/>
+					{/key}
+				{:else if section && entry}
+					{#key `${section.id}:${entry.id}`}
+						<CodexArticle
+							{section}
+							{entry}
+							{links}
+							creator={creator && !asPlayer}
+							local={local && !asPlayer}
+							{preview}
+							{previewWeapon}
+							onopen={open}
+							onchange={() => {
+								readStories();
+								changed++;
+							}}
+							onrelease={() => {
+								changed++;
+								onrelease();
+							}}
+						/>
+					{/key}
+				{:else if section}
+					<CodexBrowser {section} onopen={open} />
+				{:else if page}
+					<p class="game-empty">You haven’t come across that yet.</p>
+				{:else}
+					<CodexHome {sections} onopen={open} />
+				{/if}
+			</div>
+		</div>
+	</div>
 </GameWindow>
+
+<style>
+	.crumb {
+		display: inline;
+		min-height: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--orb-link);
+		letter-spacing: inherit;
+		text-transform: none;
+	}
+
+	.crumb:is(:hover, :focus-visible) {
+		outline: none;
+		color: white;
+	}
+</style>

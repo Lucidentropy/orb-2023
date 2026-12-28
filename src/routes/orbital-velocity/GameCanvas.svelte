@@ -462,6 +462,7 @@
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
 	import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
 	import { isNoticed, relicOf } from '$lib/data/orbitalVelocity/relics';
+	import { setSharedEdits } from '$lib/data/orbitalVelocity/gameEdits';
 	import { setRoamers } from '$lib/data/orbitalVelocity/roamers';
 	import { ImpactFlares, showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
@@ -5284,6 +5285,7 @@
 			changePort(() => setProjects(data.world.projects));
 			setEvents(data.world.events);
 			setRoamers(data.world.roamers);
+			setSharedEdits(data.world.edits);
 			if (data.news) notify(data.news);
 		} else if (data.type === 'projects') {
 			changePort(() => {
@@ -10249,7 +10251,9 @@
 					<Late load={SCREENS.codex} onclose={() => press(() => togglePanel('codex'))}>
 						{#snippet children(Codex)}
 							<Codex
-								admin={rights.edit}
+								admin={rights.admin}
+								creator={rights.create}
+								local={rights.edit}
 								start={codexStart}
 								current={system}
 								{explored}

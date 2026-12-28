@@ -4875,6 +4875,53 @@ export interface WorldChanges {
 	events: SystemEvent[];
 	/** By the pilot's ID. */
 	roamers: Record<string, RoamerMove>;
+	edits: GameEdit[];
+}
+
+/** The kinds of records that creators can change in the Codex. A story is what's written for a page of it. */
+export type EditKind =
+	| 'ship'
+	| 'outfit'
+	| 'weapon'
+	| 'ammo'
+	| 'maker'
+	| 'faction'
+	| 'pilot'
+	| 'crew'
+	| 'language'
+	| 'behavior'
+	| 'good'
+	| 'cargo'
+	| 'helmet'
+	| 'deed'
+	| 'career'
+	| 'size'
+	| 'region'
+	| 'story';
+
+export type EditValue = string | number;
+
+/** A field of the game's data that's different from what's in the code. */
+export interface GameEdit {
+	kind: EditKind;
+	id: string;
+	/** Where it is in the record, such as `specs.shield`. */
+	field: string;
+	value: EditValue;
+	/** What it was in the code. Once that's something else, the change no longer counts. */
+	was: EditValue;
+}
+
+export interface PastEdit {
+	id: string;
+	field: string;
+	/** Null where the game's own value was put back. */
+	value: EditValue | null;
+	was: EditValue;
+	/** The value before it, or null if that was the game's own. */
+	before: EditValue | null;
+	by: string | null;
+	at: string;
 }
 
 export interface StarLayer {
