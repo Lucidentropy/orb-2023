@@ -60,7 +60,7 @@ const message = (n, extra = {}) => ({
 	...extra
 });
 
-let history, sent, reads, allowed;
+let history, sent, reads, allowed, failAt;
 
 function channel(id, name) {
 	return {
@@ -70,6 +70,7 @@ function channel(id, name) {
 		position: 0,
 		permissionsFor: () => ({ has: () => allowed }),
 		send: async (options) => {
+			if (sent.length === failAt) throw new Error('Discord is down');
 			sent.push({ id, options });
 			return { id: '9', url: 'https://discord.com/channels/1/2/9' };
 		}
@@ -130,6 +131,7 @@ beforeEach(() => {
 	sent = [];
 	reads = [];
 	allowed = true;
+	failAt = null;
 	globalThis.relayContext = { guild, live: () => true, log() {} };
 });
 
@@ -214,7 +216,7 @@ test('only the chosen channel and its threads can be reached', async () => {
 	assert.equal(sent.length, 0);
 });
 
-test('posts without pinging anyone, within the length limit', async () => {
+test('posts without pinging anyone', async () => {
 	const key = await setUp();
 	const reply = '200000000000000001';
 	const res = await POST(request({ key, body: { text: ' @everyone hi ', replyTo: reply } }));
@@ -223,7 +225,6 @@ test('posts without pinging anyone, within the length limit', async () => {
 	assert.equal(sent[0].options.content, '@everyone hi');
 	assert.deepEqual(sent[0].options.allowedMentions, { parse: [], repliedUser: false });
 	assert.equal(sent[0].options.reply.messageReference, reply);
-	assert.equal((await POST(request({ key, body: { text: 'x'.repeat(2001) } }))).status, 400);
 	assert.equal((await POST(request({ key, body: { text: '  ' } }))).status, 400);
 	assert.equal(sent.length, 1);
 });
@@ -237,6 +238,62 @@ test('change notes go out once, for the version that is live', async () => {
 	assert.equal(sent[0].options.content, `**Orbital Velocity v${version}**\n- New ship`);
 	assert.equal((await post(version)).status, 409);
 	assert.equal(sent.length, 1);
+});
+
+const bullets = Array.from({ length: 60 }, (_, i) => `- Note ${i} ${'word '.repeat(15)}end`);
+const contents = () => sent.map(({ options }) => options.content);
+
+test('long text goes out in order over several messages, split between bullets', async () => {
+	const key = await setUp();
+	const reply = '200000000000000001';
+	const res = await POST(request({ key, body: { text: bullets.join('\n'), replyTo: reply } }));
+	assert.equal((await res.json()).parts, sent.length);
+	assert.ok(sent.length > 1);
+	assert.ok(contents().every((text) => text.length <= 2000 && text.startsWith('- Note')));
+	assert.equal(contents().join('\n'), bullets.join('\n'));
+	assert.deepEqual(
+		sent.map(({ options }) => !!options.reply),
+		sent.map((_, i) => i === 0)
+	);
+	assert.ok(sent.every(({ options }) => options.allowedMentions.parse.length === 0));
+	const count = sent.length;
+	assert.equal((await POST(request({ key, body: { text: 'x'.repeat(20_001) } }))).status, 400);
+	assert.equal(sent.length, count);
+});
+
+test('splitting keeps wrapped bullets, words and emoji whole', async () => {
+	const { splitMessage } = await vite.ssrLoadModule('/src/lib/server/orbot/splitMessage.ts');
+	assert.deepEqual(splitMessage('- one\n- two\n  more', 14), ['- one', '- two\n  more']);
+	assert.deepEqual(splitMessage('some long words', 10), ['some long', 'words']);
+	assert.deepEqual(splitMessage('abc😀d', 4), ['abc', '😀d']);
+	assert.deepEqual(splitMessage('x'.repeat(10), 10), ['x'.repeat(10)]);
+	assert.deepEqual(splitMessage('  ', 10), []);
+});
+
+test('a long post that fails partway says what is left', async () => {
+	const key = await setUp();
+	failAt = 1;
+	const res = await POST(request({ key, body: { text: bullets.join('\n') } }));
+	assert.equal(res.status, 502);
+	const rest = (await res.json()).message.split('Still to post:\n\n')[1];
+	assert.equal(`${contents()[0]}\n${rest}`, bullets.join('\n'));
+});
+
+test('notes that fail partway carry on where they stopped', async () => {
+	const key = await setUp();
+	const { version } = await (await GET(request({ key, query: '?status' }))).json();
+	const post = () => POST(request({ key, body: { text: bullets.join('\n'), version } }));
+	failAt = 0;
+	assert.equal((await post()).status, 502);
+	failAt = 1;
+	assert.equal((await post()).status, 502);
+	assert.equal((await post()).status, 502);
+	failAt = null;
+	assert.equal((await post()).status, 200);
+	assert.equal(contents().join('\n'), `**Orbital Velocity v${version}**\n${bullets.join('\n')}`);
+	const count = sent.length;
+	assert.equal((await post()).status, 409);
+	assert.equal(sent.length, count);
 });
 
 test('a channel Orbot lacks permissions in is refused, and offline says so', async () => {

@@ -123,10 +123,16 @@ async function read(options) {
 	if (more) console.log(`\nThere are older ones: add --before ${messages[0].id}`);
 }
 
+const inParts = (parts) => (parts > 1 ? ` in ${parts} messages, starting at` : '');
+
 async function say(options) {
 	const text = await stdin();
-	const { link } = await call('', { text, replyTo: options.reply, thread: options.thread });
-	console.log(`Posted: ${link}`);
+	const { link, parts } = await call('', {
+		text,
+		replyTo: options.reply,
+		thread: options.thread
+	});
+	console.log(`Posted${inParts(parts)}: ${link}`);
 }
 
 /** Posts the pushed version's notes once the live site is running it. */
@@ -148,8 +154,8 @@ async function notes() {
 		if (Date.now() > deadline) stop(`Not posted. v${version} isn't up on ${SITE}: ${problem}`);
 		await new Promise((done) => setTimeout(done, 5000));
 	}
-	const { link } = await call('', { text, version });
-	console.log(`Posted the notes for v${version}: ${link}`);
+	const { link, parts } = await call('', { text, version });
+	console.log(`Posted the notes for v${version}${inParts(parts)}: ${link}`);
 }
 
 const { positionals, values } = parseArgs({

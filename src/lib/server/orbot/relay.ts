@@ -17,11 +17,19 @@ import { VERSION } from '$lib/data/orbitalVelocity/version';
 import { sql } from '$lib/server/db';
 import type { OrbotContext } from '$lib/server/orbot/context';
 import { holdsLease } from '$lib/server/orbot/lease';
-import type { RelayHistory, RelayMessage, RelayRefusal, RelaySummary } from '$lib/types/orbotRelay';
+import { splitMessage } from '$lib/server/orbot/splitMessage';
+import type {
+	RelayHistory,
+	RelayMessage,
+	RelayPosted,
+	RelayRefusal,
+	RelaySummary
+} from '$lib/types/orbotRelay';
 
 const KEY = /^orbot_[\w-]{43}$/;
 const PAGE = 100;
 const QUOTE_LENGTH = 120;
+const MAX_PARTS = 10;
 const NEEDS = [
 	['View Channel', PermissionFlagsBits.ViewChannel],
 	['Read Message History', PermissionFlagsBits.ReadMessageHistory],
@@ -266,56 +274,113 @@ export async function relayHistory(
 	};
 }
 
-/** Posts in the relay's channel as Orbot. Mentions in the text never ping anyone. */
+/** Sends messages one after another. If one fails, the refusal's `rest` has those that didn't go out. */
+async function sendParts(
+	ctx: OrbotContext,
+	parts: string[],
+	{ replyTo, thread }: { replyTo: string | null; thread: string | null },
+	poster: string
+): Promise<RelayPosted | (RelayRefusal & { rest: string[] })> {
+	const channel = await target(ctx, thread);
+	if ('refused' in channel) return { ...channel, rest: parts };
+	let first: { id: string; link: string } | null = null;
+	for (const [i, content] of parts.entries()) {
+		const rest = parts.slice(i);
+		// Another copy of the site may still be connected for a few seconds after taking over.
+		if (!(await holdsLease()) || !ctx.live())
+			return {
+				refused: 'Orbot is moving to another copy of the site. Try again.',
+				status: 503,
+				rest
+			};
+		try {
+			const sent = await channel.send({
+				content,
+				allowedMentions: { parse: [], repliedUser: false },
+				...(replyTo && i === 0
+					? { reply: { messageReference: replyTo, failIfNotExists: true } }
+					: {})
+			});
+			first ??= { id: sent.id, link: sent.url };
+		} catch (err) {
+			if (
+				replyTo &&
+				i === 0 &&
+				(err as { code?: unknown }).code === RESTJSONErrorCodes.InvalidFormBodyOrContentType
+			)
+				return { refused: "The message to reply to isn't there.", status: 404, rest };
+			ctx.log('warn', `Couldn't post in #${channel.name}: ${errorText(err)}`);
+			return {
+				refused: `Discord wouldn't take the message: ${errorText(err)}`,
+				status: 502,
+				rest
+			};
+		}
+	}
+	if (!first) return { refused: 'The message is empty.', status: 400, rest: [] };
+	ctx.log('info', `${poster} posted in #${channel.name}`);
+	return { ...first, parts: parts.length };
+}
+
+function toParts(text: string): string[] | RelayRefusal {
+	const parts = splitMessage(text.replace(/\r\n?/g, '\n'), MESSAGE_LIMIT);
+	if (!parts.length) return { refused: 'The message is empty.', status: 400 };
+	return parts.length > MAX_PARTS
+		? {
+				refused: `That would take ${parts.length} messages; ${MAX_PARTS} is the most.`,
+				status: 400
+			}
+		: parts;
+}
+
+/** Posts in the relay's channel as Orbot, over several messages when it's long. Mentions never ping anyone. */
 export async function relayPost(
 	ctx: OrbotContext,
 	{ text, replyTo, thread }: { text: string; replyTo: string | null; thread: string | null },
 	poster = 'Claude'
-): Promise<{ id: string; link: string } | RelayRefusal> {
-	const content = text.replace(/\r\n?/g, '\n').trim();
-	if (!content) return { refused: 'The message is empty.', status: 400 };
-	if (content.length > MESSAGE_LIMIT)
-		return {
-			refused: `Discord messages can be ${MESSAGE_LIMIT} characters at most; this is ${content.length}.`,
-			status: 400
-		};
-	const channel = await target(ctx, thread);
-	if ('refused' in channel) return channel;
-	// Another copy of the site may still be connected for a few seconds after taking over.
-	if (!(await holdsLease()) || !ctx.live())
-		return { refused: 'Orbot is moving to another copy of the site. Try again.', status: 503 };
-	try {
-		const sent = await channel.send({
-			content,
-			allowedMentions: { parse: [], repliedUser: false },
-			...(replyTo ? { reply: { messageReference: replyTo, failIfNotExists: true } } : {})
-		});
-		ctx.log('info', `${poster} posted in #${channel.name}`);
-		return { id: sent.id, link: sent.url };
-	} catch (err) {
-		if (
-			replyTo &&
-			(err as { code?: unknown }).code === RESTJSONErrorCodes.InvalidFormBodyOrContentType
-		)
-			return { refused: "The message to reply to isn't there.", status: 404 };
-		ctx.log('warn', `Couldn't post in #${channel.name}: ${errorText(err)}`);
-		return { refused: `Discord wouldn't take the message: ${errorText(err)}`, status: 502 };
-	}
+): Promise<RelayPosted | RelayRefusal> {
+	const parts = toParts(text);
+	if ('refused' in parts) return parts;
+	const posted = await sendParts(ctx, parts, { replyTo, thread }, poster);
+	if (!('refused' in posted)) return posted;
+	const { refused, status, rest } = posted;
+	const done = parts.length - rest.length;
+	return {
+		refused: done
+			? `Only ${done} of ${parts.length} messages were posted. ${refused}\nStill to post:\n\n${rest.join('\n')}`
+			: refused,
+		status
+	};
 }
 
 /** Posts a version's change notes, once, and only when this copy of the site runs that version. */
-export async function relayNotes(ctx: OrbotContext, version: string, text: string) {
+export async function relayNotes(
+	ctx: OrbotContext,
+	version: string,
+	text: string
+): Promise<RelayPosted | RelayRefusal> {
 	if (version !== liveVersion)
 		return { refused: `The site is running v${liveVersion}, not v${version}.`, status: 409 };
 	if (!text.trim()) return { refused: 'The notes are empty.', status: 400 };
-	const last = await setting<{ version: string }>('relay_notes');
-	if (last.version === version)
+	const last = await setting<{ version: string; rest: string[] }>('relay_notes');
+	const unsent = last.version === version ? (last.rest ?? []) : null;
+	if (unsent && !unsent.length)
 		return { refused: `The notes for v${version} are already posted.`, status: 409 };
-	const posted = await relayPost(ctx, {
-		text: `**Orbital Velocity v${version}**\n${text.trim()}`,
-		replyTo: null,
-		thread: null
-	});
-	if (!('refused' in posted)) await save('relay_notes', { version, at: new Date().toISOString() });
-	return posted;
+	const parts = unsent ?? toParts(`**Orbital Velocity v${version}**\n${text.trim()}`);
+	if ('refused' in parts) return parts;
+	const posted = await sendParts(ctx, parts, { replyTo: null, thread: null }, 'Claude');
+	const at = new Date().toISOString();
+	if (!('refused' in posted)) {
+		await save('relay_notes', { version, at });
+		return posted;
+	}
+	const { refused, status, rest } = posted;
+	const partly = !!unsent || rest.length < parts.length;
+	if (partly) await save('relay_notes', { version, at, rest });
+	return {
+		refused: partly
+			? `Part of the notes is posted, with ${rest.length} more to go. ${refused}\nPost the notes again to send only the rest.`
+			: refused,
+		status
+	};
 }

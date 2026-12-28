@@ -45,4 +45,11 @@ export interface RelayHistory {
 	canReadText: boolean;
 }
 
+/** What was posted: the first message, and how many it took. */
+export interface RelayPosted {
+	id: string;
+	link: string;
+	parts: number;
+}
+
 export type RelayRefusal = { refused: string; status: number };

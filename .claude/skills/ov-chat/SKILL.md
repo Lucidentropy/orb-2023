@@ -34,11 +34,12 @@ EOF
 
 - Post only when the user asks. If they gave the gist rather than the words, show them the text and wait for a yes.
 - It appears as Orbot, in public. Write casually and plainly, as in the Tone section of `CLAUDE.md`. Leave out file names, code, private details and anything about how to cheat.
-- 2,000 characters at most. `--reply` and `--thread` are optional. Mentions don't ping.
+- Text over Discord's 2,000 characters goes out as several messages in order, split between lines, 10 messages at most. If it stops partway, the error gives the text still to post: post only that.
+- `--reply` and `--thread` are optional. Mentions don't ping.
 
 ## Change notes after a push
 
-When a push the user asked for raises the game's `VERSION`, post short notes for it:
+When a push the user asked for raises the game's `VERSION`, post its notes:
 
 ```bash
 node --env-file=.env scripts/orbot-chat.mjs notes <<'EOF'
@@ -47,7 +48,7 @@ node --env-file=.env scripts/orbot-chat.mjs notes <<'EOF'
 EOF
 ```
 
-- Shorten that version's entry in `src/lib/data/orbitalVelocity/changelog.ts` as it was pushed (`git show origin/main:<path>`): the three to six things players will notice most, one short line each. Add nothing that isn't in the entry. The heading with the version is added for you.
-- It waits up to five minutes for the live site to run the new version, so give the command a longer timeout than that. Each version's notes can only be posted once.
+- Post every player-facing change in that version's entry in `src/lib/data/orbitalVelocity/changelog.ts` as it was pushed (`git show origin/main:<path>`), one line each. Leave none out, however long the list gets: it's split into several messages. Wording can be tightened, but add nothing that isn't in the entry. The heading with the version is added for you.
+- It waits up to five minutes for the live site to run the new version, so give the command a longer timeout than that. Each version's notes can only be posted once. If they stop partway, run the same command again: it sends only the rest.
 - If it says the version isn't up, the deploy may have failed: tell the user instead of posting with `say`.
 - Show the user what was posted.

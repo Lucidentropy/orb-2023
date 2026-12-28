@@ -73,7 +73,7 @@ By default, use git only to read (`status`, `diff`, `log`, `show`, `blame`).
         +server.ts              M
       +page.svelte              M
   ```
-- **Change notes on Discord:** after a push that raises Orbital Velocity's `VERSION`, post its shortened change notes to the Discord channel, as described in `.claude/skills/ov-chat/SKILL.md`.
+- **Change notes on Discord:** after a push that raises Orbital Velocity's `VERSION`, post its full change notes to the Discord channel, as described in `.claude/skills/ov-chat/SKILL.md`.
 - **Everything else is off limits** unless the maintainer explicitly asks: no `push`, `checkout`, `restore`, `stash`, `reset`, `merge`, `rebase` or other commands that change the repository, the working tree or a remote.
 
 ## Comments and text
