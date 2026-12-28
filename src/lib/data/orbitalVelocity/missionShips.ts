@@ -21,8 +21,8 @@ export const MISSION_SQUADS = {
 	},
 	pair: {
 		id: 'pair',
-		leader: { name: 'A pair', ship: 'azimuth' },
-		wings: [{ ship: 'azimuth', count: [1, 1] }],
+		leader: { name: 'A pair', ship: 'fighter' },
+		wings: [{ ship: 'fighter', count: [1, 1] }],
 		callsign: 'Magpie'
 	},
 	raiders: {
@@ -35,7 +35,7 @@ export const MISSION_SQUADS = {
 		id: 'gang',
 		leader: { name: 'A gang', ship: 'kestrel' },
 		wings: [
-			{ ship: 'azimuth', count: [1, 2] },
+			{ ship: 'fighter', count: [1, 2] },
 			{ ship: 'zenith', count: [1, 1] }
 		],
 		callsign: 'Jackal'

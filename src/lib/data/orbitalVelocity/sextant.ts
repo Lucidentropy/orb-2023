@@ -40,7 +40,7 @@ export const sextant = design(
 	'meridian',
 	4,
 	'Bells',
-	'The top of Burch’s armed line: the same hull as the three below it, with a gun boom along each side of the bow. Militias and bounty hunters buy most of them.',
+	'The top of Burch’s armed line: the same hull as the two below it, with a gun boom along each side of the bow. Militias and bounty hunters buy most of them.',
 	(k, e, length) => {
 		const { parts, box, link, battery, station, finish } = k;
 		const body = prismHull(BODY);

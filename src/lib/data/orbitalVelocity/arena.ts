@@ -50,11 +50,11 @@ const WAVES: ShipClassId[][] = [
 	['clipper', 'courier', 'courier'],
 	['sledge', 'fighter', 'fighter'],
 	['kestrel', 'heavy-fighter', 'heavy-fighter'],
-	['transit', 'gunboat', 'gunboat', 'azimuth'],
-	['corvette', 'heavy-fighter', 'heavy-fighter', 'azimuth'],
+	['transit', 'gunboat', 'gunboat', 'fighter'],
+	['corvette', 'heavy-fighter', 'heavy-fighter', 'fighter'],
 	['lancet', 'zenith', 'zenith', 'picket'],
 	['warden', 'kestrel', 'fighter', 'fighter'],
-	['destroyer', 'corvette', 'azimuth', 'azimuth']
+	['destroyer', 'corvette', 'fighter', 'fighter']
 ];
 /** After the last one, this many of them come around again and again. */
 const REPEATED = 3;

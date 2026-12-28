@@ -83,7 +83,7 @@ export const SHIP_PATHS: ShipPath[] = [
 		facts: ['guns', 'armor'],
 		ships: [
 			['shuttle', 'No guns, so leave the bounties alone and do deliveries first.'],
-			['azimuth', 'A cheap fighter that turns quickly. Good for pirates who fly alone.'],
+			['doorstop', 'Cheap, with two guns and thick armor. Good for pirates who fly alone.'],
 			['gunboat', 'Tougher, and its turret covers you while you turn around.'],
 			['corvette', 'A small warship that can take on a group.'],
 			['destroyer', 'Long guns up front and turrets for everything else.'],
@@ -116,7 +116,7 @@ export const SHIP_PATHS: ShipPath[] = [
 		facts: ['jumps', 'speed'],
 		ships: [
 			['shuttle', 'It has room for basic survey probes, so you can start with the planets nearby.'],
-			['scout', 'Very fast, and most of what it carries is fuel.'],
+			['scout', 'Cheap and very fast, and most of what it carries is fuel.'],
 			[
 				'clipper',
 				'Has space for better probes and a fuel scoop, and can carry some cargo on the way.'

@@ -201,7 +201,7 @@
 			"purpose": "Station defender"
 		},
 		"azimuth": {
-			"purpose": "First armed ship"
+			"purpose": "Fast unarmed courier"
 		},
 		"zenith": {
 			"purpose": "Interceptor"

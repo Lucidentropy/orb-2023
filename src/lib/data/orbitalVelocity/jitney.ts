@@ -1,7 +1,7 @@
 import { design } from './catalogKit';
 import { cockpit } from './catalogParts';
 import { prismHull, stationAt, type Station } from './prismHull';
-import { block, MIRROR } from './shipParts';
+import { block, MIRROR, plate } from './shipParts';
 
 /** A long, narrow cabin like a bus, with a short sloping nose. */
 const CABIN: Station[] = [
@@ -14,6 +14,10 @@ const CABIN: Station[] = [
 	[-0.84, 0.14, 0.12, -0.11, 0.45]
 ];
 const POD_X = 0.38;
+const CIRCLE = Array.from({ length: 12 }, (_, i) => [
+	0.042 * Math.cos((i * Math.PI) / 6),
+	0.042 * Math.sin((i * Math.PI) / 6)
+]);
 const POD: Station[] = [
 	[-0.32, 0.03, 0.03, -0.03, 0.5],
 	[-0.38, 0.07, 0.06, -0.06, 0.45],
@@ -29,7 +33,7 @@ export const jitney = design(
 	'Drums',
 	'A shuttle stretched to seat thirty, or twelve and their luggage. It runs between a port and whatever is parked in orbit above it.',
 	(k, e, length) => {
-		const { parts, box, link, battery, station, finish } = k;
+		const { parts, box, battery, station, finish } = k;
 		const cabin = prismHull(CABIN);
 		const pod = prismHull(POD, POD_X);
 		parts.push(...cabin.body('hull'), ...pod.body('hull'));
@@ -60,16 +64,35 @@ export const jitney = design(
 			cabin.panel('nozzles', [0.94, 0.99], 5, [0.1, 0.9], 0.006)
 		);
 
-		// A luggage rack along the roof, with a few cases strapped down.
 		const roof = stationAt(CABIN, 0)[2];
-		box('plating', 0, -0.2, roof + 0.008, 0.26, 0.6, 0.016, 0.004);
-		for (let i = 0; i < 9; i++)
-			box('trim', 0, -0.48 + i * 0.07, roof + 0.03, 0.28, 0.012, 0.04, 0, true);
-		for (const x of [0.13, -0.13])
-			link([x, -0.5, roof + 0.05], [x, 0.08, roof + 0.05], 0.006, 'trim');
-		box('crates', 0.06, -0.38, roof + 0.05, 0.1, 0.14, 0.06, 0.01);
-		box('otherCrates', -0.05, -0.2, roof + 0.045, 0.09, 0.1, 0.05, 0.01);
-		box('crates', -0.06, 0.0, roof + 0.05, 0.08, 0.12, 0.06, 0.01);
+		parts.push(
+			cabin.panel('plating', [-0.5, 0.24], 0, [0.12, 0.88], 0.012),
+			cabin.panel('hull', [-0.48, 0.22], 0, [0.17, 0.83], 0.02),
+			cabin.panel('plating', [-0.16, 0.2], 0, [0.36, 0.64], 0.024),
+			...Array.from({ length: 6 }, (_, i) =>
+				cabin.panel('windows', [-0.15 + i * 0.058, -0.102 + i * 0.058], 0, [0.4, 0.6], 0.027, {
+					light: 'steady'
+				})
+			)
+		);
+		for (const y of [-0.25, -0.4]) {
+			box('plating', 0, y, roof + 0.028, 0.15, 0.12, 0.022, 0.008);
+			parts.push(
+				plate(
+					'nozzles',
+					CIRCLE.map(([x, away]) => [x, y + away]),
+					[roof + 0.036, roof + 0.044]
+				)
+			);
+		}
+
+		for (const face of [2, 6])
+			for (const y of [-0.42, -0.14, 0.32])
+				parts.push(
+					cabin.panel('plating', [y, y + 0.2], face, [0.7, 0.97], 0.004),
+					cabin.panel('hull', [y + 0.01, y + 0.19], face, [0.73, 0.94], 0.007),
+					cabin.panel('nozzles', [y + 0.08, y + 0.12], face, [0.77, 0.81], 0.009, { closeUp: true })
+				);
 
 		// Side engines on swept pylons, each with an intake ring and a radiator.
 		k.panel(

@@ -21,8 +21,8 @@ export const HUNTER_SQUADS: HunterSquad[] = [
 		id: 'vultures',
 		leader: { name: 'Sable Kint', ship: 'kestrel' },
 		wings: [
-			{ ship: 'azimuth', count: [1, 2] },
-			{ ship: 'azimuth', count: [1, 2], kit: 'tethers' },
+			{ ship: 'fighter', count: [1, 2] },
+			{ ship: 'fighter', count: [1, 2], kit: 'tethers' },
 			{ ship: 'picket', count: [1, 1], kit: 'support' }
 		],
 		callsign: 'Vulture'
@@ -62,7 +62,7 @@ export const BOUNTY_HUNTERS: HunterSquad[] = [
 	},
 	{
 		id: 'nine-lives',
-		leader: { name: 'Nine Lives Okoro', ship: 'azimuth' },
+		leader: { name: 'Nine Lives Okoro', ship: 'fighter' },
 		wings: [],
 		callsign: 'Okoro',
 		behaviorClass: 'bounty-hunter'
@@ -107,7 +107,7 @@ export const RAID_SQUADS: HunterSquad[] = [
 		leader: { name: 'Teo Marrow', ship: 'corvette' },
 		wings: [
 			{ ship: 'sledge', count: [1, 2], kit: 'breakers' },
-			{ ship: 'azimuth', count: [3, 4] },
+			{ ship: 'fighter', count: [3, 4] },
 			{ ship: 'zenith', count: [2, 3], kit: 'tethers' },
 			{ ship: 'picket', count: [1, 1], kit: 'support' }
 		],

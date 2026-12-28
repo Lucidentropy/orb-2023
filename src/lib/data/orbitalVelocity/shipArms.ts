@@ -18,7 +18,7 @@ export interface ShipArms {
  * its tier gives it (`tierArms`).
  */
 export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
-	scout: { gun: ['pulse-laser'], secondary: ['rocket-pod'] },
+	scout: { gun: ['laser'] },
 	courier: { gun: ['laser'], turret: ['point-defense'], secondary: ['repair-bot-bay'] },
 	fighter: { gun: ['pulse-laser'], secondary: ['dart-launcher', 'rocket-pod'] },
 	'heavy-fighter': {
@@ -201,7 +201,6 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	jitney: { gun: ['laser'], turret: ['point-defense'], secondary: ['repair-bot-bay'] },
 	handcart: { gun: ['laser'], secondary: ['mine-layer'] },
 	doorstop: { gun: ['autocannon'], secondary: ['rocket-pod', 'mine-layer'] },
-	azimuth: { gun: ['pulse-laser'], secondary: ['dart-launcher', 'rocket-pod'] },
 	zenith: {
 		gun: ['pulse-laser'],
 		secondary: ['dart-launcher', 'hornet-pod', 'interceptor-launcher']

@@ -133,7 +133,7 @@ const LAUNCH_SPEED = 320;
 const FIGHTERS_FROM = 600;
 const FIGHTER_EVERY = 150;
 /** The fighters a carrier launches, picked at random, its own carrier fighter most often. */
-const WING: ShipClassId[] = ['picket', 'picket', 'azimuth', 'fighter', 'zenith', 'heavy-fighter'];
+const WING: ShipClassId[] = ['picket', 'picket', 'fighter', 'zenith', 'heavy-fighter'];
 /** Seconds a craft takes to come out of its bay to full size, and to go back into it. */
 const EMERGING = 0.5;
 const DOCKING = 0.8;

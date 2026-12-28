@@ -136,8 +136,8 @@
 		"wear": 0.25
 	},
 	"azimuth": {
-		"panelLines": 0.55,
-		"wear": 0.12
+		"panelLines": 0.2,
+		"wear": 0
 	},
 	"zenith": {
 		"panelLines": 0.55,

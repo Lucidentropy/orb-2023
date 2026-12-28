@@ -1,108 +1,132 @@
-import { design, twinFins } from './catalogKit';
-import { cockpit } from './catalogParts';
-import { dressed } from './hullForms';
-import { prismHull, stationAt, type Station } from './prismHull';
+import { design } from './catalogKit';
+import { blade, form, reshape } from './hullForms';
 import { block, MIRROR } from './shipParts';
+import { beam, blend, fineBoth, type Point } from './solidParts';
 
-/** A slim fuselage with a long, sharp nose, widening to carry the wing roots. */
-const BODY: Station[] = [
-	[0.99, 0.008, 0.004, -0.006, 0.5],
-	[0.86, 0.045, 0.035, -0.035, 0.45],
-	[0.64, 0.085, 0.07, -0.06, 0.42],
-	[0.3, 0.13, 0.1, -0.08, 0.36],
-	[-0.2, 0.16, 0.115, -0.09, 0.32],
-	[-0.66, 0.16, 0.11, -0.09, 0.32],
-	[-0.84, 0.12, 0.085, -0.075, 0.38]
+/** A polished drop with the pilot near its nose, narrowing to the engine it's wrapped around. */
+const CABIN = [
+	[0.64, 0.004, -0.028, -0.032, -0.036, 1],
+	[0.632, 0.05, 0.005, -0.03, -0.06, 1],
+	[0.6, 0.105, 0.045, -0.026, -0.085, 1],
+	[0.5, 0.175, 0.105, -0.02, -0.115, 0.96],
+	[0.34, 0.225, 0.155, -0.02, -0.14, 0.94],
+	[0.14, 0.235, 0.17, -0.02, -0.15, 0.94],
+	[-0.12, 0.19, 0.145, -0.018, -0.14, 0.96],
+	[-0.38, 0.125, 0.11, -0.01, -0.12, 1],
+	[-0.54, 0.115, 0.108, 0, -0.112, 1],
+	[-0.72, 0.14, 0.13, 0, -0.13, 1]
 ];
-/** A wing-root intake on each side. */
-const INTAKE: Station[] = [
-	[0.22, 0.045, 0.045, -0.05, 0.25],
-	[0.12, 0.06, 0.055, -0.06, 0.22],
-	[-0.46, 0.06, 0.05, -0.06, 0.22],
-	[-0.6, 0.04, 0.035, -0.045, 0.3]
+/** The long hull on each side, which bows outward between its tips. */
+const RUNNER = [
+	[0.97, 0.006, 0.008, 0, -0.01],
+	[0.86, 0.02, 0.022, 0, -0.03],
+	[0.6, 0.036, 0.034, 0, -0.052],
+	[0.2, 0.05, 0.044, 0, -0.066],
+	[-0.2, 0.062, 0.056, 0, -0.074],
+	[-0.6, 0.072, 0.068, 0, -0.072],
+	[-0.76, 0.06, 0.06, 0, -0.06]
 ];
-const INTAKE_X = 0.19;
+const RUNNER_X = 0.45;
+const RUNNER_Z = -0.05;
 
 export const azimuth = design(
 	'azimuth',
 	'Azimuth',
 	'meridian',
 	3,
-	'Bells',
-	'The smallest fighter in the Burch catalog, and the first armed ship most pilots own. Parts for it are sold in every port.',
-	(k, e, length) => {
-		const { parts, box, battery, finish } = k;
-		const body = prismHull(BODY);
-		const intake = prismHull(INTAKE, INTAKE_X);
-		parts.push(...body.body('hull'), ...intake.body('hull'));
-
-		// One seat under a bubble canopy, well forward.
-		parts.push(...cockpit(0.6, stationAt(BODY, 0.52)[2], length, { bubble: true }));
-
-		// The nose: a dark radome tip, a faction ring and a sensor window.
-		parts.push(
-			body.band('plating', [0.9, 0.99], 0.002),
-			body.band('faction', [0.72, 0.74], 0.003),
-			body.panel('nozzles', [0.8, 0.86], 4, [0.25, 0.75], 0.004),
-			body.panel('glass', [0.81, 0.85], 4, [0.32, 0.68], 0.006, { gloss: 1 })
+	'Spikes',
+	'A very fast, very expensive way to move one person and a small parcel. There are no guns on it and nowhere to put any. People ask what’s in the parcel, but they have to catch it first.',
+	(k, e) => {
+		const { parts, finish } = k;
+		const cabin = form(CABIN);
+		const runner = form(
+			reshape(RUNNER, ([y, wide, top, waist, under]) => [
+				y,
+				wide,
+				top + RUNNER_Z,
+				waist + RUNNER_Z,
+				under + RUNNER_Z,
+				0.9
+			]),
+			RUNNER_X
 		);
-		// Spine, panel lines and access hatches.
+		const polish = { gloss: 0.3 };
+		const glow = { light: 'steady' } as const;
+		const centerHull = cabin.body('hull', {}, polish);
+
+		// The cabin, closed all around but for one small window over the nose.
 		parts.push(
-			body.panel('plating', [-0.7, 0.3], 0, [0.32, 0.68], 0.004),
-			...body.ribs('trim', 12, [-0.66, 0.24], 0, [0.36, 0.64], 0.01, 0.007),
-			body.panel('plating', [-0.8, 0.4], 4, [0.15, 0.85], 0.004),
-			...body.ribs('nozzles', 7, [-0.6, 0.2], 4, [0.25, 0.75], 0.014, 0.006)
+			...centerHull,
+			cabin.plate('plating', [0.4, 0.505], [52, 128], 0.006),
+			cabin.patch('glass', [0.418, 0.487], [57, 123], 0.009, { gloss: 1 }),
+			cabin.patch('trim', [0.508, 0.516], [50, 130], 0.004),
+			cabin.seam(0.2, [12, 168]),
+			cabin.patch('plating', [-0.7, 0.33], [74, 106], 0.004),
+			cabin.patch('windows', [-0.66, 0.29], [87.5, 92.5], 0.006, glow),
+			cabin.patch('accent', [-0.7, 0.36], [4, 12], 0.004, MIRROR),
+			cabin.patch('faction', [-0.32, -0.2], [20, 72], 0.004, MIRROR),
+			cabin.patch('trim', [-0.7, 0.45], [-3, 1], 0.005, MIRROR),
+			cabin.patch('plating', [-0.68, 0.42], [205, 335], 0.004),
+			cabin.seam(-0.46, [12, 168]),
+			cabin.hoop('plating', [-0.72, -0.66], 0.008),
+			cabin.hoop('trim', [-0.655, -0.64], 0.007),
+			...cabin.louvre(6, [-0.62, -0.4], [250, 290])
 		);
-		for (const face of [1, 7, 2, 6])
-			parts.push(body.panel('plating', [-0.78, -0.72], face, [0.05, 0.95], 0.004));
-		for (const face of [2, 6])
+		// The parcel's hatch, outlined on the right side behind the window.
+		parts.push(
+			cabin.plate('hull', [-0.16, 0.04], [22, 60], 0.005, { ...polish, mirror: false }),
+			cabin.patch('nozzles', [0.012, 0.024], [36, 48], 0.007, { closeUp: true })
+		);
+
+		// The runners: slim, polished, with a light along the inside and an engine in each tail.
+		parts.push(
+			...runner.body('hull', {}, polish),
+			runner.patch('plating', [-0.66, 0.5], [70, 110], 0.004),
+			runner.patch('windows', [-0.5, 0.62], [160, 170], 0.004, glow),
+			runner.patch('accent', [-0.7, 0.3], [-8, 14], 0.004),
+			runner.hoop('faction', [0.52, 0.6], 0.004),
+			runner.hoop('trim', [0.605, 0.617], 0.005),
+			runner.hoop('plating', [-0.76, -0.68], 0.006),
+			runner.hoop('trim', [-0.675, -0.66], 0.006),
+			runner.patch('plating', [-0.6, 0.4], [215, 325], 0.004),
+			...runner.louvre(7, [-0.5, -0.24], [72, 108])
+		);
+
+		// Two arched struts a side, thin enough to look too thin.
+		const strut = (y: number, sweep: number, inner: number, chord: number) => {
+			const at = (t: number, edge: number): Point => [
+				blend(inner, RUNNER_X, t),
+				y - sweep * t + edge * chord,
+				blend(0.02, RUNNER_Z, t) + Math.sin(t * Math.PI) * 0.055
+			];
+			const row = (edge: number) => [0, 0.33, 0.66, 1].map((t) => at(t, edge));
+			const arm = blade({ front: row(0.5), back: row(-0.5), thick: [0.018, 0.014] });
 			parts.push(
-				body.panel('crates', [0.36, 0.42], face, [0.3, 0.7], 0.004),
-				...body.ribs('nozzles', 5, [-0.7, -0.5], face, [0.2, 0.8], 0.008, 0.006)
+				arm.body('plating'),
+				arm.patch('windows', [0.12, 0.88], [0.16, 0.24], 0.002, 1, glow)
 			);
+		};
+		strut(0.24, 0.16, 0.18, 0.11);
+		strut(-0.36, 0.14, 0.1, 0.17);
 
-		// Intakes with dark mouths and splitter plates.
+		// Feed lines tucked under the rear struts, and tiny jets at the tips.
 		parts.push(
-			intake.panel('nozzles', [0.205, 0.225], 0, [0, 1], 0.004),
-			intake.band('plating', [0.12, 0.15], 0.004),
-			intake.panel('plating', [-0.4, 0.1], 0, [0.15, 0.85], 0.004),
-			...intake.ribs('trim', 5, [-0.3, 0.0], 0, [0.25, 0.75], 0.01, 0.007),
-			block('nozzles', [INTAKE_X, 0.222, 0], [0.09, 0.008, 0.08], MIRROR)
+			beam('trim', [0.12, -0.42, -0.02], [RUNNER_X, -0.55, RUNNER_Z - 0.01], 0.01, 0.01, MIRROR),
+			block('nozzles', [RUNNER_X + 0.03, 0.72, RUNNER_Z], [0.012, 0.05, 0.02], fineBoth),
+			block('nozzles', [RUNNER_X + 0.068, -0.56, RUNNER_Z], [0.02, 0.05, 0.03], fineBoth)
 		);
 
-		// Swept wings from the intakes, with a store under each.
-		parts.push(
-			...dressed(
-				{
-					front: [
-						[0.24, -0.02, -0.02],
-						[0.74, -0.5, -0.045]
-					],
-					back: [
-						[0.24, -0.58, -0.02],
-						[0.74, -0.68, -0.045]
-					],
-					thick: [0.04, 0.012]
-				},
-				{ marked: 0.14, seed: 11 }
+		return {
+			...finish(
+				e,
+				[
+					[0, -0.72, 0, 0.115],
+					[RUNNER_X, -0.76, RUNNER_Z, 0.052]
+				],
+				[],
+				[RUNNER_X + 0.066, -0.3, RUNNER_Z]
 			),
-			...twinFins(0.13, -0.38, 0.1, 0.26)
-		);
-		box('plating', 0.48, -0.4, -0.055, 0.016, 0.16, 0.03);
-		parts.push(
-			block('trim', [0.48, -0.36, -0.085], [0.04, 0.3, 0.04], { ...MIRROR, round: true }),
-			block('crates', [0.48, -0.25, -0.085], [0.044, 0.02, 0.044], { ...MIRROR, round: true }),
-			block('plating', [0.48, -0.52, -0.085], [0.05, 0.02, 0.05], { ...MIRROR, round: true })
-		);
-
-		// The engine: a ribbed collar around one bell.
-		parts.push(
-			body.band('plating', [-0.84, -0.8], 0.006),
-			body.band('trim', [-0.79, -0.775], 0.004)
-		);
-
-		// A gun in each intake lip.
-		battery(INTAKE_X, 0.24, -0.035, 0.014);
-		return finish(e, [[0, -0.85, 0, 0.085]], [], [0.74, -0.64, -0.045]);
+			centerHull
+		};
 	}
 );

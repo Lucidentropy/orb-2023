@@ -76,7 +76,7 @@ export const SHIP_MAKERS: Record<ShipMakerId, ShipMaker> = {
 		seat: 'Sol, in the Inner Run',
 		slogan: 'The same in every port.',
 		background:
-			'The first Burch was a little ship for shooting rocks out of the way, marked Merc on the test papers. That was meant to be all it did. Then somebody asked if it could carry cargo, and somebody else asked how far it could go, and the yard never really found the place to stop. The Shuttlecraft came out of that, and half the pilots flying today learned in one. The armed ships only change when all four can, so a door off an Azimuth fits a Sextant. What’s under the floor is good enough that other yards borrow it: Cartwright started with it, and so did Atmos.',
+			'The first Burch was a little ship for shooting rocks out of the way, marked Merc on the test papers. That was meant to be all it did. Then somebody asked if it could carry cargo, and somebody else asked how far it could go, and the yard never really found the place to stop. The Shuttlecraft came out of that, and half the pilots flying today learned in one. The armed ships only change when all three can, so a door off a Zenith fits a Sextant. What’s under the floor is good enough that other yards borrow it: Cartwright started with it, and so did Atmos.',
 		drive: { name: 'Rose', color: [1, 0.3, 0.6] }
 	},
 	harrow: {

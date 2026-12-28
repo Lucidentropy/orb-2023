@@ -9,9 +9,9 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	shuttle:
 		'A used cargo van that flies: a square box with a two-seat cab, a sliding door from another van, a loaded roof rack, back doors with a step, and an engine bolted to each side. Hyper practical, a bit scuffed, and somebody’s first ship.',
 	scout:
-		'A narrow, needle-light explorer with a slim teardrop cockpit, thin swept fins and oversized sensor tips, built to look quick from every angle.',
+		'A one-seat runabout with nothing to spare: a glass ball of a cab, an open frame, four round fuel tanks (one of them off another ship), a dish on a post, landing skids and an engine far too big for it. Small, cheap and quick, and nothing like an airplane.',
 	courier:
-		'A long, lean runner with a slender fuselage and a streamlined cargo pod hung on each flank, like a racing dart carrying two suitcases.',
+		'A plain, practical delivery ship: a blunt cab with a wide windscreen and two headlights, a square hold behind it, and a long row of parcel lockers built into each side with one mismatched orange door. No wings and no fins.',
 	fighter:
 		'A compact navy dogfighter: two big engine pods, sharp forward-swept wings and a single bubble canopy, aggressive and purposeful.',
 	'heavy-fighter':
@@ -84,13 +84,13 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	onesie:
 		'One person in a white spacesuit with a gold visor and a small jet pack, standing upright with both arms straight out to the sides.',
 	jitney:
-		'A stretched passenger shuttle with a long row of windows down both sides, like a bus that learned to fly.',
+		'A stretched passenger shuttle with a long row of windows down both sides and a smooth roof with a skylight, like a bus that learned to fly.',
 	handcart:
 		'A cab, a bare spine and six plain cargo boxes clamped along it: about as simple as a working ship gets.',
 	doorstop:
 		'A thick, flat wedge of armor plate with a single seat buried in it and no wings, heavy and stubborn.',
 	azimuth:
-		'A small, rounded starter fighter in the Burch style: smooth hull, swept wings with marked tips and a pair of fins leaning outward.',
+		'A hyper fast, expensive courier: a polished teardrop cabin closed but for one tiny window over the nose, held by thin arched struts between two long, needle-tipped runners with an engine in each. No wings and no fins.',
 	zenith:
 		'A Burch interceptor that is mostly intake and drive: a big gaping air scoop, a slim cockpit and the catalog’s swept wings and outward-leaning fins.',
 	picket:

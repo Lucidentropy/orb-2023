@@ -45,7 +45,7 @@ export const SHIP_KINDS: Record<ShipClassId, readonly ShipPathId[]> = {
 	jitney: ['passengers'],
 	handcart: ['trader', 'miner'],
 	doorstop: ['bounty-hunter'],
-	azimuth: ['bounty-hunter'],
+	azimuth: ['smuggler'],
 	zenith: ['bounty-hunter'],
 	picket: ['bounty-hunter'],
 	sledge: ['bounty-hunter'],

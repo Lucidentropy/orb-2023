@@ -301,7 +301,7 @@
 		"length": 40
 	},
 	"azimuth": {
-		"maxSpeed": 780,
+		"maxSpeed": 1050,
 		"acceleration": 500,
 		"turnRate": 4.4506,
 		"lean": 1,

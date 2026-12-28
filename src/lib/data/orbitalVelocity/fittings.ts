@@ -16,7 +16,7 @@ interface Outline {
 }
 
 /** Reads a rough outline of a ship from its parts, so fittings sit on its hull whatever its shape. */
-function outlineOf({ parts }: ShipShape): Outline {
+function outlineOf(parts: ModelPart[]): Outline {
 	const pieces: { y: [number, number]; x: number; z: number }[] = [];
 	for (const part of parts) {
 		if (part.color === 'leftLight' || part.color === 'rightLight') continue;
@@ -75,7 +75,8 @@ const along = ({ back, front }: Outline, share: number) => back + (front - back)
  */
 export function fitted(shape: ShipShape, outfits: OutfitId[], { length }: ShipStats): ShipShape {
 	if (!outfits.length) return shape;
-	const outline = outlineOf(shape);
+	const outline = outlineOf(shape.parts);
+	const center = shape.centerHull ? outlineOf(shape.centerHull) : outline;
 	const s = Math.min(1.4, 90 / length);
 	const parts: ModelPart[] = [];
 	let retros: ShipRetro[] = shape.retros ?? [];
@@ -92,8 +93,8 @@ export function fitted(shape: ShipShape, outfits: OutfitId[], { length }: ShipSt
 			);
 		} else if (outfit === 'faction-scanner') {
 			const y = along(outline, 0.3);
-			const x = outline.width(y) * 0.45;
-			const z = outline.top(y);
+			const x = center.width(y) * 0.45;
+			const z = center.top(y);
 			parts.push(
 				block('plating', [x, y, z + 0.02 * s], [0.03 * s, 0.05 * s, 0.04 * s], MIRROR),
 				block('faction', [x, y, z + 0.045 * s], [0.012 * s, 0.012 * s, 0.012 * s], {
@@ -133,8 +134,8 @@ export function fitted(shape: ShipShape, outfits: OutfitId[], { length }: ShipSt
 			// Around the narrowest part of the middle, so it doesn't cut through wings.
 			const y = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55]
 				.map((share) => along(outline, share))
-				.reduce((best, y) => (outline.width(y) < outline.width(best) ? y : best));
-			const r = outline.width(y);
+				.reduce((best, y) => (center.width(y) < center.width(best) ? y : best));
+			const r = center.width(y);
 			parts.push({ color: 'trim', ring: r + 0.012 * s, at: [0, y, 0], tube: [0.01 * s, 0.03 * s] });
 		} else if (outfit === 'afterburner') {
 			for (const { at, radius } of shape.engines)

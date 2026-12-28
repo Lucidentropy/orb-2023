@@ -740,10 +740,10 @@
 		"fuel": 4,
 		"mass": 30,
 		"upgradeSpace": 14,
-		"guns": 2,
+		"guns": 0,
 		"turrets": 0,
-		"secondaries": 2,
-		"price": 60000,
+		"secondaries": 0,
+		"price": 600000,
 		"specialty": "contraband",
 		"specialtyRoom": 3
 	},

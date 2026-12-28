@@ -1434,6 +1434,7 @@ export interface ShipLamp {
 export interface ShipShape {
 	/** Drawn 2 units long, from -1 at the tail to 1 at the nose. */
 	parts: ModelPart[];
+	centerHull?: ModelPart[];
 	/** Parts that turn around the ship's long axis, and how fast, in radians per second. */
 	spinning?: { parts: ModelPart[]; speed: number };
 	/** Parts that turn flat on the deck, like a radar: around a line straight up through `at`, in radians per second. */
