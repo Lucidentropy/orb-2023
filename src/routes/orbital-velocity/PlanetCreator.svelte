@@ -1,5 +1,4 @@
 <script lang="ts">
-	import './gameUi.css';
 	import { onMount } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { afterPaint } from '$lib/client/afterPaint';

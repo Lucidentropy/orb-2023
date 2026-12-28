@@ -6,11 +6,24 @@ The code it describes:
 
 | What | Where |
 | --- | --- |
+| The stylesheet: Tailwind, its colors and `gameUi.css` | `src/routes/orbital-velocity/ov.css` |
 | Tokens and classes | `src/routes/orbital-velocity/gameUi.css` |
 | Shared components | `src/routes/orbital-velocity/ui/` |
 | Flight instruments | `src/routes/orbital-velocity/hud.ts`, `radar.ts` |
 | Event and comm boxes | `src/routes/orbital-velocity/messages.ts` |
 | Title screen | `src/routes/orbital-velocity/MainMenu.svelte` |
+
+## Its own stylesheet
+
+The game shares the page with the site's header and its account and Discord modals, but no styles. `.game-ui` is the border:
+
+- `ov.css` is all the game uses, with its own copy of Tailwind. It only reaches `.game-ui` and what's inside it.
+- The site's stylesheets only reach what's outside `.game-ui`. Shared site classes (`btn-*`, `field-*`, `orb-card`) and site components do nothing in the game, and changes to the site's styles don't show in it.
+- `vite.gameStyles.ts` adds both limits when the CSS is built, with `:where()`, so they don't change which rule wins. A change to it, or to `vite.config.ts`, needs the `play` server restarted.
+- A new Tailwind color in the game needs a line in the `@theme` of `ov.css`. A class name kept outside `src/routes/orbital-velocity/` isn't found, unless `ov.css` gets a `@source` for it.
+- Anything the game draws has to be inside a `.game-ui` element, or it has no styles from here.
+
+`+layout.svelte` loads the stylesheet and fonts, and `+layout.server.ts` leaves out the site's footer. `GameFrame` (`$lib/components/GameFrame.svelte`) is the site's side: the page around the game in the small view.
 
 ## Identity
 

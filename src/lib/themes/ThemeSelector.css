@@ -2,6 +2,8 @@
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
 @import '@fontsource/fira-mono';
+/* Orbital Velocity has its own stylesheet, src/routes/orbital-velocity/ov.css. */
+@source not '../../routes/orbital-velocity';
 
 @import './orb-default.css';
 @import './matrix.css';

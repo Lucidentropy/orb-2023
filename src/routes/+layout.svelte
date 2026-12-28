@@ -84,7 +84,7 @@
             {/snippet}
         </svelte:boundary>
     </div>
-    {#if !page.data?.hideChrome && !page.data?.fillPage}
+    {#if !page.data?.hideChrome && !page.data?.fillPage && !page.data?.hideFooter}
         <Footer />
     {/if}
     <DiscordModal />

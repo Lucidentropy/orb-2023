@@ -1,7 +1,7 @@
 /*
- * The game's own look, for everything inside .game-ui. The site's stylesheet still loads around it, but
- * nothing in here depends on it: the palette is set again, so the site's themes stop at the game's edge,
- * bare elements are reset, and controls have game-* classes instead of the site's.
+ * The game's own look, for everything inside .game-ui. Part of ov.css, which the site's stylesheet
+ * and themes can't reach into: the palette is set here, bare elements are styled, and controls have
+ * game-* classes.
  * docs/orbital-velocity-interface.md says what each token and class is for.
  */
 
@@ -111,6 +111,22 @@
 		text-shadow: none;
 	}
 
+	.game-ui h2 {
+		clear: both;
+	}
+
+	.game-ui h3 {
+		line-height: calc(2 / 1.5);
+	}
+
+	.game-ui h4 {
+		line-height: calc(1.75 / 1.25);
+	}
+
+	.game-ui h5 {
+		line-height: calc(1.75 / 1.125);
+	}
+
 	.game-ui section {
 		margin: 0;
 		padding: 0;
@@ -131,6 +147,15 @@
 		color: var(--orb-link);
 		text-decoration: underline;
 		text-underline-offset: 2px;
+		transition: color 0.2s;
+	}
+
+	.game-ui a:visited {
+		color: color-mix(in srgb, var(--orb-link) 70%, var(--orb-accent) 30%);
+	}
+
+	.game-ui a:active {
+		color: var(--orb-accent);
 	}
 
 	.game-ui a:hover {
@@ -157,6 +182,7 @@
 		cursor: pointer;
 		font-family: inherit;
 		font-size: 0.875rem;
+		line-height: calc(4 / 3);
 		text-shadow: none;
 		transition:
 			color var(--game-quick),

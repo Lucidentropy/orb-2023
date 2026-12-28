@@ -390,7 +390,13 @@
 		takesBribes
 	} from '$lib/data/orbitalVelocity/law';
 	import { bootyOf, cargoLine, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
-	import { GIFTS, hasTruce, LICENSES, licenseMissing, techOf } from '$lib/data/orbitalVelocity/prices';
+	import {
+		GIFTS,
+		hasTruce,
+		LICENSES,
+		licenseMissing,
+		techOf
+	} from '$lib/data/orbitalVelocity/prices';
 	import {
 		PROJECTS,
 		projectIds,
@@ -431,7 +437,6 @@
 	import GameControls from './GameControls.svelte';
 	import HowToPlay from './HowToPlay.svelte';
 	import type { Hail, HailOption, Loot } from './HailWindow.svelte';
-	import './gameUi.css';
 	import ReportIssue from './ReportIssue.svelte';
 	import type { ShipNow } from './ShipStatus.svelte';
 	import type { StatusTab } from './StatusRail.svelte';
@@ -4163,7 +4168,10 @@
 
 	function rockName({ material, mixed }: Asteroid): string {
 		if (!effectsOf(ownShip).scoop) return 'Asteroid';
-		return [material, mixed].flatMap((id) => (id ? [ROCK_KINDS[id].name] : [])).join(' and ') || 'Asteroid';
+		return (
+			[material, mixed].flatMap((id) => (id ? [ROCK_KINDS[id].name] : [])).join(' and ') ||
+			'Asteroid'
+		);
 	}
 
 	/** What the radial menu offers, for things that are done less often. The most common come first. `at` is where the mouse was. */
@@ -4332,7 +4340,8 @@
 		icon: RADIAL_ICONS.cards,
 		note: `Half of ${CARD_GAME}`,
 		action: () => {
-			if (!sendToServer({ type: 'gift', from, what: 'cards' })) notify('Not connected to the server');
+			if (!sendToServer({ type: 'gift', from, what: 'cards' }))
+				notify('Not connected to the server');
 		}
 	});
 
@@ -4574,10 +4583,7 @@
 	function meetingFor({ ship, invite }: { ship: string; invite: CardInvite | null }) {
 		const place = invite && system.objects.find(({ id }) => id === invite.port);
 		if (invite)
-			cardInvites = [
-				...cardInvites.filter(({ opponent }) => opponent !== invite.opponent),
-				invite
-			];
+			cardInvites = [...cardInvites.filter(({ opponent }) => opponent !== invite.opponent), invite];
 		if (panel !== 'hail' || hail?.id !== ship) return;
 		hail = {
 			...hail,
@@ -4591,7 +4597,9 @@
 
 	function leaveTable() {
 		if (cardTable?.view?.turn)
-			notify(`You left your card game with ${OPPONENTS[cardTable.view.opponent].name}, so you lose it`);
+			notify(
+				`You left your card game with ${OPPONENTS[cardTable.view.opponent].name}, so you lose it`
+			);
 		cardTable = null;
 	}
 

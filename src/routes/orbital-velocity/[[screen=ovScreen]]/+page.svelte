@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
-	import PageHeader from '$lib/components/PageHeader.svelte';
+	import GameFrame from '$lib/components/GameFrame.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import {
 		HEADER_COOKIE,
@@ -91,58 +91,42 @@
 	{#each TITLE_FONTS as href (href)}
 		<link rel="preload" as="font" type="font/woff2" crossorigin="anonymous" {href} />
 	{/each}
-	<link
-		href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600&display=swap"
-		rel="stylesheet"
-	/>
 </svelte:head>
 
-<!-- The game keeps running when the size changes, so it can't move in or out of a Container. -->
-<main class={data.fillPage ? 'h-full' : 'mx-auto mt-2 max-w-[1440px] px-2 sm:px-4 md:px-6'}>
-	<div
-		class={data.fillPage
-			? 'h-full'
-			: 'orb-theme-panel relative rounded-[4.5px] p-3 text-orb-highlight sm:p-6 md:p-10'}
-	>
-		{#if data.fillPage}
-			<h1 class="sr-only">Orbital Velocity</h1>
-		{:else}
-			<PageHeader title="Orbital Velocity" effect="orbits" />
-		{/if}
-		{#key `${visit} ${sandbox} ${data.session}`}
-			<GameCanvas
-				account={data.account && { ...data.account, pilot: pilotNow(data.account.pilot) }}
-				rights={data.rights}
-				small={!data.fillPage}
-				{returned}
-				{trial}
-				ontrial={() => {
-					trial = true;
-					visit++;
-				}}
-				{sandbox}
-				session={data.session}
-				onresize={resize}
-				header={data.fillPage ? { hidden: data.hideHeader, toggle: toggleHeader } : null}
-				onquit={(pilot) => {
-					returned = true;
-					if (sandbox) {
-						void goto('/orbital-velocity');
-						return;
-					}
-					if (!trial) left = pilot;
-					trial = false;
-					visit++;
-				}}
-			/>
-		{/key}
-	</div>
-</main>
+<GameFrame title="Orbital Velocity" small={!data.fillPage}>
+	{#key `${visit} ${sandbox} ${data.session}`}
+		<GameCanvas
+			account={data.account && { ...data.account, pilot: pilotNow(data.account.pilot) }}
+			rights={data.rights}
+			small={!data.fillPage}
+			{returned}
+			{trial}
+			ontrial={() => {
+				trial = true;
+				visit++;
+			}}
+			{sandbox}
+			session={data.session}
+			onresize={resize}
+			header={data.fillPage ? { hidden: data.hideHeader, toggle: toggleHeader } : null}
+			onquit={(pilot) => {
+				returned = true;
+				if (sandbox) {
+					void goto('/orbital-velocity');
+					return;
+				}
+				if (!trial) left = pilot;
+				trial = false;
+				visit++;
+			}}
+		/>
+	{/key}
+</GameFrame>
 {#if import.meta.hot}
 	<!-- A popover, so it lies over the site's header and works in full screen too. -->
 	<div
 		bind:this={curtain}
-		class="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-black p-6"
+		class="game-ui fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-black p-6"
 		popover="manual"
 		role="alert"
 	>

@@ -3,6 +3,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { defineConfig, type Plugin } from 'vite';
+import { gameStyles } from './vite.gameStyles';
 
 type UpgradeListener = (req: IncomingMessage, socket: Duplex, head: Buffer) => void;
 
@@ -45,7 +46,7 @@ function quietGameTuning(): Plugin {
 }
 
 export default defineConfig({
-	plugins: [tailwindcss(), sveltekit(), gameHub(), quietGameTuning()],
+	plugins: [tailwindcss(), sveltekit(), gameStyles(), gameHub(), quietGameTuning()],
 	// Found late otherwise: Vite re-bundles them on the first page load and reloads mid-hydration,
 	// which can leave two copies of Svelte in the browser (effect_orphan errors).
 	optimizeDeps: {
