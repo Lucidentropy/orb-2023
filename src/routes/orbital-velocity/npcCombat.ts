@@ -34,6 +34,7 @@ import {
 	type Toughness
 } from '$lib/orbitalVelocity/combat';
 import { coldHeat, heatEffects, heatShare, warmByFiring } from '$lib/orbitalVelocity/heat';
+import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { coast, keepInSystem, shortestTurn } from '$lib/orbitalVelocity/flight';
 import {
 	comeAround,
@@ -620,6 +621,8 @@ export class NpcCombat {
 	me = '';
 	/** Whether factions that are at odds fight each other here. */
 	feuds = true;
+	/** How far from the middle of the system ships can go. */
+	systemRadius = SYSTEM_RADIUS;
 	private feudsAt = 0;
 	/** The other players who can be fought just now. */
 	players = new Map<string, Foe>();
@@ -2125,7 +2128,7 @@ export class NpcCombat {
 			// Nobody is flying it, so it only slows to a stop and turns over.
 			fighter.since += dt;
 			coast(ship, dt);
-			keepInSystem(ship);
+			keepInSystem(ship, this.systemRadius);
 			ship.angle += fighter.tumble * dt;
 			this.meltDown(fighter);
 			const restarts = fighter.wingmate && fighter.mood === 'derelict';
@@ -2144,6 +2147,7 @@ export class NpcCombat {
 		fighter.since += dt;
 		const { drive, turn } = partEffects(fighter.parts);
 		const ails = ailing(fighter);
+		pilot.systemRadius = this.systemRadius;
 		pilot.cripple(drive * ails.drive, turn * heatEffects(fighter.heat).turn);
 		const quarry: Quarry | null = foe && { ...foe, sight: this.sightOf(ship, foe) };
 		const far = quarry ? Math.hypot(quarry.x - ship.x, quarry.y - ship.y) : Infinity;
@@ -2575,7 +2579,7 @@ export class NpcCombat {
 				landed: null,
 				jumping: false
 			};
-			keepInSystem(state);
+			keepInSystem(state, this.systemRadius);
 			const fighter = this.fighter(id, ship, faction, kit ?? 'hunters');
 			fighter.info = { name: name || `${squad.callsign} ${i + 1}`, faction };
 			fighter.squad = `${squad.id}:${n}`;
@@ -2623,7 +2627,7 @@ export class NpcCombat {
 			landed: null,
 			jumping: false
 		};
-		keepInSystem(flown);
+		keepInSystem(flown, this.systemRadius);
 		Object.assign(fighter, {
 			info: { name, pilot },
 			shrugs,

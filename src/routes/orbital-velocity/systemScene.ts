@@ -1,5 +1,6 @@
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
 import { isCloud, isSun, lightSourceOf, shiningRadius } from '$lib/data/orbitalVelocity/phenomena';
+import { systemRadius } from '$lib/data/orbitalVelocity/systemEdge';
 import { heatColor, novaNow } from '$lib/orbitalVelocity/starChanges';
 import type { LinearColor, Planet, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { AsteroidRenderer } from './asteroidRenderer';
@@ -225,6 +226,7 @@ export class SystemScene {
 		zoom = 1,
 		sky = true
 	): number {
+		this.backdrop.systemRadius = systemRadius(this.system);
 		if (sky) this.backdrop.draw(x, y, w, h, velocity, this.skyGlow(x, y, w, h, zoom));
 		const [wide, tall] = [w / zoom, h / zoom];
 		let rocks = 0;
@@ -279,6 +281,7 @@ export class SystemScene {
 	/** Draws only the nebula and stars around (`x`, `y`). */
 	drawSky(x: number, y: number, w: number, h: number, camera?: ChaseCamera): void {
 		const glow = camera && this.skyGlow(x, y, w, h, 1, camera);
+		this.backdrop.systemRadius = systemRadius(this.system);
 		this.backdrop.draw(x, y, w, h, { x: 0, y: 0 }, glow, camera?.heading);
 	}
 

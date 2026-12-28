@@ -161,7 +161,7 @@ import {
 import { cratesOf, bootyOf, PLUNDER, spillOf } from '$lib/data/orbitalVelocity/plunder';
 import { readSpot } from '$lib/data/orbitalVelocity/portSpots';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
-import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+import { systemRadius } from '$lib/data/orbitalVelocity/systemEdge';
 import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
 import {
 	afterShift,
@@ -333,17 +333,17 @@ function finite(value: unknown): number | null {
 	return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function readMotion(data: Record<string, unknown>): CrateMotion | null {
+function readMotion(data: Record<string, unknown>, system: StarSystem): CrateMotion | null {
 	const [x, y, vx, vy] = [data.x, data.y, data.vx, data.vy].map(finite);
 	if (x === null || y === null || vx === null || vy === null) return null;
-	return Math.hypot(x, y) > SYSTEM_RADIUS * 2 || Math.hypot(vx, vy) > JUMP_SPEED
+	return Math.hypot(x, y) > systemRadius(system) * 2 || Math.hypot(vx, vy) > JUMP_SPEED
 		? null
 		: { x, y, vx, vy };
 }
 
-function readLostShip(data: Record<string, unknown>): LostShip | null {
+function readLostShip(data: Record<string, unknown>, system: StarSystem): LostShip | null {
 	const { ship, shipClass, faction } = data;
-	const motion = readMotion(data);
+	const motion = readMotion(data, system);
 	const angle = finite(data.angle);
 	if (!motion || angle === null || !isShipClass(shipClass)) return null;
 	if (typeof ship !== 'string' || !ship || ship.length > 60) return null;
@@ -385,7 +385,7 @@ function readShip(
 			previous?.jumping ||
 			distanceToJumpRange(system, { x, y }, jumpDistanceOf(own)) <= JUMP_SLACK ||
 			(!!system && !!previous && gatesBy(system, previous).length > 0));
-	const edge = jumping ? SYSTEM_RADIUS * 2 : SYSTEM_RADIUS;
+	const edge = systemRadius(system) * (jumping ? 2 : 1);
 	if (distance > edge) [x, y] = [(x / distance) * edge, (y / distance) * edge];
 	const { afterburner, retroThrusters } = effectsOf(own);
 	const crewed = crewedStats(statsOf(own), crew, own.shipClass);
@@ -1860,7 +1860,7 @@ export const orbitalVelocity = {
 			if (!system || !own || own.landed || own.jumping) return;
 			if (update.type === 'breakup' && !('ship' in update))
 				return tellOthers(id, { type: 'fallen', id, back: false });
-			const ship = readLostShip(update);
+			const ship = readLostShip(update, system);
 			if (!ship) return;
 			if (update.type === 'breakup') {
 				if (!isNews('breakup', ship.ship)) return;
@@ -1900,7 +1900,7 @@ export const orbitalVelocity = {
 		/** Passes on where a pilot's tractor beam has pulled a crate. */
 		function haul(id: string, update: Record<string, unknown>): void {
 			const system = pilots.get(id)?.system;
-			const to = readMotion(update);
+			const to = system && readMotion(update, system);
 			if (!system || !to || !adrift.pull(system.id, update.crate, to)) return;
 			tellOthers(id, { type: 'crate', id: update.crate as string, to });
 		}
@@ -1930,7 +1930,8 @@ export const orbitalVelocity = {
 			if (!text) return refuse(id, `Messages can be up to ${BEACONS.length} characters`);
 			if (!due(account, 'beacon', BEACONS.gap))
 				return refuse(id, 'You’ve only just left a message. Wait a few seconds');
-			const spot = beaconSpot(ship, { x, y }, statsOf(account.save!.ship).length / 2);
+			const hull = statsOf(account.save!.ship).length / 2;
+			const spot = beaconSpot(ship, { x, y }, hull, systemRadius(system));
 			const left = await beacons.leave(system.id, { id, name }, text, spot);
 			if (typeof left === 'string') return refuse(id, left);
 			for (const changed of left) sendBeacons(changed);

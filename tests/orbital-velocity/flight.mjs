@@ -60,13 +60,13 @@ describe('Flight and docking', () => {
 
 	test('the edge of the system stops a ship going out, but not one going along it or back in', () => {
 		const out = ship({ x: SYSTEM_RADIUS + 50, vx: 100, vy: 30 });
-		keepInSystem(out);
+		keepInSystem(out, SYSTEM_RADIUS);
 		assert.deepEqual([out.x, out.y, out.vx, out.vy], [SYSTEM_RADIUS, 0, 0, 30]);
 		const back = ship({ x: SYSTEM_RADIUS + 50, vx: -100 });
-		keepInSystem(back);
+		keepInSystem(back, SYSTEM_RADIUS);
 		assert.deepEqual([back.x, back.vx], [SYSTEM_RADIUS, -100]);
 		const inside = ship({ x: SYSTEM_RADIUS - 1, vx: 100 });
-		keepInSystem(inside);
+		keepInSystem(inside, SYSTEM_RADIUS);
 		assert.deepEqual([inside.x, inside.vx], [SYSTEM_RADIUS - 1, 100]);
 	});
 

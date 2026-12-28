@@ -1,5 +1,3 @@
-import { SYSTEM_RADIUS } from './space';
-
 /** Messages that pilots leave in space for whoever comes by. */
 export const BEACONS = {
 	/** The most characters in a message. */
@@ -39,11 +37,11 @@ export function readBeaconText(value: unknown): string | null {
 	return text && text.length <= BEACONS.length ? text : null;
 }
 
-/** The closest a beacon can be put to `spot` from a ship, inside the system. `hull` is half the ship's length. */
-export function beaconSpot(ship: Spot, spot: Spot, hull: number): Spot {
+/** The closest a beacon can be put to `spot` from a ship, within `edge` of the system's middle. `hull` is half the ship's length. */
+export function beaconSpot(ship: Spot, spot: Spot, hull: number, edge: number): Spot {
 	const [dx, dy] = [spot.x - ship.x, spot.y - ship.y];
 	const share = Math.min(1, (hull + BEACONS.reach) / Math.max(1, Math.hypot(dx, dy)));
 	const [x, y] = [ship.x + dx * share, ship.y + dy * share];
-	const inside = Math.min(1, SYSTEM_RADIUS / Math.max(1, Math.hypot(x, y)));
+	const inside = Math.min(1, edge / Math.max(1, Math.hypot(x, y)));
 	return { x: Math.round(x * inside), y: Math.round(y * inside) };
 }

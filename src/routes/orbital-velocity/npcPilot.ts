@@ -120,6 +120,8 @@ export class NpcPilot {
 	private readonly seed = Math.random() * 100;
 	stats: ShipStats;
 	private readonly whole: ShipStats;
+	/** How far from the middle of the system it can go. */
+	systemRadius = SYSTEM_RADIUS;
 
 	constructor(
 		shipClass: ShipState['shipClass'],
@@ -203,7 +205,7 @@ export class NpcPilot {
 	/** Turns a speed that would take the ship out of the system along the edge and back in, more the closer it is. */
 	private inward(ship: ShipState, vx: number, vy: number): [number, number] {
 		const out = Math.hypot(ship.x, ship.y);
-		const near = Math.min(1, (out - SYSTEM_RADIUS + EDGE_ROOM) / EDGE_ROOM);
+		const near = Math.min(1, (out - this.systemRadius + EDGE_ROOM) / EDGE_ROOM);
 		const [nx, ny] = [ship.x / (out || 1), ship.y / (out || 1)];
 		const outward = vx * nx + vy * ny;
 		if (near <= 0 || outward <= 0) return [vx, vy];
@@ -343,6 +345,6 @@ export class NpcPilot {
 			ship.vy *= kept;
 		}
 		fly(ship, acceleration, maxSpeed, dt);
-		keepInSystem(ship);
+		keepInSystem(ship, this.systemRadius);
 	}
 }

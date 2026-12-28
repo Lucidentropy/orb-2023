@@ -8,6 +8,7 @@ import type {
 import type { HunterSquad } from './hunters';
 import { DEFAULT_LIGHT } from './lighting';
 import { strengthOf } from './ships';
+import { SYSTEM_RADIUS } from './space';
 import { savedClasses } from './systemClasses';
 
 /** Fights against one wave of ships after another, in a ship the arena lends. */
@@ -99,6 +100,7 @@ export const ARENA_SYSTEM: StarSystem = {
 	name: 'Arena',
 	map: { x: 0, y: 0 },
 	links: [],
+	radius: SYSTEM_RADIUS,
 	objects: [],
 	light: { ...DEFAULT_LIGHT, global: true },
 	traffic: null,

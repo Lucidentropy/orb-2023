@@ -10,6 +10,7 @@ const { Traffic } = await server('orbitalVelocityTraffic');
 const { SHIPS } = await data('ships');
 const { SPECIAL_PILOTS } = await data('specialPilots');
 const { SYSTEM_RADIUS } = await data('space');
+const { systemRadius } = await data('systemEdge');
 const { bearingTo, findSystem, SYSTEMS } = await data('systems/index');
 const { isFriendlyPort } = await data('law');
 const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
@@ -484,8 +485,8 @@ describe('Orbital Velocity room', () => {
 		});
 		const [actual] = snapshot(pilot).ships;
 		assert.equal(actual.shipClass, 'scout');
-		close(actual.x, SYSTEM_RADIUS * 0.6);
-		close(actual.y, SYSTEM_RADIUS * 0.8);
+		close(actual.x, systemRadius(findSystem('home')) * 0.6);
+		close(actual.y, systemRadius(findSystem('home')) * 0.8);
 		close(Math.hypot(actual.vx, actual.vy), SHIPS.scout.stats.maxSpeed);
 		close(actual.angle, 1.5 * Math.PI);
 		assert.ok(!actual.boost && !actual.retro);

@@ -94,7 +94,8 @@
 		sandboxSystem
 	} from '$lib/data/orbitalVelocity/sandbox';
 	import { shipFor } from '$lib/data/orbitalVelocity/sandboxMissions';
-	import { CENTER_ARROW_FROM, SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+	import { CENTER_ARROW_FROM, SYSTEM_EDGE } from '$lib/data/orbitalVelocity/space';
+	import { systemRadius } from '$lib/data/orbitalVelocity/systemEdge';
 	import { specialLook } from '$lib/data/orbitalVelocity/specialPilots';
 	import {
 		bearingTo,
@@ -520,7 +521,7 @@
 	/** A ship's radius when it runs into things, as a share of its length. */
 	const HULL = 0.36;
 	/** Keeps the autopilot from aiming for a spot it can't quite reach. */
-	const FARTHEST = SYSTEM_RADIUS - 20;
+	const SHORT_OF_EDGE = 20;
 	/** Rocks slower than this, in pixels per second, don't light up the shield. */
 	const SHIELD_SPEED = 15;
 	const EXPLORED_KEY = 'orbital-velocity:explored';
@@ -1778,7 +1779,7 @@
 		const { object, grab, pointerX, pointerY } = drag;
 		const pointer = toSystem(pointerX, pointerY);
 		const within = (value: number) =>
-			Math.round(Math.min(SYSTEM_RADIUS, Math.max(-SYSTEM_RADIUS, value)));
+			Math.round(Math.min(SYSTEM_EDGE.starless, Math.max(-SYSTEM_EDGE.starless, value)));
 		const [x, y] = [within(pointer.x + grab.x), within(pointer.y + grab.y)];
 		if (object.orbit) {
 			object.orbit = orbitThrough(object.orbit, system.objects, { x, y }, Date.now());
@@ -1836,7 +1837,8 @@
 		follow = null;
 		if ('kind' in to) aimAt(to);
 		else {
-			const reach = Math.min(1, FARTHEST / Math.max(1, Math.hypot(to.x, to.y)));
+			const edge = systemRadius(system) - SHORT_OF_EDGE;
+			const reach = Math.min(1, edge / Math.max(1, Math.hypot(to.x, to.y)));
 			to = { x: to.x * reach, y: to.y * reach };
 		}
 		const room = 'kind' in to && landThere ? landingRoom(SHIPS[shipClass], to) : 0;
@@ -2364,6 +2366,7 @@
 			{ ship: me, target: targetShip },
 			port ? 'port' : jump || inHyperspace ? 'away' : 'space'
 		);
+		combat.systemRadius = systemRadius(system);
 		combat.feuds = !sandbox || !!sandboxNow?.law;
 		showHits(combat.step(dt, fighting, foe, shots.flying(), scene.asteroids, ships));
 		combat.keep((id) => traders.has(id));
@@ -3469,7 +3472,7 @@
 	function writeBeacon(place: { x: number; y: number }) {
 		if (port || jump || inArena) return;
 		if (condition.derelict) return reply(NO_POWER);
-		beaconOpen = { beacon: null, ...beaconSpot(me, place, lengthOf(me) / 2) };
+		beaconOpen = { beacon: null, ...beaconSpot(me, place, lengthOf(me) / 2, systemRadius(system)) };
 		panel = 'beacon';
 	}
 
@@ -5711,7 +5714,7 @@
 	const lodesFound = () =>
 		pingLodes.any
 			? scene.asteroids
-					.within(me.x, me.y, SYSTEM_RADIUS * 2)
+					.within(me.x, me.y, systemRadius(system) * 2)
 					.filter(({ phase }) => pingLodes.has(phase))
 			: [];
 
@@ -6793,7 +6796,7 @@
 			);
 		}
 		death.step(dt);
-		if (death.pod) keepInSystem(death.pod);
+		if (death.pod) keepInSystem(death.pod, systemRadius(system));
 		if (deathReport || !death.ready) return;
 		showLoss(death, damageLog.report(condition.overkill));
 		if (panel !== 'sandbox') panel = null;
@@ -7567,7 +7570,7 @@
 			me.angle += tumble * dt;
 			coast(me, dt);
 			if (!death?.gone) hitRocks();
-			keepInSystem(me);
+			keepInSystem(me, systemRadius(system));
 			return;
 		}
 		stepBoost(dt);
@@ -7653,7 +7656,7 @@
 					? Math.min(lengthOf(me) / 2, LANDING_REACH + reachFor(body) - 1)
 					: lengthOf(me) / 2
 			);
-		keepInSystem(me);
+		keepInSystem(me, systemRadius(system));
 	}
 
 	/** Where the autopilot is headed, if that's just a spot in space. */
@@ -7957,6 +7960,7 @@
 		return {
 			jammed: malfunctions.down('radar'),
 			calm: isCalm(),
+			systemRadius: systemRadius(system),
 			objects: noticed(),
 			target,
 			jobPorts,
@@ -8627,6 +8631,7 @@
 			for (const [id, ship] of shown) showJumpOut(id, ship);
 			jumpRipples.step(dt);
 			gravityGrid?.step(dt, jump && (jump.preparing ? 'preparing' : 'left'));
+			if (edgeGrid) edgeGrid.systemRadius = systemRadius(system);
 			edgeGrid?.step(dt);
 			for (const [id, ship] of shown) {
 				if (npcCloaks.shown(id, false) <= 0.5) continue;

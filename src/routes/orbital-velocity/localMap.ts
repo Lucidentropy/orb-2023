@@ -1,4 +1,4 @@
-import { RADAR_REACH, SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
+import { RADAR_REACH } from '$lib/data/orbitalVelocity/space';
 import { starColor } from '$lib/data/orbitalVelocity/stars';
 import { toHex } from '$lib/orbitalVelocity/colors';
 import type { HudPalette } from './hud';
@@ -33,6 +33,8 @@ export type NameSides = Map<string, Side>;
 
 export interface LocalMapView extends Omit<RadarView, 'ships'> {
 	ships: (RadarShip & { name?: string })[];
+	/** How far the system's edge is from its middle. */
+	systemRadius: number;
 	/** The next system on the course. */
 	next?: string;
 	/** How badly something nearby bends the picture, 0 to 1. */
@@ -46,11 +48,16 @@ interface Area {
 	bottom: number;
 }
 
-const mapScale = (size: number) => (size / 2 - EDGE) / SYSTEM_RADIUS;
+const mapScale = (size: number, systemRadius: number) => (size / 2 - EDGE) / systemRadius;
 
 /** The place in the system at a point of the map, in pixels from its middle, and how far `reach` pixels go there. */
-export function placeOnMap([dx, dy]: [number, number], size: number, reach: number) {
-	const scale = mapScale(size);
+export function placeOnMap(
+	[dx, dy]: [number, number],
+	size: number,
+	systemRadius: number,
+	reach: number
+) {
+	const scale = mapScale(size, systemRadius);
 	return { x: dx / scale, y: dy / scale, reach: reach / scale };
 }
 
@@ -93,7 +100,7 @@ export function drawLocalMap(
 ): void {
 	const { objects, target, jobPorts, me, ships, course, crates = [], crate, beacons = [] } = view;
 	const { highlight, line, ink, muted, outline } = palette;
-	const scale = mapScale(size);
+	const scale = mapScale(size, view.systemRadius);
 	const radius = size / 2 - EDGE;
 	const flicker = view.calm ? 0 : (view.interference ?? 0);
 	const noise = staticNoise();

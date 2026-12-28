@@ -1,4 +1,4 @@
-import type { StarLayer } from '$lib/types/orbitalVelocity';
+import type { PhenomenonId, StarLayer } from '$lib/types/orbitalVelocity';
 
 /** How far the nebula moves for each pixel the ship does. */
 export const NEBULA_DEPTH = 0.035;
@@ -34,8 +34,26 @@ export const STAR_COLORS = [
  */
 export const PLANET_SIZE = 1;
 
-/** Ships stay within this distance of the middle of a system. */
+/** Ships stay within this distance of the middle of a system with a usual star. `systemRadius` has each one's own. */
 export const SYSTEM_RADIUS = 7500;
+
+export const SYSTEM_EDGE = {
+	/** The size of star that `SYSTEM_RADIUS` is for, and the least any star gives. */
+	usualStar: 310,
+	least: 6000,
+	starless: 20000,
+	/** What's left past the farthest thing in a system. */
+	room: 1500,
+	/** The sizes that stars count as whose radius says little about how heavy they are. */
+	heavy: {
+		'neutron-star': 310,
+		'black-hole': 500,
+		microquasar: 500,
+		'planetary-nebula': 310,
+		'lobed-nebula': 550,
+		pinwheel: 500
+	} as Partial<Record<PhenomenonId, number>>
+};
 
 /** Generated planets, asteroids and hidden signals are placed within this distance of the middle. */
 export const WORLDS_RADIUS = 5000;

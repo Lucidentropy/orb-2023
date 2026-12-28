@@ -1,5 +1,5 @@
 import type { ObjectOrbit, SystemObject } from '$lib/types/orbitalVelocity';
-import { SYSTEM_RADIUS } from './space';
+import { SYSTEM_EDGE } from './space';
 import { isAllowed, type NumberControl } from './tuning';
 
 const FULL_TURN = Math.PI * 2;
@@ -9,7 +9,7 @@ const MIN_SQUASH = 0.1;
 type OrbitNumbers = Omit<ObjectOrbit, 'parent'>;
 
 export const ORBIT_CONTROLS: Record<keyof OrbitNumbers, NumberControl> = {
-	distance: { label: 'Distance (px)', min: 10, max: SYSTEM_RADIUS, step: 1 },
+	distance: { label: 'Distance (px)', min: 10, max: SYSTEM_EDGE.starless, step: 1 },
 	speed: { label: 'Speed (°/s)', min: -10, max: 10, step: 0.001, degrees: true },
 	start: { label: 'Place along it (°)', min: 0, max: 360, step: 1, degrees: true },
 	tilt: { label: 'Tilt (°)', min: 0, max: 90, step: 1, degrees: true },

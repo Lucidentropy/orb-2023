@@ -1,7 +1,7 @@
 import type { ObjectProps, SystemObject } from '$lib/types/orbitalVelocity';
 import { restingPlace } from './orbits';
 import { landableLook, sizeOf } from './planets';
-import { SYSTEM_RADIUS } from './space';
+import { SYSTEM_EDGE } from './space';
 import { STATIONS } from './stations';
 import { isAllowed, type NumberControl } from './tuning';
 
@@ -29,8 +29,20 @@ const FIELDS: Record<keyof ObjectProps, ObjectField> = {
 	},
 	reference: { kind: 'text', label: 'Reference (admins only)', maxLength: 80, optional: true },
 	untargetable: { kind: 'flag', label: 'Can’t be targeted', optional: true },
-	x: { kind: 'number', label: 'Across', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },
-	y: { kind: 'number', label: 'Down', min: -SYSTEM_RADIUS, max: SYSTEM_RADIUS, step: 1 },
+	x: {
+		kind: 'number',
+		label: 'Across',
+		min: -SYSTEM_EDGE.starless,
+		max: SYSTEM_EDGE.starless,
+		step: 1
+	},
+	y: {
+		kind: 'number',
+		label: 'Down',
+		min: -SYSTEM_EDGE.starless,
+		max: SYSTEM_EDGE.starless,
+		step: 1
+	},
 	radius: { kind: 'number', label: 'Radius (px)', min: 10, max: 6000, step: 1 },
 	spin: { kind: 'number', label: 'Spin (°/s)', min: -180, max: 180, step: 0.1, degrees: true },
 	axis: { kind: 'direction', labels: ['Axis right', 'Axis up', 'Axis toward you'] }

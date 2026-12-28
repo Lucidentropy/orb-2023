@@ -4210,6 +4210,8 @@ export interface StarSystem {
 	light: SystemLight;
 	/** How hard large objects pull on the player's ship, 0 to 4. None if left out. */
 	gravity?: number;
+	/** How far from its middle ships can go, in place of what its star gives it. */
+	radius?: number;
 	/** Null for a system that only players visit. */
 	traffic: SystemTraffic | null;
 	classes: SystemClasses;

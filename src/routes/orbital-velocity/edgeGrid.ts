@@ -35,14 +35,13 @@ uniform float uHeight;
 /** Pixels for each unit, and where the system's middle is in pixels from the top left. */
 uniform vec3 uPlace;
 uniform float uCell;
+uniform float uEdge;
 /** Where ships touch it, how far it shows around them and how strongly. */
 uniform vec4 uTouches[${MOST}];
 /** How far the ripple from each has gone, and how strong it still is. */
 uniform vec2 uRipples[${MOST}];
 uniform int uCount;
 out vec4 color;
-
-const float EDGE = ${SYSTEM_RADIUS}.0;
 
 void main() {
 	vec2 at = (vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y) - uPlace.yz) / uPlace.x;
@@ -64,8 +63,8 @@ void main() {
 	// Measured from the first ship, so that the seam is on the far side of the system.
 	vec2 first = normalize(uTouches[0].xy);
 	float turn = atan(first.x * at.y - first.y * at.x, dot(first, at)) + atan(first.y, first.x);
-	float past = length(at) - EDGE - bulge;
-	vec2 sheet = vec2(turn * EDGE, past) / uCell;
+	float past = length(at) - uEdge - bulge;
+	vec2 sheet = vec2(turn * uEdge, past) / uCell;
 	vec2 pixel = max(fwidth(sheet), 1e-5);
 	vec2 off = abs(fract(sheet - 0.5) - 0.5) / pixel;
 	vec2 lines = 1.0 - smoothstep(0.3, 1.3, off);
@@ -77,7 +76,7 @@ void main() {
 	color = vec4(vec3(0.5, 0.76, 1.0) * alpha, alpha * 0.6);
 }`;
 
-const NAMES = ['uHeight', 'uPlace', 'uCell', 'uTouches', 'uRipples', 'uCount'] as const;
+const NAMES = ['uHeight', 'uPlace', 'uCell', 'uEdge', 'uTouches', 'uRipples', 'uCount'] as const;
 
 interface Touch {
 	x: number;
@@ -99,6 +98,8 @@ interface EdgeView {
 
 /** Shows where ships run into the edge of the system. */
 export class EdgeGrid {
+	/** How far the edge is from the middle. */
+	systemRadius = SYSTEM_RADIUS;
 	private program: WebGLProgram | null = null;
 	private at: Record<string, WebGLUniformLocation | null> = {};
 	private readonly touches = new Map<string, Touch>();
@@ -123,7 +124,7 @@ export class EdgeGrid {
 
 	/** Takes in where a ship is. One that's jumping goes through the edge. */
 	follow(id: string, { x, y, shipClass, jumping }: ShipState): void {
-		if (jumping || Math.hypot(x, y) < SYSTEM_RADIUS - TOUCHING) return;
+		if (jumping || Math.hypot(x, y) < this.systemRadius - TOUCHING) return;
 		const known = this.touches.get(id);
 		if (known) Object.assign(known, { x, y, gone: 0 });
 		else {
@@ -156,15 +157,17 @@ export class EdgeGrid {
 		if (!near.length) return;
 		const { gl, scale, origin, height } = stage;
 		// A whole number of lines fits around the system, so they meet up.
-		let lines = Math.round((Math.PI * 2 * SYSTEM_RADIUS) / CELL / 64) * 64;
-		while (((Math.PI * 2 * SYSTEM_RADIUS) / lines) * ACROSS < w && lines > 64) lines /= 2;
+		const around = Math.PI * 2 * this.systemRadius;
+		let lines = Math.round(around / CELL / 64) * 64;
+		while ((around / lines) * ACROSS < w && lines > 64) lines /= 2;
 		const calm = isCalm();
 		startGpu(gl, 'edge grid');
 		stage.startFull();
 		gl.useProgram(program);
 		gl.uniform1f(at.uHeight, height);
 		gl.uniform3f(at.uPlace, scale, cx * scale + origin[0], cy * scale + origin[1]);
-		gl.uniform1f(at.uCell, (Math.PI * 2 * SYSTEM_RADIUS) / lines);
+		gl.uniform1f(at.uCell, around / lines);
+		gl.uniform1f(at.uEdge, this.systemRadius);
 		gl.uniform4fv(
 			at.uTouches,
 			near.flatMap((touch) => [touch.x, touch.y, touch.reach, this.strength(touch)])

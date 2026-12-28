@@ -13,6 +13,7 @@ import { savedClasses } from './systemClasses';
 import { FACTIONS } from './factions';
 import { SANDBOX_RULES } from './gameRules';
 import { NEW_PILOT } from './pilotSave';
+import { SYSTEM_RADIUS } from './space';
 import { HOME_SYSTEM } from './systems/home';
 import { DEFAULT_TRAFFIC } from './traffic';
 
@@ -165,6 +166,7 @@ export function sandboxSystem(): StarSystem {
 		name: 'Sandbox',
 		map: { x: 0, y: 0 },
 		links: [],
+		radius: SYSTEM_RADIUS,
 		objects: [],
 		light,
 		traffic: null,

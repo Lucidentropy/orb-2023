@@ -49,7 +49,7 @@
 			event.clientX - left - width / 2,
 			event.clientY - top - height / 2
 		];
-		onpick(placeOnMap(from, width, CLICK), event);
+		onpick(placeOnMap(from, width, read().systemRadius, CLICK), event);
 	}
 </script>
 

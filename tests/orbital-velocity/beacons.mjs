@@ -27,8 +27,8 @@ describe('Message beacon text', () => {
 			assert.equal(readBeaconText(bad), null);
 	});
 	test('a beacon goes no further from the ship than it reaches', () => {
-		assert.deepEqual(beaconSpot({ x: 0, y: 0 }, { x: 50, y: 0 }, 20), { x: 50, y: 0 });
-		assert.deepEqual(beaconSpot({ x: 0, y: 0 }, { x: 99999, y: 0 }, 20), {
+		assert.deepEqual(beaconSpot({ x: 0, y: 0 }, { x: 50, y: 0 }, 20, 7500), { x: 50, y: 0 });
+		assert.deepEqual(beaconSpot({ x: 0, y: 0 }, { x: 99999, y: 0 }, 20, 7500), {
 			x: BEACONS.reach + 20,
 			y: 0
 		});

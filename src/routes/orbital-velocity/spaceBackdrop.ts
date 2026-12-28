@@ -164,6 +164,8 @@ function scatterStars(random: Random, layer: StarLayer, density: number): Star[]
 
 /** The sky behind everything: a nebula generated once, then layers of stars that move at their own speeds. */
 export class SpaceBackdrop {
+	/** How far from the middle the view can go. The nebula moves slower where that's farther, so its picture always reaches. */
+	systemRadius = SYSTEM_RADIUS;
 	private nebula: WebGLTexture | null = null;
 	private stars: StarField | null = null;
 	private readyAt: number | null = null;
@@ -350,13 +352,14 @@ export class SpaceBackdrop {
 		startGpu(stage.gl, 'sky');
 		stage.alpha = (fade * graphics.nebula) / 100;
 		const pan = SYSTEM_RADIUS * NEBULA_DEPTH * 2;
+		const share = Math.min(1, SYSTEM_RADIUS / this.systemRadius);
 		const width = Math.max(w + pan, (h + pan) * ASPECT);
 		const height = width / ASPECT;
 		stage.put(
 			this.nebula,
 			// A jumping ship goes past the edge, where the picture ends.
-			(w - width) / 2 - withinSystem(x) * NEBULA_DEPTH,
-			(h - height) / 2 - withinSystem(y) * NEBULA_DEPTH,
+			(w - width) / 2 - withinSystem(x * share) * NEBULA_DEPTH,
+			(h - height) / 2 - withinSystem(y * share) * NEBULA_DEPTH,
 			width,
 			height
 		);

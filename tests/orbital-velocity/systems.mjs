@@ -4,8 +4,10 @@ import { close, data, logic, page } from './game.mjs';
 
 const { SYSTEMS, findSystem, pathBetween } = await data('systems/index');
 const { generateSystem } = await data('systems/generate');
-const { moveObjects, motionOf, readOrbit, setOrbit, withSpeed, letGo, restingPlace } =
+const { moveObjects, motionOf, readOrbit, setOrbit, withSpeed, letGo, restingPlace, sweptAreas } =
 	await data('orbits');
+const { SYSTEM_EDGE, SYSTEM_RADIUS } = await data('space');
+const { systemRadius } = await data('systemEdge');
 const { newObjectEntry, withAdded, takenFrom, putBack, takeOut, newObjectId } =
 	await data('addedObjects');
 const { scatterAsteroids, generateAsteroid } = await page('asteroids.ts');
@@ -83,6 +85,25 @@ describe('System map and generation', () => {
 			['ember', 'marigold', 'sol']
 		);
 		assert.equal(pathBetween({ links: [] }, sol), null);
+	});
+	test('systems reach farther around bigger stars, farthest without one, and always past what is in them', () => {
+		const around = (radius) => {
+			const system = structuredClone(findSystem('ashfall'));
+			system.objects = system.objects.filter(({ id }) => id === 'ashfall-star');
+			system.objects[0].radius = radius;
+			system.objects[0].surface.companion = 0;
+			return systemRadius(system);
+		};
+		close(around(SYSTEM_EDGE.usualStar), SYSTEM_RADIUS);
+		assert.ok(around(250) < around(400) && around(400) < around(460));
+		assert.equal(around(80), SYSTEM_EDGE.least);
+		const starless = { ...findSystem('ashfall'), objects: [] };
+		assert.equal(systemRadius(starless), SYSTEM_EDGE.starless);
+		assert.equal(systemRadius({ ...starless, radius: 4000 }), 4000);
+		assert.equal(systemRadius(null), SYSTEM_RADIUS);
+		for (const system of SYSTEMS)
+			for (const { x, y, radius } of sweptAreas(system.objects))
+				assert.ok(Math.hypot(x, y) + radius < systemRadius(system), system.id);
 	});
 	test('seeded systems reproduce object layouts and apply saved changes without rerolling neighbors', () => {
 		const recipe = {
