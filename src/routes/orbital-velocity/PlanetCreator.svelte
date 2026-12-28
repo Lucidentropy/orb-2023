@@ -10,13 +10,20 @@
 	import { PHENOMENON_SIZES, shownLook } from '$lib/data/orbitalVelocity/spaceObjects';
 	import { randomSky } from '$lib/data/orbitalVelocity/systems/generate';
 	import { readCreationSeed, readSystemSeed } from '$lib/orbitalVelocity/creationSeed';
-	import { randomColors } from '$lib/orbitalVelocity/randomLook';
 	import {
+		FRESH_ORIGIN,
+		isPlain,
 		packPhenomenon,
 		packPlanet,
+		packRolledPhenomenon,
+		packRolledPlanet,
 		packScenery,
+		PLAIN_ORIGIN,
+		type Origin,
+		type Roll,
 		type TunedPlanet
 	} from '$lib/orbitalVelocity/lookCode';
+	import { rolledLook, rolledPhenomenon } from '$lib/orbitalVelocity/rollLook';
 	import type {
 		AsteroidField,
 		PhenomenonId,
@@ -28,22 +35,20 @@
 	} from '$lib/types/orbitalVelocity';
 	import { gapTurn } from './brokenPlanet';
 	import {
+		brokenSeed,
 		creationOf,
 		newPhenomenonSeed,
-		phenomenonFor,
-		planetFor,
-		randomBroken,
-		randomEffects,
-		randomLight,
-		randomPhenomenonColors,
-		randomPhenomenonEffects,
-		randomRocks,
-		randomSurface,
-		sceneryFor,
 		newSeedOf,
+		phenomenonFor,
+		phenomenonFrom,
+		plainSeedLike,
+		planetFrom,
+		randomLight,
+		randomRocks,
+		rollAgain,
+		sceneryFor,
 		sceneryOf,
 		seedOf,
-		settingsOf,
 		tunedPlanet,
 		withSeed
 	} from './creatorRandom';
@@ -75,6 +80,7 @@
 
 	interface Step {
 		seed: number;
+		origin: Origin;
 		start: TunedPlanet | null;
 		now: TunedPlanet | null;
 		phenomenon: PhenomenonLook | null;
@@ -118,6 +124,7 @@
 	let tab = $state<Kind | 'system'>('planet');
 	let seed = $state(0);
 	let keepType = $state(false);
+	let origin = $state.raw(PLAIN_ORIGIN);
 	let start = $state.raw<TunedPlanet | null>(null);
 	let now = $state.raw<TunedPlanet | null>(null);
 	let phenomenon = $state.raw<PhenomenonLook | null>(null);
@@ -151,18 +158,28 @@
 	);
 	const lastSeeds: Partial<Record<Kind, string>> = {};
 	const firstPhenomenon = $derived(
-		phenomenon && withSeed(startingPhenomenon(phenomenon.phenomenon), phenomenon.settings.seed)
+		phenomenon && phenomenonFrom(phenomenon.phenomenon, phenomenon.settings.seed, origin)
 	);
+	const firstPlanet = $derived(start && planetFrom(seed, origin));
 	const plainSeed = $derived(
 		phenomenon ? `${phenomenon.phenomenon}-${phenomenon.settings.seed}` : `${seed}`
 	);
-	const codes = $derived.by(() => {
+	const plain = $derived(isPlain(origin));
+	const code = $derived.by(() => {
 		if (phenomenon && firstPhenomenon)
-			return [firstPhenomenon, phenomenon].map((look) => packPhenomenon(firstPhenomenon, look));
-		return start && now ? [packPlanet(start, start), packPlanet(start, now)] : ['', ''];
+			return plain
+				? packPhenomenon(firstPhenomenon, phenomenon)
+				: packRolledPhenomenon(origin, firstPhenomenon, phenomenon);
+		if (!firstPlanet || !now) return '';
+		return plain ? packPlanet(firstPlanet, now) : packRolledPlanet(origin, firstPlanet, now);
 	});
-	const shownSeed = $derived(type && `${plainSeed}~${codes[1]}`);
-	const likedSeed = $derived(codes[0] === codes[1] ? plainSeed : shownSeed);
+	const untouchedCode = $derived.by(() => {
+		if (!plain) return null;
+		if (firstPhenomenon) return packPhenomenon(firstPhenomenon, firstPhenomenon);
+		return firstPlanet && packPlanet(firstPlanet, firstPlanet);
+	});
+	const shownSeed = $derived(type && `${plainSeed}~${code}`);
+	const likedSeed = $derived(code === untouchedCode ? plainSeed : shownSeed);
 	const firstScenery = $derived(sceneryFor(systemSeed));
 	const systemCodes = $derived([
 		packScenery(firstScenery, firstScenery),
@@ -200,9 +217,10 @@
 	const touch = new MediaQuery('pointer: coarse');
 
 	function remember() {
-		steps = [...steps, { seed, start, now, phenomenon, sky, light, rocks, systemSeed }].slice(
-			-MOST_STEPS
-		);
+		steps = [
+			...steps,
+			{ seed, origin, start, now, phenomenon, sky, light, rocks, systemSeed }
+		].slice(-MOST_STEPS);
 		editing = false;
 	}
 
@@ -223,12 +241,16 @@
 		steps = steps.slice(0, -1);
 		editing = false;
 		if (last.phenomenon) {
-			if (last.phenomenon.phenomenon === phenomenon?.phenomenon) tunePhenomenon(last.phenomenon);
-			else showPhenomenon(last.phenomenon);
+			if (last.phenomenon.phenomenon === phenomenon?.phenomenon) {
+				origin = last.origin;
+				tunePhenomenon(last.phenomenon);
+			} else showPhenomenon(last.phenomenon, last.origin);
 		} else if (last.now) {
 			const { look, spin, axis } = last.now;
 			const turned = JSON.stringify(axis) !== JSON.stringify(now?.axis);
-			if (phenomenon || last.seed !== seed) showPlanet(last.seed, last.now);
+			const same = !phenomenon && last.seed === seed && last.origin.fresh === origin.fresh;
+			origin = last.origin;
+			if (!same) showPlanet(last.seed, last.now, origin);
 			else tune(turned ? { look, spin, axis } : { look, spin });
 		}
 		systemSeed = last.systemSeed;
@@ -254,18 +276,20 @@
 		view?.show(next);
 	}
 
-	function showPlanet(wanted: number, tuned?: TunedPlanet) {
+	function showPlanet(wanted: number, tuned?: TunedPlanet, from = FRESH_ORIGIN) {
 		if (phenomenon) nearGoal = 1;
 		seed = wanted;
 		phenomenon = null;
-		start = settingsOf(planetFor(wanted));
+		origin = from;
+		start = planetFrom(wanted, { ...from, rolls: [] });
 		now = tuned ?? start;
 		put(tunedPlanet(wanted, now));
 	}
 
-	function showPhenomenon(look: PhenomenonLook) {
+	function showPhenomenon(look: PhenomenonLook, from = PLAIN_ORIGIN) {
 		nearGoal = 1;
 		start = now = null;
+		origin = from;
 		phenomenon = look;
 		put(phenomenonFor(look));
 	}
@@ -274,8 +298,8 @@
 		const wanted = readCreationSeed(text.trim());
 		const made = wanted && creationOf(wanted);
 		if (!made) return false;
-		if ('look' in made) showPhenomenon(made.look);
-		else showPlanet(wanted.seed, made.tuned);
+		if ('look' in made) showPhenomenon(made.look, made.origin);
+		else showPlanet(wanted.seed, made.tuned, made.origin);
 		return true;
 	}
 
@@ -300,14 +324,9 @@
 	}
 
 	function showStar(style: PlanetStyle) {
-		const seed = newSeedOf('star');
-		showPlanet(seed, { ...settingsOf(planetFor(seed)), look: shownLook(style) });
-	}
-
-	function showBroken() {
-		const { surface } = shownLook(BROKEN_STYLE);
-		const seed = seedOf(surface.type);
-		showPlanet(seed, { ...settingsOf(planetFor(seed)), look: randomBroken() });
+		const seed = plainSeedLike(newMenuSeed(), 'star');
+		const made = { ...planetFrom(seed, PLAIN_ORIGIN), look: shownLook(style) };
+		showPlanet(seed, made, PLAIN_ORIGIN);
 	}
 
 	function pickType(wanted: string) {
@@ -316,7 +335,7 @@
 		const style = STAR_STYLES.find((style) => style === wanted);
 		if (style) return showStar(style);
 		keepType = true;
-		if (wanted === BROKEN_STYLE) return showBroken();
+		if (wanted === BROKEN_STYLE) return showPlanet(brokenSeed());
 		showPlanet(seedOf(wanted as SurfaceType));
 	}
 
@@ -327,7 +346,7 @@
 
 	function newSeed() {
 		if (kind === 'phenomenon') seedPhenomenon(newPhenomenonSeed());
-		else if (keepType && pickedType === BROKEN_STYLE) showBroken();
+		else if (keepType && pickedType === BROKEN_STYLE) showPlanet(brokenSeed());
 		else
 			showPlanet(
 				keepType && now && kind === 'planet' ? seedOf(now.look.surface.type) : newSeedOf(kind)
@@ -338,27 +357,26 @@
 		if (phenomenon) tunePhenomenon(withSeed(phenomenon, next));
 	}
 
+	/** Shattered planets stay shattered, and others stay whole, so that the type stays the same. */
+	function roll(kind: Roll[0]) {
+		let next = rollAgain(origin, kind);
+		if (phenomenon) tunePhenomenon(rolledPhenomenon(phenomenon, origin.version, next.roll));
+		else if (now) {
+			const { look } = now;
+			const rolled = () => rolledLook(look, origin.version, next.roll);
+			while (!rolled().features?.broken !== !look.features?.broken) next = rollAgain(origin, kind);
+			tune({ look: rolled() });
+		}
+		origin = next.origin;
+	}
+
 	function randomEverything() {
-		if (phenomenon)
-			tunePhenomenon(
-				withSeed(randomPhenomenonColors(randomPhenomenonEffects(phenomenon)), newPhenomenonSeed())
-			);
-		else if (pickedType === BROKEN_STYLE) showBroken();
+		if (phenomenon) {
+			roll('effects');
+			roll('colors');
+			seedPhenomenon(newPhenomenonSeed());
+		} else if (pickedType === BROKEN_STYLE) showPlanet(brokenSeed());
 		else if (now) showPlanet(seedOf(now.look.surface.type));
-	}
-
-	function recolor() {
-		if (phenomenon) tunePhenomenon(randomPhenomenonColors(phenomenon));
-		else if (now) tune({ look: randomColors(now.look) });
-	}
-
-	function changeEffects() {
-		if (phenomenon) tunePhenomenon(randomPhenomenonEffects(phenomenon));
-		else if (now) tune({ look: randomEffects(now.look) });
-	}
-
-	function changeSurface() {
-		if (now) tune({ look: randomSurface(now.look) });
 	}
 
 	function showSystem(wanted: number, scenery = sceneryFor(wanted)) {
@@ -763,9 +781,9 @@
 		{:else}
 			{@render foot([
 				['Everything', randomEverything],
-				...(phenomenon ? [] : [['Surface', changeSurface] as [string, () => void]]),
-				['Colors', recolor],
-				...(type === 'star' ? [] : [['Effects', changeEffects] as [string, () => void]])
+				...(phenomenon ? [] : [['Surface', () => roll('surface')] as [string, () => void]]),
+				['Colors', () => roll('colors')],
+				...(type === 'star' ? [] : [['Effects', () => roll('effects')] as [string, () => void]])
 			])}
 		{/if}
 	</aside>

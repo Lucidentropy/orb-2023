@@ -25,6 +25,8 @@ export const CHANGELOG: Release[] = [
 			'Your browser keeps copies of your pilot now, one for each of the last three days you played. If you ever lose progress, you can send one in from Options, and an admin can put it back.',
 			'You can click Start game right after the page opens. It no longer waits for the planet on the title screen, mostly in Firefox.',
 			'When you report an issue, you can let Orbot message you on Discord about it. It can tell you when a fix is live.',
+			'In the Planet Creator, Randomize can move every slider, color and switch now. Desert worlds can get craters, canyons and volcanoes, stars can get spots, discs and a second star, and an aurora isn’t always green.',
+			'Planet Creator seeds are shorter after you use Randomize, 13 to 20 letters most of the time. Older seeds still open the same planets.',
 			'Buttons are easier to tell from the blue text around them. They’re solid now, whatever you’ve picked is bright blue, and a lighter color slides across when you point at one.'
 		]
 	},

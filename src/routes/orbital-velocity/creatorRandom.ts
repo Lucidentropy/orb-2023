@@ -1,37 +1,41 @@
 import { ASTEROID_SETUPS, rocksFrom } from '$lib/data/orbitalVelocity/asteroidSetups';
 import { planetLook, SEED, type SurfaceType } from '$lib/data/orbitalVelocity/lookTuning';
-import {
-	PHENOMENA,
-	placePhenomenon,
-	startingPhenomenon
-} from '$lib/data/orbitalVelocity/phenomena';
-import { RARE_LOOKS } from '$lib/data/orbitalVelocity/planets';
+import { MENU_SEEDS } from '$lib/data/orbitalVelocity/menuSeeds';
+import { placePhenomenon, startingPhenomenon } from '$lib/data/orbitalVelocity/phenomena';
 import { STARTING_SKY } from '$lib/data/orbitalVelocity/skyTuning';
 import { PHENOMENON_SIZES } from '$lib/data/orbitalVelocity/spaceObjects';
-import { randomSky } from '$lib/data/orbitalVelocity/systems/generate';
+import { OPEN_RINGS, randomSky } from '$lib/data/orbitalVelocity/systems/generate';
 import { shiftColor } from '$lib/orbitalVelocity/colors';
 import type { CreationSeed, SystemSeed } from '$lib/orbitalVelocity/creationSeed';
 import {
 	changedPhenomenon,
 	changedPlanet,
 	changedScenery,
+	isRolledCode,
 	phenomenonChanges,
+	PLAIN_ORIGIN,
 	planetChanges,
+	ROLLS,
 	sceneryChanges,
 	unpackPhenomenon,
 	unpackPlanet,
+	unpackRolledPhenomenon,
+	unpackRolledPlanet,
 	unpackScenery,
+	VERSION,
+	type Origin,
+	type Roll,
 	type Scenery,
 	type TunedPlanet
 } from '$lib/orbitalVelocity/lookCode';
-import { seededRandom } from '$lib/orbitalVelocity/random';
-import { randomLook, randomNumbers, range } from '$lib/orbitalVelocity/randomLook';
+import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
+import { range } from '$lib/orbitalVelocity/randomLook';
+import { freshLook, rolledLook, rolledPhenomenon } from '$lib/orbitalVelocity/rollLook';
 import type {
 	AsteroidField,
 	AsteroidSetupId,
-	LinearColor,
 	Phenomenon,
-	PhenomenonColors,
+	PhenomenonId,
 	PhenomenonLook,
 	Planet,
 	PlanetLook,
@@ -39,8 +43,10 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { STARTING_LIGHT } from './creatorView';
 import { newMenuSeed, randomPlanet } from './menuPlanet';
+import { randomProps } from './randomize';
 
 const ROCKY = 0.6;
+const ODD = 0.1;
 
 export const planetFor = (seed: number): Planet => randomPlanet(seededRandom(seed));
 
@@ -64,20 +70,80 @@ export function phenomenonFor(look: PhenomenonLook): Phenomenon {
 	return { ...placed, radius };
 }
 
+const rollNumber = () => Math.floor(Math.random() * ROLLS);
+
+/** What a Randomize button does to where a look came from. Pressing it again replaces its last roll. */
+export function rollAgain(origin: Origin, kind: Roll[0]): { origin: Origin; roll: Roll } {
+	const roll: Roll = [kind, rollNumber()];
+	return {
+		origin: { ...origin, rolls: [...origin.rolls.filter(([was]) => was !== kind), roll] },
+		roll
+	};
+}
+
+/** A planet with every setting picked by the seed. A few turn fast, or lean any way at all. */
+function freshPlanet(seed: number, version: number): TunedPlanet {
+	const look = freshLook(seed, version);
+	const random = seededRandom(hashText(`${seed} turning`));
+	const props = randomProps({ kind: 'planet' }, random);
+	const axis: Planet['axis'] = [...props.axis];
+	if (look.rings) axis[2] = Math.max(axis[2], OPEN_RINGS);
+	const spin = random() < ODD ? Number(range(-Math.PI, Math.PI, random).toFixed(3)) : props.spin;
+	return {
+		look,
+		spin,
+		axis:
+			random() < ODD
+				? (axis.map(() => Number(range(-1, 1, random).toFixed(2))) as Planet['axis'])
+				: axis
+	};
+}
+
+export function planetFrom(seed: number, { version, fresh, rolls }: Origin): TunedPlanet {
+	const start = fresh ? freshPlanet(seed, version) : settingsOf(planetFor(seed));
+	const look = rolls.reduce((look, roll) => rolledLook(look, version, roll), start.look);
+	return { ...start, look };
+}
+
+export function phenomenonFrom(
+	phenomenon: PhenomenonId,
+	seed: number,
+	{ version, rolls }: Origin
+): PhenomenonLook {
+	const start = withSeed(startingPhenomenon(phenomenon), seed);
+	return rolls.reduce((look, roll) => rolledPhenomenon(look, version, roll), start);
+}
+
 export function creationOf({
 	phenomenon,
 	seed,
 	changes,
 	packed
-}: CreationSeed): { look: PhenomenonLook } | { tuned: TunedPlanet } | null {
+}: CreationSeed):
+	| { look: PhenomenonLook; origin: Origin }
+	| { tuned: TunedPlanet; origin: Origin }
+	| null {
+	const rolled = packed && isRolledCode(changes);
+	const origin = PLAIN_ORIGIN;
 	if (phenomenon) {
-		const start = withSeed(startingPhenomenon(phenomenon), seed);
+		if (rolled)
+			return unpackRolledPhenomenon(changes, (origin) => phenomenonFrom(phenomenon, seed, origin));
+		const start = phenomenonFrom(phenomenon, seed, origin);
 		const look = (packed ? unpackPhenomenon : changedPhenomenon)(start, changes);
-		return look && { look };
+		return look && { look, origin };
 	}
-	const start = settingsOf(planetFor(seed));
-	const tuned = (packed ? unpackPlanet : changedPlanet)(start, changes);
-	return tuned && { tuned };
+	if (rolled) {
+		const made = unpackRolledPlanet(changes, (origin) => planetFrom(seed, origin));
+		return made && { tuned: made.look, origin: made.origin };
+	}
+	const tuned = (packed ? unpackPlanet : changedPlanet)(planetFrom(seed, origin), changes);
+	return tuned && { tuned, origin };
+}
+
+/** The standard form starts from a title screen planet, so it needs the number of one of the same type. */
+export function plainSeedLike(seed: number, type: SurfaceType): number {
+	while (planetFor(seed).surface.type !== type) seed = (seed + 1) % MENU_SEEDS;
+	return seed;
 }
 
 export function standardSeed(wanted: CreationSeed): string | null {
@@ -88,113 +154,27 @@ export function standardSeed(wanted: CreationSeed): string | null {
 		const start = withSeed(startingPhenomenon(made.look.phenomenon), seed);
 		return `${phenomenon}-${seed}.${phenomenonChanges(start, made.look, true)}`;
 	}
-	return `${seed}.${planetChanges(settingsOf(planetFor(seed)), made.tuned, true)}`;
+	const { tuned } = made;
+	const plain = plainSeedLike(seed, tuned.look.surface.type);
+	return `${plain}.${planetChanges(settingsOf(planetFor(plain)), tuned, true)}`;
 }
 
 export const newPhenomenonSeed = () => Math.floor(range(SEED.min, SEED.max + 1));
 
-export function seedOf(type: SurfaceType, fits?: (planet: Planet) => boolean): number {
+function seedWith(fits: (look: PlanetLook) => boolean): number {
 	for (;;) {
 		const seed = newMenuSeed();
-		const planet = planetFor(seed);
-		if (planet.surface.type === type && (!fits || fits(planet))) return seed;
+		if (fits(freshLook(seed, VERSION))) return seed;
 	}
 }
 
-export function newSeedOf(kind: 'planet' | 'star'): number {
-	for (;;) {
-		const seed = newMenuSeed();
-		if ((planetFor(seed).surface.type === 'star') === (kind === 'star')) return seed;
-	}
-}
+export const seedOf = (type: SurfaceType) =>
+	seedWith(({ surface, features }) => surface.type === type && !features?.broken);
 
-export function randomSurface(look: PlanetLook): PlanetLook {
-	const { surface } = planetFor(seedOf(look.surface.type));
-	return { ...look, surface: { ...surface, colors: look.surface.colors } } as PlanetLook;
-}
+export const brokenSeed = () => seedWith(({ features }) => !!features?.broken);
 
-/** A planet with a piece torn off, never the same twice. */
-export function randomBroken(): PlanetLook {
-	const { shatteredWorld } = RARE_LOOKS;
-	const look = randomLook(shatteredWorld, Math.random, 25);
-	const { features } = shatteredWorld;
-	const { colors } = features;
-	const surface = {
-		...look.surface,
-		smooth: Number(range(0, 0.7).toFixed(2)),
-		metal: Math.random() < 0.3 ? Number(range(0.4, 1).toFixed(2)) : 0,
-		basin: Math.random() < 0.3 ? Number(range(0.3, 1).toFixed(2)) : 0
-	};
-	return {
-		...look,
-		surface: surface as PlanetLook['surface'],
-		features: {
-			...features,
-			seed: Math.floor(range(SEED.min, SEED.max + 1)),
-			broken: Number(range(0.2, 0.9).toFixed(2)),
-			debris: Number(range(0.1, 1).toFixed(2)),
-			embers: Number(range(0, 0.9).toFixed(2)),
-			colors: {
-				...colors,
-				inside: shiftColor(colors.inside, {
-					hue: range(-30, 30),
-					saturation: range(-0.1, 0.12),
-					lightness: range(0.7, 1.6)
-				}),
-				embers: shiftColor(colors.embers, {
-					hue: range(-20, 25),
-					saturation: 0,
-					lightness: range(0.8, 1.05)
-				})
-			}
-		}
-	};
-}
-
-export function randomEffects(look: PlanetLook): PlanetLook {
-	const { atmosphere, rings, cities, moonlets, features } = planetFor(
-		seedOf(look.surface.type, (planet) =>
-			[planet.atmosphere, planet.rings, planet.moonlets, planet.features].some(Boolean)
-		)
-	);
-	if (!look.features?.broken) return { ...look, atmosphere, rings, cities, moonlets, features };
-	return { ...look, atmosphere, rings, cities, features: randomBroken().features };
-}
-
-export function randomPhenomenonColors(look: PhenomenonLook): PhenomenonLook {
-	const hue = range(0, 360);
-	const saturation = range(-0.15, 0.2);
-	const colors = Object.entries(startingPhenomenon(look.phenomenon).colors) as [
-		keyof PhenomenonColors,
-		LinearColor
-	][];
-	return {
-		...look,
-		colors: Object.fromEntries(
-			colors.map(([key, color]) => [
-				key,
-				shiftColor(color, {
-					hue: hue + range(-25, 25),
-					saturation: saturation + range(-0.05, 0.05),
-					lightness: range(0.85, 1.15)
-				})
-			])
-		) as unknown as PhenomenonColors
-	};
-}
-
-export function randomPhenomenonEffects(look: PhenomenonLook): PhenomenonLook {
-	const numbers = PHENOMENA[look.phenomenon].controls;
-	const { settings } = startingPhenomenon(look.phenomenon);
-	return {
-		...look,
-		settings: {
-			...settings,
-			...randomNumbers({ numbers, colors: {} }, settings),
-			seed: look.settings.seed
-		}
-	};
-}
+export const newSeedOf = (kind: 'planet' | 'star') =>
+	seedWith(({ surface }) => (surface.type === 'star') === (kind === 'star'));
 
 export const randomLight = (light: SystemLight, random = Math.random): SystemLight => ({
 	...light,

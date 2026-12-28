@@ -115,7 +115,7 @@ function phenomenonFields({ phenomenon }: PhenomenonLook): Field[] {
 
 const idOf = ({ path }: Field) => hashText(path.join('.')) & 0xffff;
 
-const holderOf = (tree: object, path: string[]) =>
+export const holderOf = (tree: object, path: string[]) =>
 	path
 		.slice(0, -1)
 		.reduce<Tree | null>((at, key) => (at?.[key] ?? null) as Tree | null, tree as Tree);
@@ -279,7 +279,7 @@ export function changedScenery(start: Scenery, code: string): Scenery | null {
 	return next && decoded(next);
 }
 
-type Slot = [path: string, kind: 'part' | 'color'] | [path: string, ...range: number[]];
+export type Slot = [path: string, kind: 'part' | 'color'] | [path: string, ...range: number[]];
 
 interface SeedTable {
 	surfaces: Record<string, Slot[]>;
@@ -288,11 +288,16 @@ interface SeedTable {
 	scenery: Slot[];
 }
 
-const VERSION = 3;
+/** Without anything a button randomized, planets from before `VERSION` still get their old seeds. */
+const PLAIN_VERSION = 3;
+/** Seeds from here on know which numbers the Randomize buttons used. */
+const FIRST_ROLLED = 4;
+export const VERSION = 4;
 const TABLES: Record<number, SeedTable> = {
 	1: table1 as unknown as SeedTable,
 	2: table2 as unknown as SeedTable,
-	3: table3 as unknown as SeedTable
+	3: table3 as unknown as SeedTable,
+	4: table3 as unknown as SeedTable
 };
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const FINER = 4;
@@ -372,7 +377,7 @@ function squeeze(slots: Slot[], parts: Map<string, object>, start: object, now: 
 	packed = packed * 256n + BigInt(checkOf(digits.map(([value]) => value)));
 	let text = '';
 	for (; packed; packed /= 64n) text += ALPHABET[Number(packed % 64n)];
-	return ALPHABET[VERSION] + text;
+	return ALPHABET[PLAIN_VERSION] + text;
 }
 
 function unsqueeze<T extends object>(
@@ -382,7 +387,7 @@ function unsqueeze<T extends object>(
 	code: string
 ): T | null {
 	const [version, ...letters] = [...code].map((letter) => ALPHABET.indexOf(letter));
-	const table = TABLES[version];
+	const table = version < FIRST_ROLLED ? TABLES[version] : null;
 	const slots = table && tableOf(table);
 	if (!slots || letters.includes(-1)) return null;
 	let packed = letters.reduceRight((sum, letter) => sum * 64n + BigInt(letter), 0n);
@@ -430,7 +435,7 @@ const phenomenonSlots =
 		phenomena[phenomenon];
 
 export const packPlanet = (start: TunedPlanet, now: TunedPlanet): string =>
-	squeeze(planetSlots(start)(TABLES[VERSION]), partsOf(planetFields(start)), start, now);
+	squeeze(planetSlots(start)(TABLES[PLAIN_VERSION]), partsOf(planetFields(start)), start, now);
 
 export function unpackPlanet(start: TunedPlanet, code: string): TunedPlanet | null {
 	const next = unsqueeze(planetSlots(start), partsOf(planetFields(start)), start, code);
@@ -441,15 +446,208 @@ export function unpackPlanet(start: TunedPlanet, code: string): TunedPlanet | nu
 }
 
 export const packPhenomenon = (start: PhenomenonLook, now: PhenomenonLook): string =>
-	squeeze(phenomenonSlots(start)(TABLES[VERSION]), new Map(), start, now);
+	squeeze(phenomenonSlots(start)(TABLES[PLAIN_VERSION]), new Map(), start, now);
 
 export const unpackPhenomenon = (start: PhenomenonLook, code: string): PhenomenonLook | null =>
 	unsqueeze(phenomenonSlots(start), new Map(), start, code);
 
 export const packScenery = (start: Scenery, now: Scenery): string =>
-	squeeze(TABLES[VERSION].scenery, partsOf(sceneryFields()), coded(start), coded(now));
+	squeeze(TABLES[PLAIN_VERSION].scenery, partsOf(sceneryFields()), coded(start), coded(now));
 
 export function unpackScenery(start: Scenery, code: string): Scenery | null {
 	const next = unsqueeze(({ scenery }) => scenery, partsOf(sceneryFields()), coded(start), code);
 	return next && decoded(next);
 }
+
+export const ROLL_KINDS = ['surface', 'colors', 'effects'] as const;
+export const ROLLS = 2 ** 18;
+/** A Randomize button, and the number it picked its values from. */
+export type Roll = [kind: (typeof ROLL_KINDS)[number], number: number];
+
+/** What a look was made from, before any changes by hand. */
+export interface Origin {
+	/** The version whose settings are randomized. */
+	version: number;
+	/** Whether the seed itself randomizes every setting, or gives the title screen's planet. */
+	fresh: boolean;
+	rolls: Roll[];
+}
+
+export const PLAIN_ORIGIN: Origin = { version: VERSION, fresh: false, rolls: [] };
+export const FRESH_ORIGIN: Origin = { ...PLAIN_ORIGIN, fresh: true };
+export const isPlain = ({ fresh, rolls }: Origin) => !fresh && !rolls.length;
+
+export function slotsOf(version: number): SurfaceType[];
+export function slotsOf(version: number, type: SurfaceType | PhenomenonId): Slot[];
+export function slotsOf(version: number, type?: SurfaceType | PhenomenonId) {
+	const { surfaces, planet, phenomena } = TABLES[version];
+	if (!type) return Object.keys(surfaces);
+	return phenomena[type] ?? [...surfaces[type], ...planet];
+}
+
+type Digit = [value: bigint, base: bigint];
+
+function chosen(from: number, count: number): bigint {
+	let ways = 1n;
+	for (let i = 0; i < count; i++) ways = (ways * BigInt(from - i)) / BigInt(i + 1);
+	return ways;
+}
+
+const checkDigits = (digits: Digit[]) => BigInt(hashText(digits.join()) & 0xff);
+
+function originDigits({ version, fresh, rolls }: Origin): Digit[] {
+	const digits: Digit[] = [
+		[BigInt(version - FIRST_ROLLED), BigInt(VERSION - FIRST_ROLLED + 1)],
+		[fresh ? 1n : 0n, 2n]
+	];
+	const kinds = BigInt(ROLL_KINDS.length + 1);
+	for (const [kind, number] of rolls)
+		digits.push([BigInt(ROLL_KINDS.indexOf(kind) + 1), kinds], [BigInt(number), BigInt(ROLLS)]);
+	return [...digits, [0n, kinds]];
+}
+
+/** Which settings differ goes first, as one number, and then the value of each. */
+function packRolled(
+	slots: Slot[],
+	parts: Map<string, object>,
+	origin: Origin,
+	start: object,
+	now: object
+): string {
+	const built = structuredClone(start);
+	const values: Digit[] = [];
+	let which = 0n;
+	let changed = 0;
+	slots.forEach((slot, at) => {
+		const path = slot[0].split('.');
+		const key = path.at(-1)!;
+		const [from, to] = [holderOf(built, path), holderOf(now, path)];
+		if (!from || !to) return;
+		const scale = isRange(slot) ? scaleOf(slot as unknown as number[]) : null;
+		const read = (value: unknown) => {
+			if (slot[1] === 'part') return value ? 1 : 0;
+			return scale ? scale.toIndex(value as number) : colorNumber(value as LinearColor);
+		};
+		const is = read(to[key]);
+		if (read(from[key]) === is) return;
+		which += chosen(at, ++changed);
+		if (slot[1] === 'part') from[key] = is ? structuredClone(parts.get(slot[0])) : null;
+		else values.push([BigInt(is), BigInt(scale?.count ?? COLORS)]);
+	});
+	const digits: Digit[] = [
+		...originDigits(origin),
+		[BigInt(changed), BigInt(slots.length + 1)],
+		[which, chosen(slots.length, changed)],
+		...values
+	];
+	let packed = 0n;
+	for (const [value, base] of digits.toReversed()) packed = packed * base + value;
+	packed = packed * 256n + checkDigits(digits);
+	let text = '';
+	for (; packed; packed /= 64n) text += ALPHABET[Number(packed % 64n)];
+	return ALPHABET[VERSION] + text;
+}
+
+export interface Unpacked<T> {
+	origin: Origin;
+	look: T;
+}
+
+function unpackRolled<T extends object>(
+	code: string,
+	startOf: (origin: Origin) => T,
+	slotsFor: (start: T, version: number) => Slot[],
+	partsFor: (start: T) => Map<string, object>
+): Unpacked<T> | null {
+	const [written, ...letters] = [...code].map((letter) => ALPHABET.indexOf(letter));
+	if (!(written >= FIRST_ROLLED && TABLES[written]) || letters.includes(-1)) return null;
+	let packed = letters.reduceRight((sum, letter) => sum * 64n + BigInt(letter), 0n);
+	const check = packed % 256n;
+	packed /= 256n;
+	const digits: Digit[] = [];
+	const take = (base: number | bigint) => {
+		const value = packed % BigInt(base);
+		packed /= BigInt(base);
+		digits.push([value, BigInt(base)]);
+		return Number(value);
+	};
+	const version = FIRST_ROLLED + take(written - FIRST_ROLLED + 1);
+	const origin: Origin = { version, fresh: take(2) === 1, rolls: [] };
+	for (let kind = take(ROLL_KINDS.length + 1); kind; kind = take(ROLL_KINDS.length + 1)) {
+		if (origin.rolls.length === ROLL_KINDS.length) return null;
+		origin.rolls.push([ROLL_KINDS[kind - 1], take(ROLLS)]);
+	}
+	const next = structuredClone(startOf(origin));
+	const slots = slotsFor(next, written);
+	const parts = partsFor(next);
+	const count = take(slots.length + 1);
+	take(chosen(slots.length, count));
+	let [which] = digits.at(-1)!;
+	const changed = new Set<Slot>();
+	for (let left = count, at = slots.length - 1; left; at--) {
+		const ways = chosen(at, left);
+		if (which < ways) continue;
+		which -= ways;
+		left--;
+		changed.add(slots[at]);
+	}
+	for (const slot of slots) {
+		if (!changed.has(slot)) continue;
+		const path = slot[0].split('.');
+		const key = path.at(-1)!;
+		const holder = holderOf(next, path);
+		if (!holder) return null;
+		if (slot[1] === 'part') {
+			holder[key] = holder[key] ? null : structuredClone(parts.get(slot[0]));
+			continue;
+		}
+		const scale = isRange(slot) ? scaleOf(slot as unknown as number[]) : null;
+		const value = take(scale?.count ?? COLORS);
+		holder[key] = scale ? scale.toValue(value) : colorOf(value);
+	}
+	return packed === 0n && check === checkDigits(digits) ? { origin, look: next } : null;
+}
+
+export const isRolledCode = (code: string) => ALPHABET.indexOf(code[0]) >= FIRST_ROLLED;
+
+export const packRolledPlanet = (origin: Origin, start: TunedPlanet, now: TunedPlanet): string =>
+	packRolled(
+		slotsOf(VERSION, start.look.surface.type),
+		partsOf(planetFields(start)),
+		origin,
+		start,
+		now
+	);
+
+export function unpackRolledPlanet(
+	code: string,
+	startOf: (origin: Origin) => TunedPlanet
+): Unpacked<TunedPlanet> | null {
+	const made = unpackRolled(
+		code,
+		startOf,
+		({ look }, version) => slotsOf(version, look.surface.type),
+		(start) => partsOf(planetFields(start))
+	);
+	if (!made || made.look.axis.every((part) => part === 0)) return null;
+	apart(made.look.look.rings);
+	apart(made.look.look.moonlets);
+	return made;
+}
+
+export const packRolledPhenomenon = (
+	origin: Origin,
+	start: PhenomenonLook,
+	now: PhenomenonLook
+): string => packRolled(slotsOf(VERSION, start.phenomenon), new Map(), origin, start, now);
+
+export const unpackRolledPhenomenon = (
+	code: string,
+	startOf: (origin: Origin) => PhenomenonLook
+): Unpacked<PhenomenonLook> | null =>
+	unpackRolled(
+		code,
+		startOf,
+		({ phenomenon }, version) => slotsOf(version, phenomenon),
+		() => new Map()
+	);
