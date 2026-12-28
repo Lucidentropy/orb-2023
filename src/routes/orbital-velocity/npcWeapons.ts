@@ -1,6 +1,8 @@
 import { roundsFor } from '$lib/data/orbitalVelocity/ammo';
 import type { MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
+import type { Toughness } from '$lib/orbitalVelocity/combat';
+import { ENERGY, energyShare, spendEnergy } from '$lib/orbitalVelocity/energy';
 import type { Weapon } from '$lib/types/orbitalVelocity';
 import type { Shots } from './shots';
 
@@ -111,7 +113,8 @@ const between = ([low, high]: [number, number]) => low + Math.random() * (high -
  * carries more rounds on a longer ship, and the charge holds `CHARGE` seconds of steady fire from
  * every power weapon at once and refills in `REFILL`. If it runs out, it waits `STALL` before it
  * refills, and nothing fires on it until it's back to `RESTART`.
- * Weapons that need neither never run out.
+ * Weapons that need neither never run out. On a ship that runs on one bar of energy, every gun that
+ * needs no rounds draws on that instead.
  */
 export class Magazine {
 	/** How ready each hardpoint was last time, to notice when it has fired. */
@@ -135,19 +138,20 @@ export class Magazine {
 	/**
 	 * Counts rounds and power for `weapons`, on a ship `length` long. Left out, nothing runs out.
 	 * `left` is the rounds each hardpoint starts with, by index, where null is full. Rounds only run
-	 * out if it `counts` them.
+	 * out if it `counts` them. `energy` is the ship itself, if it runs on one bar.
 	 */
 	constructor(
 		private readonly weapons: MountedWeapon[] = [],
 		private readonly length = 0,
 		left: (number | null)[] = [],
-		private readonly counts = true
+		private readonly counts = true,
+		private readonly energy: Toughness | null = null
 	) {
 		let drain = 0;
 		let least = Infinity;
 		for (const { weapon } of weapons) {
-			const cost = drawsPower(weapon) ? powerOf(weapon) : 0;
-			if (!cost) continue;
+			const cost = this.costOf(weapon);
+			if (!cost || energy) continue;
 			drain += cost / Math.max(weapon.reload, 0.05);
 			least = Math.min(least, cost);
 		}
@@ -155,6 +159,12 @@ export class Magazine {
 		this.refill = this.capacity / REFILL;
 		this.least = Math.min(least, this.capacity);
 		this.restock(left);
+	}
+
+	private costOf(weapon: Weapon): number {
+		if (!this.energy) return drawsPower(weapon) ? powerOf(weapon) : 0;
+		const free = LAUNCHED.has(weapon.guidance) || weapon.auto || weapon.turret?.intercepts;
+		return free || roundsFor(weapon, this.length) !== null ? 0 : powerOf(weapon) * ENERGY.shot;
 	}
 
 	/** Rounds left on each hardpoint, by index, with null for full or for weapons that need none. */
@@ -168,6 +178,7 @@ export class Magazine {
 
 	/** How much power is left, 0 to 1, or 1 for ships that don't fire on power. */
 	get charge(): number {
+		if (this.energy) return energyShare(this.energy);
 		return this.capacity ? this.power / this.capacity : 1;
 	}
 
@@ -180,7 +191,9 @@ export class Magazine {
 	/** Whether a weapon still has something to fire. */
 	loaded({ index, weapon }: MountedWeapon): boolean {
 		if (this.rounds[index] !== undefined) return this.rounds[index] > 0;
-		const cost = drawsPower(weapon) ? powerOf(weapon) : 0;
+		const cost = this.costOf(weapon);
+		if (this.energy)
+			return this.energy.shield >= Math.min(cost, this.energy.strain?.full ?? cost);
 		if (!this.capacity || !cost) return true;
 		// A weapon that costs more than the ship can hold fires on a full charge.
 		return !this.flat && this.power >= Math.min(cost, this.capacity);
@@ -211,6 +224,11 @@ export class Magazine {
 	/** Uses up charge, and stalls it when what's left can't fire anything. */
 	private draw(cost: number): void {
 		if (!cost || this.stalled) return;
+		if (this.energy) {
+			const full = this.energy.strain?.full || 1;
+			this.drawn += Math.min(cost, this.energy.shield) / full;
+			return spendEnergy(this.energy, cost);
+		}
 		this.drawn += Math.min(cost, this.power) / this.capacity;
 		this.power -= cost;
 		if (this.power >= this.least) return;
@@ -236,7 +254,7 @@ export class Magazine {
 				if (this.rounds[index] !== undefined) {
 					this.rounds[index] = Math.max(0, this.rounds[index] - 1);
 					if (!this.rounds[index]) this.spent.push(index);
-				} else if (drawsPower(weapon)) this.draw(powerOf(weapon));
+				} else this.draw(this.costOf(weapon));
 			}
 			this.ready[index] = ready;
 		}
@@ -261,8 +279,8 @@ export class WeaponSense {
 	private cleared: number[] = [];
 
 	/** Counts rounds and power for `weapons`, on a ship `length` long. Left out, nothing runs out. */
-	constructor(weapons: MountedWeapon[] = [], length = 0) {
-		this.magazine = new Magazine(weapons, length, [], NPC_ROUNDS_RUN_OUT);
+	constructor(weapons: MountedWeapon[] = [], length = 0, energy: Toughness | null = null) {
+		this.magazine = new Magazine(weapons, length, [], NPC_ROUNDS_RUN_OUT, energy);
 	}
 
 	/** How much power is left, 0 to 1, or 1 for ships that don't fire on power. */

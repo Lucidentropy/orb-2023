@@ -1,3 +1,4 @@
+import { sharesEnergy } from '$lib/orbitalVelocity/energy';
 import { heatSpecs, type HeatSpecs } from '$lib/orbitalVelocity/heat';
 import { applyCodexEdits } from './codexEdits';
 import type {
@@ -1744,10 +1745,11 @@ export function canCarry(id: ShipClassId, { needs, effects, onlyOn }: Outfit): b
 	if (onlyOn && !onlyOn.includes(id)) return false;
 	if (effects.retroThrusters && flags.hasRetroThrusters) return false;
 	if (effects.inertiaDampeners && flags.hasInertiaDampeners) return false;
+	if (effects.afterburner && sharesEnergy(SHIPS[id])) return false;
 	return !needs || flags[needs];
 }
 
-/** What an afterburner does. It burns for as long as it's held and there's fuel. */
+/** What an afterburner does. It burns for as long as it's held and there's fuel, or energy on a fighter. */
 export const AFTERBURNER = {
 	/** Fuel it burns each second, out of the same tanks as jumps. */
 	fuel: 5,
@@ -2025,7 +2027,7 @@ export function salvageFit(id: ShipClassId, value: unknown): { fit: ShipFit; lef
 /** Everything a ship's outfits do, added up, with what its class has built in. */
 export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required<OutfitEffects> {
 	const all = {
-		afterburner: false,
+		afterburner: !!ship.shipClass && sharesEnergy(SHIPS[ship.shipClass]),
 		jumpMass: 1,
 		shield: 0,
 		shieldRecharge: 0,

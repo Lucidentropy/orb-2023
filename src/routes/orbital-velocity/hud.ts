@@ -840,6 +840,7 @@ export interface HudOwnShip {
 	left: { shield: number; hull: number };
 	/** What else it runs on. */
 	meters: HudMeter[];
+	onEnergy: boolean;
 	/** How hot each zone of its shield is, and which have burned out. */
 	strain: ShieldStrain;
 	parts: PartHealth;
@@ -1023,7 +1024,7 @@ export function drawOwnShip(
 	picture: number
 ): number {
 	const { name, detail, trouble, speed, shape, condition, strain, parts, flipped, disabled } = ship;
-	const { left, meters } = ship;
+	const { left, meters, onEnergy } = ship;
 	const { shield, hull } = condition;
 	const { x, y, width } = place;
 	const { highlight, letters, ink, low } = palette;
@@ -1063,7 +1064,12 @@ export function drawOwnShip(
 	drawSides(
 		ctx,
 		[
-			{ label: 'SHIELD', value: short(left.shield), share: shield, color: palette.shield },
+			{
+				label: onEnergy ? 'ENERGY' : 'SHIELD',
+				value: short(left.shield),
+				share: shield,
+				color: palette.shield
+			},
 			{ label: 'HULL', value: short(left.hull), share: hull, color: palette.hull }
 		],
 		{ x, y: top, width },

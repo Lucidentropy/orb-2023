@@ -16,7 +16,69 @@ const { SHIP_ARMS } = await data('shipArms');
 const { SHIPS } = await data('ships');
 const { sightBetween } = await data('sizeClasses');
 const { shortestTurn } = await logic('flight');
-const { isBreaking, isDerelict, takeHit } = await logic('combat');
+const { isBreaking, isDerelict, recover, takeHit } = await logic('combat');
+const { ENERGY, sharesEnergy } = await logic('energy');
+const { Condition } = await page('shipCondition.ts');
+const { Magazine } = await page('npcWeapons.ts');
+const { canCarry, effectsOf, OUTFITS } = await data('outfits');
+const { newShip } = await data('pilotSave');
+
+describe('Fighter energy', () => {
+	const gun = Object.values(WEAPONS).find(
+		(weapon) => weapon.guidance === 'bolt' && weapon.type === 'energy' && !weapon.auto && !weapon.turret
+	);
+	const fly = (shipClass) => new Condition(newShip(shipClass));
+	const mounted = { index: 0, weapon: gun, mount: 'gun' };
+	const readyOf = (ready) => ({ readyOf: () => ready });
+	const most = { shield: 1000, health: 100, shieldRecharge: 20, healthRepair: 0 };
+	const armed = (condition) =>
+		new Magazine([mounted], 40, [], true, condition);
+
+	test('only fighters share one bar', () => {
+		assert.equal(sharesEnergy(SHIPS.fighter), true);
+		assert.equal(sharesEnergy(SHIPS.picket), true);
+		assert.equal(sharesEnergy(SHIPS.corvette), false);
+		assert.equal(fly('fighter').rest, 0);
+		assert.equal(fly('corvette').rest, undefined);
+	});
+	test('shots come off the shield, and it refills only after a rest', () => {
+		const fighter = fly('fighter');
+		const magazine = armed(fighter);
+		const full = fighter.shield;
+		assert.equal(magazine.capacity, 0);
+		magazine.watch(readyOf(1), [mounted], 0);
+		magazine.watch(readyOf(0), [mounted], 0);
+		const spent = fighter.shield;
+		assert.ok(spent < full);
+		recover(fighter, most, 0.1);
+		assert.equal(fighter.shield, spent);
+		recover(fighter, most, ENERGY.rest);
+		recover(fighter, most, 0.1);
+		assert.ok(fighter.shield > spent);
+	});
+	test('an empty bar holds the guns, and disabling a ship gives half back', () => {
+		const fighter = fly('fighter');
+		const magazine = armed(fighter);
+		const full = fighter.shield;
+		fighter.shield = 0;
+		assert.equal(magazine.loaded(mounted), false);
+		fighter.rewardKill();
+		close(fighter.shield, full * ENERGY.kill);
+		assert.equal(magazine.loaded(mounted), true);
+	});
+	test('the afterburner is built in and burns energy, not fuel', () => {
+		const fighter = fly('fighter');
+		const { fuel, shield } = fighter;
+		assert.equal(fighter.burnAfterburner(1), true);
+		assert.equal(fighter.fuel, fuel);
+		assert.ok(fighter.shield < shield);
+		fighter.shield = 0;
+		assert.equal(fighter.canBoost, false);
+		assert.equal(effectsOf(newShip('fighter')).afterburner, true);
+		assert.equal(canCarry('fighter', OUTFITS.afterburner), false);
+		assert.equal(canCarry('corvette', OUTFITS.afterburner), true);
+	});
+});
 
 describe('Collisions and debris', () => {
 	const body = (x, vx, mass = 1) => ({ x, y: 0, vx, vy: 5, mass, radius: 10 });

@@ -1104,11 +1104,16 @@
 	let craftNow = $state.raw<CraftNow | null>(null);
 	let slotsHeight = $state(0);
 	/** Rounds on the own hardpoints, bought in port, and the charge its energy weapons fire on. */
-	let magazine = new Magazine(
-		weaponsOn(saved.ship),
-		SHIPS[saved.ship.shipClass].stats.length,
-		saved.ship.rounds
-	);
+	const condition = new Condition(saved.ship);
+	const loadMagazine = (ship: SavedShip, rounds: SavedShip['rounds']) =>
+		new Magazine(
+			weaponsOn(ship),
+			SHIPS[ship.shipClass].stats.length,
+			rounds,
+			true,
+			condition.rest === undefined ? null : condition
+		);
+	let magazine = loadMagazine(saved.ship, saved.ship.rounds);
 	/** Rounds fired from each hardpoint that the server hasn't been told about yet. */
 	let spentRounds: number[] = [];
 	/** How each of the own ship's hardpoints fires, kept in this browser for each ship class. */
@@ -1316,7 +1321,6 @@
 	let dice = $state.raw<Extract<OvOutcome, { type: 'gambled' }> | null>(null);
 	/** The next change of ship isn't a purchase, which the server allows testers. */
 	let gratis = false;
-	const condition = new Condition(saved.ship);
 	condition.parts.internals = saved.internals;
 	const wires = new Wireframes();
 	const helmetPictures = new HelmetPictures();
@@ -3419,6 +3423,7 @@
 		if (event.kind === 'felled') {
 			const wrecked = event.down === 'wrecked';
 			record(wrecked ? 'destroyed' : 'disabled', factions.get(event.id), event.shipClass);
+			if (!wrecked) condition.rewardKill();
 			if (wrecked) afterKill(event.id);
 			return;
 		}
@@ -3669,6 +3674,7 @@
 			if (after && after !== before && !combat.isEscort(hit.ship)) {
 				const wrecked = after === 'wrecked';
 				record(wrecked ? 'destroyed' : 'disabled', factions.get(hit.ship), struck.shipClass);
+				if (!before) condition.rewardKill();
 				if (wrecked) afterKill(hit.ship);
 			}
 		}
@@ -3687,6 +3693,8 @@
 		}));
 	}
 
+	const onEnergy = () => condition.rest !== undefined;
+
 	/** Lights the afterburner, which burns until its key is let go or the fuel is gone. */
 	function boost() {
 		if (port || jump) return;
@@ -3694,7 +3702,8 @@
 		if (!effectsOf(ownShip).afterburner) return reply('No afterburner fitted');
 		if (malfunctions.down('afterburner'))
 			return reply('The afterburner sputters and won’t light. The internals need fixing');
-		if (condition.fuel < 1) return reply('No fuel for the afterburner');
+		if (!condition.canBoost)
+			return reply(`No ${onEnergy() ? 'energy' : 'fuel'} for the afterburner`);
 		if (condition.heat.over) return reply('Too hot to light the afterburner');
 		autopilot = null;
 		boosting = true;
@@ -3710,7 +3719,7 @@
 		}
 		if (!boosting || condition.burnAfterburner(dt)) return;
 		boosting = false;
-		notify('Out of fuel, and the afterburner dies');
+		notify(`Out of ${onEnergy() ? 'energy' : 'fuel'}, and the afterburner dies`);
 	}
 
 	/** Vents the ship's coolant, and most of its heat with it. */
@@ -6311,7 +6320,7 @@
 		spentRounds = [];
 		ownShip = { ...ownShip, rounds };
 		if (!rounds) delete ownShip.rounds;
-		magazine = new Magazine(weaponsOn(ownShip), SHIPS[ownShip.shipClass].stats.length, rounds);
+		magazine = loadMagazine(ownShip, rounds);
 	}
 
 	/** Tells the server about something the pilot did in a fight, for their record and standing. */
@@ -7131,7 +7140,7 @@
 		if (condition.derelict || !most.shield || shield > 0.15) warned.shield = false;
 		else if (shield <= 0 && !warned.shield) {
 			warned.shield = true;
-			notify('The shield is down', 'alert');
+			notify(onEnergy() ? 'Out of energy' : 'The shield is down', 'alert');
 		}
 		const { over } = condition.heat;
 		if (over && !warned.heat && !condition.derelict)
@@ -7152,7 +7161,8 @@
 		if (condition.heat.over) return 'Overheated';
 		if (offline.length) return `${SYSTEM_NAMES[offline[0]]} offline`;
 		if (condition.health < condition.hull * HULL_FAILING) return 'Hull failing';
-		if (toughnessOf(ownShip).shield && condition.shield <= 0) return 'Shield down';
+		if (toughnessOf(ownShip).shield && condition.shield <= 0)
+			return onEnergy() ? 'Out of energy' : 'Shield down';
 		return heatEffects(condition.heat).hot ? 'Running hot' : null;
 	}
 
@@ -7291,7 +7301,7 @@
 			ownShip = { ...ownShip, rounds: left };
 			if (!left) delete ownShip.rounds;
 		}
-		magazine = new Magazine(weaponsOn(ownShip), SHIPS[ownShip.shipClass].stats.length, left);
+		magazine = loadMagazine(ownShip, left);
 		wrecks?.forget(myId);
 		death = deathReport = null;
 		podLent = wasDerelict = returning = false;
@@ -8423,7 +8433,7 @@
 		const { shield, health } = toughnessOf(ownShip);
 		const bars: HudBar[] = [
 			{
-				label: 'Shield',
+				label: onEnergy() ? 'Energy' : 'Shield',
 				value: condition.shield,
 				most: shield,
 				color: palette.shield,
@@ -8566,6 +8576,7 @@
 			left: { shield: condition.shield, hull: condition.health },
 			parts: condition.parts,
 			strain: condition.strain,
+			onEnergy: onEnergy(),
 			flipped: options.current.shipFlipped,
 			speed: port ? 0 : Math.hypot(me.vx, me.vy),
 			shape: wires.shape(ownShip.shipClass, ships.lookOf(myId, ownShip.shipClass)),

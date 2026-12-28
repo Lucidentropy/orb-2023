@@ -78,6 +78,7 @@ import { drawsPower, useOf, WeaponSense, type Sighting } from './npcWeapons';
 import { FiringOrders, unharmedRocks } from './otherShots';
 import type { ShipRenderer, ShownWeapon } from './shipRenderer';
 import { Shots, type SeenShip, type ShotHit, type Threat } from './shots';
+import { ENERGY, rewardKill, sharesEnergy } from '$lib/orbitalVelocity/energy';
 import { npcJamming } from '$lib/data/orbitalVelocity/jamming';
 import { sightBetween } from '$lib/data/orbitalVelocity/sizeClasses';
 import type { Stage } from './stage';
@@ -666,6 +667,7 @@ export class NpcCombat {
 		const main = attacks(drawn).length ? drawn : weapons;
 		const armed = attacks(main);
 		const medic = [...weapons, ...bays].some(({ weapon }) => !!weapon.mends);
+		const onEnergy = sharesEnergy(SHIPS[shipClass]);
 		known = {
 			id,
 			shipClass,
@@ -685,6 +687,7 @@ export class NpcCombat {
 			parts: wholeParts(),
 			strain: freshStrain(shield),
 			stalled: 0,
+			rest: onEnergy ? 0 : undefined,
 			ailments: {},
 			burning: { left: 0, rate: 0 },
 			heat: coldHeat(heatSpecsOf({ shipClass, ...fit })),
@@ -707,7 +710,7 @@ export class NpcCombat {
 			stays: false,
 			fought: false,
 			powered: armed.length
-				? armed.filter(({ weapon }) => drawsPower(weapon)).length / armed.length
+				? armed.filter(({ weapon }) => onEnergy || drawsPower(weapon)).length / armed.length
 				: 0,
 			recharging: false,
 			launched: 0,
@@ -748,6 +751,12 @@ export class NpcCombat {
 			taken: -Infinity,
 			lostElsewhere: false
 		};
+		if (onEnergy)
+			known.sense = new WeaponSense(
+				[...weapons, ...bays],
+				SHIPS[shipClass].stats.length,
+				known
+			);
 		known.shots.owner = id;
 		known.shots.ignoreRocks = true;
 		known.shots.careful = true;
@@ -1410,7 +1419,10 @@ export class NpcCombat {
 			this.events.push({ kind: 'disabled', id: fighter.id, ...(aside && { aside }) });
 			const { hitBy } = fighter;
 			const winner = hitBy?.at === this.time && this.fighters.get(hitBy.id);
-			if (winner) this.speak(winner, 'escort-kill', { chance: 0.7 });
+			if (winner) {
+				rewardKill(winner);
+				this.speak(winner, 'escort-kill', { chance: 0.7 });
+			}
 		}
 		if (isBreaking(fighter)) {
 			fighter.mood = 'wrecked';
@@ -2201,10 +2213,12 @@ export class NpcCombat {
 				const { over } = fighter.heat;
 				const onPower = fighter.powered >= 0.5;
 				const relentless = BEHAVIOR_CLASSES[fighter.behaviorClass].moves === 'stalk';
-				if (!fighter.recharging && (over || (onPower && charge < LOW_POWER))) {
+				const [low, ready] =
+					fighter.rest === undefined ? [LOW_POWER, RECHARGED] : [ENERGY.low, ENERGY.ready];
+				if (!fighter.recharging && (over || (onPower && charge < low))) {
 					fighter.recharging = true;
 					if (!relentless) this.speak(fighter, over ? 'overheated' : 'recharging', { chance: 0.8 });
-				} else if (fighter.recharging && !over && (!onPower || charge > RECHARGED)) {
+				} else if (fighter.recharging && !over && (!onPower || charge > ready)) {
 					fighter.recharging = false;
 					this.speak(fighter, 'recharged', { chance: 0.6 });
 				}

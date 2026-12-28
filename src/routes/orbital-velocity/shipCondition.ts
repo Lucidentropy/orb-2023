@@ -24,6 +24,7 @@ import {
 	type PartHealth,
 	type Toughness
 } from '$lib/orbitalVelocity/combat';
+import { burnEnergy, canBurn, rewardKill, sharesEnergy } from '$lib/orbitalVelocity/energy';
 import { coldHeat, flushHeat, warm, type Heat } from '$lib/orbitalVelocity/heat';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
@@ -52,6 +53,7 @@ export class Condition implements Toughness {
 	fuel = 0;
 	/** Seconds that the shield is kept from recharging, after an ion or EMP hit. */
 	stalled = 0;
+	rest?: number;
 	ailments: Ailments = {};
 	burning = { left: 0, rate: 0 };
 	heat: Heat;
@@ -74,6 +76,7 @@ export class Condition implements Toughness {
 		Object.assign(this, { ailments: {}, burning: { left: 0, rate: 0 }, mass: massOf(ship) });
 		this.parts = { ...wholeParts(), internals };
 		this.strain = freshStrain(shield);
+		this.rest = sharesEnergy(SHIPS[ship.shipClass]) ? 0 : undefined;
 		this.heat = coldHeat(heatSpecsOf(ship));
 		this.flushRest = 0;
 	}
@@ -120,11 +123,21 @@ export class Condition implements Toughness {
 		this.fuel = Math.max(0, this.fuel - JUMP_FUEL * (1 - this.crew.fuel));
 	}
 
-	/** Burns fuel for `dt` seconds of afterburner, and heats the ship. Returns whether there's any fuel left. */
+	get canBoost(): boolean {
+		return this.rest === undefined ? this.fuel >= 1 : canBurn(this);
+	}
+
+	rewardKill(): void {
+		rewardKill(this);
+	}
+
+	/** Burns fuel for `dt` seconds of afterburner, or a fighter's energy, and heats the ship. Returns whether there's any left. */
 	burnAfterburner(dt: number): boolean {
 		const { heat } = this;
 		if (heat.now < heat.base * AFTERBURNER.hottest) warm(heat, heat.base * AFTERBURNER.heat * dt);
-		this.fuel = Math.max(0, this.fuel - AFTERBURNER.fuel * (1 - this.crew.afterburner) * dt);
+		const rate = 1 - this.crew.afterburner;
+		if (this.rest !== undefined) return burnEnergy(this, dt, rate);
+		this.fuel = Math.max(0, this.fuel - AFTERBURNER.fuel * rate * dt);
 		return this.fuel > 0;
 	}
 

@@ -5,6 +5,7 @@ import type {
 	Weapon,
 	WeaponEffect
 } from '$lib/types/orbitalVelocity';
+import { ENERGY } from './energy';
 import { cool, heatEffects, heatIn, warm, type Heat } from './heat';
 import { coolStrain, strainHit, type ShieldStrain } from './shieldStrain';
 
@@ -75,6 +76,7 @@ export interface Toughness {
 	shield: number;
 	health: number;
 	stalled: number;
+	rest?: number;
 	/** The full hull, which part damage and the breakup reserve are measured against. */
 	hull: number;
 	/** Hull damage taken since the hull ran out. Past `WRECK_RESERVE` of `hull`, the ship breaks up. */
@@ -147,6 +149,7 @@ export function takeHit(
 	const { damage, type, stall = 0, burn, effect, sparesWrecks } = weapon;
 	const part = share * (1 - (resist[type] ?? 0));
 	ship.stalled = Math.max(ship.stalled, stall * part);
+	if (ship.rest !== undefined && part > 0) ship.rest = ENERGY.rest;
 	const heats = heatIn(weapon) * part * (1 - ship.heat.resist);
 	/** What only a hit on the hull itself does: it catches fire, and gets all of the weapon's heat and effect. */
 	const bare = () => {
@@ -300,9 +303,10 @@ export function recover(
 		coolStrain(ship.strain, dt);
 	}
 	ship.stalled = Math.max(0, ship.stalled - dt);
+	if (ship.rest) ship.rest = Math.max(0, ship.rest - dt);
 	const recharge =
 		most.shieldRecharge * partEffects(ship.parts).recharge * heatEffects(ship.heat).recharge;
-	if (!ship.stalled) ship.shield = Math.min(most.shield, ship.shield + recharge * dt);
+	if (!ship.stalled && !ship.rest) ship.shield = Math.min(most.shield, ship.shield + recharge * dt);
 	const mended = Math.min(most.health - ship.health, most.healthRepair * dt);
 	if (mended <= 0) return;
 	ship.health += mended;

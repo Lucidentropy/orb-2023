@@ -92,6 +92,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 				'Energy weapons run on power that comes back after a few seconds. Heavy guns and launchers use rounds, which ports sell. Lasers and plasma also heat up the ship they hit, and a hot ship turns and reloads slower.'
 			],
 			[
+				'Flying a fighter',
+				'A fighter’s shield, guns and afterburner share one bar of energy. Everything you shoot comes off your shield, so pull away for a few seconds to fill it back up. Disabling a ship gives you half a bar back, and the afterburner doesn’t use fuel.'
+			],
+			[
 				'Disabling and boarding',
 				'A ship that runs out of hull loses its power before it breaks up. Stop shooting, pull up beside it slowly and press B to take its credits, cargo, fuel or equipment, or to try to capture the ship. Disabling torpedoes stop by themselves: they can’t break up a ship that has no power left.'
 			],

@@ -18,6 +18,7 @@
 	import { statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import { sharesEnergy } from '$lib/orbitalVelocity/energy';
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import { PART_NAMES, partEffects, SHIP_PARTS, type ShipPart } from '$lib/orbitalVelocity/combat';
 	import type { PilotHoldings, SavedShip, ShipClass } from '$lib/types/orbitalVelocity';
@@ -69,7 +70,7 @@
 
 	let condition = $derived<Gauge[]>([
 		{
-			label: 'Shield',
+			label: sharesEnergy(shipClass) ? 'Energy' : 'Shield',
 			value: Math.round(now.shield),
 			most: most.shield,
 			tone: tone('--game-shield', now.shield / most.shield)

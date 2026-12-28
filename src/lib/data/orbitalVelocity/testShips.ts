@@ -11,7 +11,6 @@ export const TEST_SHIPS: TestShip[] = [
 		gun: ['pulse-laser', 'autocannon'],
 		outfits: [
 			'extra-racking',
-			'afterburner',
 			'vectored-thrusters',
 			'engine-tune',
 			'shield-booster',
