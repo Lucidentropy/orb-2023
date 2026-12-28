@@ -3500,6 +3500,8 @@ export interface ShipClass {
 	 * sold or flown alone, so it’s `special` too. The Ships screen shows it under the ship it escorts.
 	 */
 	escortOf?: ShipClassId;
+	/** The ship whose fighter it is. The Ship catalog shows it under that ship, and nothing else changes. */
+	launchedBy?: ShipClassId;
 }
 
 /** The parts of a ship that can be tuned in the game. */

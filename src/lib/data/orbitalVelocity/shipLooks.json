@@ -32,7 +32,7 @@
 	"kestrel": {
 		"panelLines": 0.3,
 		"colors": {
-			"hull": [0.0385, 0.037, 0.0329]
+			"hull": [0.165, 0.17, 0.18]
 		}
 	},
 	"lighter": {
@@ -147,8 +147,10 @@
 		"wear": 0.12
 	},
 	"picket": {
-		"panelLines": 0.55,
-		"wear": 0.12
+		"panelLines": 0.3,
+		"colors": {
+			"hull": [0.165, 0.17, 0.18]
+		}
 	},
 	"sledge": {
 		"panelLines": 0.55,

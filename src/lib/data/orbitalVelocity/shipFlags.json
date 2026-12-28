@@ -99,7 +99,7 @@
 		"takesLivery": true
 	},
 	"kestrel": {
-		"canHaveHangarBay": false,
+		"canHaveHangarBay": true,
 		"fitsInHangarBay": false,
 		"canUseRetroThrusters": false,
 		"hasRetroThrusters": false,

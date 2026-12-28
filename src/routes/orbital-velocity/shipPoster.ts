@@ -35,8 +35,8 @@ interface PosterShip {
 	name: string;
 	/** The role it was designed for, or empty. */
 	purpose: string;
-	/** The name of the ship it escorts. */
-	lead: string;
+	/** What it is to the ship it’s shown under, such as an escort, or empty. */
+	role: string;
 	/** How far its picture reaches from its middle. */
 	reach: Reach;
 	x: number;
@@ -66,7 +66,7 @@ export function posterRoom({ left, right, top, bottom }: Reach): Reach {
 const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? '' : 's'}`;
 const number = (value: number) => Math.round(value).toLocaleString('en-US');
 
-function captionOf({ ship, lead }: PosterShip): string[] {
+function captionOf({ ship, role }: PosterShip): string[] {
 	const { stats, specs } = ship;
 	const arms = [
 		specs.guns && count(specs.guns, 'gun'),
@@ -74,7 +74,7 @@ function captionOf({ ship, lead }: PosterShip): string[] {
 		specs.secondaries && `${specs.secondaries} secondar${specs.secondaries === 1 ? 'y' : 'ies'}`
 	].filter(Boolean);
 	return [
-		lead ? `${lead} escort` : SHIP_MAKERS[ship.maker].name,
+		role || SHIP_MAKERS[ship.maker].name,
 		`Length ${metersLong(ship)}  ·  Speed ${number(stats.maxSpeed)} m/s`,
 		`Shield ${number(specs.shield)}  ·  Hull ${number(specs.health)}`,
 		[...(arms.length ? arms : ['Unarmed']), `${number(specs.cargo)} t cargo`].join('  ·  ')

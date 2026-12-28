@@ -188,7 +188,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	doorstop: shipClass(catalog.doorstop),
 	azimuth: shipClass(catalog.azimuth),
 	zenith: shipClass(catalog.zenith),
-	picket: shipClass({ ...catalog.picket, notSold: true }),
+	picket: shipClass({ ...catalog.picket, notSold: true, launchedBy: 'kestrel' }),
 	sledge: shipClass(catalog.sledge),
 	bailiff: shipClass({ ...catalog.bailiff, faction: 'white' }),
 	transit: shipClass(catalog.transit),

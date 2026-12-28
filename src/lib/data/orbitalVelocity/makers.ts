@@ -72,7 +72,7 @@ export const SHIP_MAKERS: Record<ShipMakerId, ShipMaker> = {
 	meridian: {
 		name: 'Burch Industries',
 		description:
-			'Builds the ships most pilots start in, and four armed ones to trade up to. Those are cut from the same lines: a rounded hull, swept wings with marked tips and a pair of fins leaning outward.',
+			'Builds the ships most pilots start in, and four armed ones to trade up to. Those are cut from the same lines: a rounded hull, swept wings with marked tips and a pair of fins leaning outward. The Kestrel is theirs too, and looks like nothing else they make.',
 		seat: 'Sol, in the Inner Run',
 		slogan: 'The same in every port.',
 		background:

@@ -63,11 +63,11 @@
 		"length": 115
 	},
 	"kestrel": {
-		"maxSpeed": 820,
-		"acceleration": 500,
-		"turnRate": 3.0543,
-		"lean": 0.8,
-		"length": 80
+		"maxSpeed": 760,
+		"acceleration": 400,
+		"turnRate": 2.0944,
+		"lean": 0.6,
+		"length": 154
 	},
 	"lighter": {
 		"maxSpeed": 290,
@@ -315,9 +315,9 @@
 		"length": 60
 	},
 	"picket": {
-		"maxSpeed": 840,
-		"acceleration": 600,
-		"turnRate": 5.0615,
+		"maxSpeed": 880,
+		"acceleration": 650,
+		"turnRate": 5.4105,
 		"lean": 1.1,
 		"length": 42
 	},

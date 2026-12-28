@@ -506,6 +506,7 @@ const WINGS: Partial<
 	caliper: { fighters: true },
 	jawbone: { fighters: true, guards: 0 },
 	'the-orb': { fighters: true },
+	kestrel: { fighters: true, guards: 0, craft: ['picket'] },
 	// Its works turn out every kind of drone, in this order over and over.
 	breakwater: {
 		fighters: false,

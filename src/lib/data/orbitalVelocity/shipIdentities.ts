@@ -23,7 +23,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	'light-freighter':
 		'A compact workhorse hauler with a central keel and boxy cargo pods clamped along it, plain plates and visible bolts.',
 	kestrel:
-		'A missile with a seat: a long, pointed, polished hull, tiny canards, a narrow canopy far back and racks of weapons tucked flush along its sides.',
+		'An elite hunter in dark brushed steel, after the one in Escape Velocity: a smooth pod of a bridge with a red slit down each side on a long thin neck, and a round stern with three long straight-edged wings, two low ones that reach forward to a gun on each tip and a tall tail that leans back. Two Windhovers launch from the stern.',
 	lighter:
 		'A harbor freight lighter: a small pressure cabin and two tall drives straddling an open cradle that holds one detachable cargo block, pale shell over dark frame.',
 	moth: 'Two long, pale pressure bottles strapped side by side ahead of a tiny tug, joined by an open dark truss with the pilot peering through the gap.',
@@ -94,7 +94,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	zenith:
 		'A Burch interceptor that is mostly intake and drive: a big gaping air scoop, a slim cockpit and the catalog’s swept wings and outward-leaning fins.',
 	picket:
-		'A small carrier fighter with folding wings and a stubby body, made to hang on a launch rack, no room for anything but the pilot and the guns.',
+		'A small carrier fighter from the same family as the Kestrel: a dark steel pod with a red slit down each side, a ribbed collar, two folding wings that reach forward to a long gun on each tip, and a pair of short fins leaning back over one big engine.',
 	sledge:
 		'A slab-sided Harrow bomber built around two launch tubes as long as itself, flat armored faces and no wings, slow and unbothered.',
 	bailiff:

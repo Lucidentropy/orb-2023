@@ -1,6 +1,6 @@
 import { barrel, dressed, drum, form, hose, tailFin } from './hullForms';
 import { block, engineType, FINS, GLASS, MIRROR, pair, WINGS, type ShipDesign } from './shipParts';
-import { blend, type Point } from './solidParts';
+import { blend } from './solidParts';
 import { prismHull, stationAt, type Station } from './prismHull';
 import { yard } from './sund';
 import type { ModelPart } from '$lib/types/orbitalVelocity';
@@ -330,116 +330,6 @@ export const HEAVY_FIGHTER: ShipDesign = {
 				hardpoints: {
 					guns: [...pair(x, muzzle, 0), ...pair(0.05, 0.66, -0.05)],
 					turrets: []
-				}
-			};
-		}
-	}
-};
-
-/** One long octagonal body from seeker to nozzle, like a missile with a seat set into its back. */
-const KESTREL_BODY: Station[] = [
-	[1, 0.004, 0.004, -0.004, 0.45],
-	[0.92, 0.022, 0.022, -0.022, 0.45],
-	[0.78, 0.046, 0.046, -0.046, 0.45],
-	[0.62, 0.058, 0.058, -0.058, 0.45],
-	[-0.5, 0.064, 0.064, -0.064, 0.45],
-	[-0.6, 0.078, 0.078, -0.076, 0.45],
-	[-0.84, 0.078, 0.078, -0.076, 0.45],
-	[-0.9, 0.066, 0.066, -0.064, 0.45]
-];
-
-export const KESTREL: ShipDesign = {
-	id: 'kestrel',
-	name: 'Kestrel',
-	maker: 'corran',
-	tier: 4,
-	description:
-		'Closer to a missile with a seat than a ship with guns. Nothing this well armed is faster.',
-	model: {
-		details: { engine: engineType('Bells'), wings: WINGS, fins: FINS },
-		build: ({ engine, wings, fins }) => {
-			const k = yard();
-			const { parts, box, finish } = k;
-			const body = prismHull(KESTREL_BODY);
-			const seat = 10 / 80;
-			const top = stationAt(KESTREL_BODY, 0.5)[2];
-			const span = 0.3 * wings;
-
-			// The body, in stages like a missile: a dark seeker, the seat, the magazine and the motor.
-			parts.push(
-				...body.body('hull'),
-				body.band('nozzles', [0.86, 0.995], 0.002),
-				body.band('accent', [0.68, 0.71], 0.003),
-				body.band('plating', [0.2, 0.225], 0.003),
-				body.band('plating', [-0.36, -0.335], 0.003),
-				body.band('trim', [-0.62, -0.6], 0.004),
-				body.band('accent', [-0.8, -0.77], 0.003),
-				body.panel('plating', [0.24, 0.62], 4, [0.15, 0.85]),
-				body.panel('plating', [-0.32, 0.18], 0, [0.15, 0.85]),
-				...body.ribs('nozzles', 8, [-0.3, 0.14], 0, [0.3, 0.7], 0.008, 0.006),
-				body.panel('faction', [-0.3, -0.04], 2, [0.15, 0.85], 0.004, MIRROR),
-				body.panel('plating', [-0.3, 0.18], 4, [0.2, 0.8], 0.003),
-				...body.ribs('plating', 6, [-0.82, -0.64], 2, [0, 1], 0.01, 0.005, MIRROR),
-				...body.ribs('plating', 6, [-0.82, -0.64], 0, [0, 1], 0.01, 0.005),
-				body.panel('nozzles', [0.72, 0.84], 1, [0.2, 0.8], 0.003, MIRROR),
-				...canopy(0.56, seat * 1.2, seat * 0.22, top, seat * 0.22)
-			);
-
-			// Long thin strakes down the sides, with a gun on each and the turret's ring behind the seat.
-			parts.push(
-				...dressed(
-					{
-						front: [
-							[0.06, 0.2, -0.01],
-							[span * 0.6, -0.36, -0.016],
-							[span, -0.6, -0.02]
-						],
-						back: [
-							[0.06, -0.62, -0.01],
-							[span * 0.6, -0.7, -0.016],
-							[span, -0.76, -0.02]
-						],
-						thick: [0.022, 0.008]
-					},
-					{ marked: 0.2, seed: 12, flap: null }
-				),
-				...barrel([0.15 * wings, -0.36, 0.0], 0.42, 0.024),
-				...barrel([0.066, 0.12, -0.03], 0.42, 0.022)
-			);
-			box('plating', 0.15 * wings, -0.26, -0.004, 0.04, 0.24, 0.026, 0.006);
-
-			// Four fins crossed at the tail, the mark of a missile.
-			parts.push(
-				...tailFin(0.2 * fins, {
-					x: 0.045,
-					z: 0.045,
-					rear: -0.92,
-					front: -0.6,
-					lean: 1,
-					sweep: 0.14,
-					seed: 11,
-					thick: 0.014
-				}),
-				...tailFin(-0.2 * fins, {
-					x: 0.045,
-					z: -0.045,
-					rear: -0.92,
-					front: -0.6,
-					lean: -1,
-					sweep: 0.14,
-					seed: 12,
-					thick: 0.014
-				})
-			);
-			const turret: Point = [0, -0.12, stationAt(KESTREL_BODY, -0.12)[2] + 0.02];
-			k.station(0, turret[1], turret[2], 0.034);
-
-			const out = finish(engine, [[0, -0.9, 0, 0.07]], [], [span + 0.004, -0.72, -0.02]);
-			return {
-				...out,
-				hardpoints: {
-					guns: [...pair(0.15 * wings, 0.06, 0), ...pair(0.066, 0.54, -0.03)],
-					turrets: [turret]
 				}
 			};
 		}

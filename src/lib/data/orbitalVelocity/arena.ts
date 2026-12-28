@@ -34,7 +34,7 @@ export const ARENA = {
 /** The ships to pick from. */
 export const ARENA_SHIPS: ArenaShip[] = [
 	{ shipClass: 'heavy-fighter', about: 'Small and quick to turn. It can’t take much.' },
-	{ shipClass: 'kestrel', about: 'The fastest of the three, with a turret and missiles.' },
+	{ shipClass: 'kestrel', about: 'The fastest of the three, with two turrets and missiles.' },
 	{ shipClass: 'corvette', about: 'Slow, but it has the most guns and the thickest hull.' }
 ];
 

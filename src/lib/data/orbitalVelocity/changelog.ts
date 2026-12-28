@@ -26,6 +26,8 @@ export const CHANGELOG: Release[] = [
 			'The Scout costs 22,000 cr instead of 66,000, so you can start exploring sooner. It comes with two basic lasers and an empty launcher.',
 			'The Courier is a proper delivery ship now, with a wide cab, a square hold and a row of parcel lockers down each side. The Jitney lost its luggage racks and has a skylight instead.',
 			'The Azimuth has no guns or launchers anymore, as it’s a courier, and its top speed went from 780 to 1,050. It costs 600,000 cr instead of 158,000. If you had weapons on one, they’re in storage at Orb Station. Pirates and bounty hunters who flew it are in Fighters now.',
+			'The Kestrel is a new ship. It has a bridge at the end of a long neck and three long wings at the back, and it’s from Burch Industries now. It’s more than twice as long, so it’s class B, and it holds 80 t instead of 12. It launches two fighters, and it has a second turret and a tougher hull and shield, but it’s a little slower, turns wider and costs a lot more. If you have one, your weapons are still on it.',
+			'The Picket, the small fighter that carriers launch, is called the Windhover now and is redrawn to look like it belongs with the Kestrel, and you’ll find it under the Kestrel in the ship catalog. It’s a little faster and turns quicker too.',
 			'While you’re aboard another ship, yours stays locked to it. If it drifts, you drift along, and you’re still beside it when you leave.',
 			'The shipyard has more room for the ships. The pictures in the row are bigger, a ship’s main numbers are on its picture, and its background comes first, with the details under Specs.',
 			'Purchase in the shipyard opens a window that shows what it costs to buy a ship and keep yours, or to replace yours.',

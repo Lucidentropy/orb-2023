@@ -16,7 +16,7 @@
 	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
 	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { classRange, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
-	import type { ShipClassId, ShipState } from '$lib/types/orbitalVelocity';
+	import type { ShipClass, ShipClassId, ShipState } from '$lib/types/orbitalVelocity';
 	import { isCalm } from './graphics';
 	import type { Cover } from './loadingScreen.svelte';
 	import { Pinch } from './pinch';
@@ -107,14 +107,14 @@
 		else cover?.report(progress);
 	});
 
+	const leadOf = ({ escortOf, launchedBy }: ShipClass) => escortOf ?? launchedBy;
+
 	/** Every ship shown from shortest to longest, each escort with the ship it flies with. */
 	const slots = untrack(() =>
 		codexSections(admin)
 			.find(({ id }) => id === 'ships')!
 			.entries.map((entry) => ({ entry, ship: SHIPS[entry.id as ShipClassId] }))
-			.filter(
-				({ ship }) => !!(ship.escortOf ? (SHIPS[ship.escortOf] ?? ship) : ship).special === special
-			)
+			.filter(({ ship }) => !!(SHIPS[leadOf(ship) ?? ship.id] ?? ship).special === special)
 			.sort((a, b) => a.ship.meters - b.ship.meters)
 	);
 	type Slot = (typeof slots)[number];
@@ -138,10 +138,17 @@
 	/** The escorts of each ship that has any on the sheet, which lie under it rather than in a group. */
 	const escorts = new Map<number, number[]>();
 	slots.forEach(({ ship }, i) => {
-		const lead = slots.findIndex((slot) => slot.ship.id === ship.escortOf);
+		const lead = slots.findIndex((slot) => slot.ship.id === leadOf(ship));
 		if (lead >= 0) escorts.set(lead, [...(escorts.get(lead) ?? []), i]);
 	});
 	const escorting = new Set([...escorts.values()].flat());
+	const roleOf = (i: number) => {
+		const { ship } = slots[i];
+		const lead = leadOf(ship);
+		return escorting.has(i) && lead
+			? `${SHIPS[lead].name} ${ship.escortOf ? 'escort' : 'fighter'}`
+			: '';
+	};
 
 	/** Where a ship's middle is on the sheet, and the room it has across. */
 	interface Place extends Reach {
@@ -780,7 +787,7 @@
 					ship,
 					name: entry.name,
 					purpose: ship.purpose ?? ship.reference ?? '',
-					lead: escorting.has(i) && ship.escortOf ? SHIPS[ship.escortOf].name : '',
+					role: roleOf(i),
 					reach: reaches[i],
 					x: laid.places[i].x,
 					y: laid.places[i].y
@@ -914,15 +921,15 @@
 				{/each}
 				{#each slots as { ship, entry }, i (ship.id)}
 					{@const { x, y, left, right, top, bottom, room } = sheet.places[i]}
-					{@const lead = escorting.has(i) && ship.escortOf ? SHIPS[ship.escortOf].name : ''}
+					{@const role = roleOf(i)}
 					<button
 						class={['ship absolute', picked !== null && picked !== i && 'opacity-15']}
 						style:left="{x + (right - left - room) / 2}px"
 						style:top="{y - top}px"
 						style:width="{room}px"
 						style:height="{top + bottom + under}px"
-						aria-label="{entry.name}, {sizeClassOf(ship).name}, {metersLong(ship)} long{lead
-							? `, escort of the ${lead}`
+						aria-label="{entry.name}, {sizeClassOf(ship).name}, {metersLong(ship)} long{role
+							? `, ${role}`
 							: ''}{ship.special ? ', special' : ''}"
 						aria-pressed={picked === i}
 						onclick={() => (picked === i ? close() : pick(i))}
@@ -953,8 +960,8 @@
 							aria-hidden="true"
 						>
 							{entry.name}
-							{#if lead}
-								<span class="block text-sm font-normal text-orb-muted">{lead} escort</span>
+							{#if role}
+								<span class="block text-sm font-normal text-orb-muted">{role}</span>
 							{/if}
 							{#if captionOf(ship.id)}
 								<span
@@ -1026,6 +1033,7 @@
 					tags={[
 						{ label: sizeClassOf(slot.ship).name },
 						...(slot.ship.escortOf ? [{ label: 'Escort' }] : []),
+						...(slot.ship.launchedBy ? [{ label: roleOf(picked) }] : []),
 						...(slot.ship.special ? [{ label: 'Special', warning: true }] : [])
 					]}
 					description={slot.entry.description}
