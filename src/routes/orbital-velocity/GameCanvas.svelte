@@ -1398,7 +1398,12 @@
 			...(sandbox
 				? {}
 				: { system: 'Look this system up in the Codex', course: 'Open the map (M)' }),
-			...(port ? {} : { radar: 'Open a map of this system', target: 'Pick a target (K)' })
+			...(port
+				? {}
+				: {
+						radar: 'Open a map of this system',
+						target: 'Pick a target (K), or right-click for what you can do with it'
+					})
 		};
 	});
 	/** How wide the row of buttons beside the instruments is. */
@@ -4450,9 +4455,35 @@
 		};
 	}
 
+	/** Opens the menu that right-clicking the target itself would open. */
+	function offerTargeted({ clientX, clientY }: MouseEvent) {
+		if (jump) return;
+		const crate = targetCrate;
+		const items = targetShip
+			? shipActions(targetShip)
+			: target
+				? objectActions(target)
+				: crate && fliesByClick()
+					? [{ label: 'Fly there', action: () => flyTo({ x: crate.x, y: crate.y }) }]
+					: [];
+		const edge = canvas.getBoundingClientRect();
+		spaceMenu = {
+			x: clientX - edge.left,
+			y: clientY - edge.top,
+			title: targetName() ?? 'No target',
+			known: targetShip ? knownAs(targetShip) : undefined,
+			items: [
+				...items.filter(({ label }) => label !== 'Target'),
+				{ label: 'Pick from list', action: () => void tick().then(openTargets) },
+				...radialEntry()
+			]
+		};
+	}
+
 	function pressInstrument(part: HudPart, event: MouseEvent & { currentTarget: HTMLElement }) {
 		if (part === 'radar') return pressRadar(event);
-		if (part === 'target') return openTargets();
+		if (part === 'target')
+			return event.type === 'contextmenu' ? offerTargeted(event) : openTargets();
 		if (part === 'own' && event.type === 'contextmenu')
 			return offerOne(event, 'Your ship', 'Flip Direction', () =>
 				options.change({ shipFlipped: !options.current.shipFlipped }, false)

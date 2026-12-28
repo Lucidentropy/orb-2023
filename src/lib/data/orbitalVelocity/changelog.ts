@@ -27,7 +27,8 @@ export const CHANGELOG: Release[] = [
 			'The shipyard has more room for the ships. The pictures in the row are bigger, a ship’s main numbers are on its picture, and its background comes first, with the details under Specs.',
 			'Purchase in the shipyard opens a window that shows what it costs to buy a ship and keep yours, or to replace yours.',
 			'You can right-click a ship in the shipyard to buy it, replace yours with it, or switch to another ship you keep there.',
-			'You can filter the shipyard by class.'
+			'You can filter the shipyard by class.',
+			'Right-click the target box to hail, land, follow and so on, the same as right-clicking the target itself.'
 		]
 	},
 	{
