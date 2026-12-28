@@ -6839,6 +6839,14 @@
 		onquit(inArena ? backInGame(save, Date.now()).save : save);
 	}
 
+	let adminMenu = $derived([
+		...(rights.admin ? [{ label: 'Server', ...pageItem('server') }] : []),
+		...(rights.admin && account && !started
+			? [{ label: 'New player start', action: ontrial }]
+			: []),
+		...(rights.edit && !started ? [{ label: 'Sandbox', href: SANDBOX_PATH }] : [])
+	]);
+
 	let menuItems = $derived([
 		{
 			label: started
@@ -6894,12 +6902,8 @@
 			]
 		},
 		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
-		...(rights.admin ? [{ label: 'Server', ...pageItem('server') }] : []),
-		...(rights.admin && account && !started
-			? [{ label: 'New player start', action: ontrial }]
-			: []),
-		...(rights.edit && !started ? [{ label: 'Sandbox', href: SANDBOX_PATH }] : []),
-		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : [])
+		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : []),
+		...(adminMenu.length ? [{ label: 'Admin', items: adminMenu }] : [])
 	]);
 
 	let viewChoices = $derived(
