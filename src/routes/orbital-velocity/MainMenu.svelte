@@ -6,6 +6,7 @@
 	import { MENU_SEEDS } from '$lib/data/orbitalVelocity/menuSeeds';
 	import { STAR_COLORS } from '$lib/data/orbitalVelocity/space';
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
+	import { openDiscordModal } from '$lib/stores/discord.svelte';
 	import type { OnlinePilot } from '$lib/types/orbitalVelocity';
 	import { MENU_PLANET_ROOM, START_SIZE, menuPlanet, newMenuSeed } from './menuPlanet';
 	import IconFlyout from './ui/IconFlyout.svelte';
@@ -129,6 +130,18 @@
 			document.removeEventListener('visibilitychange', count);
 		};
 	});
+
+	const canPlay = $derived.by(() => {
+		const { account, rights } = page.data;
+		return !!account && !account.guest && !!rights?.play;
+	});
+
+	/** The site's modal can't be seen over the game in full screen, so that ends first. */
+	function showDiscord() {
+		if (view.some(({ label, on }) => on && label === 'Full'))
+			view.find(({ label }) => label === 'Screen')?.pick();
+		openDiscordModal();
+	}
 
 	/** The item waiting for Yes or No. */
 	let confirming = $state<number | null>(null);
@@ -373,6 +386,27 @@
 					</div>
 				{/if}
 			</div>
+			{#if !started}
+				<p class="intro mt-3 mb-0 max-w-xl text-sm text-orb-muted">
+					Orbital Velocity is a passion project to recreate the spirit of Matt Burch’s
+					<a
+						class="text-btn"
+						href="https://en.wikipedia.org/wiki/Escape_Velocity_(video_game)"
+						target="_blank"
+						rel="noopener noreferrer">Escape Velocity</a
+					>
+					(1996) as a 3D role-playing space trading and combat MMO.
+					{#if !canPlay}
+						The game is currently in alpha, so access is limited, but you may read the
+						<button class="text-btn" onclick={() => openGroup('Star guides')}>guides</button>
+						and use the
+						<a class="text-btn" href="/orbital-velocity/planet-creator">Planet Creator</a>. Please
+						inquire in the
+						<button class="text-btn" onclick={showDiscord}>Orb Discord</button>
+						in #orbital-velocity for access.
+					{/if}
+				</p>
+			{/if}
 		</header>
 
 		<div class="orbit relative shrink-0 grow" style:--rows={listed.length}>
@@ -662,15 +696,29 @@
 	}
 
 	/* A dark edge around the words, so they can be read over a bright planet. */
-	.item {
+	.item,
+	.intro {
 		--edge: 0 0 2px black, 0 0 5px black, 0 0 0.75rem rgb(0 0 0 / 0.85);
+	}
+
+	.item {
 		top: calc(50% + (var(--y) - 1.375) * 1rem);
 		left: calc((var(--middle) + sqrt(var(--ring) * var(--ring) - var(--y) * var(--y)) + 1) * 1rem);
 	}
 
 	.entry,
-	.item .choice {
+	.item .choice,
+	.intro {
 		text-shadow: var(--edge);
+	}
+
+	.intro {
+		background: rgb(0 0 0 / 0.5);
+		box-shadow: 0 0 0.75rem 0.5rem rgb(0 0 0 / 0.5);
+	}
+
+	.intro .text-btn {
+		text-shadow: inherit;
 	}
 
 	.entry {

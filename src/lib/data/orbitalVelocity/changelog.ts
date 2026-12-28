@@ -23,6 +23,7 @@ export const CHANGELOG: Release[] = [
 			'Enemies come closer to big ships now. Fighters used to turn away from a Dreadnought before most of its turrets, or even their own guns, could reach.',
 			'When you’re far out, an arrow at the edge of the screen points back to the center of the system and says how far it is.',
 			'The planet on the title screen shows up sooner the first time you open the game, mostly on Windows.',
+			'The title screen has a few lines on what the game is and, if you don’t have access yet, where to ask for it.',
 			'If your ship is destroyed and the port you’d go back to has turned hostile, you’re asked whether to go there anyway or to the nearest friendly port instead.',
 			'When you get your ship back, your escorts go back into formation. Before, any you had sent after a ship kept at it, and its friends came for you all over again.',
 			'The music player has a Bar playlist now, with the eight songs that play in bars. They’re in All tracks too.',
