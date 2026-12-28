@@ -11,7 +11,8 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.75',
 		date: '2026-12-28',
 		changes: [
-			'You can sell space fish now. In some bars there’s someone who buys them, and Orb Station always has one. Others pay more, up to 120 cr a fish.'
+			'You can sell space fish now. In some bars there’s someone who buys them, and Orb Station always has one. Others pay more, up to 120 cr a fish.',
+			'While you’re aboard another ship, yours stays locked to it. If it drifts, you drift along, and you’re still beside it when you leave.'
 		]
 	},
 	{

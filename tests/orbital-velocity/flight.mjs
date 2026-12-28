@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { close, data, logic, page, ship } from './game.mjs';
 
-const { fly, brake, coast, keepInSystem, approach, shortestTurn, distanceTo } =
+const { fly, brake, coast, driftWith, keepInSystem, approach, shortestTurn, distanceTo } =
 	await logic('flight');
 const { Autopilot, lead } = await logic('autopilot');
 const { Jump, clearPlace, distanceToJumpRange } = await logic('jump');
@@ -56,6 +56,19 @@ describe('Flight and docking', () => {
 			assert.deepEqual([s.vx, s.vy, s.y], [0, 0, 0]);
 			assert.ok(s.x > 0 && s.x < 2300, `${speed}: ${s.x}`);
 		}
+	});
+
+	test('a ship alongside a drifting one keeps its place beside it until both have stopped', () => {
+		const wreck = ship({ vx: 80, vy: -30 });
+		const own = ship({ x: 60, y: 20, vx: 10 });
+		const beside = { x: own.x - wreck.x, y: own.y - wreck.y };
+		for (let i = 0; i < 60 * 9; i++) {
+			driftWith(own, wreck, beside, 1 / 60);
+			coast(wreck, 1 / 60);
+			assert.ok(Math.hypot(own.x - wreck.x - 60, own.y - wreck.y - 20) < 0.1);
+		}
+		assert.ok(wreck.x > 50);
+		assert.equal(Math.hypot(own.vx, own.vy), 0);
 	});
 
 	test('the edge of the system stops a ship going out, but not one going along it or back in', () => {

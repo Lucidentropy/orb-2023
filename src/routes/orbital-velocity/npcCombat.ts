@@ -3389,7 +3389,7 @@ export class NpcCombat {
 			if (fighter.remote.own) return 'theirs';
 			Object.assign(fighter, { remote: null, flown: { ...ship }, taken: this.time });
 		}
-		fighter.boarded = 'player';
+		Object.assign(fighter, { boarded: 'player', tumble: 0 });
 		return 'aboard';
 	}
 

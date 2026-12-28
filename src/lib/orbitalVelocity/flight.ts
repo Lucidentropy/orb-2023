@@ -49,6 +49,17 @@ export function coast(ship: ShipState, dt: number): void {
 	ship.y += ship.vy * dt;
 }
 
+/** Keeps a ship in its place beside another one, however that one drifts. `beside` is in pixels from its middle. */
+export function driftWith(
+	ship: ShipState,
+	other: Pick<ShipState, 'x' | 'y' | 'vx' | 'vy'>,
+	beside: { x: number; y: number },
+	dt: number
+): void {
+	const { x, y, vx, vy } = other;
+	Object.assign(ship, { x: x + beside.x + vx * dt, y: y + beside.y + vy * dt, vx, vy });
+}
+
 /** Stops a ship at the edge of the system, `radius` from its middle. It can still slide along it. */
 export function keepInSystem(ship: Pick<ShipState, 'x' | 'y' | 'vx' | 'vy'>, radius: number): void {
 	const distance = Math.hypot(ship.x, ship.y);

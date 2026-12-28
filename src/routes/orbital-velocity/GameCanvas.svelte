@@ -142,6 +142,7 @@
 		brake,
 		coast,
 		distanceTo,
+		driftWith,
 		fly,
 		keepInSystem,
 		shortestTurn
@@ -981,6 +982,8 @@
 	/** How close a derelict's hull has to be to board it, in pixels, and how fast it can be moving against the own ship. */
 	const BOARDING_REACH = 60;
 	const BOARDING_SPEED = 100;
+	/** Where the own ship was beside the one it boarded, in pixels from that one's middle. */
+	let berth = { x: 0, y: 0 };
 	const NO_POWER = 'The ship has no power';
 	const DOWN_LABELS = { derelict: 'No power', wrecked: 'Breaking up' };
 	/** What's wrong with the own ship while it's out of action. */
@@ -3791,6 +3794,7 @@
 		const aboard = combat.goAboard(targetShip, ship);
 		if (aboard === 'stripped') return reply(`Someone has already been aboard the ${name}`);
 		if (aboard === 'theirs') return reply(`The ${name} is another pilot’s to deal with`);
+		berth = { x: me.x - ship.x, y: me.y - ship.y };
 		const faction = factions.get(targetShip);
 		hail = {
 			id: targetShip,
@@ -3833,6 +3837,13 @@
 		sendToServer({ type: 'crew', searched: targetShip, faction: faction ?? null });
 		releaseKeys();
 		panel = 'hail';
+	}
+
+	/** The ship the pilot is aboard of right now. */
+	function boardedShip() {
+		if (panel !== 'hail' || !hail?.boarded) return null;
+		const { id } = hail;
+		return shown.find(([other]) => other === id)?.[1] ?? null;
 	}
 
 	/**
@@ -7986,6 +7997,14 @@
 			coast(me, dt);
 			if (!death?.gone) hitRocks();
 			keepInSystem(me, systemRadius(system));
+			return;
+		}
+		const alongside = boardedShip();
+		if (alongside) {
+			autopilot = follow = null;
+			boosting = false;
+			Object.assign(me, { thrust: false, boost: false, retro: false });
+			driftWith(me, alongside, berth, dt);
 			return;
 		}
 		stepBoost(dt);
