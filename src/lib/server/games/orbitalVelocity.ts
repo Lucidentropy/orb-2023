@@ -622,12 +622,13 @@ export const orbitalVelocity = {
 					at
 				};
 			}),
-			...tradersIn(system).map(({ id, name, faction, pilot, plain, ship, at }) => ({
+			...tradersIn(system).map(({ id, name, faction, pilot, plain, behaviorClass, ship, at }) => ({
 				id,
 				name,
 				faction,
 				pilot,
 				plain,
+				behaviorClass,
 				...ship,
 				at
 			}))

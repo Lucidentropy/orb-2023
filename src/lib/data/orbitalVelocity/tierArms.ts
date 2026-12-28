@@ -1,5 +1,11 @@
-import type { FactionId, MountKind, OutfitId, ShipClass } from '$lib/types/orbitalVelocity';
-import { temperamentOf, type TemperamentId } from './temperaments';
+import type {
+	FactionId,
+	MountKind,
+	OutfitId,
+	ShipClass,
+	TemperamentId
+} from '$lib/types/orbitalVelocity';
+import { temperamentOf } from './temperaments';
 
 /** What ships of one tier come armed with, from the shipyard or flying for someone else. */
 interface TierArms {

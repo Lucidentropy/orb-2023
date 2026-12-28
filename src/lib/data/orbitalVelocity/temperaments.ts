@@ -1,7 +1,7 @@
 import { hashText } from '$lib/orbitalVelocity/random';
-import type { FactionId, ShipClass, ShipGroupId } from '$lib/types/orbitalVelocity';
+import type { FactionId, ShipClass, TemperamentId } from '$lib/types/orbitalVelocity';
+import { BEHAVIOR_CLASSES, behaviorOf } from './behaviorClasses';
 import { FACTIONS } from './factions';
-import { SHIP_GROUPS } from './traffic';
 
 export const SKILL = {
 	/** How far a pilot's skill strays from the usual either way, unless their ship's class says. */
@@ -19,8 +19,6 @@ export function pilotSkill(id: string, ship: ShipClass, faction?: FactionId | nu
 }
 
 /** How a ship that nobody is playing takes to a fight, like the AI types of EV's `düde`. */
-export type TemperamentId = 'warship' | 'raider' | 'trader' | 'hauler' | 'civilian';
-
 export interface Temperament {
 	id: TemperamentId;
 	/** The chance that it joins in when a ship of its own faction close by is attacked. */
@@ -43,27 +41,5 @@ export const TEMPERAMENTS: Record<TemperamentId, Temperament> = {
 	civilian: { id: 'civilian', joins: 0.05, runs: 0.9, breaks: 0.6, patience: 8, temper: 1.5 }
 };
 
-/** The temperament of the ships in each traffic group, strongest first where a ship is in several. */
-const BY_GROUP: [TemperamentId, ShipGroupId[]][] = [
-	['warship', ['military-patrols', 'capital-fleets']],
-	['raider', ['attack-raiders']],
-	['hauler', ['traders-heavy']],
-	['trader', ['traders-light', 'miners', 'smugglers']],
-	['civilian', ['passengers', 'explorers', 'port-services']]
-];
-
-/** Goes by its traffic groups, or by its guns and cargo for ships that aren't in any. */
-export function temperamentOf(ship: ShipClass, faction?: FactionId | null): Temperament {
-	if ((faction ?? ship.faction) === 'pirates') return TEMPERAMENTS.raider;
-	if (ship.escortOf) return TEMPERAMENTS.warship;
-	const grouped = BY_GROUP.find(([, groups]) =>
-		groups.some((id) => ship.id in SHIP_GROUPS[id].ships)
-	);
-	if (grouped) return TEMPERAMENTS[grouped[0]];
-	const { guns, turrets, cargo } = ship.specs;
-	if (turrets >= 16) return TEMPERAMENTS.warship;
-	if (cargo >= 300) return TEMPERAMENTS.hauler;
-	if (guns + turrets >= 4 && cargo <= 160) return TEMPERAMENTS.warship;
-	if (ship.stats.length < 75 && guns >= 2 && cargo <= 10) return TEMPERAMENTS.warship;
-	return cargo >= 40 ? TEMPERAMENTS.trader : TEMPERAMENTS.civilian;
-}
+export const temperamentOf = (ship: ShipClass, faction?: FactionId | null): Temperament =>
+	TEMPERAMENTS[BEHAVIOR_CLASSES[behaviorOf(ship, faction)].temperament];

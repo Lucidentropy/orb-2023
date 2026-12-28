@@ -1,3 +1,4 @@
+import { BEHAVIOR_CLASSES, behaviorOf, PATROL } from '$lib/data/orbitalVelocity/behaviorClasses';
 import { motionOf, moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { jumpDistanceOf } from '$lib/data/orbitalVelocity/outfits';
 import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
@@ -36,9 +37,11 @@ import {
 import { clearPlace, Jump } from '$lib/orbitalVelocity/jump';
 import { occluderOf, wayOut } from '$lib/orbitalVelocity/occlusion';
 import type {
+	BehaviorClassId,
 	FactionId,
 	Fleet,
 	FormationPlace,
+	Leg,
 	ShipClass,
 	ShipClassId,
 	ShipGroupId,
@@ -66,9 +69,6 @@ const DOCK_REACH = 0.5;
 const DOCK_SPEED = 25;
 /** The share of its top speed that the slowest escort needs to keep up, with some to spare for catching up. */
 const ESCORT_PACE = 0.6;
-/** How many places a patrol goes by, and how far from the middle of the system those are. */
-const PATROL_STOPS: [number, number] = [2, 5];
-const PATROL_REACH: [number, number] = [250, 1300];
 /** How far from a player's ship a pilot who was sent for passes by, in pixels. */
 const PASSING_ROOM = 200;
 /** Seconds until enemies of whoever runs a system raid it, after the first player arrives and after the last raid. */
@@ -102,13 +102,15 @@ interface Queue {
 	pilot: Autopilot;
 }
 
+type Span = [number, number];
+
 /** What a trader is up to. Times are in ms. */
 type Plan =
 	| { kind: 'jump'; jump: Jump }
-	| { kind: 'dock'; port: SystemObject; pilot: Autopilot; until: number; queue?: Queue }
+	| { kind: 'dock'; port: SystemObject; pilot: Autopilot; until: number; queue?: Queue; stay: Span }
 	| { kind: 'wait'; port: SystemObject; until: number }
 	| { kind: 'leave'; to: StarSystem; pilot: Autopilot }
-	| { kind: 'patrol'; pilot: Autopilot; left: number; until: number }
+	| { kind: 'patrol'; pilot: Autopilot; left: number; until: number; within: Span }
 	| { kind: 'hold'; until: number }
 	| { kind: 'follow' };
 
@@ -126,7 +128,10 @@ export interface Trader {
 	at: number;
 	/** The fastest it goes without hurrying, in pixels per second. */
 	cruise: number;
-	patrols?: boolean;
+	behaviorClass: BehaviorClassId;
+	/** What it does in each system it comes to, and what's left of that here. */
+	routine: Leg[];
+	legs: Leg[];
 	/** Sent for in the Sandbox, and where it goes first if it patrols. */
 	invited?: boolean;
 	first?: { x: number; y: number };
@@ -310,7 +315,8 @@ export class Traffic {
 			trader.invited = true;
 			if (trader.leader || this.pickPort(pilot.ship)) continue;
 			const room = SHIPS[pilot.ship].stats.length / 2 + PASSING_ROOM;
-			Object.assign(trader, { patrols: true, first: { x: near.x + room, y: near.y - room / 2 } });
+			const first = { x: near.x + room, y: near.y - room / 2 };
+			Object.assign(trader, { routine: [PATROL], first });
 		}
 	}
 
@@ -324,7 +330,7 @@ export class Traffic {
 		const raiders = FLEETS.find(({ visits }) => visits === 'enemy');
 		const faction = raiders && pick(this.visitors(raiders));
 		if (!owner || !faction) return false;
-		const out = between(PATROL_REACH);
+		const out = between(PATROL.within);
 		const angle = Math.random() * Math.PI * 2;
 		const spot = { x: Math.sin(angle) * out, y: -Math.cos(angle) * out };
 		const guards = this.traders.filter(
@@ -380,10 +386,11 @@ export class Traffic {
 			const { x, y } = trader.place && leader ? placeAt(bearing, trader.place) : { x: 0, y: 0 };
 			const beside = { x: ahead.x + x, y: ahead.y + y };
 			const entered = this.enter(from, trader.ship.shipClass, distance, now, trader, beside);
-			const { id, name, faction, pilot, plain, patrols, cruise, called } = trader;
+			const { id, name, faction, pilot, plain, cruise, called } = trader;
 			const { place, discipline, wander } = trader;
 			const invited = this.system.traffic ? undefined : true;
-			Object.assign(entered, { id, name, faction, pilot, plain, patrols, cruise, called, invited });
+			Object.assign(entered, { id, name, faction, pilot, plain, cruise, called, invited });
+			Object.assign(entered, { behaviorClass: trader.behaviorClass, routine: trader.routine });
 			return Object.assign(entered, leader && { leader, place, discipline, wander });
 		};
 		const lead = enter(first);
@@ -585,12 +592,14 @@ export class Traffic {
 		const { ship, name, faction, pilot, fleet } = given ?? this.pickArrival();
 		const distance = jumpDistanceOf(newShip(ship));
 		const { maxSpeed, length } = SHIPS[ship].stats;
+		const lone = behaviorOf(SHIPS[ship], faction);
 		const lead = this.enter(from, ship, distance, now, {
 			name,
 			faction,
 			pilot,
 			plain: !!fleet && !pilot,
-			patrols: fleet?.patrols,
+			behaviorClass: lone,
+			routine: fleet?.patrols ? [PATROL] : BEHAVIOR_CLASSES[lone].routine,
 			cruise: maxSpeed * CRUISE
 		});
 		if (!fleet) return true;
@@ -604,6 +613,7 @@ export class Traffic {
 		escorts.forEach((escort, i) => {
 			const stats = SHIPS[escort].stats;
 			const place = places[i];
+			const behaviorClass = behaviorOf(SHIPS[escort], faction);
 			lead.cruise = Math.min(lead.cruise, stats.maxSpeed * ESCORT_PACE);
 			this.enter(
 				from,
@@ -614,6 +624,8 @@ export class Traffic {
 					name: names?.[escort] ?? `${name} escort`,
 					faction,
 					plain: true,
+					behaviorClass,
+					routine: BEHAVIOR_CLASSES[behaviorClass].routine,
 					cruise: stats.maxSpeed,
 					leader: lead,
 					place,
@@ -638,7 +650,8 @@ export class Traffic {
 			| 'faction'
 			| 'pilot'
 			| 'plain'
-			| 'patrols'
+			| 'behaviorClass'
+			| 'routine'
 			| 'cruise'
 			| 'leader'
 			| 'place'
@@ -666,6 +679,7 @@ export class Traffic {
 			id: `${TRADER}${++count}`,
 			ship,
 			plan: { kind: 'jump', jump },
+			legs: [],
 			at: now,
 			heading: ship.angle
 		};
@@ -711,11 +725,11 @@ export class Traffic {
 				Object.assign(ship, { x: ship.x + vx * dt, y: ship.y + vy * dt, vx, vy });
 				// It waits for the shuttle to come back up before it goes.
 				if (now >= plan.until - SHUTTLE_SECONDS * 1000) ship.landed = null;
-				return now < plan.until || !!trader.staying || this.leave(trader);
+				return now < plan.until || !!trader.staying || this.proceed(trader, now);
 			}
 			if (now < plan.until) return true;
 			Object.assign(ship, { x, y, vx, vy, landed: null });
-			return this.leave(trader);
+			return this.proceed(trader, now);
 		}
 
 		const docking = plan.kind === 'dock';
@@ -743,10 +757,10 @@ export class Traffic {
 			if (now > plan.until) return this.leave(trader);
 			// The biggest ships call at a port before they go.
 			if (arrived && plan.left <= 1)
-				return sendsShuttle(SHIPS[ship.shipClass]) && !trader.passing
+				return sendsShuttle(SHIPS[ship.shipClass]) && !trader.passing && !trader.legs.length
 					? this.dock(trader, now)
-					: this.leave(trader);
-			if (arrived) this.patrol(trader, plan.left - 1, plan.until);
+					: this.proceed(trader, now);
+			if (arrived) this.patrol(trader, plan.left - 1, plan.within, plan.until);
 		} else if (queue) {
 			return true;
 		} else if (arrived || this.canDock(plan.port, trader)) {
@@ -756,7 +770,7 @@ export class Traffic {
 			const landed = parks ? null : plan.port.id;
 			Object.assign(ship, { vx, vy, thrust: false, retro: false, landed });
 			const trips = shuttle ? SHUTTLE_SECONDS * 2 : 0;
-			const stay = now + (between(parks ? PARKED_SECONDS : DOCKED_SECONDS) + trips) * 1000;
+			const stay = now + (between(parks ? PARKED_SECONDS : plan.stay) + trips) * 1000;
 			const until = Math.max(stay, trader.meets?.until ?? 0);
 			trader.plan = { kind: 'wait', port: plan.port, until };
 		} else if (now > plan.until) return this.leave(trader);
@@ -854,13 +868,14 @@ export class Traffic {
 	private patrol(
 		trader: Trader,
 		left: number,
+		within: Span,
 		until: number,
 		first?: { x: number; y: number }
 	): void {
 		const angle = Math.random() * Math.PI * 2;
-		const distance = between(PATROL_REACH);
+		const distance = between(within);
 		const spot = first ?? { x: Math.sin(angle) * distance, y: -Math.cos(angle) * distance };
-		trader.plan = { kind: 'patrol', pilot: new Autopilot(spot), left, until };
+		trader.plan = { kind: 'patrol', pilot: new Autopilot(spot), left, until, within };
 	}
 
 	private settle(trader: Trader, now: number): void {
@@ -874,18 +889,29 @@ export class Traffic {
 			return;
 		}
 		if (trader.passing && !trader.meets) {
-			this.patrol(trader, PASSING_STOPS, now + PATIENCE * 1000);
+			this.patrol(trader, PASSING_STOPS, PATROL.within, now + PATIENCE * 1000);
 			return;
 		}
-		if (trader.patrols && !trader.meets) {
-			this.patrol(trader, whole(PATROL_STOPS), now + PATIENCE * 1000, trader.first);
+		if (trader.meets) {
+			this.dock(trader, now);
 			return;
 		}
-		this.dock(trader, now);
+		trader.legs = [...trader.routine];
+		this.proceed(trader, now);
+	}
+
+	/** Goes on with the next thing a ship does here, or leaves after the last. Returns false if there's nowhere to go. */
+	private proceed(trader: Trader, now: number): boolean {
+		const leg = trader.legs.shift();
+		if (!leg) return this.leave(trader);
+		if (leg.go === 'port') return this.dock(trader, now, leg.stay);
+		this.patrol(trader, whole(leg.stops), leg.within, now + PATIENCE * 1000, trader.first);
+		trader.first = undefined;
+		return true;
 	}
 
 	/** Heads for a port. Ships too big to land stop next to it. Returns false if there's nowhere to go. */
-	private dock(trader: Trader, now: number): boolean {
+	private dock(trader: Trader, now: number, stay: Span = DOCKED_SECONDS): boolean {
 		const { shipClass } = trader.ship;
 		const { port: asked, until = 0 } = trader.meets ?? {};
 		const port = until > now ? asked : this.pickPort(shipClass);
@@ -895,7 +921,8 @@ export class Traffic {
 			kind: 'dock',
 			port,
 			pilot: new Autopilot(port, true, room),
-			until: Math.max(until, now + PATIENCE * 1000)
+			until: Math.max(until, now + PATIENCE * 1000),
+			stay
 		};
 		return true;
 	}
@@ -904,7 +931,7 @@ export class Traffic {
 	private linger(trader: Trader): boolean {
 		const { plan, ship, at } = trader;
 		if (plan.kind !== 'dock' && this.pickPort(ship.shipClass)) return this.dock(trader, at);
-		this.patrol(trader, whole(PATROL_STOPS), at + PATIENCE * 1000);
+		this.patrol(trader, whole(PATROL.stops), PATROL.within, at + PATIENCE * 1000);
 		return true;
 	}
 

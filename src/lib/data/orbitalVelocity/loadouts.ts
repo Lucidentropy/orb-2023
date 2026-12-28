@@ -6,6 +6,7 @@ import type {
 	OutfitId,
 	ShipClassId,
 	ShipFit,
+	TemperamentId,
 	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
 import {
@@ -17,7 +18,7 @@ import {
 	type MountedWeapon
 } from './outfits';
 import { SHIPS } from './ships';
-import { temperamentOf, type TemperamentId } from './temperaments';
+import { temperamentOf } from './temperaments';
 import { SHIP_ARMS } from './shipArms';
 import { armedCount, tierArms } from './tierArms';
 import { WEAPON_EDITIONS, WEAPONS } from './weapons';

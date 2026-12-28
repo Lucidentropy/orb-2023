@@ -1,8 +1,10 @@
+import { BEHAVIOR_CLASSES, behaviorOf } from '$lib/data/orbitalVelocity/behaviorClasses';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { isKit } from '$lib/data/orbitalVelocity/loadouts';
-import { isShipClass } from '$lib/data/orbitalVelocity/ships';
+import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import type {
+	BehaviorClassId,
 	FactionId,
 	FightHit,
 	FightMove,
@@ -54,16 +56,22 @@ const real = (value: unknown, most = FURTHEST): value is number =>
 
 function readFightShip(value: unknown): FightShip | null {
 	if (!isObject(value)) return null;
-	const { shipClass, faction, kit } = value;
+	const { shipClass, kit, behaviorClass } = value;
 	const id = text(value.id);
 	if (!id || !isShipClass(shipClass)) return null;
-	const known = typeof faction === 'string' && Object.hasOwn(FACTIONS, faction);
+	const known = typeof value.faction === 'string' && Object.hasOwn(FACTIONS, value.faction);
+	const faction = known ? (value.faction as FactionId) : undefined;
+	const behaves =
+		typeof behaviorClass === 'string' && Object.hasOwn(BEHAVIOR_CLASSES, behaviorClass);
 	return {
 		id,
 		shipClass,
 		name: text(value.name) ?? '',
-		faction: known ? (faction as FactionId) : undefined,
+		faction,
 		pilot: text(value.pilot),
+		behaviorClass: behaves
+			? (behaviorClass as BehaviorClassId)
+			: behaviorOf(SHIPS[shipClass], faction),
 		kit: isKit(kit) ? kit : undefined,
 		look: text(value.look),
 		carrier: text(value.carrier),

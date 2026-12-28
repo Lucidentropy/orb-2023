@@ -529,6 +529,7 @@ export interface FightShip {
 	name: string;
 	faction?: FactionId;
 	pilot?: string;
+	behaviorClass: BehaviorClassId;
 	kit?: KitId;
 	/** What to paint it from, when that isn't its own ID. */
 	look?: string;
@@ -1091,6 +1092,8 @@ export type OvShipsMessage = {
 		faction?: FactionId;
 		pilot?: string;
 		plain?: boolean;
+		/** For a ship nobody is playing. */
+		behaviorClass?: BehaviorClassId;
 		/** What's on a player's ship. */
 		fit?: ShipFit;
 		/** The ships a player's browser runs. Null ones are run by someone else already. */
@@ -4163,6 +4166,37 @@ export type ShipGroupId =
 	| 'attack-raiders'
 	| 'military-patrols'
 	| 'capital-fleets';
+
+/** The parts of how a ship takes to a fight that several behavior classes share. */
+export type TemperamentId = 'warship' | 'raider' | 'trader' | 'hauler' | 'civilian';
+
+export type BehaviorClassId =
+	| 'merchant'
+	| 'hauler'
+	| 'passenger'
+	| 'port-service'
+	| 'miner'
+	| 'survey'
+	| 'patrol'
+	| 'navy'
+	| 'raider'
+	| 'craft';
+
+/** One thing a ship does in a system: dock at a port, or fly by a few places around the middle. */
+export type Leg =
+	| { go: 'port'; stay: [number, number] }
+	| { go: 'around'; stops: [number, number]; within: [number, number] };
+
+/** Everything about how a ship that nobody is playing behaves. */
+export interface BehaviorClass {
+	id: BehaviorClassId;
+	name: string;
+	description: string;
+	/** How it takes to a fight. */
+	temperament: TemperamentId;
+	/** What it does between jumping in and jumping out, in order. */
+	routine: Leg[];
+}
 
 /** Ships that tend to turn up in the same kind of system. */
 export interface ShipGroup {

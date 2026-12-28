@@ -333,7 +333,14 @@
 	import { PingRings } from './pingRings';
 	import { Found, passes, Pings, type Ping } from './pings';
 	import { canSurvey, SURVEY, surveyText } from '$lib/data/orbitalVelocity/survey';
-	import { NpcCombat, wingOf, type CombatEvent, type CraftNow, type Foe } from './npcCombat';
+	import {
+		NpcCombat,
+		wingOf,
+		type CombatEvent,
+		type CraftNow,
+		type Foe,
+		type ShipInfo
+	} from './npcCombat';
 	import { fetchScreens, SCREENS, TOOLS } from './screens';
 	import SecondaryBar, { type SlotNow } from './SecondaryBar.svelte';
 	import { isStrained, onShip, zoneAt, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
@@ -405,6 +412,7 @@
 		setProjects
 	} from '$lib/data/orbitalVelocity/projects';
 	import { temperamentOf } from '$lib/data/orbitalVelocity/temperaments';
+	import { BEHAVIOR_CLASSES } from '$lib/data/orbitalVelocity/behaviorClasses';
 	import {
 		cantDemand,
 		defendersOf,
@@ -1355,7 +1363,7 @@
 	/** The other ships in space around the player, as they were last drawn. */
 	let shown: [string, ShipState][] = [];
 	/** Ships that nobody is playing, by ID. */
-	let traders = new Map<string, { name: string; pilot?: string }>();
+	let traders = new Map<string, Omit<ShipInfo, 'faction'>>();
 	/** What other players in the system call their ships, by the player's ID. */
 	let shipNames = new Map<string, string>();
 	/** The titles that other players in the system go by, by their ID. */
@@ -2769,8 +2777,8 @@
 
 	/** Gives the ships that are only flown here their names and factions, as the server doesn't send them. */
 	function addLocalShips() {
-		for (const [id, { name, pilot, faction }] of combat.locals()) {
-			if (!traders.has(id)) traders.set(id, { name, pilot });
+		for (const [id, { name, pilot, faction, behaviorClass }] of combat.locals()) {
+			if (!traders.has(id)) traders.set(id, { name, pilot, behaviorClass });
 			if (faction && !factions.has(id)) factions.set(id, faction);
 		}
 	}
@@ -7924,6 +7932,7 @@
 		if (targetShip && ship) {
 			const faction = factions.get(targetShip);
 			const shipName = shipNames.get(targetShip);
+			const behavior = traders.get(targetShip)?.behaviorClass;
 			return {
 				name: shipName ?? nameOf(targetShip),
 				owner: shipName
@@ -7935,6 +7944,7 @@
 							: 'Player',
 				detail: `${SHIPS[ship.shipClass].name} · ${sizeClassOf(SHIPS[ship.shipClass]).name}`,
 				scans: [
+					sandbox && behavior ? `Behavior: ${BEHAVIOR_CLASSES[behavior].name}` : '',
 					effectsOf(ownShip).scanCargo && traders.has(targetShip) && !combat.wingmateOf(targetShip)
 						? cargoLine(bootyOf(targetShip, ship.shipClass, factions.get(targetShip)).cargo)
 						: '',
@@ -8322,8 +8332,8 @@
 						else dressNpc(id, shipClass, plain);
 					}
 					traders = new Map(
-						data.ships.flatMap(({ id, name, pilot }) =>
-							name === undefined ? [] : [[id, { name, pilot }]]
+						data.ships.flatMap(({ id, name, pilot, behaviorClass }) =>
+							name === undefined ? [] : [[id, { name, pilot, behaviorClass }]]
 						)
 					);
 					shipNames = new Map(

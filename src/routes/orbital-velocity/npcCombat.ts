@@ -1,3 +1,4 @@
+import { BEHAVIOR_CLASSES, behaviorOf } from '$lib/data/orbitalVelocity/behaviorClasses';
 import { chatterLine, type ChatterFill, type ChatterKind } from '$lib/data/orbitalVelocity/chatter';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { ESCORTS, escortShipId } from '$lib/data/orbitalVelocity/hiredEscorts';
@@ -16,11 +17,7 @@ import { SHIP_KINDS } from '$lib/data/orbitalVelocity/shipKinds';
 import { SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 import { SPECIAL_PILOTS, type SpecialPilot } from '$lib/data/orbitalVelocity/specialPilots';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
-import {
-	pilotSkill,
-	temperamentOf,
-	type Temperament
-} from '$lib/data/orbitalVelocity/temperaments';
+import { pilotSkill, TEMPERAMENTS, type Temperament } from '$lib/data/orbitalVelocity/temperaments';
 import {
 	ailing,
 	isBreaking,
@@ -53,6 +50,7 @@ import type {
 	SpawnKill,
 	ShipSpawn,
 	SandboxShip,
+	BehaviorClassId,
 	EscortOrder,
 	FactionId,
 	FightHit,
@@ -203,6 +201,7 @@ export interface ShipInfo {
 	name: string;
 	pilot?: string;
 	faction?: FactionId;
+	behaviorClass?: BehaviorClassId;
 }
 
 /** What this browser knows of a ship that another player's browser runs. */
@@ -227,6 +226,7 @@ interface Fighter extends Toughness {
 	/** Launchers in its hull that it opens up with in a fight, which aren't drawn. */
 	bays: MountedWeapon[];
 	armament: Armament;
+	behaviorClass: BehaviorClassId;
 	temperament: Temperament;
 	sense: WeaponSense;
 	shots: Shots;
@@ -633,7 +633,13 @@ export class NpcCombat {
 	/** Keeps the IDs of ships made here apart from those made in other browsers. */
 	private tag = 100_000 + Math.floor(Math.random() * 900_000);
 
-	private fighter(id: string, shipClass: ShipClassId, faction?: FactionId, kit?: KitId): Fighter {
+	private fighter(
+		id: string,
+		shipClass: ShipClassId,
+		faction?: FactionId,
+		kit?: KitId,
+		behavior?: BehaviorClassId
+	): Fighter {
 		let known = this.fighters.get(id);
 		if (known?.shipClass === shipClass) return known;
 		const random = fitRandom(id);
@@ -641,7 +647,9 @@ export class NpcCombat {
 		const { shield, health, mass } = SHIPS[shipClass].specs;
 		const weapons = weaponsOn({ shipClass, ...fit });
 		const bays = npcBays(random, kit);
-		const temperament = temperamentOf(SHIPS[shipClass], faction);
+		const behaviorClass =
+			behavior ?? this.who(id)?.behaviorClass ?? behaviorOf(SHIPS[shipClass], faction);
+		const temperament = TEMPERAMENTS[BEHAVIOR_CLASSES[behaviorClass].temperament];
 		// How it flies goes by its guns and turrets, unless it has none.
 		const drawn = weapons.filter(({ mount }) => mount !== 'secondary');
 		const main = attacks(drawn).length ? drawn : weapons;
@@ -654,6 +662,7 @@ export class NpcCombat {
 			weapons,
 			bays,
 			armament: armamentOf(main),
+			behaviorClass,
 			temperament,
 			sense: new WeaponSense([...weapons, ...bays], SHIPS[shipClass].stats.length),
 			shots: new Shots(),
@@ -2526,7 +2535,7 @@ export class NpcCombat {
 	locals(): [string, ShipInfo][] {
 		return [...this.fighters.values()].flatMap((fighter) => {
 			const info = (fighter.flown || fighter.remote) && this.infoOf(fighter);
-			return info ? [[fighter.id, info]] : [];
+			return info ? [[fighter.id, { ...info, behaviorClass: fighter.behaviorClass }]] : [];
 		});
 	}
 
@@ -3078,6 +3087,7 @@ export class NpcCombat {
 				name: info?.name ?? '',
 				faction: info?.faction,
 				pilot: info?.pilot,
+				behaviorClass: fighter.behaviorClass,
 				kit,
 				look: look ?? undefined,
 				carrier: carrier ?? undefined,
@@ -3124,10 +3134,11 @@ export class NpcCombat {
 		const theirs = new Set<string>();
 		for (const ship of ships) {
 			if (!ship) continue;
-			const { id, shipClass, name, pilot, faction, kit, own = false, friend = false } = ship;
+			const { id, shipClass, name, pilot, faction, kit, behaviorClass } = ship;
+			const { own = false, friend = false } = ship;
 			theirs.add(id);
 			const fresh = !this.fighters.has(id) && !this.isTraffic(id);
-			const fighter = this.fighter(id, shipClass, faction, kit);
+			const fighter = this.fighter(id, shipClass, faction, kit, behaviorClass);
 			const { remote } = fighter;
 			if (fighter.mood === 'gone' || fighter.lostElsewhere) continue;
 			// The server may not have heard yet that the player has taken it over.

@@ -1,4 +1,4 @@
-import type { TemperamentId } from './temperaments';
+import type { TemperamentId } from '$lib/types/orbitalVelocity';
 
 /** When a ship that nobody is playing speaks up in a fight. */
 export type ChatterKind =
