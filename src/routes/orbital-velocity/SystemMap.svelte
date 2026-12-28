@@ -707,6 +707,21 @@
 		if (path) onroute([...route, ...path]);
 	}
 
+	function pick(system: StarSystem) {
+		const next = pathBetween(current, system)?.length === 1;
+		if (next && route.length < 2 && route[0] !== system) courseTo(system);
+		showDetails(system);
+	}
+
+	function plot(system: StarSystem) {
+		const at = route.lastIndexOf(system);
+		if (system === current) onroute([]);
+		else if (at >= 0) onroute(route.slice(0, at === route.length - 1 ? at : at + 1));
+		else if (pathBetween(route.at(-1) ?? current, system)) addToCourse(system);
+		else return showDetails(system);
+		selected = null;
+	}
+
 	function courseTo(system: StarSystem) {
 		const path = pathBetween(current, system);
 		if (path) onroute(path);
@@ -1587,7 +1602,7 @@
 						: ''}{payersIn(system).length ? ', pays you tribute' : ''}{hasNote
 						? ', in your notes'
 						: ''}{wanted.length ? ', wanted for a mission' : ''}"
-					onclick={() => showDetails(system)}
+					onclick={(event) => (event.shiftKey ? plot(system) : pick(system))}
 					oncontextmenu={(event) => openMenu(event, system)}
 				>
 					{#each happening as event (event.id)}
@@ -1869,7 +1884,8 @@
 			{/if}
 		</p>
 		<p class="m-0 hidden text-orb-subtle sm:block">
-			Click a system to see what’s there. Drag to move, scroll to zoom, right-click for more.
+			Click a system to see what’s there, Shift-click to add it to your course. Drag to move, scroll
+			to zoom, right-click for more.
 		</p>
 	{/snippet}
 	{#snippet actions()}

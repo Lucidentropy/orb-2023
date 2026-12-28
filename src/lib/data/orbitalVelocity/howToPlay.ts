@@ -157,7 +157,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'The map',
-				'Click a system to see who runs it, what its ports have and how far away it is. Nothing happens until you choose Set course here. The search finds systems and places by name, and typing something like shipyard lists the closest ones you know of. Key says what the colors and lines mean.'
+				'Click a system to see who runs it, what its ports have and how far away it is. Clicking one that’s a single jump away also sets your course there, unless you have a longer one. For the rest, choose Set course here. To plot your own route, Shift-click the systems in order. The search finds systems and places by name, and typing something like shipyard lists the closest ones you know of. Key says what the colors and lines mean.'
 			],
 			[
 				'Maps you can buy',
