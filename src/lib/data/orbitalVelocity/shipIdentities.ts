@@ -30,7 +30,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	puffin:
 		'A stubby, cheerful fishing boat with an orange nose, two long outriggers, a net on a big drum under a stern gantry and fish hatches in the deck, pale with a blue drive band.',
 	clipper:
-		'A long, slim, elegant trader with a sharp prow and swept lines, like an old sailing clipper turned into a starship.',
+		'A sleek silver trader that sits like a jet: a dark blue canopy up front, wide sickle wings with a broad blue stripe, upright wingtips and one big engine with a scorched copper tail.',
 	'blockade-runner':
 		'A rounded, lathe-smooth smuggler in gunmetal grey, sleek and windowless, with four big engines clustered at the back for leaving early.',
 	corvette:
@@ -42,7 +42,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	petrel:
 		'A mid-size passenger ship: a long pale cabin with rows of small windows and a garden under a glass roof along its back, twin intakes on its shoulders, wide wings and a broad tail stabilizer.',
 	liner:
-		'A gleaming luxury cruise ship with stacked white decks, rows of lit windows, a pool and a long glass roof, more resort than vessel.',
+		'A fat, stately luxury cruise ship in pale grey with a smooth round nose, a stepped bridge behind it, decks of lit windows, fine gold scrollwork, a small town under a long glass roof, and four huge pods around one enormous engine.',
 	tanker:
 		'A long central pipe threaded through rings of round pressure tanks, with a faceted stern, three shrouded engines and radiator fins: hazardous and careful.',
 	'heavy-freighter':
@@ -100,7 +100,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	bailiff:
 		'A crisp patrol cutter in navy colors, with a forward cabin, side lights and a gun mount, official-looking and slightly smug.',
 	transit:
-		'The middle Burch ship: a rounded, balanced all-rounder with a modest cargo bay and the catalog’s swept wings and outward-leaning fins.',
+		'The middle Burch ship: a white all-rounder with a round cabin and five big windows a side, an open truss behind it, and wings that bend down at the ends, painted red and blue with a gun on each tip.',
 	sextant:
 		'The top of the Burch catalog: the same rounded lines with a long gun boom along each side of the bow, a bounty hunter’s gunship.',
 	chandler:

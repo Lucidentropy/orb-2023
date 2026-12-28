@@ -24,7 +24,9 @@ import {
 	type ShipDesign
 } from './shipParts';
 
-export { BLOCKADE_RUNNER, CLIPPER, LINER } from './fastTraders';
+export { CLIPPER } from './clipper';
+export { BLOCKADE_RUNNER } from './fastTraders';
+export { LINER } from './liner';
 export { MINER } from './miner';
 
 export const LIGHT_FREIGHTER: ShipDesign = {

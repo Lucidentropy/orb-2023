@@ -463,6 +463,26 @@ export function blade({ front, back, thick, mirror = true }: BladeShape) {
 		side = 1,
 		more: More = {}
 	) => raised(color, place(spans, chords, side), lift, { ...twin, ...more });
+	/** Paint on both sides between two curves, each giving a chord at a span. */
+	const swath = (
+		color: Paint,
+		[from, to]: Span,
+		fore: (span: number) => number,
+		aft: (span: number) => number,
+		lift = 0.002,
+		more: More = {}
+	): ModelPart[] =>
+		[1, -1].map((side) =>
+			flush(
+				color,
+				(row, column, height) => {
+					const span = side > 0 ? blend(to, from, column) : blend(from, to, column);
+					return on(span, blend(fore(span), aft(span), row ** 1.8), height, side);
+				},
+				lift,
+				{ ...twin, ...more }
+			)
+		);
 	/** The gap ahead of a flap, on both sides. */
 	const flap = (spans: Span, chord: number): ModelPart[] =>
 		[1, -1].flatMap((side) => [
@@ -489,7 +509,7 @@ export function blade({ front, back, thick, mirror = true }: BladeShape) {
 			return [1, -1].map((side) => plate(color, spans, chords, lift, side, near));
 		}).flat();
 	};
-	return { on, body, patch, plate, flap, plates };
+	return { on, body, patch, plate, swath, flap, plates };
 }
 
 /** A smooth hose or pipe through some points. */

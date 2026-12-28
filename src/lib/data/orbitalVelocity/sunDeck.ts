@@ -1,10 +1,8 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { dice, LIT, near, nearBoth, steps, type Form } from './hullForms';
-import { clutter } from './kitParts';
 import { block, mast, MIRROR } from './shipParts';
 import { add, beam, between, blend, solid, type More, type Paint, type Point } from './solidParts';
-import { disc, house, panes } from './structures';
-import { yard } from './sund';
+import { disc } from './structures';
 
 type Span = [number, number];
 
@@ -417,66 +415,4 @@ export function sunDeck(hull: Form, [from, to]: Span): ModelPart[] {
 				);
 			})
 	];
-}
-
-/**
- * The Liner's decks and bridge: rows of cabins the whole length of the hull, boats under them, and a
- * flat-fronted bridge right across the bow, with panes that show how big the rest is.
- */
-export function linerDecks(hull: Form): ModelPart[] {
-	const k = yard();
-	const { parts, box } = k;
-	for (const [i, [angle, count, ends]] of (
-		[
-			[33, 108, [-0.64, 0.6]],
-			[29.5, 108, [-0.64, 0.6]],
-			[20, 124, [-0.72, 0.7]],
-			[16.5, 124, [-0.72, 0.7]],
-			[13, 124, [-0.72, 0.7]],
-			[-13, 74, [-0.4, 0.46]],
-			[-17, 74, [-0.4, 0.46]],
-			[-21, 74, [-0.4, 0.46]]
-		] as [number, number, Span][]
-	).entries())
-		parts.push(...hull.windows(count, ends, [angle, angle + 2.6], i % 2 ? nearBoth : MIRROR));
-	for (let i = 0; i < 24; i++) {
-		const y = -0.38 + i * 0.036;
-		const [x, , z] = hull.on(y, -32, 0.003);
-		box('nozzles', x, y, z, 0.006, 0.028, 0.014);
-		box('crates', x + 0.004, y, z - 0.002, 0.007, 0.021, 0.006, 0.002, true);
-		box('trim', x + 0.005, y, z + 0.007, 0.012, 0.004, 0.003, 0, true);
-	}
-
-	const pane = 0.0048;
-	const foot = hull.on(0.73, 90)[2] - 0.012;
-	const roof = house(k, 0.8, foot, [0.112, 0.17, 0.062], 4, pane, { seed: 121, narrows: 0.07 });
-	const wing = foot + 0.046;
-	box('hull', 0.066, 0.728, wing, 0.05, 0.02, 0.011, 0.003);
-	box('plating', 0.066, 0.728, wing + 0.007, 0.053, 0.024, 0.003, 0.001);
-	parts.push(
-		...panes([0.09, 0.7386, wing - 0.003], [0.046, 0.7386, wing - 0.003], [0, 0, 0.0065], [8, 1], {
-			seed: 125,
-			dark: 0,
-			mirror: true
-		}),
-		...panes([0.0914, 0.72, wing - 0.003], [0.0914, 0.736, wing - 0.003], [0, 0, 0.0065], [2, 1], {
-			seed: 127,
-			dark: 0,
-			mirror: true
-		}),
-		mast([0.02, 0.69, roof], 0.03, MIRROR),
-		mast([0, 0.68, roof], 0.05)
-	);
-	box('trim', 0, 0.7, roof + 0.008, 0.045, 0.005, 0.007, 0.002);
-	box('plating', 0, 0.7, roof + 0.003, 0.014, 0.013, 0.007, 0.002);
-	box('faction', 0, 0.724, roof + 0.002, 0.056, 0.006, 0.003);
-	clutter(k, 397, [0.008, 0.036], [0.665, 0.712], roof, 0.005, 12);
-	// The foredeck, with hatches and lights along it.
-	for (let i = 0; i < 5; i++) {
-		const y = 0.83 + i * 0.022;
-		const [, , z] = hull.on(y, 90);
-		box(i % 2 ? 'trim' : 'plating', 0, y, z + 0.001, 0.026 - i * 0.003, 0.011, 0.005, 0.001);
-		box('windows', 0.019 - i * 0.0025, y + 0.01, z, 0.002, 0.002, 0.003);
-	}
-	return parts;
 }

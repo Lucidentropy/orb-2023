@@ -47,7 +47,10 @@
 		"panelLines": 0.58,
 		"wear": 0.12
 	},
-	"clipper": {},
+	"clipper": {
+		"panelLines": 0.2,
+		"wear": 0.2
+	},
 	"blockade-runner": {},
 	"corvette": {},
 	"lancet": {
@@ -156,8 +159,17 @@
 		"wear": 0.12
 	},
 	"transit": {
-		"panelLines": 0.55,
-		"wear": 0.12
+		"finish": 2,
+		"panelLines": 0.4,
+		"wear": 0.12,
+		"colors": {
+			"hull": [0.56, 0.565, 0.58],
+			"plating": [0.13, 0.135, 0.15],
+			"trim": [0.4, 0.405, 0.42],
+			"glass": [0.012, 0.035, 0.17],
+			"crates": [0.42, 0.012, 0.012],
+			"otherCrates": [0.015, 0.06, 0.36]
+		}
 	},
 	"sextant": {
 		"panelLines": 0.55,
