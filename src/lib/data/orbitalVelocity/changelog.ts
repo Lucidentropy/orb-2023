@@ -16,6 +16,7 @@ export const CHANGELOG: Release[] = [
 			'When a ship you’re talking to has a job for you, it’s in a yellow panel at the top now, above everything else you can say.',
 			'Everything about missions is the same yellow now. On the map and in your mission list it used to be pink. Other players on the map are teal, like on the radar.',
 			'If you’d rather not be hailed at all, switch it off under Comms on the Ship page of your status (C). You can still hail other ships.',
+			'You can try hailing stars and black holes. We’re not sure why you would.',
 			'You can pick the formation your escorts fly in: Vee, Vanguard, Line, Column, Echelon or Ring. It’s under your wing on the Escorts tab of your status, along with their discipline, which is how strictly they keep to it. On Strict they circle around with you when you turn on the spot, on Steady they take their time, and on Loose they don’t mind. With None they have no places at all and just stay near you, closer the stricter they are.',
 			'The Escorts tab has large buttons for their orders now: Engage, Form up (which used to be called Formation) and Hold here. Your wing is a list below them.',
 			'Losing an escort isn’t always the end of them. If you took them on for good or captured their ship, they stay in your wing as disabled, and you can pay to bring them back while landed at a port. What they carried is still lost, and pilots on a contract don’t come back.',

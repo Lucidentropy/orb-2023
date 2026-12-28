@@ -1,4 +1,5 @@
-import type { ShipClassId } from '$lib/types/orbitalVelocity';
+import type { ShipClassId, SystemObject } from '$lib/types/orbitalVelocity';
+import { isBlackHole, isCloud, isSun } from './phenomena';
 import { SPECIAL_PILOTS } from './specialPilots';
 
 const WARSHIPS: ShipClassId[] = [
@@ -66,3 +67,34 @@ const BOARDED = [
 
 /** What the crew of a derelict says to whoever boards it. */
 export const boardedLine = () => BOARDED[Math.floor(Math.random() * BOARDED.length)];
+
+const STAR_HAILED = [
+	'That’s a star. What were you hoping it would say?',
+	'You hail the giant ball of burning gas. It goes on burning.',
+	'The star has no radio. Or ears. Or a mouth.',
+	'No answer. It’s probably busy with the fusion.',
+	'You wait for the star to pick up. It has a few billion years, do you?',
+	'Your crew would like to know why you’re talking to the sun.',
+	'All you get is static. It’s very warm static.'
+];
+
+const HOLE_HAILED = [
+	'Your hail went in. It won’t be coming back out.',
+	'Not even light gets out of there. What chance does “hello” have?',
+	'The black hole doesn’t answer, but it seems to like you closer.',
+	'You shout into the void. This time it’s an actual void.'
+];
+
+const NOTHING_HAILED = [
+	'Nobody there. Were you expecting someone?',
+	'You say hello to it. Nothing says hello back.',
+	'It doesn’t have a radio. Most things out here don’t.',
+	'Are you lonely? There are ships you could talk to.'
+];
+
+/** What comes of hailing something that nobody could answer from. */
+export function silenceFrom(place: SystemObject): string {
+	const star = isSun(place) && !isCloud(place);
+	const lines = isBlackHole(place) ? HOLE_HAILED : star ? STAR_HAILED : NOTHING_HAILED;
+	return lines[Math.floor(Math.random() * lines.length)];
+}

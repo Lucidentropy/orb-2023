@@ -20,7 +20,7 @@
 	import { NEW_PILOT, newShip, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { FACTIONS, STARTING_STANDING } from '$lib/data/orbitalVelocity/factions';
 	import { AILMENTS, HAZARDS, type EffectNow } from '$lib/data/orbitalVelocity/ailments';
-	import { boardedLine, greetingFrom } from '$lib/data/orbitalVelocity/hails';
+	import { boardedLine, greetingFrom, silenceFrom } from '$lib/data/orbitalVelocity/hails';
 	import {
 		heardText,
 		LANGUAGES,
@@ -3671,6 +3671,7 @@
 			if (condition.derelict) return reply(NO_POWER);
 			return hailRelic(target);
 		}
+		if (!targetShip && target) return reply(condition.derelict ? NO_POWER : silenceFrom(target));
 		const ship = shown.find(([id]) => id === targetShip)?.[1];
 		if (!targetShip || !ship) return reply('Target a ship first to hail it (Tab)');
 		if (condition.derelict) return reply(NO_POWER);
