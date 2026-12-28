@@ -51,6 +51,13 @@ export async function listReports(
 	`;
 }
 
+export async function openReportIds(game: string): Promise<number[]> {
+	const rows = await sql<{ id: number }[]>`
+		SELECT id FROM game_reports WHERE game = ${game} AND status = 'open' ORDER BY id
+	`;
+	return rows.map(({ id }) => id);
+}
+
 export async function getReport(game: string, id: number): Promise<StoredReport | null> {
 	const [row] = await sql<StoredReport[]>`
 		SELECT id, reporter, kind, areas, severity, happens, summary, details, context, status,

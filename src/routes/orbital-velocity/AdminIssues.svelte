@@ -7,6 +7,7 @@
 	} from '$lib/data/orbitalVelocity/issueReports';
 	import type { StoredReport } from '$lib/server/games/reports';
 	import GameWindow from './ui/GameWindow.svelte';
+	import { openIssues } from './openIssues.svelte';
 	import LoadingBar from './ui/LoadingBar.svelte';
 
 	interface Props {
@@ -49,7 +50,9 @@
 				signal: AbortSignal.timeout(TIMEOUT_MS)
 			});
 			if (!res.ok) throw new Error(`Status ${res.status}`);
-			reports = await res.json();
+			const loaded: StoredReport[] = await res.json();
+			reports = loaded;
+			openIssues.show(loaded);
 		} catch {
 			unavailable = true;
 		}

@@ -458,6 +458,7 @@
 	import type { Tone } from './ui/tone';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import HudButtons from './HudButtons.svelte';
+	import IssueCount from './IssueCount.svelte';
 	import LocalMap from './LocalMap.svelte';
 	import type { LocalMapView } from './localMap';
 	import TargetList, { type TargetEntry } from './TargetList.svelte';
@@ -9590,6 +9591,9 @@
 				class="absolute top-2.5 flex gap-2"
 				style:right="{hudRight + HUD_GAP}px"
 			>
+				{#if rights.admin}
+					<IssueCount onclick={() => press(() => togglePanel('issues'))} />
+				{/if}
 				{#if rights.edit}
 					<button
 						class="game-btn-secondary game-btn-icon game-tone-admin hidden sm:inline-flex"
