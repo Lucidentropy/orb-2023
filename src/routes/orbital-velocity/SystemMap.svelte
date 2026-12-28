@@ -58,6 +58,7 @@
 		type MapMark,
 		type MapView
 	} from './mapPaint';
+	import { keptInside, outlineOf } from './mapReach';
 	import HoverTip from './ui/HoverTip.svelte';
 	import PlaceIcon, { type Place } from './ui/PlaceIcon.svelte';
 
@@ -645,11 +646,21 @@
 			return (a === from && b === to) || (b === from && a === to);
 		});
 
+	/** Where the middle of the view can be: among the systems, or as far over as the details cover. */
+	let reach = $derived.by(() => {
+		const covered = detailsOpen ? detailsWidth / 2 / zoom : 0;
+		return outlineOf(visible.flatMap(({ map }) => [map, { x: map.x + covered, y: map.y }]));
+	});
+
+	function moveBy(x: number, y: number) {
+		middle = keptInside({ x: middle.x + x, y: middle.y + y }, reach);
+	}
+
 	function zoomBy(times: number, at = { x: width / 2, y: height / 2 }) {
 		const before = mapAt(at.x, at.y);
 		zoom = Math.min(ZOOM.most, Math.max(leastZoom, zoom * times));
 		const after = mapAt(at.x, at.y);
-		middle = { x: middle.x + before.x - after.x, y: middle.y + before.y - after.y };
+		moveBy(before.x - after.x, before.y - after.y);
 	}
 
 	function centerOn(system: StarSystem) {
@@ -874,7 +885,7 @@
 					y: (next.y + other.y) / 2 - room.top
 				});
 		} else {
-			middle = { x: middle.x - (next.x - last.x) / zoom, y: middle.y - (next.y - last.y) / zoom };
+			moveBy((last.x - next.x) / zoom, (last.y - next.y) / zoom);
 		}
 		pointers.set(event.pointerId, next);
 	}
@@ -996,10 +1007,10 @@
 			'0': () => show(visible),
 			c: () => centerOn(current),
 			'/': () => searchField?.focus(),
-			ArrowLeft: () => (middle = { ...middle, x: middle.x - pan }),
-			ArrowRight: () => (middle = { ...middle, x: middle.x + pan }),
-			ArrowUp: () => (middle = { ...middle, y: middle.y - pan }),
-			ArrowDown: () => (middle = { ...middle, y: middle.y + pan })
+			ArrowLeft: () => moveBy(-pan, 0),
+			ArrowRight: () => moveBy(pan, 0),
+			ArrowUp: () => moveBy(0, -pan),
+			ArrowDown: () => moveBy(0, pan)
 		};
 		const move = moves[event.key];
 		if (!move || event.ctrlKey || event.metaKey || event.altKey) return;

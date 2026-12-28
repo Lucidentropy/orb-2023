@@ -53,6 +53,7 @@ export const CHANGELOG: Release[] = [
 			'When a page has nothing on it, such as Pilots for hire on a quiet day, the text saying so is larger and in the middle.',
 			'With a nav computer you can follow other ships, players included. Right-click one and pick Follow, or use Target in the Q menu. Your ship flies in formation behind it and jumps when it jumps, from system to system, for as long as you have the fuel. Small ships are too hard to follow once they land. Fly by hand to stop. It works with a cloak on too, and the cloak stays on through the jumps, for as long as your fuel or shield lasts.',
 			'The right-click menu on the map closes when you click somewhere else or drag the map.',
+			'You can’t drag the map off into empty space anymore. It stops at the outermost systems you can see.',
 			'Testers get a letter about the tools they have. Any Port authority that takes mail has it.',
 			'Missiles and torpedoes each turn at their own speed now, and the harder one hits, the wider it turns. Fighters get away from the hard-hitting ones more often, and big ships are hit about as often as before. Stilettos turn as hard as ever, snares a little harder, and hornets and swarms are still good against small ships.'
 		]
