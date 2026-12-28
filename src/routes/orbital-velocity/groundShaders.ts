@@ -395,10 +395,12 @@ vec2 port(vec3 p) {
 
 vec3 portNormal(vec3 p, float e) {
 	vec2 k = vec2(1, -1);
-	return normalize(
-		k.xyy * port(p + k.xyy * e).x + k.yyx * port(p + k.yyx * e).x +
-		k.yxy * port(p + k.yxy * e).x + k.xxx * port(p + k.xxx * e).x
-	);
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 4 + uLoops; i++) {
+		vec3 way = i == 0 ? k.xyy : i == 1 ? k.yyx : i == 2 ? k.yxy : k.xxx;
+		sum += way * port(p + way * e).x;
+	}
+	return normalize(sum);
 }
 
 float ground(vec2 p) {
@@ -407,11 +409,12 @@ float ground(vec2 p) {
 
 vec3 groundNormal(vec2 p, float t) {
 	float e = max(0.25, t * 0.0016);
-	return normalize(vec3(
-		ground(p - vec2(e, 0)) - ground(p + vec2(e, 0)),
-		2.0 * e,
-		ground(p - vec2(0, e)) - ground(p + vec2(0, e))
-	));
+	vec2 slope = vec2(0.0);
+	for (int i = 0; i < 4 + uLoops; i++) {
+		vec2 way = i == 0 ? vec2(1, 0) : i == 1 ? vec2(-1, 0) : i == 2 ? vec2(0, 1) : vec2(0, -1);
+		slope -= way * ground(p + way * e);
+	}
+	return normalize(vec3(slope.x, 2.0 * e, slope.y));
 }
 
 /** How much sun gets to a place past the hills and the buildings. */
@@ -634,9 +637,19 @@ vec3 view(vec2 pixel) {
 	}
 	if (city.a > 0.0 && cityFar < limit) return faded(city.rgb, d, cityFar);
 
+	// Both kinds of surface share this one call, as every other one makes the shader slower to compile.
+	vec3 n = vec3(0.0, 1.0, 0.0);
+	float open = 1.0;
+	if (built || (hit && !sea)) {
+		vec3 at = from + d * (built ? s : t);
+		if (built) n = portNormal(at, 0.0012 * s);
+		else n = groundNormal(at.xz, t);
+		at += built ? n * 0.3 : vec3(0.0, 0.3 + 0.002 * t, 0.0);
+		open = sunlit(at, built || t < 900.0);
+	}
+
 	if (built) {
 		vec3 p = from + d * s;
-		vec3 n = portNormal(p, 0.0012 * s);
 		vec3 base = vec3(0.42, 0.44, 0.46) * (0.8 + 0.3 * fbm(p.xz * 0.4 + p.y * 0.7, 3));
 		vec3 glow = vec3(0.0);
 		if (thing.y > 4.5) base = vec3(0.09, 0.1, 0.12);
@@ -650,8 +663,7 @@ vec3 view(vec2 pixel) {
 			base = mix(base, vec3(0.04, 0.05, 0.06), glass);
 			glow = uLamp * glass * step(0.45, hash(floor(pane) + floor(p.x / 60.0))) * (0.25 + uNight);
 		}
-		float light = max(dot(n, uSun), 0.0);
-		if (light > 0.0) light *= sunlit(p + n * 0.3, true);
+		float light = max(dot(n, uSun), 0.0) * open;
 		float low = 0.55 + 0.45 * smoothstep(0.0, 14.0, p.y);
 		vec3 shown = base * (uSunColor * light + ambient * (0.65 + 0.35 * n.y) * low) + glow;
 		return faded(shown, d, s);
@@ -679,7 +691,6 @@ vec3 view(vec2 pixel) {
 	}
 
 	vec3 p = from + d * t;
-	vec3 n = groundNormal(p.xz, t);
 	vec4 painted = paint(p, n, t);
 	vec3 base = painted.rgb;
 	vec3 glow = uGlow * painted.w * HOT;
@@ -714,8 +725,7 @@ vec3 view(vec2 pixel) {
 	float lamp = length(vec2((fract(turn) - 0.5) * 6.28318 / 28.0 * r, r - 1.05)) * uPad.z;
 	if (!OVER_CLOUDS) glow += uLamp * (3.0 * smoothstep(0.55, 0.25, lamp) + 0.22 * exp(-lamp * 0.42));
 
-	float light = max(dot(n, uSun), 0.0);
-	if (light > 0.0) light *= sunlit(p + vec3(0.0, 0.3 + 0.002 * t, 0.0), t < 900.0);
+	float light = max(dot(n, uSun), 0.0) * open;
 	float hollow = clamp(0.75 + 0.25 * n.y, 0.0, 1.0);
 	if (t < 700.0) hollow *= 0.45 + 0.55 * clamp(port(p + vec3(0.0, 2.0, 0.0)).x / 9.0, 0.0, 1.0);
 	vec3 shown = base * (uSunColor * light + ambient * hollow) + glow;

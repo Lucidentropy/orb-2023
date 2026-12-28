@@ -1,6 +1,6 @@
 import { hashText, between, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import type { LinearColor, Planet, StarSystem } from '$lib/types/orbitalVelocity';
-import { compileInBackground } from './compileProgram';
+import { compileInBackground, compilesInBackground } from './compileProgram';
 import { graphics } from './graphics';
 import { BUILDINGS, groundShader, type GroundKind } from './groundShaders';
 import { nextFrame } from './pause';
@@ -281,7 +281,8 @@ export function padIn(w: number, h: number): { x: number; y: number; meter: numb
 
 /**
  * Draws the view from a planet's landing field on a canvas, a strip at a time, and returns it once
- * it's done. It's one still picture, so it costs nothing after that. Null if it was stopped, or there's no WebGL 2.
+ * it's done. It's one still picture, so it costs nothing after that. Null if it was stopped, there's no WebGL 2,
+ * or compiling would freeze the browser.
  */
 export async function drawGround(
 	planet: Planet,
@@ -304,6 +305,10 @@ export async function drawGround(
 		powerPreference: 'high-performance'
 	});
 	if (!gl) return null;
+	if (!compilesInBackground(gl) && /Windows/.test(navigator.userAgent)) {
+		gl.getExtension('WEBGL_lose_context')?.loseContext();
+		return null;
+	}
 	const { kind, values, buildings } = sceneOf(planet, system, starColor);
 	const program = await compileInBackground(gl, VERTEX, groundShader(kind));
 	const { across, up } = lensOf(w, h);

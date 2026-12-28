@@ -38,13 +38,19 @@ export function compileProgram(
 	return checked(gl, link(gl, vertex, fragment));
 }
 
+const parallelCompile = (gl: WebGL2RenderingContext) =>
+	gl.getExtension('KHR_parallel_shader_compile');
+
+/** Whether the browser can compile without holding up the page, which Firefox can't. */
+export const compilesInBackground = (gl: WebGL2RenderingContext): boolean => !!parallelCompile(gl);
+
 /** The same for slow shaders: the browser compiles them in the background where it can. */
 export async function compileInBackground(
 	gl: WebGL2RenderingContext,
 	vertex: string,
 	fragment: string
 ): Promise<WebGLProgram> {
-	const parallel = gl.getExtension('KHR_parallel_shader_compile');
+	const parallel = parallelCompile(gl);
 	const program = link(gl, vertex, fragment);
 	while (
 		parallel &&
