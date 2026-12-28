@@ -351,6 +351,8 @@
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import { Hunted } from './hunters';
 	import { HectorVisits } from './hectorVisits';
+	import { Helpers, type HelpCue } from './helpers';
+	import { AID, GUARDIAN, HELP_SAYS, LOST } from '$lib/data/orbitalVelocity/helpers';
 	import {
 		HECTOR,
 		HECTOR_CALL,
@@ -999,6 +1001,7 @@
 	const outOfFights = new Set<string>();
 	const hunted = untrack(() => new Hunted(rights.admin));
 	const hector = new HectorVisits(!untrack(() => sandbox));
+	const helpers = new Helpers();
 	/** How long the ship has been out in this system, which mission ships and job calls go by. */
 	let visitTime = 0;
 	/** The mission ships and hunters that have turned up on this visit, by quest. */
@@ -2440,6 +2443,7 @@
 			staying,
 			!!settled && !inHyperspace && !inArena && (!sandbox || hector.summoned)
 		);
+		stepHelpers(dt, staying, !!settled && !inHyperspace && !inArena && !condition.derelict);
 		for (const event of combat.drain()) showCombatEvent(event);
 	}
 
@@ -2689,6 +2693,159 @@
 		if (comms && cue !== 'answered') say(id, nameOf(id), hectorSays(HECTOR_SAYS[cue]));
 		if (radio.caller === id) radio.endHail();
 		combat.dismiss(id);
+	}
+
+	const helperLine = (kind: Exclude<keyof typeof HELP_SAYS, 'hailed' | 'shown' | 'fueled' | 'fine'>) => {
+		const lines = HELP_SAYS[kind];
+		return fill(lines[Math.floor(Math.random() * lines.length)], { player: nameOf(myId) });
+	};
+
+	/** Ships that see the pilot in trouble and come to help, patrols that look for the lost, and captains who turn up in a fight. */
+	function stepHelpers(dt: number, around: [string, ShipState][], out: boolean) {
+		const { comms } = options.current;
+		const helper = helpers.ship;
+		const ship = shown.find(([id]) => id === helper)?.[1];
+		const foes = siege ? [] : combat.attackers();
+		const most = toughnessOf(ownShip);
+		const usual = !sandbox || !!sandboxNow?.law;
+		const rules = factionOf(system);
+		const cue = helpers.step(dt, {
+			free: out && !siege && (usual || helpers.summoned || !!helper),
+			foes: foes.map(({ faction }) => faction),
+			attacked: usual && foes.some(({ provoked }) => !provoked),
+			shield: most.shield ? condition.shield / most.shield : 1,
+			hull: condition.hull ? condition.health / condition.hull : 1,
+			dry: !condition.canJump,
+			adrift:
+				comms &&
+				regionOf(system.id)?.kind === 'core' &&
+				!!rules &&
+				rules !== 'pirates' &&
+				(holdings.standing[rules] ?? 0) >= 0 &&
+				system.objects.every((object) => howFar(object) - object.radius > LOST.far),
+			standing: holdings.standing,
+			around: usual
+				? around.flatMap(([id, state]) => {
+						const behaviorClass = traders.get(id)?.behaviorClass;
+						const distance = howFar(state);
+						if (distance > AID.reach || !behaviorClass || state.landed || !combat.isFree(id))
+							return [];
+						return [{ id, distance, faction: factions.get(id), behaviorClass }];
+					})
+				: [],
+			distance: ship && helper && !combat.downOf(helper) ? howFar(ship) : null,
+			talking: panel === 'hail' && !!helper && hail?.id === helper
+		});
+		if (cue) takeHelp(cue);
+	}
+
+	function takeHelp(cue: HelpCue) {
+		const { comms } = options.current;
+		const tell = (id: string, text: string, hails = 0) => {
+			if (comms) say(id, nameOf(id), text, hails);
+		};
+		if (cue.do === 'guardian') {
+			const { pilot } = cue;
+			const id = combat.visit({ ...pilot, behaviorClass: 'guardian' }, me, GUARDIAN.arrives);
+			combat.defend(id, me);
+			arrivals.entered(id, pilot.name);
+			greeted.set(pilot.id, Date.now());
+			addLocalShips();
+			ships.dress(id, specialLook(pilot.id)!);
+			const words = { player: nameOf(myId), ship: SHIPS[shipClass].name };
+			tell(id, fill(pilot.opener, words));
+			return;
+		}
+		if (cue.do === 'patrol') {
+			const { ship, name } = LOST;
+			const faction = factionOf(system) ?? 'white';
+			const who = { name, ship, faction, behaviorClass: 'rescue' as const };
+			const id = combat.visit(who, me, LOST.arrives);
+			helpers.comes(id, 'patrol');
+			addLocalShips();
+			dressNpc(id, ship);
+			return;
+		}
+		if (cue.do === 'defend') {
+			for (const [id, ship] of shown) if (cue.ids.includes(id)) combat.defend(id, ship);
+			combat.speakUp(cue.ids[0]);
+			const { length } = cue.ids;
+			return notify(
+				length === 1
+					? `${nameOf(cue.ids[0])} is coming to your defense`
+					: `${length} ships are coming to your defense`
+			);
+		}
+		const { id } = cue;
+		if (cue.do === 'supply') {
+			const ship = shown.find(([other]) => other === id)?.[1];
+			if (ship) combat.approach(id, ship);
+			tell(id, helperLine(cue.what));
+			return;
+		}
+		if (cue.do === 'give') {
+			const fueled = !condition.canJump;
+			if (fueled) takeFuel();
+			condition.set({ shield: 1 }, ownShip);
+			const patched = condition.health < condition.hull * 0.98;
+			if (patched)
+				condition.health = Math.min(condition.hull, condition.health + condition.hull * PATCHED);
+			const did = [
+				...(fueled ? ['gives you a jump’s worth of fuel'] : []),
+				'charges your shield',
+				...(patched ? ['patches your hull'] : [])
+			];
+			notify(`${nameOf(id)} ${new Intl.ListFormat('en-GB').format(did)}`);
+			tell(id, helperLine('given'));
+			return;
+		}
+		if (cue.do === 'call') return tell(id, helperLine('lost'), LOST.waits);
+		if (cue.why === 'sorted' || cue.why === 'away' || cue.why === 'ignored')
+			tell(id, helperLine(cue.why));
+		if (radio.caller === id) radio.endHail();
+		combat.dismiss(id);
+	}
+
+	const takeFuel = () =>
+		(condition.fuel = Math.min(fuelCapacityOf(ownShip), condition.fuel + JUMP_FUEL));
+
+	function rescueOptions(): HailOption[] {
+		const answer = (text: string) => {
+			if (hail) hail = { ...hail, text, options: rescueOptions() };
+		};
+		const [closest] = system.objects
+			.filter(({ landable, gateway }) => landable && !gateway)
+			.toSorted((a, b) => howFar(a) - howFar(b));
+		const options: HailOption[] = [];
+		if (closest && target !== closest)
+			options.push({
+				label: 'Which way is the closest port?',
+				icon: 'talk',
+				note: 'They mark it for you',
+				action: () => {
+					aimAt(closest);
+					answer(fill(HELP_SAYS.shown, { port: closest.name }));
+				}
+			});
+		if (!helpers.fueled && condition.fuel <= fuelCapacityOf(ownShip) - JUMP_FUEL)
+			options.push({
+				label: 'Ask for some fuel · free',
+				icon: 'liquids',
+				note: 'A jump’s worth',
+				action: () => {
+					takeFuel();
+					helpers.fueled = true;
+					answer(HELP_SAYS.fueled);
+				}
+			});
+		options.push({
+			label: 'I’m fine, thanks',
+			calm: true,
+			action: () => {
+				if (hail) hail = { ...hail, text: HELP_SAYS.fine, options: [] };
+			}
+		});
+		return options;
 	}
 
 	function hectorOptions(): HailOption[] {
@@ -3753,6 +3910,8 @@
 		const angry = combat.answer(targetShip);
 		if (radio.caller === targetShip) radio.endHail();
 		if (targetShip === hector.ship) hector.answered();
+		const rescue = helpers.kind === 'patrol' && targetShip === helpers.ship;
+		if (rescue) helpers.answered();
 		hail = {
 			id: targetShip,
 			name: trader.name,
@@ -3765,7 +3924,9 @@
 				? escortGreeting(escort)
 				: targetShip === hector.ship
 					? hectorSays(hector.registered ? HECTOR_SAYS.registered : hectorAnswer(hector.day()))
-					: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass })),
+					: rescue
+						? HELP_SAYS.hailed
+						: (angry ?? greetingFrom({ ...trader, shipClass: ship.shipClass })),
 			voice: escort ? null : voiceFor(targetShip),
 			helmet: helmetFor(targetShip),
 			hostile: combat.isHostile(targetShip),
@@ -5014,8 +5175,7 @@
 			breakOff(id);
 			return notify(`${nameOf(id)} takes the money and breaks off`);
 		}
-		if (why === 'fuel')
-			condition.fuel = Math.min(fuelCapacityOf(ownShip), condition.fuel + JUMP_FUEL);
+		if (why === 'fuel') takeFuel();
 		else condition.health = Math.min(condition.hull, condition.health + condition.hull * PATCHED);
 		const note =
 			why === 'fuel'
@@ -5330,6 +5490,7 @@
 		const ship = shown.find(([other]) => other === id)?.[1];
 		if (!ship || combat.wingmateOf(id)) return [];
 		if (id === hector.ship) return hectorOptions();
+		if (id === helpers.ship && helpers.kind === 'patrol') return rescueOptions();
 		const faction = factions.get(id) ?? null;
 		const pay = (why: PayReason) => () =>
 			ask({ type: 'pay', ship: id, shipClass: ship.shipClass, faction, why });
@@ -6185,6 +6346,7 @@
 		scooping = 0;
 		hunted.arrived();
 		hector.leftSystem();
+		helpers.leftSystem();
 		visitTime = 0;
 		questsHere.clear();
 		hunterPlans.clear();
@@ -6589,7 +6751,10 @@
 			notify(action.count === 1 ? 'A day goes by' : `${action.count} days go by`);
 		// The server changes the pilot, and sends what they have now. It starts anomalies too.
 		else if (action.do === 'pilot' || action.do === 'anomaly' || action.do === 'event') return;
-		else if (action.do === 'class') return;
+		else if (action.do === 'class') {
+			if (action.what === 'rescue') helpers.summon('patrol');
+			else if (action.what === 'guardian') helpers.summon('guardian');
+		}
 		else if (action.do === 'signal') return;
 		else spawnShips([action]);
 	}

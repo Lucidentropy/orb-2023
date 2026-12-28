@@ -110,6 +110,9 @@ const SETTLE = 1.2;
 const ALONE = 3;
 /** Hunters keep at it longer than anyone. */
 const HUNTER_PATIENCE = 45;
+const HELPER_PATIENCE = 24;
+/** How far from the player a ship that's helping them goes after anyone, in pixels. */
+const HELPER_REACH = 2000;
 /** How close a hostile ship has to be to the player to come for them unprovoked, in pixels. */
 const AMBUSH_REACH = 2200;
 /** How fast hunters drop out of hyperspace, in pixels per second, and the room between them. */
@@ -273,6 +276,8 @@ interface Fighter extends Toughness {
 	marked: number;
 	/** Whether it's a craft from the player's own carrier, which fights on their side. */
 	friendly: boolean;
+	/** Whether it's only helping the player out, and goes back to its own business after that. */
+	helping: boolean;
 	/** For a ship the player hired or captured: which of their escorts it is, its place in the formation, and how it drifts off it. */
 	wingmate: string | null;
 	slot: number;
@@ -713,6 +718,7 @@ export class NpcCombat {
 			mark: null,
 			marked: -Infinity,
 			friendly: false,
+			helping: false,
 			wingmate: null,
 			slot: 0,
 			wander: newWander(),
@@ -1712,7 +1718,8 @@ export class NpcCombat {
 				}
 			return;
 		}
-		this.speak(fighter, 'gives-up', { chance: 0.8 });
+		if (fighter.helping) this.sayGoodbye(fighter);
+		else this.speak(fighter, 'gives-up', { chance: 0.8 });
 		this.calmDown(fighter);
 	}
 
@@ -1728,6 +1735,21 @@ export class NpcCombat {
 		if (fighter.feuding) fighter.feuded = this.time;
 		fighter.feuding = false;
 		fighter.foes.clear();
+		if (fighter.helping)
+			Object.assign(fighter, {
+				helping: false,
+				friendly: false,
+				patience: fighter.temperament.patience
+			});
+	}
+
+	private sayGoodbye(fighter: Fighter): void {
+		const info = this.infoOf(fighter);
+		const farewell = SPECIAL_PILOTS.find(({ id }) => id === info?.pilot)?.farewell;
+		if (!info || !farewell) return void this.speak(fighter, 'helped', { always: true });
+		const text = farewell.replaceAll('{player}', this.playerName);
+		this.events.push({ kind: 'said', id: fighter.id, name: info.name, text });
+		fighter.spoke = this.lastLine = this.time;
 	}
 
 	private oddsBetween(one: Fighter, other: Fighter): boolean {
@@ -1966,7 +1988,7 @@ export class NpcCombat {
 	 * to hold go for nothing.
 	 */
 	private enemyFor(
-		{ id: own, flown: craft, wingmate, armament, target: current }: Fighter,
+		{ id: own, flown: craft, wingmate, armament, helping, target: current }: Fighter,
 		ships: [string, ShipState][],
 		renderer: ShipRenderer
 	): Foe | null {
@@ -1985,6 +2007,8 @@ export class NpcCombat {
 			if (!fighter || fighter.friendly || isDown(fighter)) continue;
 			const sent = !!wingmate && id === this.sentAfter;
 			if (!sent && (fighter.mood !== 'fighting' || fighter.spares)) continue;
+			const near = helping && this.leader?.ship;
+			if (near && Math.hypot(ship.x - near.x, ship.y - near.y) > HELPER_REACH) continue;
 			const size = SHIPS[ship.shipClass].stats.length;
 			if (wingmate && !sent && center) {
 				if (strayed) continue;
@@ -2620,19 +2644,31 @@ export class NpcCombat {
 
 	/**
 	 * Brings someone out of hyperspace who only wants a word with the player: they fly up and stay
-	 * beside them until dismissed. Nothing hurts them, and they answer hits with one of `shrugs`.
+	 * beside them until dismissed. With `shrugs` nothing hurts them, and they answer hits with one of those.
 	 */
 	visit(
-		{ id: pilot, name, ship: shipClass }: { id: string; name: string; ship: ShipClassId },
+		{
+			id: pilot,
+			name,
+			ship: shipClass,
+			faction,
+			behaviorClass
+		}: {
+			id?: string;
+			name: string;
+			ship: ShipClassId;
+			faction?: FactionId;
+			behaviorClass?: BehaviorClassId;
+		},
 		near: ShipState,
 		distance: number,
-		shrugs: string[]
+		shrugs: string[] | null = null
 	): string {
-		const id = `visitor-${pilot}-${this.tag}-${++this.squads}`;
+		const id = `visitor-${pilot ?? behaviorClass}-${this.tag}-${++this.squads}`;
 		const from = Math.random() * Math.PI * 2;
 		const heading = from + Math.PI;
 		const [fx, fy] = [Math.sin(heading), -Math.cos(heading)];
-		const fighter = this.fighter(id, shipClass);
+		const fighter = this.fighter(id, shipClass, faction, undefined, behaviorClass);
 		const flown: ShipState = {
 			shipClass,
 			x: near.x - fx * distance,
@@ -2648,7 +2684,7 @@ export class NpcCombat {
 		};
 		keepInSystem(flown, this.systemRadius);
 		Object.assign(fighter, {
-			info: { name, pilot },
+			info: { name, pilot, faction },
 			shrugs,
 			mood: 'visiting',
 			flown,
@@ -2659,10 +2695,54 @@ export class NpcCombat {
 		return id;
 	}
 
-	/** Has a visitor jump out. */
+	/** Has a visitor leave: back to what it was doing, or out of the system if it only came to visit. */
 	dismiss(id: string): void {
 		const fighter = this.fighters.get(id);
-		if (fighter?.mood === 'visiting') Object.assign(fighter, { mood: 'leaving', since: 0 });
+		if (fighter?.mood === 'visiting') this.calmDown(fighter);
+	}
+
+	/** Whether a ship is only going about its business, so that it could help someone. */
+	isFree(id: string): boolean {
+		const fighter = this.fighters.get(id);
+		if (!this.isTraffic(id) || eliteOf(this.who(id)?.pilot)) return false;
+		if (!fighter) return true;
+		const { mood, remote, friendly, shrugs, carrier } = fighter;
+		return mood === 'calm' && !remote && !friendly && !shrugs && !carrier;
+	}
+
+	/** Has a ship from the traffic leave its route and fly up to the player, until it's dismissed. */
+	approach(id: string, ship: ShipState): void {
+		const fighter = this.fighter(id, ship.shipClass, this.who(id)?.faction);
+		this.engage(fighter, ship, 'running');
+		fighter.mood = 'visiting';
+	}
+
+	/** Has a ship fight on the player's side until nobody is after them. */
+	defend(id: string, ship: ShipState): void {
+		const fighter =
+			this.fighters.get(id) ?? this.fighter(id, ship.shipClass, this.who(id)?.faction);
+		Object.assign(fighter, {
+			friendly: true,
+			helping: true,
+			patience: HELPER_PATIENCE,
+			slot: Infinity
+		});
+		this.engage(fighter, ship, 'fighting');
+	}
+
+	/** Has one of the ships that came to help say so. */
+	speakUp(id: string): void {
+		const fighter = this.fighters.get(id);
+		if (fighter) this.speak(fighter, 'helps', { always: true });
+	}
+
+	/** Who's fighting the player, and whether the player has hit them first. */
+	attackers(): { faction: FactionId | null; provoked: boolean }[] {
+		return [...this.fighters.values()].flatMap((one) =>
+			isEnemy(one) && one.mood === 'fighting' && !one.carrier
+				? [{ faction: this.infoOf(one)?.faction ?? null, provoked: one.credited }]
+				: []
+		);
 	}
 
 	/** Puts ships in the Sandbox around `near`, which is read again once those that jump in get there. */
@@ -3112,7 +3192,7 @@ export class NpcCombat {
 				kit,
 				look: look ?? undefined,
 				carrier: carrier ?? undefined,
-				own: friendly || !!fighter.quest || !!fighter.shrugs || undefined,
+				own: (friendly && !this.isTraffic(id)) || !!fighter.quest || !!fighter.shrugs || undefined,
 				friend: friendly || undefined,
 				foes: [...foes, ...(isEnemy(fighter) ? [this.me] : [])],
 				feuding: fighter.feuding || undefined,

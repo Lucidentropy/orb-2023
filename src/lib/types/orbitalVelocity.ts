@@ -4183,6 +4183,8 @@ export type BehaviorClassId =
 	| 'navy'
 	| 'raider'
 	| 'bounty-hunter'
+	| 'rescue'
+	| 'guardian'
 	| 'craft';
 
 /**
@@ -4229,6 +4231,10 @@ export interface BehaviorClass {
 	shuns?: number;
 	/** What it sends pings for. */
 	pings?: 'survey';
+	/** What it does for pilots its faction likes: fight on their side, or bring fuel and a charge for the shield. */
+	helps?: ('defend' | 'supply')[];
+	/** Only ever comes to a player, whose own browser flies it. */
+	seeks?: true;
 	/** What the Sandbox shows it with. */
 	show?: { ship: ShipClassId; faction?: FactionId };
 }

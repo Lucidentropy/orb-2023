@@ -30,7 +30,9 @@ export type ChatterKind =
 	| 'escort-trouble'
 	| 'escort-pulls-back'
 	| 'escort-rejoins'
-	| 'escort-kill';
+	| 'escort-kill'
+	| 'helps'
+	| 'helped';
 
 /** Words put into a line: `{player}` is the player's name and `{friend}` the ship being helped, or the one whose blast hit. */
 export interface ChatterFill {
@@ -410,6 +412,21 @@ const ESCORT_KILL = [
 	'That’s how it’s done.'
 ];
 
+const HELPS = [
+	'Leave {player} alone!',
+	'Hang on, {player}. We’re coming in.',
+	'That’s a friend of ours you’re shooting at.',
+	'We’ve got you, {player}. Get your shield back up.',
+	'Pick on somebody your own size. Us, for example.'
+];
+
+const HELPED = [
+	'That’s the last of it. Fly safe, {player}.',
+	'All clear. You owe us one, {player}. Not really.',
+	'Right, back to work. Look after yourself.',
+	'You’re clear, {player}. Go and get that looked at.'
+];
+
 const RECIPES: Record<ChatterKind, (temperament: TemperamentId) => Recipe> = {
 	stray: (temperament) => [OPENERS, STRAY[temperament], TAILS],
 	warning: (temperament) => [OPENERS, [...WARNINGS, ...STRAY[temperament]], WARNINGS],
@@ -439,7 +456,9 @@ const RECIPES: Record<ChatterKind, (temperament: TemperamentId) => Recipe> = {
 	'escort-trouble': () => [ESCORT_TROUBLE],
 	'escort-pulls-back': () => [ESCORT_PULLS_BACK],
 	'escort-rejoins': () => [ESCORT_REJOINS],
-	'escort-kill': () => [ESCORT_KILL]
+	'escort-kill': () => [ESCORT_KILL],
+	helps: () => [HELPS],
+	helped: () => [HELPED]
 };
 
 /** A line for a ship to say, put together at random. */

@@ -59,8 +59,8 @@
 	const behaviors = Object.values(BEHAVIOR_CLASSES).filter(({ show }) => show);
 
 	function bringClass() {
-		const { id, moves, show } = BEHAVIOR_CLASSES[behavior.id];
-		if (!moves || !show) return onsend({ do: 'class', what: id });
+		const { id, moves, seeks, show } = BEHAVIOR_CLASSES[behavior.id];
+		if (!moves || seeks || !show) return onsend({ do: 'class', what: id });
 		const { ship, faction = null } = show;
 		onspawn({ ...SPAWN_DEFAULTS, ship, faction, arrival: 'jump', behaviorClass: id });
 	}

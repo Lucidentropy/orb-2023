@@ -16,7 +16,10 @@ export const CHANGELOG: Release[] = [
 			'There’s a new launcher, the Disabling torpedo tube. Its torpedoes can take a ship’s power but never break it up, so you can board it afterward. It fits the same slots as other torpedo tubes, and you need the Ordnance license.',
 			'Other ships have more of a life of their own. Sightseeing cruises go slowly past the bright side of planets and stars, miners stop at rock after rock, survey ships ping away far out in deep space, and patrols and raiders make their rounds instead of landing.',
 			'Some traders go out of their way to keep clear of you. They may have a reason, and a contraband scanner would tell you what it is.',
-			'Once you have a name for fighting, someone much better than the usual pirates may come for you in lawless space. They work alone, and they don’t give up easily.'
+			'Once you have a name for fighting, someone much better than the usual pirates may come for you in lawless space. They work alone, and they don’t give up easily.',
+			'If your shield goes down in a fight, warships close by may join in on your side, as long as their faction has nothing against you. After a fight, or when you’re low on fuel, a passing ship may come over and help you out for free. The better a faction likes you, the likelier its ships are to help.',
+			'Get lost far out in one of the systems of the Inner Run and a patrol boat may come and check on you. They can show you the way to the closest port, and spare you some fuel.',
+			'A few captains have been known to turn up out of nowhere when a pilot is attacked. Nobody knows how they find out.'
 		]
 	},
 	{

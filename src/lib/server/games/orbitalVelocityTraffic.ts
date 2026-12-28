@@ -356,8 +356,8 @@ export class Traffic {
 
 	/** Has a ship of a behavior class jump in, for the Sandbox. */
 	show(id: BehaviorClassId, now: number): void {
-		const { show, name } = BEHAVIOR_CLASSES[id];
-		if (!show) return;
+		const { show, name, seeks } = BEHAVIOR_CLASSES[id];
+		if (!show || seeks) return;
 		const already = this.traders.length;
 		this.arrive(now, { ...show, name, behaviorClass: id });
 		for (const trader of this.traders.slice(already)) trader.invited = true;

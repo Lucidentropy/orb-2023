@@ -36,6 +36,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `combat.mjs`      | Collisions, breakup, weapon tuning, turret state, reloads, hit ordering, beams, bombs and homing                  |
 | `fights.mjs`      | Ships that burn out, captured mission ships, who's shot at while the player is hidden, and fighters docking       |
 | `behavior.mjs`    | Behavior classes: that every ship has one, what each does on its way through a system, and reading them from others |
+| `helpers.mjs`     | Ships that help: who does and when, patrols for lost pilots, captains who protect them, and going back afterward  |
 | `multiplayer.mjs` | Remote interpolation, NPC traffic, room updates, travel, refitting and save behavior                              |
 | `server.mjs`      | Malformed connections, editors closed on the live site, market prices while the database is down, whether a pilot can be saved, and equipment on ships whose class has changed |
 | `connection.mjs`  | The latency next to FPS: steady, uneven, late and slow connections, slow pages, and counting traffic               |

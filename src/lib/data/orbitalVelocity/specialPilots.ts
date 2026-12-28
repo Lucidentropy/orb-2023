@@ -16,6 +16,8 @@ export interface SpecialPilot {
 	greeting: string;
 	/** What they say first when the player comes near: `{player}` is their name and `{ship}` their kind of ship. */
 	opener: string;
+	/** What they say as they leave, for those who only ever come to protect someone. */
+	farewell?: string;
 	/** What's different from others of its class. */
 	look: SavedShipLook;
 	/** Always arrives with the escorts of its ship's fleet in `FLEETS`. */
@@ -447,6 +449,79 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			damage: 0.1,
 			seed: 71,
 			colors: { hull: [0.05, 0.055, 0.06], plating: [0.13, 0.13, 0.14], trim: [0.42, 0.06, 0.03] }
+		}
+	},
+	{
+		id: 'aunt-verity',
+		helmet: {
+			id: 'trucker',
+			colors: { shell: '#7a3f6d', trim: '#f0d9a8', visor: '#bfe6ff', suit: '#3c2a44' }
+		},
+		greeting: 'I’m not anybody’s aunt, dear. It just stuck.',
+		opener: 'Not on my shift. Get behind me, {player}, and mind your shield.',
+		farewell: 'There. Eat something, {player}, and get that hull looked at.',
+		name: 'Aunt Verity',
+		ship: 'corvette',
+		rarity: 'never',
+		look: {
+			finish: 2,
+			wear: 0.3,
+			colors: { hull: [0.22, 0.05, 0.18], plating: [0.1, 0.05, 0.1], trim: [0.78, 0.6, 0.3] }
+		}
+	},
+	{
+		id: 'sir-tobias-quill',
+		helmet: {
+			id: 'parade',
+			colors: { shell: '#dfe4ea', trim: '#2f6fd0', visor: '#ffe08a', suit: '#1f3358' }
+		},
+		greeting: 'Sir Tobias Quill, at your service. The title is real. The estate is not.',
+		opener: 'Unhand that {ship}! I say, {player}, do leave one for me.',
+		farewell: 'Splendid sport, {player}. No thanks needed. A small statue, perhaps.',
+		name: 'Sir Tobias Quill',
+		ship: 'kestrel',
+		rarity: 'never',
+		look: {
+			finish: 2,
+			shine: 2,
+			colors: { hull: [0.72, 0.75, 0.8], plating: [0.04, 0.12, 0.42], trim: [0.8, 0.6, 0.12] }
+		}
+	},
+	{
+		id: 'the-lamplighter',
+		helmet: {
+			id: 'bulb',
+			colors: { shell: '#23262b', trim: '#ffb545', visor: '#ffd98a', suit: '#15171a' }
+		},
+		greeting: '… You’re all right now. Go on.',
+		opener: 'I saw your light, {player}. Stay close.',
+		farewell: 'Keep your light on, {player}.',
+		name: 'The Lamplighter',
+		ship: 'sextant',
+		rarity: 'never',
+		look: {
+			finish: 3,
+			wear: 0.5,
+			colors: { hull: [0.02, 0.022, 0.026], plating: [0.05, 0.05, 0.055], trim: [1, 0.5, 0.08] }
+		}
+	},
+	{
+		id: 'brass-magda',
+		helmet: {
+			id: 'welder',
+			colors: { shell: '#b8862f', trim: '#3b2a18', visor: '#7df0c8', suit: '#5a3a22' }
+		},
+		greeting: 'Somebody helped me out once, when I was flying something that small. Pass it on.',
+		opener: 'Pick on something with guns! {player}, sit back. This won’t take long.',
+		farewell: 'That’s them told. Your turn next time, {player}. Not for me. For somebody.',
+		name: 'Brass Magda',
+		ship: 'destroyer',
+		rarity: 'never',
+		look: {
+			finish: 1,
+			wear: 0.45,
+			seed: 33,
+			colors: { hull: [0.42, 0.24, 0.05], plating: [0.12, 0.08, 0.05], trim: [0.1, 0.5, 0.36] }
 		}
 	},
 	...SPECIAL_SHIP_PILOTS

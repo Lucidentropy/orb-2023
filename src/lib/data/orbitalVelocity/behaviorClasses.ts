@@ -20,6 +20,7 @@ export const BEHAVIOR_CLASSES: Record<BehaviorClassId, BehaviorClass> = {
 			'Runs small loads from port to port. Shoots back now and then, but would rather run.',
 		temperament: 'trader',
 		routine: [DOCK],
+		helps: ['supply'],
 		show: { ship: 'light-freighter', faction: 'gold' }
 	},
 	hauler: {
@@ -28,6 +29,7 @@ export const BEHAVIOR_CLASSES: Record<BehaviorClassId, BehaviorClass> = {
 		description: 'Brings big loads in to port. Slow to anger, and always runs.',
 		temperament: 'hauler',
 		routine: [DOCK],
+		helps: ['supply'],
 		show: { ship: 'heavy-freighter', faction: 'gold' }
 	},
 	smuggler: {
@@ -46,6 +48,7 @@ export const BEHAVIOR_CLASSES: Record<BehaviorClassId, BehaviorClass> = {
 		description: 'Takes people from port to port and stays out of trouble.',
 		temperament: 'civilian',
 		routine: [DOCK],
+		helps: ['supply'],
 		show: { ship: 'petrel', faction: 'gold' }
 	},
 	cruise: {
@@ -62,6 +65,7 @@ export const BEHAVIOR_CLASSES: Record<BehaviorClassId, BehaviorClass> = {
 		description: 'Works around a port and heads for it at once.',
 		temperament: 'civilian',
 		routine: [DOCK],
+		helps: ['supply'],
 		show: { ship: 'lighter', faction: 'gold' }
 	},
 	miner: {
@@ -81,6 +85,7 @@ export const BEHAVIOR_CLASSES: Record<BehaviorClassId, BehaviorClass> = {
 			},
 			DOCK
 		],
+		helps: ['supply'],
 		show: { ship: 'miner', faction: 'gold' }
 	},
 	survey: {
@@ -91,6 +96,7 @@ export const BEHAVIOR_CLASSES: Record<BehaviorClassId, BehaviorClass> = {
 		temperament: 'civilian',
 		routine: [{ go: 'around', stops: [2, 4], within: [3200, 5600], stay: [14, 28] }, DOCK],
 		pings: 'survey',
+		helps: ['supply'],
 		show: { ship: 'pathfinder', faction: 'gold' }
 	},
 	patrol: {
@@ -100,6 +106,7 @@ export const BEHAVIOR_CLASSES: Record<BehaviorClassId, BehaviorClass> = {
 			'Makes its rounds of the system, looks through holds, helps its own and never backs down.',
 		temperament: 'warship',
 		routine: [PATROL],
+		helps: ['defend', 'supply'],
 		show: { ship: 'corvette', faction: 'white' }
 	},
 	navy: {
@@ -109,6 +116,7 @@ export const BEHAVIOR_CLASSES: Record<BehaviorClassId, BehaviorClass> = {
 			'The big warships. They make their rounds in force and hold their ground to the end.',
 		temperament: 'warship',
 		routine: [PATROL],
+		helps: ['defend'],
 		show: { ship: 'cruiser', faction: 'white' }
 	},
 	raider: {
@@ -118,6 +126,7 @@ export const BEHAVIOR_CLASSES: Record<BehaviorClassId, BehaviorClass> = {
 			'Prowls around the system. Quick to anger, fights in packs and gets out when its hull runs low.',
 		temperament: 'raider',
 		routine: [PATROL],
+		helps: ['defend'],
 		show: { ship: 'heavy-fighter', faction: 'pirates' }
 	},
 	'bounty-hunter': {
@@ -131,6 +140,30 @@ export const BEHAVIOR_CLASSES: Record<BehaviorClassId, BehaviorClass> = {
 		moves: 'stalk',
 		routine: [PATROL],
 		show: { ship: 'sextant', faction: 'pirates' }
+	},
+	rescue: {
+		id: 'rescue',
+		name: 'Rescue patrol',
+		description:
+			'Comes out to pilots who are far from everything, asks if they’re all right and shows them the way back.',
+		temperament: 'warship',
+		routine: [PATROL],
+		helps: ['defend', 'supply'],
+		seeks: true,
+		show: { ship: 'picket', faction: 'white' }
+	},
+	guardian: {
+		id: 'guardian',
+		name: 'Guardian',
+		description:
+			'One of a few captains who turn up out of nowhere to protect a pilot under attack, and leave once it’s over.',
+		temperament: 'warship',
+		skill: 1.35,
+		moves: 'stalk',
+		routine: [PATROL],
+		helps: ['defend'],
+		seeks: true,
+		show: { ship: 'corvette' }
 	},
 	craft: {
 		id: 'craft',
