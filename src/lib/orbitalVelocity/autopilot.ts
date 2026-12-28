@@ -56,6 +56,27 @@ export function lead(
 	return Math.abs(turn) < LEAD_AIM;
 }
 
+/** The way for a ship to go, as a direction: the one it wants, or past the closest rock in the way of that. */
+export function steerClear(
+	{ x, y }: { x: number; y: number },
+	[ax, ay]: [number, number],
+	distance: number,
+	speed: number,
+	length: number,
+	inTheWay: FindObstacle
+): [number, number] {
+	const room = length / 2 + ROCK_ROOM;
+	const ahead = Math.min(distance, 150 + speed * LOOK_AHEAD);
+	const rock = inTheWay(x, y, ax, ay, ahead, room);
+	if (!rock) return [ax, ay];
+	const [rx, ry] = [rock.x - x, rock.y - y];
+	const side = ax * ry - ay * rx > 0 ? 1 : -1;
+	const past = rock.radius + room;
+	const [px, py] = [rx + ay * side * past, ry - ax * side * past];
+	const off = Math.hypot(px, py) || 1;
+	return [px / off, py / off];
+}
+
 /**
  * Flies a ship to a place and stops there. It turns, burns, flips over and brakes, like a pilot would.
  * A ship with retro thrusters brakes with those instead, still facing the way it goes.
@@ -133,18 +154,14 @@ export class Autopilot {
 			return false;
 		}
 
-		let [ax, ay] = [dx / distance, dy / distance];
-		const room = stats.length / 2 + ROCK_ROOM;
-		const ahead = Math.min(distance, 150 + speed * LOOK_AHEAD);
-		const rock = inTheWay(ship.x, ship.y, ax, ay, ahead, room);
-		if (rock) {
-			const [rx, ry] = [rock.x - ship.x, rock.y - ship.y];
-			const side = ax * ry - ay * rx > 0 ? 1 : -1;
-			const past = rock.radius + room;
-			const [px, py] = [rx + ay * side * past, ry - ax * side * past];
-			const length = Math.hypot(px, py) || 1;
-			[ax, ay] = [px / length, py / length];
-		}
+		const [ax, ay] = steerClear(
+			ship,
+			[dx / distance, dy / distance],
+			distance,
+			speed,
+			stats.length,
+			inTheWay
+		);
 		// The fastest it can go and still have the time to flip over and stop.
 		const half = retros ? 0 : Math.PI / turnRate;
 		const most = acceleration * (Math.sqrt(half ** 2 + (2 * distance) / acceleration) - half);

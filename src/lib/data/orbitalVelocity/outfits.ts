@@ -365,7 +365,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'electronics',
 		name: 'Nav computer',
 		description:
-			'Click anywhere in space, or double-click a planet, and the ship flies itself there. Good to have near a black hole, where nothing is where it seems.',
+			'Click anywhere in space, or double-click a planet, and the ship flies itself there. Right-click another ship to follow it. Good to have near a black hole, where nothing is where it seems.',
 		mass: 1,
 		price: 12000,
 		mount: null,

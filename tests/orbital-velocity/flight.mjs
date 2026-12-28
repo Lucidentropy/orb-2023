@@ -6,6 +6,7 @@ const { fly, brake, coast, keepInSystem, approach, shortestTurn, distanceTo } =
 	await logic('flight');
 const { Autopilot, lead } = await logic('autopilot');
 const { Jump, clearPlace, distanceToJumpRange } = await logic('jump');
+const { Follow, wayOutOf } = await logic('follow');
 const { moveObjects, motionOf } = await data('orbits');
 const { occluderOf, wayOut } = await logic('occlusion');
 const { clicksThrough, closestLandable, isOccluded, objectAt, OCCLUDED, targetHint } =
@@ -15,6 +16,12 @@ const { EdgeGrid } = await page('edgeGrid.ts');
 const { SHIPS } = await data('ships');
 const { SYSTEM_RADIUS } = await data('space');
 const { sizeClassOf } = await data('sizeClasses');
+const {
+	bearingTo,
+	findSystem,
+	STARTING_SYSTEM: HOME_SYSTEM,
+	SYSTEMS
+} = await data('systems/index');
 const { placePhenomenon } = await data('phenomena');
 const stats = { acceleration: 200, maxSpeed: 400, length: 34, turnRate: 3 };
 const clear = () => null;
@@ -474,5 +481,130 @@ describe('Hyperspace', () => {
 		close(s.y, exit.y);
 		assert.equal(jump.scale, 1);
 		assert.equal(s.jumping, false);
+	});
+});
+
+describe('Following another ship', () => {
+	const own = { ...SHIPS.shuttle.stats };
+	const away = (one, other) => Math.hypot(one.x - other.x, one.y - other.y);
+	const chase = (follow, leader, me, seconds, others = [], rocks = clear) => {
+		for (let i = 0; i < seconds * 60; i++) {
+			fly(leader, 100, 150, 1 / 60);
+			follow.watch(leader, HOME_SYSTEM);
+			follow.steer(me, own, leader, others, 1 / 60, rocks);
+			fly(me, own.acceleration, own.maxSpeed, 1 / 60);
+		}
+	};
+	const links = SYSTEMS.flatMap((from) => from.links.map((id) => [from, findSystem(id)]));
+
+	test('it closes in on a moving ship and stays right behind it at the same speed', () => {
+		const leader = ship({ shipClass: 'fighter', vx: 90, angle: Math.PI / 2 });
+		const me = ship({ x: -1500, y: 900 });
+		const follow = new Follow('one', 'One', leader);
+		chase(follow, leader, me, 45);
+		assert.ok(away(me, leader) < 200, `${away(me, leader)}`);
+		assert.ok(me.x < leader.x);
+		close(me.vx, leader.vx, 5);
+		close(me.vy, leader.vy, 5);
+	});
+
+	test('it never flies faster than the ship can', () => {
+		const leader = ship({ shipClass: 'fighter', vx: own.maxSpeed * 1.5, angle: Math.PI / 2 });
+		const me = ship();
+		const follow = new Follow('one', 'One', leader);
+		for (let i = 0; i < 60; i++) {
+			chase(follow, leader, me, 0.5);
+			assert.ok(Math.hypot(me.vx, me.vy) <= own.maxSpeed + 0.01);
+		}
+	});
+
+	test('two ships after the same one end up in different places', () => {
+		const leader = ship({ shipClass: 'fighter' });
+		const pair = [ship({ x: -600, y: 500 }), ship({ x: -620, y: 560 })];
+		const follows = pair.map(() => new Follow('one', 'One', leader));
+		for (let i = 0; i < 40 * 60; i++)
+			pair.forEach((me, n) => {
+				follows[n].watch(leader, HOME_SYSTEM);
+				follows[n].steer(me, own, leader, [pair[1 - n]], 1 / 60, clear);
+				fly(me, own.acceleration, own.maxSpeed, 1 / 60);
+			});
+		assert.ok(away(...pair) > own.length, `${away(...pair)}`);
+	});
+
+	test('it goes around a rock on the way', () => {
+		const rock = { x: -700, y: 0, radius: 80 };
+		const inTheWay = (x, y, dx, dy, length, room) => {
+			const along = (rock.x - x) * dx + (rock.y - y) * dy;
+			const beside = Math.abs((rock.x - x) * dy - (rock.y - y) * dx);
+			return along > 0 && along < length + rock.radius && beside < rock.radius + room ? rock : null;
+		};
+		const leader = ship({ shipClass: 'fighter' });
+		const me = ship({ x: -1500 });
+		const follow = new Follow('one', 'One', leader);
+		let closest = Infinity;
+		for (let i = 0; i < 40 * 60; i++) {
+			chase(follow, leader, me, 1 / 60, [], inTheWay);
+			closest = Math.min(closest, away(me, rock));
+		}
+		assert.ok(closest > rock.radius + own.length / 2, `${closest}`);
+		assert.ok(away(me, leader) < 200);
+	});
+
+	test('where a jumping ship is going shows from the way it points, for every link there is', () => {
+		for (const [from, to] of links) {
+			const angle = (bearingTo(from, to) + Math.PI * 2) % (Math.PI * 2);
+			const charging = ship({ jumping: true, enginesLit: true, angle });
+			assert.equal(wayOutOf(from, charging)?.to.id, to.id, `${from.id} to ${to.id}`);
+			assert.equal(wayOutOf(from, { ...charging, enginesLit: false }), null);
+			assert.equal(wayOutOf(from, { ...charging, jumping: false }), null);
+		}
+	});
+
+	test('a real jump is noticed before the ship is gone, and a ship arriving is not', () => {
+		const [from, to] = links[0];
+		const leader = ship({ x: 6000, y: 0, vx: 50 });
+		const follow = new Follow('one', 'One', leader);
+		follow.watch(leader, from);
+		const jump = new Jump(from, to, leader, { jumpDistance: 900 });
+		while (jump.phase !== 'tunnel' && !follow.wayOut) {
+			jump.step(1 / 60, own);
+			follow.watch(leader, from);
+		}
+		assert.equal(follow.wayOut?.to.id, to.id);
+		assert.ok(jump.preparing);
+
+		follow.arrived();
+		assert.equal(follow.wayOut, null);
+		assert.equal(follow.lose(5), false);
+		const late = ship();
+		const arrival = Jump.arriving(from, to, late, 900);
+		while (arrival.phase !== 'done') {
+			follow.watch(late, to);
+			assert.equal(follow.wayOut, null);
+			arrival.step(1 / 60, own);
+		}
+		follow.watch(late, to);
+		assert.equal(follow.here, true);
+		assert.equal(follow.lose(5), true);
+	});
+
+	test('a ship going into a gateway is followed through it', () => {
+		const [system, gate] = SYSTEMS.flatMap((one) =>
+			one.objects
+				.filter((object) => object.gateway && !object.adrift)
+				.map((object) => [one, object])
+		)[0];
+		const leader = ship({ jumping: true, thrust: true, x: gate.x, y: gate.y });
+		const way = wayOutOf(system, leader);
+		assert.equal(way.gate, gate);
+		assert.equal(way.to.id, gate.gateway.system);
+	});
+
+	test('a ship is waited for longer after a jump than when it goes out of sight', () => {
+		const follow = new Follow('trader-1', 'Trader', ship());
+		assert.equal(follow.lose(2), true);
+		follow.arrived();
+		assert.equal(follow.lose(5), false);
+		assert.equal(follow.lose(10), true);
 	});
 });

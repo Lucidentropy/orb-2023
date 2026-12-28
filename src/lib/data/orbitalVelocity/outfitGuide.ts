@@ -81,7 +81,7 @@ const EFFECTS: {
 	acceleration: (share) => ['Acceleration', more(share)],
 	turning: (share) => ['Turning', `${percent(share)} ${share < 0 ? 'slower' : 'faster'}`],
 	healthRepair: (amount) => ['Hull repair', `+${amount} a second`],
-	clickToFly: () => ['Flying', 'Click where to go'],
+	clickToFly: () => ['Flying', 'Click where to go, or follow another ship'],
 	fade: () => ['Used with', 'F'],
 	probes: () => ['Used with', 'P, near a planet'],
 	cloak: ({ fuel, shield, dropsShield, breaksOnHit }) => [

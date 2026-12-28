@@ -244,6 +244,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'trade'; good: GoodId; tons: number }
 	| { type: 'mission'; accept: string }
 	| { type: 'mission'; abandon: string }
+	/** The pilot is following a ship nobody is playing, which is jumping out, so it should be in the next system too. */
+	| { type: 'chase'; ship: string }
 	/** Turns down a mission someone offered in person. */
 	| { type: 'mission'; refuse: string }
 	/** The pilot hailed a ship nobody is playing, which may have a job for them. */

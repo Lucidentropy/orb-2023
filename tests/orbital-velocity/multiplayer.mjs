@@ -10,7 +10,7 @@ const { Traffic } = await server('orbitalVelocityTraffic');
 const { SHIPS } = await data('ships');
 const { SPECIAL_PILOTS } = await data('specialPilots');
 const { SYSTEM_RADIUS } = await data('space');
-const { findSystem, SYSTEMS } = await data('systems/index');
+const { bearingTo, findSystem, SYSTEMS } = await data('systems/index');
 const { isFriendlyPort } = await data('law');
 const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
 const { factionOf } = await data('regions');
@@ -309,6 +309,77 @@ describe('NPC traffic', () => {
 		run(3);
 		assert.ok(speed() > 0);
 	});
+
+	describe('a ship that was followed out of a system', () => {
+		const busy = (id, changes = {}) => ({
+			...structuredClone(findSystem(id)),
+			traffic: { ...savedTraffic({}), most: 1, every: [1, 1], pilots: 0, fleets: 0, ...changes }
+		});
+		function untilJump(traffic, trader, now) {
+			for (let i = 0; i < 20 * 600; i++) {
+				const party = traffic.partyOf(trader.id);
+				if (party) return { party, now };
+				traffic.step((now += 50), 0.05);
+			}
+			assert.fail('it never left');
+		}
+		const settled = (traffic) => {
+			const trader = traffic.traders.find(({ came }) => came);
+			trader.passing = true;
+			traffic.leave(trader);
+			return trader;
+		};
+
+		test('comes out in the next one as itself, near the pilot, and keeps going', (t) => {
+			t.mock.method(Math, 'random', seededRandom(11));
+			let now = 100000;
+			let traffic = new Traffic(busy('home'), now);
+			while (traffic.traders[0]?.plan.kind !== 'dock') traffic.step((now += 50), 0.05);
+			let trader = traffic.traders[0];
+			assert.equal(traffic.partyOf(trader.id), null);
+			assert.equal(traffic.partyOf('trader-none'), null);
+			traffic.leave(trader);
+			const { id, name, faction, ship: first } = trader;
+			for (let jumps = 0; jumps < 5; jumps++) {
+				const left = untilJump(traffic, trader, now);
+				now = left.now;
+				traffic = new Traffic(busy(left.party.to.id, { most: 0 }), now);
+				traffic.bring(left.party, now);
+				traffic.bring(left.party, now);
+				assert.equal(traffic.traders.length, 1);
+				trader = settled(traffic);
+				assert.deepEqual([trader.id, trader.name, trader.faction], [id, name, faction]);
+				assert.equal(trader.ship.shipClass, first.shipClass);
+				assert.equal(trader.ship.jumping, false);
+				const links = findSystem(left.party.to.id).links;
+				if (links.length > 1) assert.notEqual(trader.plan.to.id, left.party.from.id);
+			}
+		});
+
+		test('brings its escorts, and shows up where there is no traffic too', (t) => {
+			t.mock.method(Math, 'random', seededRandom(3));
+			let now = 100000;
+			const traffic = new Traffic({ ...busy('home'), traffic: null }, now);
+			const fleets = SPECIAL_PILOTS.filter(({ escorted }) => escorted);
+			traffic.invite(fleets[0].id, now);
+			while (traffic.traders.some(({ plan }) => plan.kind === 'jump'))
+				traffic.step((now += 50), 0.05);
+			const [lead, ...escorts] = traffic.traders;
+			assert.ok(escorts.length);
+			traffic.leave(lead);
+			const { party } = untilJump(traffic, escorts[0], now);
+			assert.equal(party.ships[0], lead);
+			const next = new Traffic({ ...busy(party.to.id), traffic: null }, now);
+			next.bring(party, now);
+			assert.deepEqual(
+				next.traders.map(({ id, invited }) => [id, invited]),
+				[lead, ...escorts].map(({ id }) => [id, true])
+			);
+			assert.ok(next.traders.slice(1).every(({ leader }) => leader === next.traders[0]));
+			next.step(now + 50, 0.05);
+			assert.ok(next.traders.slice(1).every(({ plan }) => plan.kind === 'follow'));
+		});
+	});
 });
 
 const pilot = { id: 'one', connected: true, guest: false, rights: [] };
@@ -356,6 +427,44 @@ describe('Orbital Velocity room', () => {
 		assert.deepEqual(at(others[0].id), at(guest.id));
 		for (const { id, message } of told)
 			if (id === others[1].id) assert.equal(message.anomaly.pilot, id);
+	});
+	test('a trader is in the next system for whoever jumps after it, and for nobody else', (t) => {
+		t.mock.method(Math, 'random', seededRandom(8));
+		let now = 100000;
+		t.mock.method(Date, 'now', () => now);
+		const { room, update, snapshot } = createRoom();
+		const other = { ...guest, id: 'three' };
+		const ids = (player) => snapshot(player).ships.map(({ id }) => id);
+		for (const player of [guest, other]) room.join(player);
+		update(guest);
+		update(other);
+		let leaving;
+		for (let i = 0; i < 20 * 900 && !leaving; i++) {
+			now += 50;
+			room.tick();
+			leaving = snapshot(guest).ships.find(({ name, enginesLit, vx }) => name && enginesLit && !vx);
+		}
+		assert.ok(leaving);
+		const [to] = findSystem('home')
+			.links.map(findSystem)
+			.toSorted((one, two) => {
+				const off = (system) => 1 - Math.cos(bearingTo(findSystem('home'), system) - leaving.angle);
+				return off(one) - off(two);
+			});
+		const jump = (player) => {
+			for (const system of ['home', null, to.id]) {
+				update(player, { system, jumping: true, y: -SYSTEM_RADIUS });
+				now += 50;
+				room.tick();
+			}
+		};
+		jump(other);
+		assert.ok(!ids(other).includes(leaving.id));
+		room.message(guest, { type: 'chase', ship: leaving.id });
+		jump(guest);
+		const found = snapshot(guest).ships.find(({ id }) => id === leaving.id);
+		assert.deepEqual([found.name, found.shipClass], [leaving.name, leaving.shipClass]);
+		assert.ok(ids(other).includes(leaving.id));
 	});
 	test('waits for account loading, rejects malformed movement and bounds real updates', async () => {
 		const { room, update, snapshot } = createRoom();

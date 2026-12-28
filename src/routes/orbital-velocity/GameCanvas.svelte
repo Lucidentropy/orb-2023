@@ -136,6 +136,7 @@
 		keepInSystem,
 		shortestTurn
 	} from '$lib/orbitalVelocity/flight';
+	import { Follow, type WayOut } from '$lib/orbitalVelocity/follow';
 	import { distortionNear, distortionOf } from '$lib/orbitalVelocity/distortion';
 	import { pullShip } from '$lib/orbitalVelocity/gravity';
 	import {
@@ -200,6 +201,7 @@
 		ShipClassId,
 		ShipFit,
 		ShipState,
+		ShipStats,
 		StarSystem,
 		StoryEventId,
 		SystemObject,
@@ -926,6 +928,8 @@
 	let autopilot: Autopilot | null = null;
 	/** The autopilot that's holding at a port until it comes back into view. */
 	let holding: Autopilot | null = null;
+	/** The ship that the own one flies along with. */
+	let follow: Follow | null = null;
 	const shots = new Shots();
 	/** Made with the stage. */
 	let probes: Probes | null = null;
@@ -1635,7 +1639,7 @@
 
 	/** Slides the view to its focus. Flying, jumping or closing the editor brings it back to the ship. */
 	function moveCamera(dt: number) {
-		const flying = keys.left || keys.right || keys.thrust || keys.reverse || autopilot;
+		const flying = keys.left || keys.right || keys.thrust || keys.reverse || autopilot || follow;
 		if (sandbox && focus && (flying || death)) zoom.hold(null);
 		if ((panel !== 'system' && !sandbox) || jump || flying || death) focus = null;
 		const [x, y] = focus ? [focus.x - eye().x, focus.y - eye().y] : [0, 0];
@@ -1816,6 +1820,7 @@
 	function flyTo(to: { x: number; y: number } | SystemObject, landThere = false) {
 		if (port || jump) return;
 		if (!fliesByClick()) return reply('Flying on its own needs a nav computer, from an outfitter');
+		follow = null;
 		if ('kind' in to) aimAt(to);
 		else {
 			const reach = Math.min(1, FARTHEST / Math.max(1, Math.hypot(to.x, to.y)));
@@ -1823,6 +1828,115 @@
 		}
 		const room = 'kind' in to && landThere ? landingRoom(SHIPS[shipClass], to) : 0;
 		autopilot = new Autopilot(to, landThere, room);
+	}
+
+	/** How far past where it can jump a ship heads to go after one that has left, in pixels. */
+	const FOLLOW_ROOM = 40;
+
+	const steering = () => keys.left || keys.right || keys.thrust || keys.reverse;
+
+	const canFollow = (id: string) =>
+		fliesByClick() && !combat.wingmateOf(id) && !combat.isEscort(id) && !combat.downOf(id);
+
+	/** The ship that's being followed, while it's in sight. */
+	const followed = () =>
+		follow && !unseen(follow.id) ? shown.find(([id]) => id === follow!.id)?.[1] : undefined;
+
+	/** Flies along with another ship, through hyperspace too, until the pilot takes over. */
+	function followShip(id: string) {
+		const ship = shown.find(([other]) => other === id)?.[1];
+		if (!ship || port || jump) return;
+		aimAtShip(id);
+		autopilot = null;
+		follow = new Follow(id, nameOf(id), ship);
+		reply(`Following ${follow.name}. Fly by hand to stop`);
+	}
+
+	function stopFollowing(why?: string) {
+		if (!follow) return;
+		if (follow.wayOut) autopilot = null;
+		reply(why ?? `No longer following ${follow.name}`);
+		follow = null;
+	}
+
+	/** The pilot flies by hand again, which calls off a jump after the followed ship too. */
+	function takeOver() {
+		if (!follow) return;
+		if (jump?.cancel()) jump = null;
+		stopFollowing();
+	}
+
+	/** Keeps up with the ship that's being followed, or goes after it once it leaves. */
+	function stepFollow(dt: number, stats: ShipStats) {
+		if (!follow) return;
+		const { id, name } = follow;
+		const leader = followed();
+		if (follow.wayOut) {
+			if (leader && !leader.jumping) {
+				follow.wayOut = null;
+				autopilot = null;
+			} else return leaveAfter(follow.wayOut);
+		}
+		if (!leader) {
+			if (follow.lose(dt)) stopFollowing(`Lost sight of ${name}`);
+			return;
+		}
+		if (combat.downOf(id)) return stopFollowing(`${name} has no power. No longer following`);
+		if (leader.landed && !sendsShuttle(SHIPS[leader.shipClass]))
+			return stopFollowing(`${name} has landed. No longer following`);
+		const before = follow.here;
+		follow.watch(leader, system);
+		if (follow.here && !before && !targetShip) aimAtShip(id);
+		if (follow.wayOut) {
+			if (traders.has(id)) sendToServer({ type: 'chase', ship: id });
+			return;
+		}
+		if (follow.here && hasLaunched(leader))
+			return stopFollowing(`There’s no telling where ${name} jumped to`);
+		const others = shown
+			.filter(([other]) => other !== id && !combat.wingmateOf(other) && !combat.isEscort(other))
+			.map(([, ship]) => ship);
+		follow.steer(me, stats, leader, others, dt, (...path) => scene.asteroids.inTheWay(...path));
+	}
+
+	/** Goes where the followed ship went, as soon as the own ship can. */
+	function leaveAfter({ to, gate }: WayOut) {
+		const { name } = follow!;
+		if (gate) {
+			if (exitsOf(gate).length > 1)
+				return stopFollowing(`${name} went into ${gate.name}, which has more than one way out`);
+			if (approach(gate, me) === 'far') autopilot ??= new Autopilot(gate);
+			else if (!gateAhead) {
+				enterGate(gate);
+				if (!gateAhead) follow = null;
+			}
+			return;
+		}
+		const why = ailing(condition).grounded
+			? 'The jump drive is being held'
+			: condition.canJump
+				? ''
+				: 'Not enough fuel to jump';
+		if (why) return stopFollowing(`Can’t follow ${name} to ${to.name}. ${why}`);
+		const range = jumpDistanceOf(ownShip);
+		const heavy = heavyAround();
+		if (distanceToJumpRange(system, me, range, heavy)) {
+			autopilot ??= new Autopilot(
+				clearPlace(system, me, bearingTo(system, to), range, FOLLOW_ROOM, heavy)
+			);
+			return;
+		}
+		beginJump(to);
+	}
+
+	/** Calls off the jump after a followed ship if that stays after all. */
+	function watchFollowJump() {
+		if (steering()) takeOver();
+		const leader = followed();
+		if (!follow || !jump?.preparing || !leader || leader.jumping) return;
+		jump.cancel();
+		jump = null;
+		follow.wayOut = null;
 	}
 
 	function breakRock(rock: Asteroid) {
@@ -2421,6 +2535,7 @@
 	/** One of the few ships with a job says so over the radio, once a visit. */
 	function callWithJob(around: [string, ShipState][]) {
 		if (!options.current.comms || jobCalled || radio.caller || visitTime < JOB_CALL_WAIT) return;
+		if (cloak.hidden) return;
 		const local = new Set(combat.locals().map(([id]) => id));
 		const caller = around.find(
 			([id, ship]) =>
@@ -2460,7 +2575,7 @@
 
 	/** A named pilot nearby says hello, unless there's fighting going on. */
 	function greetPlayer(around: [string, ShipState][]) {
-		if (!options.current.comms) return;
+		if (!options.current.comms || cloak.hidden) return;
 		if (visitTime < nextGreeting || around.some(([id]) => combat.isHostile(id))) return;
 		for (const [id, ship] of around) {
 			const pilot = SPECIAL_PILOTS.find((one) => one.id === traders.get(id)?.pilot);
@@ -3636,6 +3751,12 @@
 						}
 					}
 		];
+		if (canFollow(id))
+			items.push(
+				follow?.id === id
+					? { label: 'Stop following', action: () => stopFollowing() }
+					: { label: 'Follow', action: () => followShip(id) }
+			);
 		const own = combat.wingmateOf(id);
 		if (own) {
 			if (escorts.some((escort) => escort.id === own))
@@ -4074,6 +4195,13 @@
 					action: land
 				});
 		}
+		const ship = targetShip;
+		if (ship && canFollow(ship))
+			items.push(
+				follow?.id === ship
+					? { label: 'Stop following', icon: RADIAL_ICONS.escorts, action: () => stopFollowing() }
+					: { label: 'Follow', icon: RADIAL_ICONS.escorts, action: () => followShip(ship) }
+			);
 		const place = object ?? (crate && { x: crate.x, y: crate.y });
 		if (!targetShip && place && fliesByClick())
 			items.push({ label: 'Fly there', icon: RADIAL_ICONS.fly, action: () => flyTo(place) });
@@ -4279,7 +4407,7 @@
 	function land() {
 		if (jump) return;
 		if (condition.derelict) return reply(NO_POWER);
-		autopilot = null;
+		autopilot = follow = null;
 		if (shuttle) return;
 		if (port) {
 			if (sendsShuttle(SHIPS[shipClass])) shuttle = { place: port, up: true, at: time.now() };
@@ -5746,6 +5874,7 @@
 		mapOpen = false;
 		focusGame();
 		if (inArena) return reply('You can’t jump out of the arena. Leave it first');
+		follow = null;
 		if (jump) {
 			if (!jump.cancel()) return;
 			jump = null;
@@ -5818,6 +5947,7 @@
 		boosting = false;
 		drag = null;
 		autopilot = null;
+		if (!follow?.wayOut) follow = null;
 		spaceMenu = radial = null;
 		casting = false;
 		targetsOpen = false;
@@ -5903,7 +6033,7 @@
 		spotted = 0;
 		plundered.clear();
 		robbed.clear();
-		cloak.drop();
+		if (!follow) cloak.drop();
 		siege = pursuit = null;
 		pursued = false;
 		scooping = 0;
@@ -5928,6 +6058,7 @@
 		// A gateway can come out somewhere that the course has nothing to do with.
 		route = route[0] === system ? route.slice(1) : [];
 		inHyperspace = false;
+		follow?.arrived();
 		pilots = 1;
 		explore(system.id);
 		chart();
@@ -5942,7 +6073,7 @@
 		if (jump.phase === before) return;
 		if (jump.phase === 'launch') {
 			if (!jump.returns) condition.burnJump();
-			jumpRipples.left(myId, me);
+			if (!cloak.on) jumpRipples.left(myId, me);
 		}
 		if (jump.returns) {
 			inHyperspace = jump.phase === 'tunnel';
@@ -6293,7 +6424,7 @@
 			const { ship, fit, x = me.x, y = me.y, angle } = action;
 			if (ship && fit) flyFree({ ...newShip(ship), ...fit });
 			else if (ship) swapShip(ship, true);
-			autopilot = null;
+			autopilot = follow = null;
 			if (port || shuttle) leavePort();
 			Object.assign(me, { x, y, vx: 0, vy: 0 });
 			if (angle !== undefined) me.angle = (angle * Math.PI) / 180;
@@ -7249,6 +7380,7 @@
 		const key = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
 		if (!key) return;
 		event.preventDefault();
+		if (down && key !== 'fire') takeOver();
 		keys[key] = down;
 	}
 
@@ -7314,6 +7446,7 @@
 		malfunction(dt);
 		if (fade.step(dt)) combat.forget();
 		stepCloak(dt);
+		watchFollowJump();
 		if (jump) {
 			followJump(dt);
 			return;
@@ -7323,7 +7456,7 @@
 		checkOwnShip(time.now(), dt);
 		if (condition.derelict) {
 			// Nobody can fly it: it slows to a stop and turns over.
-			autopilot = null;
+			autopilot = follow = null;
 			boosting = false;
 			Object.assign(me, { thrust: false, boost: false, retro: false });
 			if (death?.pod && death?.gone) {
@@ -7349,9 +7482,10 @@
 			turnRate: whole.turnRate * turn
 		};
 		const { maxSpeed, acceleration, turnRate } = flown;
-		const byHand = keys.left || keys.right || keys.thrust || keys.reverse;
+		const byHand = steering();
 		const leadTo = byHand ? null : heldPlace();
 		if (byHand || leadTo) autopilot = null;
+		if (byHand || leadTo || boosting) takeOver();
 		if (keys.left) me.angle -= turnRate * dt;
 		if (keys.right) me.angle += turnRate * dt;
 		const { retroThrusters: hasRetros, inertiaDampeners, inertialess } = effectsOf(ownShip);
@@ -7370,6 +7504,8 @@
 		const led = !!leadTo && lead(me, flown, leadTo, dt, inertialess);
 		me.thrust = keys.thrust || led || boosting;
 		me.boost = boosting;
+		stepFollow(dt, flown);
+		if (jump) return;
 		if (autopilot) {
 			const { object, land: landing } = autopilot;
 			const arrived = autopilot.steer(
@@ -7393,13 +7529,13 @@
 			}
 			if (arrived && !waiting) autopilot = null;
 		}
-		if (inertialess && !autopilot && !reverseThrust)
+		if (inertialess && !autopilot && !follow && !reverseThrust)
 			alignMomentum(me, { acceleration, turnRate }, dt);
-		const coasting = !autopilot && !leadTo && !me.thrust && !slowing && !reverseThrust;
+		const coasting = !autopilot && !follow && !leadTo && !me.thrust && !slowing && !reverseThrust;
 		if (coasting && inertiaDampeners) {
 			brake(me, acceleration * INERTIA_DAMPENING, dt);
 		}
-		if (!autopilot && !shuttle && !fishing.busy)
+		if (!autopilot && !follow && !shuttle && !fishing.busy)
 			pullShip(me, system.objects, system.gravity ?? 0, acceleration, dt);
 		const push = me.boost ? AFTERBURNER : { acceleration: 1, speed: 1 };
 		const before = chaseFrame && { x: me.x, y: me.y };
@@ -7848,6 +7984,11 @@
 			else if (jump.hint) lines.push(jump.hint);
 		} else if (!port) {
 			if (casting) lines.push('Pick a spot to cast the line');
+			if (follow) {
+				const { name, wayOut, here } = follow;
+				if (wayOut) lines.push(`Following ${name} to ${wayOut.to.name}`);
+				else lines.push(here ? `Following ${name}` : `Waiting for ${name}`);
+			}
 			if (target) {
 				const hint = relicOf(target)
 					? `${target.name} · Hail it (Y)`
@@ -8105,7 +8246,8 @@
 				spentRounds.length > 0 ||
 				me.shipClass !== sentClass ||
 				me.thrust !== sentThrust ||
-				(!port && (me.thrust || autopilot || held || keys.left || keys.right || keys.reverse)) ||
+				(!port &&
+					(me.thrust || autopilot || follow || held || keys.left || keys.right || keys.reverse)) ||
 				// Still easing back after the afterburner.
 				(!port && Math.hypot(me.vx, me.vy) > ownStats().maxSpeed + 1);
 			const turned =

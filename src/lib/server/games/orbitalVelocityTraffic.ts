@@ -82,6 +82,13 @@ const PARKED_SECONDS: [number, number] = [30, 90];
 const PARKING_ROOM = 60;
 /** Seconds a stationary ship stays where it came out before it jumps again. */
 const HOLD_SECONDS: [number, number] = [90, 180];
+/** How often a ship that was followed here flies on to another system without calling at a port. */
+const PASSES_ON = 0.7;
+/** How many places such a ship goes by first. */
+const PASSING_STOPS = 2;
+/** How far ahead of the pilot who followed it a ship comes out, in pixels, and how many seconds. */
+const FOLLOWED_ROOM = 300;
+const FOLLOWED_SECONDS = 2;
 
 /** Room between the ships waiting for a port to come into view, in pixels. */
 const QUEUE_ROOM = 60;
@@ -138,6 +145,16 @@ export interface Trader {
 	/** Until when it stops for a pilot it's calling, and the players it has called. */
 	waits?: number;
 	called?: Set<string>;
+	/** For one that was followed here: where it came from, and whether it goes on without calling at a port. */
+	came?: StarSystem;
+	passing?: boolean;
+}
+
+/** A ship on its way to another system, first, and the escorts that go with it. */
+export interface Party {
+	from: StarSystem;
+	to: StarSystem;
+	ships: Trader[];
 }
 
 interface Arrival {
@@ -341,6 +358,41 @@ export class Traffic {
 		(trader.leader ?? trader).waits = until;
 	}
 
+	/** A ship that's jumping out, with whoever it flies with. Null if it isn't leaving. */
+	partyOf(id: string): Party | null {
+		const trader = this.traders.find((trader) => trader.id === id);
+		if (!trader) return null;
+		const lead = trader.leader && this.traders.includes(trader.leader) ? trader.leader : trader;
+		if (lead.plan.kind !== 'jump' || lead.plan.jump.to === this.system) return null;
+		const escorts = this.traders.filter(({ leader }) => leader === lead);
+		return { from: this.system, to: lead.plan.jump.to, ships: [lead, ...escorts] };
+	}
+
+	/** Has ships that a pilot followed out of another system come out here, just ahead of the pilot. */
+	bring({ from, ships: [first, ...escorts] }: Party, now: number): void {
+		const known = ({ id, pilot }: Trader) =>
+			this.traders.some((one) => one.id === id || (!!pilot && one.pilot === pilot));
+		if (known(first)) return;
+		const bearing = bearingTo(from, this.system);
+		const ahead = { x: Math.sin(bearing) * FOLLOWED_ROOM, y: -Math.cos(bearing) * FOLLOWED_ROOM };
+		const distance = jumpDistanceOf(newShip(first.ship.shipClass));
+		const enter = (trader: Trader, leader?: Trader) => {
+			const { x, y } = trader.place && leader ? placeAt(bearing, trader.place) : { x: 0, y: 0 };
+			const beside = { x: ahead.x + x, y: ahead.y + y };
+			const entered = this.enter(from, trader.ship.shipClass, distance, now, trader, beside);
+			const { id, name, faction, pilot, plain, patrols, cruise, called } = trader;
+			const { place, discipline, wander } = trader;
+			const invited = this.system.traffic ? undefined : true;
+			Object.assign(entered, { id, name, faction, pilot, plain, patrols, cruise, called, invited });
+			return Object.assign(entered, leader && { leader, place, discipline, wander });
+		};
+		const lead = enter(first);
+		lead.came = from;
+		lead.passing = !(first.pilot && isRoamer(first.pilot)) && Math.random() < PASSES_ON;
+		const party = [lead, ...escorts.map((escort) => enter(escort, lead))];
+		for (const trader of party) this.move(trader, now, FOLLOWED_SECONDS);
+	}
+
 	/** Takes a ship away that a pilot destroyed. Its escorts leave by themselves. */
 	lose(id: string): void {
 		this.traders = this.traders.filter((trader) => trader.id !== id);
@@ -353,6 +405,11 @@ export class Traffic {
 
 	private get neighbors(): StarSystem[] {
 		return this.system.links.flatMap((id) => findSystem(id) ?? []);
+	}
+
+	/** Where a ship goes next: any system next door, but not straight back if it was followed here. */
+	private onward({ came }: Trader): StarSystem | undefined {
+		return pick(this.neighbors.filter((system) => system.id !== came?.id)) ?? pick(this.neighbors);
 	}
 
 	/** The system's traffic with whatever its events bring. */
@@ -487,8 +544,11 @@ export class Traffic {
 			if (this.missing(pilot.id) || now < Math.max(ship?.waits ?? 0, ship?.meets?.until ?? 0))
 				continue;
 			const here = system === this.system && phase !== 'jumping';
+			// Followed here, it can be a little ahead of the clock.
+			if (ship && !here && next === this.system) continue;
+			const visit = `${pilot.id}:${since}`;
+			if (here && ship?.came) this.visits.add(visit);
 			if (here && !ship) {
-				const visit = `${pilot.id}:${since}`;
 				if (this.visits.has(visit)) continue;
 				if (this.visits.size > 500) this.visits.clear();
 				this.visits.add(visit);
@@ -639,7 +699,7 @@ export class Traffic {
 		if (plan.kind === 'hold') {
 			this.stop(ship, full.acceleration, dt);
 			if (now < plan.until) return true;
-			const to = pick(this.neighbors);
+			const to = this.onward(trader);
 			if (!to) return false;
 			this.jumpTo(trader, to);
 			return true;
@@ -683,7 +743,9 @@ export class Traffic {
 			if (now > plan.until) return this.leave(trader);
 			// The biggest ships call at a port before they go.
 			if (arrived && plan.left <= 1)
-				return sendsShuttle(SHIPS[ship.shipClass]) ? this.dock(trader, now) : this.leave(trader);
+				return sendsShuttle(SHIPS[ship.shipClass]) && !trader.passing
+					? this.dock(trader, now)
+					: this.leave(trader);
 			if (arrived) this.patrol(trader, plan.left - 1, plan.until);
 		} else if (queue) {
 			return true;
@@ -811,6 +873,10 @@ export class Traffic {
 			trader.plan = { kind: 'hold', until: now + between(HOLD_SECONDS) * 1000 };
 			return;
 		}
+		if (trader.passing && !trader.meets) {
+			this.patrol(trader, PASSING_STOPS, now + PATIENCE * 1000);
+			return;
+		}
 		if (trader.patrols && !trader.meets) {
 			this.patrol(trader, whole(PATROL_STOPS), now + PATIENCE * 1000, trader.first);
 			return;
@@ -845,7 +911,7 @@ export class Traffic {
 	/** Heads out to where it can jump from. Returns false if there's nowhere to go. */
 	private leave(trader: Trader, toward?: StarSystem): boolean {
 		if (trader.staying) return this.linger(trader);
-		const to = toward ?? pick(this.neighbors);
+		const to = toward ?? this.onward(trader);
 		if (!to) return false;
 		const distance = jumpDistanceOf(newShip(trader.ship.shipClass));
 		const bearing = bearingTo(this.system, to);

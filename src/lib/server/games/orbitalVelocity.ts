@@ -173,7 +173,7 @@ import { EVENT_KINDS } from '$lib/data/orbitalVelocity/systemEvents';
 import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { HOME_SYSTEM } from '$lib/data/orbitalVelocity/systems/home';
 import { readTitle } from '$lib/data/orbitalVelocity/titles';
-import { isTrader, Traffic } from '$lib/server/games/orbitalVelocityTraffic';
+import { isTrader, Traffic, type Party } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
 import { CardTables, keptGames } from '$lib/server/games/ovArcadian';
 import { Arena } from '$lib/server/games/ovArena';
@@ -237,6 +237,8 @@ const TAU = Math.PI * 2;
 const JUMP_SPEED = 15000;
 /** How far inside the jump distance still counts, as a ship drifts on before its message arrives. */
 const JUMP_SLACK = 100;
+/** How long a pilot has to jump after a ship they follow, in ms. */
+const CHASE_TIME = 120_000;
 /** The longest step that traffic moves at once, in seconds, in case the server was held up. */
 const MOST_STEP = 0.25;
 /** How often prices that trades have moved are written to the database. */
@@ -503,6 +505,8 @@ export const orbitalVelocity = {
 		const changed = new Set<StarSystem>();
 		/** Only for systems with someone in them. */
 		const traffic = new Map<StarSystem, Traffic>();
+		/** The ships that pilots are jumping after, by the pilot, so those turn up in the next system. */
+		const chases = new Map<string, Party & { until: number }>();
 		/** Where traders have moved since it was last sent. */
 		const moved = new Set<StarSystem>();
 		/** Where they've moved and it's time to send that. */
@@ -737,14 +741,23 @@ export const orbitalVelocity = {
 			ticks++;
 			const visited = new Set([...pilots.values()].map(({ system }) => system));
 			for (const system of traffic.keys()) if (!visited.has(system)) traffic.delete(system);
+			for (const [id, { until }] of chases) if (now > until) chases.delete(id);
 			for (const system of visited) {
-				if (!system || (!system.traffic && !tradersIn(system).length)) continue;
+				if (!system) continue;
+				const brought = [...chases].filter(
+					([id, { to }]) => to === system && pilots.get(id)?.system === system
+				);
+				if (!system.traffic && !tradersIn(system).length && !brought.length) continue;
 				moveObjects(system.objects, now);
 				const ships =
 					traffic.get(system) ??
 					new Traffic(system, now, (pilot) => elites.missing(pilot, system.id));
 				traffic.set(system, ships);
-				if (ships.step(now, dt)) moved.add(system);
+				for (const [id, party] of brought) {
+					ships.bring(party, now);
+					chases.delete(id);
+				}
+				if (ships.step(now, dt) || brought.length) moved.add(system);
 			}
 			if (ticks % 2) return;
 			for (const system of moved) {
@@ -1616,6 +1629,13 @@ export const orbitalVelocity = {
 			if (system && typeof shipId === 'string') traffic.get(system)?.call(shipId, id, Date.now());
 		}
 
+		/** The pilot is going after a ship that's jumping out. */
+		function chase(id: string, shipId: unknown): void {
+			const system = pilots.get(id)?.system;
+			const party = typeof shipId === 'string' && system && traffic.get(system)?.partyOf(shipId);
+			if (party) chases.set(id, { ...party, until: Date.now() + CHASE_TIME });
+		}
+
 		/** Whether enough time has gone by since the last report of a kind. */
 		function due(account: Account, kind: string, gap = REPORT_GAP.other): boolean {
 			const now = Date.now();
@@ -2431,6 +2451,7 @@ export const orbitalVelocity = {
 				const system = pilots.get(player.id)?.system;
 				if (system) changed.add(system);
 				pilots.delete(player.id);
+				chases.delete(player.id);
 				fights.left(player.id);
 				const account = accounts.get(player.id);
 				accounts.delete(player.id);
@@ -2516,6 +2537,7 @@ export const orbitalVelocity = {
 					);
 				if (update.type === 'breakup' || update.type === 'spill') return lost(player.id, update);
 				if (update.type === 'haul') return haul(player.id, update);
+				if (update.type === 'chase') return chase(player.id, update.ship);
 				if (update.type === 'sweep') {
 					const system = pilots.get(player.id)?.system;
 					if (!inSandbox || !system) return;
