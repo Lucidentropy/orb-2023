@@ -273,7 +273,7 @@ describe('Equipment on a ship class that changes', () => {
 			await setImmediate();
 			room.leave(pilot);
 			await setImmediate();
-			return sent.flatMap(({ type, notes }) => (type === 'missions' ? notes : []));
+			return sent.flatMap(({ type, asides = [] }) => (type === 'missions' ? asides : []));
 		};
 		const [note, ...others] = await visit();
 		assert.match(note, /no longer fits/);
