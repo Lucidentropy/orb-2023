@@ -99,7 +99,7 @@ const EFFECTS: {
 	pingPower: (share) => ['Ping strength', more(share)],
 	pingRest: (share) => ['Time between pings', more(share - 1)],
 	pingOre: () => ['Ping shows', 'Rocks with ore or metals in them'],
-	scoop: (reach) => ['Pulls in', `What falls out of rocks, within ${reach}`],
+	scoop: (reach) => ['Pulls in', `What falls out of rocks, within ${reach} m`],
 	fishing: () => ['Used with', 'X, then a click when it bites'],
 	clearsInterference: (share) => ['Radar static', more(-share)],
 	boarding: (share) => ['Capturing ships', `+${Math.round(share * 100)} points`],

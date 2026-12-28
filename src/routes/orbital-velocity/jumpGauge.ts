@@ -1,4 +1,5 @@
 import type { Jump } from '$lib/orbitalVelocity/jump';
+import { distanceText } from '$lib/orbitalVelocity/units';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
 import type { HudBox, HudPalette } from './hud';
 
@@ -351,7 +352,11 @@ export class JumpGauge {
 			tried.from = Math.max(tried.from, left);
 			tried.clear = 0;
 			if (now - tried.at > AWAY_SECONDS) return null;
-			return { ...face, status: `${left} to jump range`, fill: 1 - left / tried.from };
+			return {
+				...face,
+				status: `${distanceText(left)} to jump range`,
+				fill: 1 - left / tried.from
+			};
 		}
 		tried.clear ||= now;
 		if (now - tried.clear > READY_SECONDS) return (this.tried = null);

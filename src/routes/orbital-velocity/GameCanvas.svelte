@@ -66,7 +66,7 @@
 	} from '$lib/data/orbitalVelocity/crew';
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
-	import { crewOf, SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { crewOf, SHIP_ACCENTS, SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 	import { matchingPreset, PRESETS } from '$lib/data/orbitalVelocity/options';
 	import {
 		motionOf,
@@ -281,6 +281,7 @@
 		drawMusic,
 		drawPerformance,
 		drawOwnShip,
+		drawPing,
 		drawSystemName,
 		drawTarget,
 		HUD_NAME_HEIGHT,
@@ -288,7 +289,9 @@
 		readHudPalette,
 		type HudBar,
 		type HudBox,
+		type HudFact,
 		type HudLayout,
+		type HudMeter,
 		type HudOwnShip,
 		type HudPalette,
 		type HudPart,
@@ -501,6 +504,7 @@
 	} from '$lib/orbitalVelocity/combat';
 	import { heatEffects, heatShare, warm, warmByFiring } from '$lib/orbitalVelocity/heat';
 	import { withMoves } from '$lib/orbitalVelocity/shipMoves';
+	import { distanceText, speedText } from '$lib/orbitalVelocity/units';
 	import { FightReports } from './fightReports';
 	import { OtherShots } from './otherShots';
 	import { OutOfTouch } from './outOfTouch';
@@ -526,6 +530,17 @@
 	const SLOTS_ROOM = 222;
 	/** What the Normal size in the options is, against the size the instruments are drawn at. */
 	const HUD_NORMAL = 1.5;
+	/** How well a part of the own ship has to work for its box not to mention it. */
+	const PART_WORN = 0.85;
+	const PART_FAILING = 0.4;
+	/** What a ship is called whose strength is under so many times the pilot's own. */
+	const STRENGTHS: [number, string, HudFact['mood']?][] = [
+		[0.35, 'Much weaker'],
+		[0.8, 'Weaker'],
+		[1.25, 'Even'],
+		[3, 'Stronger', 'warning'],
+		[Infinity, 'Much stronger', 'bad']
+	];
 	/** How far outside a ship a click still counts, in pixels. */
 	const SHIP_MARGIN = 10;
 	/** How fast another ship has to be going, in hyperspace, to be seen leaving. Its top speed is far below. */
@@ -8099,17 +8114,63 @@
 	 * How big the instruments are, as the player picked it, as far as there is room. A bar for damaged
 	 * systems always counts, so that taking a hit doesn't resize the column.
 	 */
-	function hudLayout(w: number, h: number, bars: HudBar[]): HudLayout {
+	function hudLayout(w: number, h: number, bars: HudBar[], meters: HudMeter[]): HudLayout {
 		const wanted = Math.min(options.current.hudSize * HUD_NORMAL, w / HUD_ROOM);
 		const count = bars.filter(({ label }) => label !== 'Systems').length + 1;
-		return layoutHud(wanted, h - (boxed ? 0 : barHeight), radarSize(w), count, {
+		const rows = { bars: count, meters: meters.length };
+		return layoutHud(wanted, h - (boxed ? 0 : barHeight), radarSize(w), rows, {
 			gap: HUD_GAP,
 			seam: HUD_SEAM,
-			own: w >= 640
+			own: w >= 640,
+			facts: w >= 640
 		});
 	}
 
-	/** What the bars under the radar show. */
+	const pingReady = () => 1 - pingRest / pingOf(ownShip).rest;
+
+	/** What the own ship's box shows under its name. */
+	function hudMeters(palette: HudPalette): HudMeter[] {
+		const jumps = condition.fuel / JUMP_FUEL;
+		const most = fuelCapacityOf(ownShip) / JUMP_FUEL;
+		const hot = heatShare(condition.heat);
+		const { capacity, charge } = magazine;
+		return [
+			{
+				label: 'Fuel',
+				share: most ? jumps / most : 0,
+				blocks: Math.ceil(most),
+				color: boosting ? palette.afterburner : palette.fuel,
+				note: `${Math.floor(jumps)} ${Math.floor(jumps) === 1 ? 'jump' : 'jumps'}`,
+				alarm: jumps < 1
+			},
+			...(capacity
+				? [
+						{
+							label: 'Power',
+							share: charge,
+							color: palette.power,
+							note: `${Math.round(charge * 100)}%`,
+							alarm: charge < 0.25
+						}
+					]
+				: []),
+			{
+				label: 'Heat',
+				share: hot,
+				color: palette.heat,
+				note: `${Math.round(hot * 100)}%`,
+				alarm: condition.heat.over || hot > 0.85
+			}
+		];
+	}
+
+	/** The part of the own ship that's the most damaged, and how well it works. */
+	function worstPart(): { name: string; working: number } {
+		const worst = SHIP_PARTS.reduce((a, b) => (condition.parts[b] < condition.parts[a] ? b : a));
+		return { name: PART_NAMES[worst], working: condition.parts[worst] };
+	}
+
+	/** What the bars under the radar show where the own ship's box doesn't fit. */
 	function hudBars(palette: HudPalette): HudBar[] {
 		const { shield, health } = toughnessOf(ownShip);
 		const bars: HudBar[] = [
@@ -8136,8 +8197,7 @@
 				note: `${Math.floor(condition.fuel / JUMP_FUEL)} jumps`
 			}
 		];
-		const worst = SHIP_PARTS.reduce((a, b) => (condition.parts[b] < condition.parts[a] ? b : a));
-		const working = condition.parts[worst];
+		const { name, working } = worstPart();
 		if (working < 0.995 && !condition.derelict)
 			bars.splice(2, 0, {
 				label: 'Systems',
@@ -8145,7 +8205,7 @@
 				most: 1,
 				color: palette.hull,
 				warns: 'empty',
-				note: `${PART_NAMES[worst]} ${Math.round(working * 100)}%`
+				note: `${name} ${Math.round(working * 100)}%`
 			});
 		if (magazine.capacity)
 			bars.push({
@@ -8156,13 +8216,6 @@
 				warns: 'empty',
 				note: magazine.charge ? `${Math.round(magazine.charge * 100)}%` : 'Stalled'
 			});
-		bars.push({
-			label: 'Ping',
-			value: 1 - pingRest / pingOf(ownShip).rest,
-			most: 1,
-			color: palette.power,
-			note: pingRest ? '' : 'R'
-		});
 		const hot = heatShare(condition.heat);
 		bars.push({
 			label: 'Heat',
@@ -8182,7 +8235,8 @@
 		w: number,
 		now: number,
 		bars: HudBar[],
-		{ picture, ownPicture, own }: HudLayout,
+		meters: HudMeter[],
+		{ picture, ownPicture, own, facts }: HudLayout,
 		/** Keeps the column's place without drawing it. */
 		hidden: boolean
 	): { left: number; bottom: number; boxes: HudBox[] } {
@@ -8199,11 +8253,12 @@
 		add('system', HUD_NAME_HEIGHT);
 		add('radar', size);
 		const seconds = isCalm() ? 0 : now / 1000;
-		add('bars', drawBars(ctx, bars, place, palette));
+		if (own) add('own', drawOwnShip(ctx, describeOwnShip(meters), place, palette, ownPicture));
+		else add('bars', drawBars(ctx, bars, place, palette));
 		add('course', drawCourse(ctx, describeCourse(), place, palette));
 		const aimed = describeTarget();
-		if (aimed || w >= 640) add('target', drawTarget(ctx, aimed, place, palette, seconds, picture));
-		if (own) add('own', drawOwnShip(ctx, describeOwnShip(), place, palette, ownPicture));
+		if (aimed || w >= 640)
+			add('target', drawTarget(ctx, aimed, place, palette, seconds, picture, facts));
 		add('music', drawMusic(ctx, music, place, palette));
 		add('performance', drawPerformance(ctx, { fps, latency }, place, palette));
 		add('credits', drawCredits(ctx, counter, place, palette));
@@ -8234,26 +8289,33 @@
 				: port
 					? 'Landed'
 					: away
-						? `${Math.round(away).toLocaleString()} to jump range`
+						? `${distanceText(away)} to jump range`
 						: condition.canJump
 							? 'Ready to jump (J)'
 							: 'Not enough fuel'
 		};
 	}
 
-	function describeOwnShip(): HudOwnShip {
+	function describeOwnShip(meters: HudMeter[]): HudOwnShip {
 		const { shield, health } = toughnessOf(ownShip);
 		const shipClass = SHIPS[ownShip.shipClass];
 		const down = ownDown();
 		const trouble = down || port ? null : troubleNow();
+		const { name, working } = worstPart();
+		const worn =
+			!down && !port && !trouble && working < PART_WORN
+				? `${name} ${Math.round(working * 100)}%`
+				: null;
 		return {
 			name: shipNameOf(ownShip),
 			detail:
 				down ??
 				(port
 					? 'Landed'
-					: (trouble ?? (ownShip.name ? shipClass.name : sizeClassOf(shipClass).name))),
-			trouble: !!trouble,
+					: (trouble ?? worn ?? (ownShip.name ? shipClass.name : sizeClassOf(shipClass).name))),
+			trouble: trouble || (worn && working < PART_FAILING) ? 'bad' : worn ? 'warning' : undefined,
+			meters,
+			left: { shield: condition.shield, hull: condition.health },
 			parts: condition.parts,
 			strain: condition.strain,
 			flipped: options.current.shipFlipped,
@@ -8265,6 +8327,28 @@
 			},
 			disabled: down
 		};
+	}
+
+	/** How a ship's strength compares with the pilot's own, and how fast it's going. */
+	function shipFacts({ shipClass, vx, vy }: ShipState): HudFact[] {
+		const odds = strengthOf(shipClass) / strengthOf(ownShip.shipClass);
+		const [, value, mood] = STRENGTHS.find(([most]) => odds < most)!;
+		return [
+			{ label: 'Threat', value, mood },
+			{ label: 'Speed', value: speedText(Math.hypot(vx, vy)) }
+		];
+	}
+
+	/** Whether a port lets the pilot land, and what else it sells. */
+	function portFacts(place: SystemObject): HudFact[] {
+		if (!place.landable || place.gateway) return [];
+		const shops = [place.shipyard && 'Ships', place.outfitter && 'Outfits'].filter(Boolean);
+		return [
+			landingBlock(place)
+				? { label: 'Port', value: 'Closed to you', mood: 'bad' }
+				: { label: 'Port', value: 'Open' },
+			...(shops.length ? [{ label: 'Sells', value: shops.join(', ') }] : [])
+		];
 	}
 
 	function describeTarget(): HudTarget | null {
@@ -8294,7 +8378,10 @@
 						: traders.has(targetShip)
 							? 'Independent'
 							: 'Player',
-				detail: `${SHIPS[ship.shipClass].name} · ${kind}`,
+				detail:
+					down || combat.isHostile(targetShip)
+						? SHIPS[ship.shipClass].name
+						: `${SHIPS[ship.shipClass].name} · ${kind}`,
 				scans: [
 					effectsOf(ownShip).scanCargo && traders.has(targetShip) && !combat.wingmateOf(targetShip)
 						? cargoLine(bootyOf(targetShip, ship.shipClass, factions.get(targetShip)).cargo)
@@ -8305,8 +8392,16 @@
 					scanner ? `Has a ${OUTFITS[scanner].name.toLowerCase()}` : ''
 				].filter(Boolean),
 				distance: Math.hypot(ship.x - me.x, ship.y - me.y),
-				wire: wires.ship(ship.shipClass, ships.lookOf(targetShip, ship.shipClass)),
-				condition: combat.conditionOf(targetShip),
+				wire: null,
+				shape: wires.shape(ship.shipClass, ships.lookOf(targetShip, ship.shipClass)),
+				strain: combat.strainOf(targetShip),
+				side: onShip(ship.angle, 1, me.x - ship.x, me.y - ship.y),
+				facts: shipFacts(ship),
+				condition:
+					combat.conditionOf(targetShip) ??
+					(traders.has(targetShip)
+						? { shield: SHIPS[ship.shipClass].specs.shield ? 1 : 0, hull: 1 }
+						: null),
 				hostile: combat.isHostile(targetShip),
 				disabled: down ? DOWN_LABELS[down] : undefined
 			};
@@ -8344,7 +8439,8 @@
 					? surveyText(target)
 					: kindOf(target),
 			distance: distanceTo(target, me),
-			wire: wires.object(target)
+			wire: wires.object(target),
+			facts: portFacts(target)
 		};
 	}
 
@@ -8357,6 +8453,14 @@
 			size,
 			palette,
 			radarView()
+		);
+		drawPing(
+			ctx,
+			pingReady(),
+			w - size / 2 - HUD_GAP,
+			HUD_GAP + HUD_NAME_HEIGHT + HUD_SEAM + size / 2,
+			size,
+			palette
 		);
 	}
 
@@ -9419,7 +9523,8 @@
 			}
 
 			const bars = hudBars(palette);
-			const layout = hudLayout(w, h, bars);
+			const meters = hudMeters(palette);
+			const layout = hudLayout(w, h, bars, meters);
 			const hudSize = layout.scale;
 			const garbled = !isCalm() && !inPort && malfunctions.interference > 0;
 			if (garbled) garble(marks);
@@ -9428,7 +9533,7 @@
 			marks.scale(hudSize, hudSize);
 			marks.translate(-w, 0);
 			if (!inHyperspace && !inPort) showRadar(marks, palette, w);
-			const hud = drawHud(marks, palette, w, now, bars, layout, inPort);
+			const hud = drawHud(marks, palette, w, now, bars, meters, layout, inPort);
 			marks.restore();
 			const right = Math.round((w - hud.left) * hudSize);
 			if (right !== hudRight) hudRight = right;

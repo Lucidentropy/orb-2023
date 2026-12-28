@@ -202,7 +202,7 @@
 						tone: 'var(--game-hull)',
 						scale: 'wide'
 					}),
-					row('Range', rangeOf)
+					row('Range', rangeOf, { unit: ' m' })
 				]
 			: []
 	);
@@ -374,15 +374,20 @@
 				scale: 'wide'
 			},
 			{ label: 'Hull', value: health, most: MOST.hull, tone: 'var(--game-hull)', scale: 'wide' },
-			{ label: 'Top speed', value: Math.round(maxSpeed), most: MOST.speed },
-			{ label: 'Acceleration', value: Math.round(acceleration), most: MOST.acceleration },
+			{ label: 'Top speed', value: Math.round(maxSpeed), most: MOST.speed, unit: ' m/s' },
+			{
+				label: 'Acceleration',
+				value: Math.round(acceleration),
+				most: MOST.acceleration,
+				unit: ' m/s²'
+			},
 			{ label: 'Turning', value: degrees(turnRate), most: MOST.turning, unit: '°/s' },
 			{ label: 'Shield recharge', value: shieldRecharge, unit: '/s' },
 			{ label: 'Hull repair', value: healthRepair, unit: '/s' },
 			{ label: 'Fuel', value: fuelCapacityOf(of) },
 			{ label: 'Passengers', value: passengerRoomOf(of) },
 			{ label: 'Mass', value: massOf(of), unit: 't' },
-			{ label: 'Jumps from', value: jumpDistanceOf(of) },
+			{ label: 'Jumps from', value: jumpDistanceOf(of), unit: 'm' },
 			{ label: 'Free space', value: spaceOf(of.shipClass, of) - spaceUsed(of), unit: 't' }
 		];
 	}

@@ -257,7 +257,7 @@
 						{:else if weapon}
 							{@const rate = damageRate(weapon)}
 							<dl class="m-0 grid grid-cols-3 gap-2">
-								{@render number('Range', round(rangeOf(weapon)))}
+								{@render number('Range', `${round(rangeOf(weapon))} m`)}
 								{@render number('Shield/s', round(rate.shield), 'text-(--game-shield)')}
 								{@render number('Hull/s', round(rate.hull), 'text-(--game-hull)')}
 							</dl>

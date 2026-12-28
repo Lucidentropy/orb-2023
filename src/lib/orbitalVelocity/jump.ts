@@ -5,6 +5,7 @@ import { reachWithCompanion } from '$lib/data/orbitalVelocity/planets';
 import { bearingTo } from '$lib/data/orbitalVelocity/systems';
 import type { ShipState, ShipStats, StarSystem } from '$lib/types/orbitalVelocity';
 import { shortestTurn } from './flight';
+import { distanceText } from './units';
 
 /** Pixels per second that count as already stopped. */
 const STILL = 2;
@@ -137,7 +138,7 @@ export function jumpHint(
 ): string {
 	const distance = Math.ceil(distanceToJumpRange(from, ship, jumpDistance, ships));
 	return distance
-		? `Course set for ${to.name} · ${distance} to jump range`
+		? `Course set for ${to.name} · ${distanceText(distance)} to jump range`
 		: `Ready to jump to ${to.name} (J)`;
 }
 

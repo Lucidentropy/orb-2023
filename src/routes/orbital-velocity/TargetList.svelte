@@ -20,6 +20,7 @@
 
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
+	import { distanceText } from '$lib/orbitalVelocity/units';
 	import { drawWire } from './wireframe';
 
 	interface Props {
@@ -198,9 +199,7 @@
 									>{detail}</span
 								>
 							</span>
-							<span class="text-sm text-orb-muted tabular-nums"
-								>{Math.round(distance).toLocaleString('en-US')}</span
-							>
+							<span class="text-sm text-orb-muted tabular-nums">{distanceText(distance)}</span>
 						</button>
 					{/each}
 				{/if}

@@ -1,5 +1,6 @@
 import { ARTIFACT_MAKERS } from '$lib/data/orbitalVelocity/artifacts';
 import { SIGNAL_KINDS, SIGNALS } from '$lib/data/orbitalVelocity/signals';
+import { distanceText } from '$lib/orbitalVelocity/units';
 import type { LinearColor, PingStats, Signal } from '$lib/types/orbitalVelocity';
 import type { HudPalette } from './hud';
 import type { Stage } from './stage';
@@ -122,7 +123,7 @@ export class SignalTracker {
 		this.told.add(one.signal.id);
 		if (!heard) return 'Something answered the ping, too far off to place. Try from somewhere else';
 		const far = away(one.signal, from);
-		const about = `about ${(Math.round(far / 100) * 100).toLocaleString('en-US')} away`;
+		const about = `about ${distanceText(Math.round(far / 100) * 100)} away`;
 		if (far <= SIGNALS.close) {
 			one.found = true;
 			return `An echo from close by, ${about}. It’s marked on your radar`;

@@ -68,7 +68,7 @@ function linesOf(measure: CanvasRenderingContext2D, entry: GuideEntry): Line[] {
 		{ text: '', font: '', color: '', height: 8 },
 		...(strong
 			? wrapped(
-					`Shield ${number(rate.shield)}/s  ·  Hull ${number(rate.hull)}/s  ·  Range ${number(rangeOf(weapon))}`,
+					`Shield ${number(rate.shield)}/s  ·  Hull ${number(rate.hull)}/s  ·  Range ${number(rangeOf(weapon))} m`,
 					FONTS.number,
 					ROLE,
 					28

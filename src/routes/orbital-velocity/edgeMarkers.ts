@@ -1,3 +1,4 @@
+import { distanceText } from '$lib/orbitalVelocity/units';
 import type { HudPalette } from './hud';
 import { drawBrackets } from './targeting';
 
@@ -128,7 +129,7 @@ export function drawEdgeMarkers(
 			ctx.strokeStyle = palette.outline;
 			ctx.lineWidth = 3;
 		}
-		const far = Math.round(distance).toLocaleString();
+		const far = distanceText(distance);
 		const text = label ? `${label} ${far}` : far;
 		const half = ctx.measureText(text).width / 2;
 		const inward = size + (targeted ? 12 : 6) + Math.abs(dx) * half + Math.abs(dy) * 7;

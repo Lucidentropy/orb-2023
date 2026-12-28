@@ -58,7 +58,7 @@
 				tone: 'var(--game-hull)',
 				scale: 'wide' as const
 			},
-			{ label: 'Top speed', value: stats.maxSpeed, most: MOST.speed },
+			{ label: 'Top speed', value: stats.maxSpeed, most: MOST.speed, unit: ' m/s' },
 			{
 				label: 'Cargo',
 				value: specs.cargo,

@@ -150,7 +150,7 @@
 						}
 					]
 				: []),
-			{ label: 'Range', value: Math.round(rangeOf(weapon)), most: MOST.range }
+			{ label: 'Range', value: Math.round(rangeOf(weapon)), most: MOST.range, unit: ' m' }
 		];
 	});
 

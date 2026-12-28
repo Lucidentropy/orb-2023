@@ -186,10 +186,9 @@ Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so th
 ```
                  [events]                     ┌ system     ┐
                                               ├ radar      ┤
-                                              ├ bars       ┤
+                                              ├ your ship  ┤
    3D view                                    ├ hyperspace ┤
                                               ├ target     ┤
-                                              ├ your ship  ┤
                                               ├ music      ┤
                                               ├ FPS, ms    ┤
                                               └ credits    ┘
@@ -198,13 +197,13 @@ Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so th
  pilot · system status                    [commands] [Menu]
 ```
 
-- **The instrument column** is hidden while landed. Otherwise it's top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and rounds if fitted, afterburner if fitted), hyperspace, target, your ship, music, FPS and latency, credits. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
+- **The instrument column** is hidden while landed. Otherwise it's top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar with the ping's ring in its corner, your ship, hyperspace, target, music, FPS and latency, credits. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
 - **Music** is the same height as Credits. It shows the player's state or the time elapsed, with progress along the bottom. Click it or press Shift+M to open `MusicPlayer`. The time, track and credits sit above the seek bar. Previous, Play or Pause, Next and volume go together just below it. The playlist scrolls separately. On short screens the controls scroll too if pinning them would cover the list.
 - **Every instrument can be clicked** (`HudButtons`, a see-through `game-instrument` button over each one): the system's name opens the Codex, the radar a map of the system (or with the right button a menu for that spot), hyperspace the map, target the list of targets, FPS and latency the performance window (or with the right button a menu with Options), credits the Pilot tab, and the bars and your ship the status window. A new instrument needs something to open too, and its button's title says what, with the key.
-- Each instrument has a caption in small capitals at its top left and its main number at the top right. Bars are cut into 20 blocks, so a glance gives a rough count. Beside a picture of a ship, the same bars stand upright: shield on the left, hull on the right.
-- **Your ship** is seen from above, nose up unless the pilot flips it with a right-click, with the eight zones of its shield around it: blue is fine, amber and orange are heating up, and red and broken is burned out.
+- Each instrument has a caption in small capitals at its top left and its main number at the top right. Bars are cut into blocks, so a glance gives a rough count. Beside a picture of a ship, bars stand upright: shield on the left, hull on the right. Fuel, power and heat are lines at the bottom of your ship's box, each with a name, a short bar and a number. The target's facts are the same kind of line without the bar. On phones, and where your ship's box doesn't fit, plain bars take its place.
+- **Your ship** is seen from above, nose up unless the pilot flips it with a right-click, with the eight zones of its shield around it: blue is fine, amber and orange are heating up, and red and broken is burned out. A targeted ship is drawn the same way, always nose up, with an arrow on the side you're on.
 - The target box is always there on a wide view, at the same height, and says how to pick a target when there is none, so the column doesn't jump.
-- The column never runs under the command bar. Where the view is too short for all of it, the wireframes shrink, then the column does, then the target's wireframe goes and then your ship's, and the names and numbers stay. Your ship is the last to go. Instruments give up pictures before they shrink text.
+- The column never runs under the command bar. Where the view is too short for all of it, the pictures shrink, then the column does, then the target's facts and picture go and then your ship's picture, and the names and numbers stay. Your ship's box is the last to go. Instruments give up pictures before they shrink text.
 - **Secondaries** (`SlotTile`) are square boxes at the bottom middle, over the command bar, one per slot and a fifth for fighters or drones: the key top left, what's left top right, an icon in the shot's color, and the name. The fill drains away while it reloads. Everything else at the bottom stays above them. The outfitter uses the same boxes.
 - **Hint lines** sit at the bottom middle, 18px, one line per thing that's going on, such as what the target needs. They don't repeat what a box already says: the course and a target's distance are only there where the view is too narrow for the jump gauge.
 - **Events** are the box at the top center: what just happened, one plain sentence each without a full stop ("The radar is offline"). Up to eight stack in the box (three on a phone). Answers to a key fade after about 2.5 seconds, news after 4.5, and trouble, which is red, after 6. The box is only there while there's something in it.

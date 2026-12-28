@@ -1,6 +1,7 @@
 import { isCloud } from '$lib/data/orbitalVelocity/phenomena';
 import { approach, distanceTo } from '$lib/orbitalVelocity/flight';
 import { occluderOf } from '$lib/orbitalVelocity/occlusion';
+import { distanceText } from '$lib/orbitalVelocity/units';
 import type { ShipState, SystemObject } from '$lib/types/orbitalVelocity';
 import type { HudPalette } from './hud';
 
@@ -58,7 +59,7 @@ export function targetHint(
 	if (state !== 'far' && isOccluded(object, objects)) return OCCLUDED;
 	if (state === 'ready') return `Ready to ${land} ${object.name} (L)`;
 	if (state === 'fast') return `Slow down to ${land} ${object.name}`;
-	return `${object.name} · ${Math.round(distanceTo(object, ship))} away`;
+	return `${object.name} · ${distanceText(distanceTo(object, ship))} away`;
 }
 
 /** The four corners of a square around (`x`, `y`). `half` is from the middle to a side. */

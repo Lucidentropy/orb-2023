@@ -224,7 +224,9 @@ const LEDGE = 0.02;
 const SURFACE = 0.14;
 const INSIDE = 0.75;
 
-const topViews = new WeakMap<Float32Array, { key: string; canvas: HTMLCanvasElement }>();
+/** Pictures kept of each shape: the pilot's ship and a target of the same class can differ. */
+const KEPT_VIEWS = 2;
+const topViews = new WeakMap<Float32Array, Map<string, HTMLCanvasElement>>();
 
 /** How high a shape from `shipShape` is at each pixel, with a margin of 3 around it. */
 function heightsOf(shape: Float32Array, fit: [number, number], noseDown: boolean) {
@@ -291,7 +293,7 @@ function traceTop(shape: Float32Array, fit: [number, number], noseDown: boolean)
 
 /**
  * Draws a ship's outline from above around (`x`, `y`), nose up or down, as big as fits in `width` by
- * `height`. `colors` are for its stern, middle and bow. The picture is kept until one of those changes.
+ * `height`. `colors` are for its stern, middle and bow. The last pictures of a shape are kept.
  */
 export function drawTopView(
 	ctx: CanvasRenderingContext2D,
@@ -305,27 +307,28 @@ export function drawTopView(
 ): void {
 	const { a: zoom, e, f } = ctx.getTransform();
 	const key = [width, height, zoom, noseDown, ...colors].join();
-	let view = topViews.get(shape);
-	if (view?.key !== key) {
+	const views = topViews.get(shape) ?? new Map<string, HTMLCanvasElement>();
+	topViews.set(shape, views);
+	let canvas = views.get(key);
+	if (!canvas) {
 		const fine = zoom * FINER;
 		const traced = traceTop(shape, [width * fine, height * fine], noseDown);
-		const canvas = view?.canvas ?? document.createElement('canvas');
+		canvas = document.createElement('canvas');
 		canvas.width = Math.ceil(traced.width / FINER);
 		canvas.height = Math.ceil(traced.height / FINER);
 		const pen = canvas.getContext('2d');
 		if (!pen) return;
 		pen.drawImage(traced, 0, 0, traced.width / FINER, traced.height / FINER);
 		pen.globalCompositeOperation = 'source-atop';
-		const third = canvas.height / 3;
+		const [wide, third] = [canvas.width, canvas.height / 3];
 		const down = noseDown ? colors : colors.toReversed();
 		down.forEach((color, band) => {
 			pen.fillStyle = color;
-			pen.fillRect(0, Math.round(band * third), canvas.width, Math.ceil(third) + 1);
+			pen.fillRect(0, Math.round(band * third), wide, Math.ceil(third) + 1);
 		});
-		view = { key, canvas };
-		topViews.set(shape, view);
-	}
-	const { canvas } = view;
+	} else views.delete(key);
+	views.set(key, canvas);
+	if (views.size > KEPT_VIEWS) views.delete(views.keys().next().value!);
 	ctx.drawImage(
 		canvas,
 		(Math.round(x * zoom + e - canvas.width / 2) - e) / zoom,

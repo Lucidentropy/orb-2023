@@ -104,15 +104,15 @@
 			unit: '%',
 			tone: now.overheated || now.heat > 0.85 ? 'var(--orb-danger)' : 'var(--game-heat)'
 		},
-		{ label: 'Speed', value: Math.round(now.speed), most: stats.maxSpeed }
+		{ label: 'Speed', value: Math.round(now.speed), most: stats.maxSpeed, unit: ' m/s' }
 	]);
 
 	let numbers = $derived([
-		['Top speed', whole(stats.maxSpeed), 'px/s'],
-		['Acceleration', whole(stats.acceleration), 'px/s²'],
+		['Top speed', whole(stats.maxSpeed), 'm/s'],
+		['Acceleration', whole(stats.acceleration), 'm/s²'],
 		['Turning', whole((stats.turnRate * 180) / Math.PI), '°/s'],
 		['Mass', whole(massOf(ship)), 't'],
-		['Jumps from', whole(jumpDistanceOf(ship)), 'px'],
+		['Jumps from', whole(jumpDistanceOf(ship)), 'm'],
 		['Free space', whole(spaceOf(ship.shipClass, ship) - spaceUsed(ship)), 't']
 	]);
 

@@ -1,5 +1,11 @@
 import type { PartHealth } from '$lib/orbitalVelocity/combat';
-import { BREAKS, STRAIN_ZONES, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
+import {
+	BREAKS,
+	freshStrain,
+	STRAIN_ZONES,
+	type ShieldStrain
+} from '$lib/orbitalVelocity/shieldStrain';
+import { distanceText, speedText } from '$lib/orbitalVelocity/units';
 import { drawTopView, drawWire } from './wireframe';
 
 /** Everything the instruments are drawn in, read from the tokens in gameUi.css. */
@@ -121,6 +127,20 @@ export interface HudTarget {
 	disabled?: string;
 	/** What the scanners found out about it, a line each. */
 	scans?: string[];
+	/** For a ship, its outline from above, which takes the place of the wireframe. */
+	shape?: Float32Array | null;
+	/** How hot each zone of its shield is. */
+	strain?: ShieldStrain | null;
+	/** Which way the pilot is from it: to its right, then toward its nose. */
+	side?: [number, number];
+	/** Two facts at most, a line each. */
+	facts?: HudFact[];
+}
+
+export interface HudFact {
+	label: string;
+	value: string;
+	mood?: 'bad' | 'warning' | 'job';
 }
 
 /** Where the ship is headed. */
@@ -201,6 +221,8 @@ function caption(
 	ctx.restore();
 }
 
+const barsHeight = (count: number) => count * ROW + 9;
+
 /** A bar for each thing the pilot has to keep an eye on. Returns how tall it is. */
 export function drawBars(
 	ctx: CanvasRenderingContext2D,
@@ -209,7 +231,7 @@ export function drawBars(
 	palette: HudPalette
 ): number {
 	const { x, y, width } = place;
-	const height = bars.length * ROW + 9;
+	const height = barsHeight(bars.length);
 	const inner = width - PAD * 2;
 	ctx.save();
 	drawBox(ctx, place, height, palette);
@@ -391,14 +413,21 @@ export function drawCourse(
 	return height;
 }
 
-/** A box with a ship or place in it, without its wireframe. */
+/** A box with a ship or place in it, without its picture. */
 const SUBJECT_HEIGHT = COURSE_ROW + 76;
+/** A line at the bottom of a ship's box, and the space around all of them. */
+const LINE_ROW = 16;
+const LINES_PAD = 4;
+/** How many facts the target's box has room for. */
+const FACTS = 2;
+const linesHeight = (count: number) => count && count * LINE_ROW + LINES_PAD;
 /** The line in the target's box for who it belongs to. */
 const OWNER_ROW = 16;
 /** The height of a line from the scanners, over the picture of the target. */
-const SCAN_ROW = 16;
-/** The smallest a wireframe is worth drawing. */
+const SCAN_ROW = 14;
+/** The smallest a picture is worth drawing, and how tall it gets before the column grows. */
 const LEAST_PICTURE = 44;
+const GOOD_PICTURE = 56;
 /** The own ship has room beside its name as well, so it can do with less. */
 const LEAST_OWN_PICTURE = 30;
 export const HUD_NAME_HEIGHT = 28;
@@ -430,33 +459,42 @@ export interface HudLayout {
 	ownPicture: number;
 	/** Whether the own ship's box fits. */
 	own: boolean;
+	/** Whether the target's facts fit. */
+	facts: boolean;
 }
 
 /**
  * Fits the column into `room` pixels from top to bottom at up to `wanted` times its size. The
- * wireframes shrink first, then the scale, then the target's wireframe goes, then the own ship's, and
- * the own ship's box last.
+ * pictures shrink first, then the scale, then the target's facts go, then its picture, then the own
+ * ship's. Last, `bars` take the place of the own ship's box, which has `meters` lines under its name.
  */
 export function layoutHud(
 	wanted: number,
 	room: number,
 	radar: number,
-	bars: number,
-	{ gap, seam, own }: { gap: number; seam: number; own: boolean }
+	{ bars, meters }: { bars: number; meters: number },
+	{ gap, seam, own, facts }: { gap: number; seam: number; own: boolean; facts: boolean }
 ): HudLayout {
-	const instruments =
-		HUD_NAME_HEIGHT + radar + bars * ROW + 9 + SHORT_HEIGHT * 3 + COURSE_ROW * 4 + 12;
+	const instruments = HUD_NAME_HEIGHT + radar + SHORT_HEIGHT * 3 + COURSE_ROW * 4 + 12;
 	const above = gap * 2 + instruments + seam * 7;
 	const boxes = own ? 2 : 1;
-	const fixed = above + boxes * SUBJECT_HEIGHT + OWNER_ROW + (boxes - 1) * seam;
-	const scale = Math.max(1, Math.min(wanted, room / (fixed + boxes * LEAST_PICTURE)));
+	const fixed =
+		above +
+		boxes * SUBJECT_HEIGHT +
+		OWNER_ROW +
+		(facts ? linesHeight(FACTS) : 0) +
+		(own ? linesHeight(meters) : barsHeight(bars));
+	const scale = Math.max(1, Math.min(wanted, room / (fixed + boxes * GOOD_PICTURE)));
 	const spare = room / scale - fixed;
-	if (own && spare < 0) return layoutHud(wanted, room, radar, bars, { gap, seam, own: false });
-	if (spare < 0) return { scale: Math.max(1, room) / fixed, picture: 0, ownPicture: 0, own };
+	if (facts && spare < boxes * LEAST_PICTURE)
+		return layoutHud(wanted, room, radar, { bars, meters }, { gap, seam, own, facts: false });
+	if (own && spare < 0)
+		return layoutHud(wanted, room, radar, { bars, meters }, { gap, seam, own: false, facts });
+	if (spare < 0) return { scale: Math.max(1, room) / fixed, picture: 0, ownPicture: 0, own, facts };
 	const picture = Math.min(PICTURE, spare / boxes);
-	if (picture >= LEAST_PICTURE - 0.5) return { scale, picture, ownPicture: picture, own };
+	if (picture >= LEAST_PICTURE - 0.5) return { scale, picture, ownPicture: picture, own, facts };
 	const ownPicture = own && spare >= LEAST_OWN_PICTURE ? Math.min(PICTURE, spare) : 0;
-	return { scale, picture: 0, ownPicture, own };
+	return { scale, picture: 0, ownPicture, own, facts };
 }
 
 /** An upright gauge cut into blocks, filled from the bottom. */
@@ -510,10 +548,104 @@ function drawLock(
 /** How wide the gauges beside a picture are, and the space from them to it. */
 const GAUGE = 5;
 const BESIDE = 5;
+/** The most half the width of the shield around a ship is, which leaves room for the numbers beside it. */
+const RING = 33;
+/** The least room that a ship and its shield are drawn in. */
+const LEAST_RING = 40;
+
+/** A gauge at either side of a ship's picture. */
+interface SideGauge {
+	label: string;
+	value: string;
+	share: number;
+	color: string;
+}
+
+/** The shield on the left of a ship's picture and the hull on its right, with their names and numbers. */
+function drawSides(
+	ctx: CanvasRenderingContext2D,
+	sides: [SideGauge, SideGauge],
+	{ x, y, width }: Place,
+	room: number,
+	palette: HudPalette
+) {
+	const wide = width - PAD * 2;
+	const named = wide > 100;
+	const from = named ? 32 : 17;
+	ctx.save();
+	sides.forEach(({ label, value, share, color }, side) => {
+		const edge = side ? x + width - PAD : x + PAD;
+		ctx.textAlign = side ? 'right' : 'left';
+		ctx.fillStyle = share < LOW ? palette.low : color;
+		if (named) {
+			ctx.font = `12px ${palette.letters}`;
+			ctx.fillText(label, edge, y + 10);
+		}
+		ctx.font = `14px ${palette.letters}`;
+		ctx.fillText(value, edge, y + (named ? 25 : 11), wide / 2 - RING + 4);
+		if (room - from < 12) return;
+		const left = side ? edge - GAUGE : edge;
+		drawGauge(ctx, share, ctx.fillStyle, left, y + from, GAUGE, room - from, palette);
+	});
+	ctx.restore();
+}
+
+/** Lines at the bottom of a box, with their names on the left and `draw` for what's on the right. */
+function drawLines<Line extends { label: string }>(
+	ctx: CanvasRenderingContext2D,
+	lines: Line[],
+	{ x, y, width }: Place,
+	palette: HudPalette,
+	draw: (line: Line, baseline: number) => void
+) {
+	if (!lines.length) return;
+	ctx.fillStyle = palette.line;
+	ctx.fillRect(x + PAD, y, width - PAD * 2, 1);
+	lines.forEach((line, row) => {
+		const baseline = y + LINES_PAD + 10 + row * LINE_ROW;
+		caption(ctx, line.label, x + PAD, baseline, palette);
+		draw(line, baseline);
+	});
+}
+
+/** Points at a ship's shield from the side that the pilot is on. */
+function drawSide(
+	ctx: CanvasRenderingContext2D,
+	[right, ahead]: [number, number],
+	x: number,
+	y: number,
+	wide: number,
+	tall: number
+) {
+	const away = (Math.abs(right) ** SQUARE + Math.abs(ahead) ** SQUARE) ** (1 / SQUARE);
+	if (!away) return;
+	ctx.save();
+	ctx.translate(x + (right / away) * (wide + 4), y - (ahead / away) * (tall + 4));
+	ctx.rotate(Math.atan2(-ahead, right));
+	ctx.beginPath();
+	ctx.moveTo(-1, 0);
+	ctx.lineTo(6, -4);
+	ctx.lineTo(6, 4);
+	ctx.fill();
+	ctx.restore();
+}
+
+/** A line of facts broken in two where it doesn't fit in `width`. */
+function broken(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
+	if (ctx.measureText(text).width <= width) return [text];
+	const parts = text.split(' · ');
+	let first = parts.length - 1;
+	while (first > 1 && ctx.measureText(parts.slice(0, first).join(' · ')).width > width) first--;
+	return [parts.slice(0, first), parts.slice(first)]
+		.map((part) => part.join(' · '))
+		.filter(Boolean);
+}
 
 /**
- * What's targeted, with its distance. Returns how tall it is, which is the same with no target, so
- * what's under it stays put. The wireframe is `picture` tall, or left out at 0.
+ * What's targeted, with its distance. A ship is seen from above, nose up, inside its shield, with a
+ * mark on the side the pilot is on. Anything else is a turning wireframe. Returns how tall it is,
+ * which is the same with no target, so what's under it stays put. The picture is `picture` tall, or
+ * left out at 0. `roomy` leaves room for facts.
  */
 export function drawTarget(
 	ctx: CanvasRenderingContext2D,
@@ -521,11 +653,12 @@ export function drawTarget(
 	place: Place,
 	palette: HudPalette,
 	seconds: number,
-	picture: number
+	picture: number,
+	roomy: boolean
 ): number {
 	const { x, y, width } = place;
 	const { highlight, letters, ink } = palette;
-	const height = SUBJECT_HEIGHT + OWNER_ROW + picture;
+	const height = SUBJECT_HEIGHT + OWNER_ROW + picture + (roomy ? linesHeight(FACTS) : 0);
 	const middle = x + width / 2;
 	const inner = width - PAD * 2;
 	ctx.save();
@@ -540,77 +673,148 @@ export function drawTarget(
 		return height;
 	}
 	const { name, owner, detail, distance, wire, condition, tone, hostile, disabled } = target;
-	const { scans = [] } = target;
+	const { scans = [], shape, strain, side } = target;
+	const facts = roomy ? (target.facts ?? []).slice(0, FACTS) : [];
 	const state = disabled ?? (hostile ? 'Hostile' : null);
 	const mood = disabled ? palette.disabled : hostile ? palette.low : (tone ?? highlight);
 	const top = y + COURSE_ROW + 7;
-	const tall = picture && picture + 12;
-	const gauges: [number, string][] = condition
-		? [
-				[condition.shield, palette.shield],
-				[condition.hull, palette.hull]
-			]
-		: [];
 	const heat = condition?.heat ?? 0;
 	const hot = heat > HIGH ? palette.low : palette.heat;
 	ctx.textAlign = 'right';
 	ctx.fillStyle = ink;
 	ctx.font = `14px ${letters}`;
-	ctx.fillText(Math.round(distance).toLocaleString('en-US'), x + width - PAD, y + 2 + COURSE_ROW);
+	ctx.fillText(distanceText(distance), x + width - PAD, y + 2 + COURSE_ROW);
 	ctx.textAlign = 'center';
+	const told = [detail, ...(picture ? [] : scans), ...(state ? [state] : [])].join(' · ');
+	const details = facts.length < FACTS && roomy ? broken(ctx, told, inner) : [told];
+	const under =
+		20 + (owner ? OWNER_ROW : 0) + details.length * OWNER_ROW + linesHeight(facts.length) + 11;
+	const bottom = y + height - under;
+	const tall = picture && bottom - top;
 	if (picture) {
 		const listed = scans.length * SCAN_ROW;
-		scans.forEach((line, row) => ctx.fillText(line, middle, top + 12 + row * SCAN_ROW, inner));
-		const room = (tall - listed) / 2 - 3;
-		const center = top + listed + room + 3;
-		if (room > 12) {
+		ctx.fillStyle = ink;
+		ctx.font = `12px ${letters}`;
+		scans.forEach((line, row) =>
+			ctx.fillText(line, middle, bottom - listed + 12 + row * SCAN_ROW, inner)
+		);
+		const space = tall - listed;
+		const room = space / 2 - 3;
+		const center = top + room + 3;
+		if (condition && !tone && 'shape' in target) {
+			const { shield, hull } = condition;
+			const percent = (share: number) => `${Math.round(share * 100)}%`;
+			drawSides(
+				ctx,
+				[
+					{ label: 'SHIELD', value: percent(shield), share: shield, color: palette.shield },
+					{ label: 'HULL', value: percent(hull), share: hull, color: palette.hull }
+				],
+				{ x, y: top, width },
+				space,
+				palette
+			);
+		}
+		if ('shape' in target) {
+			if (space >= LEAST_RING) {
+				const long = room - 6;
+				const wide = Math.min(RING - 2, long * 0.8, inner / 2 - GAUGE - BESIDE - 6);
+				const worn = condition?.hull ?? 1;
+				const hurt = worn < FAILING ? palette.low : worn < DAMAGED ? palette.warning : highlight;
+				const color = disabled ? palette.disabled : hurt;
+				if (shape)
+					drawTopView(
+						ctx,
+						shape,
+						middle,
+						center,
+						wide * 1.45,
+						long * 1.6,
+						[color, color, color],
+						false
+					);
+				if (!disabled)
+					drawZones(
+						ctx,
+						strain ?? UNSTRAINED,
+						condition?.shield ?? 1,
+						middle,
+						center,
+						wide,
+						long,
+						palette
+					);
+				ctx.fillStyle = ink;
+				if (side && !disabled) drawSide(ctx, side, middle, center, wide, long);
+			}
+		} else if (room > 12) {
 			const size = Math.min(room - 3, inner / 2 - GAUGE - BESIDE);
-			ctx.strokeStyle = disabled ? palette.disabled : (tone ?? highlight);
+			ctx.strokeStyle = tone ?? highlight;
 			if (wire) drawWire(ctx, wire, middle, center, size, seconds);
 			ctx.strokeStyle = mood;
 			ctx.lineWidth = 1.5;
 			drawLock(ctx, middle, center, inner / 2 - GAUGE - BESIDE, room, 7);
 		}
-		gauges.forEach(([share, color], side) =>
-			drawGauge(
-				ctx,
-				share,
-				color,
-				side ? x + width - PAD - GAUGE : x + PAD,
-				center - room,
-				GAUGE,
-				room * 2,
-				palette
-			)
-		);
 		if (heat) {
-			const lit = room * 2 * Math.min(1, heat);
+			const lit = (space - 32) * Math.min(1, heat);
 			ctx.fillStyle = hot;
-			ctx.fillRect(x + width - PAD + 2, center + room - lit, 2, lit);
+			ctx.fillRect(x + width - PAD + 2, top + space - lit, 2, lit);
 		}
 	}
+	let line = bottom + 20;
+	ctx.textAlign = 'center';
 	ctx.fillStyle = disabled ? palette.disabled : ink;
 	ctx.font = `17px ${letters}`;
-	ctx.fillText(name, middle, top + tall + 20, inner);
+	ctx.fillText(name, middle, line, inner);
 	ctx.font = `14px ${letters}`;
-	if (owner) ctx.fillText(owner, middle, top + tall + 37, inner);
+	if (owner) ctx.fillText(owner, middle, (line += OWNER_ROW + 1), inner);
 	ctx.fillStyle = mood;
-	const told = [detail, ...(picture ? [] : scans), ...(state ? [state] : [])];
-	ctx.fillText(told.join(' · '), middle, top + tall + 53, inner);
-	if (!picture) {
-		gauges.forEach(([share, color], row) => {
+	for (const text of details) ctx.fillText(text, middle, (line += OWNER_ROW), inner);
+	if (!picture && condition) {
+		const { shield, hull } = condition;
+		[
+			[shield, palette.shield],
+			[hull, palette.hull]
+		].forEach(([share, color], row) => {
 			ctx.fillStyle = palette.well;
-			ctx.fillRect(x + PAD, top + 63 + row * 7, inner, 4);
-			ctx.fillStyle = color;
-			ctx.fillRect(x + PAD, top + 63 + row * 7, inner * Math.max(0, Math.min(1, share)), 4);
+			ctx.fillRect(x + PAD, top + 1 + row * 5, inner, 3);
+			ctx.fillStyle = color as string;
+			ctx.fillRect(x + PAD, top + 1 + row * 5, inner * Math.max(0, Math.min(1, +share)), 3);
 		});
 		if (heat) {
 			ctx.fillStyle = hot;
-			ctx.fillRect(x + PAD, top + 76, inner * Math.min(1, heat), 2);
+			ctx.fillRect(x + PAD, top + 11, inner * Math.min(1, heat), 2);
 		}
 	}
+	const lines = { x, y: y + height - linesHeight(facts.length) - 5, width };
+	drawLines(ctx, facts, lines, palette, ({ value, mood }, baseline) => {
+		ctx.textAlign = 'right';
+		ctx.font = `12px ${letters}`;
+		ctx.fillStyle =
+			mood === 'bad'
+				? palette.low
+				: mood === 'warning'
+					? palette.warning
+					: mood === 'job'
+						? palette.job
+						: ink;
+		ctx.fillText(value, x + width - PAD, baseline, inner - 48);
+	});
 	ctx.restore();
 	return height;
+}
+
+/** A line in the own ship's box, with a short bar. */
+export interface HudMeter {
+	label: string;
+	/** How full it is, 0 to 1. */
+	share: number;
+	/** The bar has a block for each of these, such as a jump's worth of fuel. */
+	blocks?: number;
+	color: string;
+	note: string;
+	/** It's shown in red. */
+	alarm?: boolean;
 }
 
 /** The own ship as its box shows it. */
@@ -618,11 +822,15 @@ export interface HudOwnShip {
 	name: string;
 	/** Its class, or what's wrong with it. */
 	detail: string;
-	/** `detail` says something is wrong. */
-	trouble: boolean;
+	/** How bad what `detail` says is. */
+	trouble?: 'bad' | 'warning';
 	speed: number;
 	shape: Float32Array | null;
+	/** The shield and hull it has left, and how much of a full one each is, 0 to 1. */
 	condition: { shield: number; hull: number };
+	left: { shield: number; hull: number };
+	/** What else it runs on. */
+	meters: HudMeter[];
 	/** How hot each zone of its shield is, and which have burned out. */
 	strain: ShieldStrain;
 	parts: PartHealth;
@@ -635,7 +843,7 @@ export interface HudOwnShip {
 /** Under these shares a section of the ship shows as damaged, and as failing. */
 const DAMAGED = 0.85;
 const FAILING = 0.4;
-/** How square the shield around the own ship is, where 2 is an ellipse. */
+/** How square the shield around a ship is, where 2 is an ellipse. */
 const SQUARE = 2.6;
 /** A shield under this share shows as gone, though it's already recharging. */
 const SHIELD_GONE = 0.005;
@@ -644,6 +852,7 @@ const ZONE_WARM = 0.15;
 const ZONE_HOT = 0.55;
 /** The space between two zones, as a share of half the shield's length. */
 const ZONE_GAP = 0.035;
+const UNSTRAINED = freshStrain(1);
 
 /** The outline of each zone of a shield around a ship with its nose up, within 1 of the middle. */
 const ZONE_LINES: [number, number][][] = Array.from({ length: STRAIN_ZONES }, (_, zone) => {
@@ -663,7 +872,7 @@ const ZONE_LINES: [number, number][][] = Array.from({ length: STRAIN_ZONES }, (_
 });
 
 /**
- * The shield around the own ship, a line for each zone. A zone goes from blue to amber to orange
+ * The shield around a ship, a line for each zone. A zone goes from blue to amber to orange
  * as it heats up, and turns red and broken once it's burned out. All of it is red with no shield left.
  */
 function drawZones(
@@ -713,11 +922,89 @@ function drawZones(
 	ctx.restore();
 }
 
+/** Where the bar of a meter starts, how wide it is, and the most blocks it's cut into. */
+const METER_FROM = 50;
+const METER = 36;
+const MOST_BLOCKS = 10;
+
+function drawMeters(
+	ctx: CanvasRenderingContext2D,
+	meters: HudMeter[],
+	place: Place,
+	palette: HudPalette
+) {
+	const { x, width } = place;
+	drawLines(ctx, meters, place, palette, (meter, baseline) => {
+		const { share, color, note, alarm, blocks = MOST_BLOCKS } = meter;
+		const count = Math.max(1, Math.min(MOST_BLOCKS, blocks));
+		const from = x + PAD + METER_FROM;
+		const block = METER / count;
+		const lit = Math.max(0, Math.min(1, share)) * METER;
+		for (let i = 0; i < count; i++) {
+			const wide = block - 1;
+			ctx.fillStyle = palette.ink;
+			ctx.globalAlpha = 0.1;
+			ctx.fillRect(from + i * block, baseline - 7, wide, 5);
+			ctx.globalAlpha = 1;
+			ctx.fillStyle = alarm ? palette.low : color;
+			const full = Math.max(0, Math.min(wide, lit - i * block));
+			ctx.fillRect(from + i * block, baseline - 7, full, 5);
+		}
+		ctx.textAlign = 'right';
+		ctx.font = `14px ${palette.letters}`;
+		ctx.fillStyle = alarm ? palette.low : palette.ink;
+		ctx.fillText(note, x + width - PAD, baseline, width - PAD * 2 - METER_FROM - METER - 3);
+	});
+}
+
+/**
+ * How ready the radar ping is: a ring in the corner of the radar that fills up again after each one,
+ * with the key in it. (`x`, `y`) is the radar's middle.
+ */
+export function drawPing(
+	ctx: CanvasRenderingContext2D,
+	ready: number,
+	x: number,
+	y: number,
+	size: number,
+	{ power, well, letters, ink }: HudPalette
+): void {
+	const radius = size * 0.06;
+	const [cx, cy] = [x + size / 2 - radius - 4, y + size / 2 - radius - 4];
+	const done = ready >= 1;
+	ctx.save();
+	ctx.lineWidth = 2;
+	ctx.fillStyle = well;
+	ctx.strokeStyle = power;
+	ctx.beginPath();
+	ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.globalAlpha = 0.25;
+	ctx.stroke();
+	ctx.globalAlpha = 1;
+	ctx.beginPath();
+	ctx.arc(cx, cy, radius, -Math.PI / 2, Math.PI * (2 * Math.min(1, ready) - 0.5));
+	ctx.stroke();
+	ctx.globalAlpha = done ? 1 : 0.4;
+	ctx.fillStyle = ink;
+	if (radius > 8) {
+		ctx.font = `12px ${letters}`;
+		ctx.textAlign = 'center';
+		ctx.fillText('R', cx, cy + 4);
+	} else {
+		ctx.beginPath();
+		ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.restore();
+}
+
 /**
  * The own ship from above, nose up or `flipped`, with how fast it's going. The stern takes its color from the
  * engines and steering, the middle from the shield generator and internals, the bow from the weapons,
  * and all of it from the hull. Around it are the zones of its shield, with gauges for all of the
- * shield on the left and the hull on the right. Returns how tall it is.
+ * shield on the left and the hull on the right, and a line for each of its meters at the bottom.
+ * Returns how tall it is.
  */
 export function drawOwnShip(
 	ctx: CanvasRenderingContext2D,
@@ -727,10 +1014,12 @@ export function drawOwnShip(
 	picture: number
 ): number {
 	const { name, detail, trouble, speed, shape, condition, strain, parts, flipped, disabled } = ship;
+	const { left, meters } = ship;
 	const { shield, hull } = condition;
 	const { x, y, width } = place;
 	const { highlight, letters, ink, low } = palette;
-	const height = SUBJECT_HEIGHT + picture;
+	const extra = linesHeight(meters.length);
+	const height = SUBJECT_HEIGHT + picture + extra;
 	const middle = x + width / 2;
 	const inner = width - PAD * 2;
 	const top = y + COURSE_ROW + 7;
@@ -747,42 +1036,44 @@ export function drawOwnShip(
 	ctx.textAlign = 'right';
 	ctx.fillStyle = ink;
 	ctx.font = `14px ${letters}`;
-	ctx.fillText(
-		`${Math.round(speed).toLocaleString('en-US')} px/s`,
-		x + width - PAD,
-		y + 2 + COURSE_ROW
-	);
-	const tall = room / 2 - 2;
-	const wide = Math.min(38, tall * 0.8);
-	const center = top + room / 2;
+	ctx.fillText(speedText(speed), x + width - PAD, y + 2 + COURSE_ROW);
+	const tall = room / 2 - 3;
+	const wide = Math.min(RING, tall * 0.8);
+	const center = top + room / 2 + 1;
 	const colors: [string, string, string] = [
 		colorOf(parts.engines, parts.steering),
 		colorOf(parts.generator, parts.internals),
 		colorOf(parts.weapons)
 	];
-	if (shape && picture)
-		drawTopView(ctx, shape, middle, center, wide * 1.45, tall * 1.6, colors, flipped);
-	const turn = flipped ? -1 : 1;
-	if (!disabled) drawZones(ctx, strain, shield, middle, center, wide * turn, tall * turn, palette);
-	ctx.font = `12px ${letters}`;
-	for (const [share, color, left] of [
-		[shield, palette.shield, true],
-		[hull, palette.hull, false]
-	] as const) {
-		ctx.textAlign = left ? 'left' : 'right';
-		const tone = share < LOW ? low : color;
-		ctx.fillStyle = tone;
-		const edge = left ? x + PAD : x + width - PAD;
-		ctx.fillText(`${Math.round(share * 100)}%`, edge, top + 10);
-		drawGauge(ctx, share, tone, left ? edge : edge - GAUGE, top + 15, GAUGE, room - 16, palette);
+	if (picture) {
+		if (shape) drawTopView(ctx, shape, middle, center, wide * 1.45, tall * 1.6, colors, flipped);
+		const turn = flipped ? -1 : 1;
+		if (!disabled)
+			drawZones(ctx, strain, shield, middle, center, wide * turn, tall * turn, palette);
 	}
+	drawSides(
+		ctx,
+		[
+			{ label: 'SHIELD', value: short(left.shield), share: shield, color: palette.shield },
+			{ label: 'HULL', value: short(left.hull), share: hull, color: palette.hull }
+		],
+		{ x, y: top, width },
+		room,
+		palette
+	);
 	ctx.textAlign = 'center';
 	ctx.fillStyle = disabled ? palette.disabled : ink;
 	ctx.font = `17px ${letters}`;
-	ctx.fillText(name, middle, y + height - 25, inner);
-	ctx.fillStyle = disabled ? palette.disabled : trouble ? low : highlight;
+	ctx.fillText(name, middle, y + height - extra - 25, inner);
+	const alarm = trouble === 'warning' ? palette.warning : low;
+	ctx.fillStyle = disabled ? palette.disabled : trouble ? alarm : highlight;
 	ctx.font = `14px ${letters}`;
-	ctx.fillText(detail, middle, y + height - 9, inner);
+	ctx.fillText(detail, middle, y + height - extra - 9, inner);
+	drawMeters(ctx, meters, { x, y: y + height - extra - 3, width }, palette);
 	ctx.restore();
 	return height;
 }
+
+/** A number in the few characters there are beside a picture: 850, 12.4k. */
+const short = (value: number) =>
+	value < 10000 ? `${Math.round(value)}` : `${(value / 1000).toFixed(1)}k`;

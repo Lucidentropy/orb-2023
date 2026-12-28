@@ -4,8 +4,8 @@ import { SHIPS } from './ships';
 const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
 
 const ROWS: { label: string; read: (ship: ShipClass) => number; unit?: string }[] = [
-	{ label: 'Top speed', read: ({ stats }) => stats.maxSpeed },
-	{ label: 'Acceleration', read: ({ stats }) => stats.acceleration },
+	{ label: 'Top speed', read: ({ stats }) => stats.maxSpeed, unit: ' m/s' },
+	{ label: 'Acceleration', read: ({ stats }) => stats.acceleration, unit: ' m/s²' },
 	{ label: 'Turning', read: ({ stats }) => degrees(stats.turnRate), unit: '°/s' },
 	{ label: 'Shield', read: ({ specs }) => specs.shield },
 	{ label: 'Hull', read: ({ specs }) => specs.health },

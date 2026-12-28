@@ -124,7 +124,7 @@ export function weaponFacts(weapon: Weapon): [string, string][] {
 		],
 		...volley(weapon),
 		['Reload', `${weapon.reload} s`],
-		['Range', `${Math.round(rangeOf(weapon))}`],
+		['Range', `${Math.round(rangeOf(weapon))} m`],
 		[
 			'Fired with',
 			weapon.auto
@@ -133,12 +133,12 @@ export function weaponFacts(weapon: Weapon): [string, string][] {
 					? 'The number key of its slot, 1 to 4'
 					: 'Space'
 		],
-		...(weapon.acceleration ? [['Speed', `${weapon.speed}`] as [string, string]] : []),
+		...(weapon.acceleration ? [['Speed', `${weapon.speed} m/s`] as [string, string]] : []),
 		...turretFacts(weapon),
 		...(weapon.homing ? [['Turning', degrees(weapon.homing)] as [string, string]] : []),
 		...(weapon.seeker ? [['Follows', followedBy(weapon.seeker)] as [string, string]] : []),
-		...(weapon.blast ? [['Blast', `${weapon.blast}`] as [string, string]] : []),
-		...(weapon.fuse ? [['Goes off within', `${weapon.fuse}`] as [string, string]] : []),
+		...(weapon.blast ? [['Blast', `${weapon.blast} m`] as [string, string]] : []),
+		...(weapon.fuse ? [['Goes off within', `${weapon.fuse} m`] as [string, string]] : []),
 		...(weapon.splits
 			? [
 					[
@@ -292,7 +292,7 @@ export function codexSections(admin = false, dates: DateBook | null = null): Cod
 						['Tier', String(tier)],
 						['Price', credits(specs.price)],
 						['Shield / hull', `${specs.shield} / ${specs.health}`],
-						['Top speed', String(stats.maxSpeed)],
+						['Top speed', `${stats.maxSpeed} m/s`],
 						['Turning', degrees(stats.turnRate)],
 						['Cargo', `${specs.cargo} t`],
 						...(specs.cargo

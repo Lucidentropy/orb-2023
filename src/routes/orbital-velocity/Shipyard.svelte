@@ -307,8 +307,8 @@
 		...more
 	});
 	let flight = $derived([
-		gauge('Top speed', ({ stats }) => stats.maxSpeed),
-		gauge('Acceleration', ({ stats }) => stats.acceleration),
+		gauge('Top speed', ({ stats }) => stats.maxSpeed, { unit: ' m/s' }),
+		gauge('Acceleration', ({ stats }) => stats.acceleration, { unit: ' m/s²' }),
 		gauge('Turning', ({ stats }) => degrees(stats.turnRate), { unit: '°/s' })
 	]);
 	let protection = $derived([
