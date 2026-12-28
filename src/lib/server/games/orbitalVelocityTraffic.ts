@@ -11,6 +11,7 @@ import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { landingRoom, sendsShuttle, SHUTTLE_SECONDS } from '$lib/data/orbitalVelocity/sizeClasses';
 import { isSun } from '$lib/data/orbitalVelocity/phenomena';
+import { prisonIn } from '$lib/data/orbitalVelocity/prisonPlaces';
 import { systemRadius } from '$lib/data/orbitalVelocity/systemEdge';
 import { bearingTo, findSystem } from '$lib/data/orbitalVelocity/systems';
 import { RARITIES } from '$lib/data/orbitalVelocity/rarities';
@@ -26,6 +27,7 @@ import {
 	fliesIn,
 	DOCKED_SECONDS,
 	FLEETS,
+	PRISON_TRANSPORT,
 	SHIP_GROUPS,
 	SPECIALS_SYSTEM,
 	TRADER_NAMES
@@ -85,6 +87,14 @@ const RAID_EVERY: [number, number] = [300, 720];
 /** The fewest of their warships a system's owners meet a raid with, and how close to it they come, in pixels. */
 const DEFENDERS = 3;
 const MEETING_ROOM = 500;
+/** Seconds between two prison transports, how long one waits at the colony, and how far from the planet, in its radii. */
+const TRANSPORT_EVERY: [number, number] = [150, 300];
+const DROP_OFF: Rounds = { go: 'around', stops: [1, 1], within: [250, 1300], stay: [15, 25] };
+const COLONY_ROOM = 1.8;
+/** The share of the patrols in a prison system that go by the colony first. */
+const GUARDS = 0.5;
+/** The share of ships that are patrols in a prison system where nearly all the others are from one maker. */
+const PATROLS = 0.35;
 /** Seconds a named pilot stays parked next to a port, and the least room they leave around it, in pixels. */
 const PARKED_SECONDS: [number, number] = [30, 90];
 const PARKING_ROOM = 60;
@@ -235,6 +245,7 @@ export class Traffic {
 	/** Stays of travelling pilots that already had a ship here, by pilot and when they arrived. */
 	private visits = new Set<string>();
 	private raidAt: number;
+	private transportAt: number;
 	/** The players' ships that shy ones keep away from. */
 	private watchers: ShipState[] = [];
 
@@ -246,6 +257,7 @@ export class Traffic {
 	) {
 		this.nextAt = now - HEAD_START * 1000;
 		this.raidAt = now + between(FIRST_RAID) * 1000;
+		this.transportAt = now - HEAD_START * 1000 + between(TRANSPORT_EVERY) * 1000;
 		for (let left = HEAD_START; left > 0; left -= STEP * 3) {
 			const then = now - left * 1000;
 			moveObjects(system.objects, then);
@@ -269,6 +281,10 @@ export class Traffic {
 		if (traffic && now >= this.raidAt) {
 			this.raidAt = now + between(RAID_EVERY) * 1000;
 			if (this.raid(now)) changed = true;
+		}
+		if (traffic && now >= this.transportAt) {
+			this.transportAt = now + between(TRANSPORT_EVERY) * 1000;
+			if (this.transport(now)) changed = true;
 		}
 		if (this.followRoamers(now)) changed = true;
 		const before = this.traders.length;
@@ -387,6 +403,35 @@ export class Traffic {
 		return true;
 	}
 
+	/** Brings a prison transport and its escorts in, to wait beside the colony for a while and leave. */
+	private transport(now: number): boolean {
+		const spot = this.colonySpot();
+		const { faction } = prisonIn(this.system.id) ?? {};
+		const { name, lead: ship } = PRISON_TRANSPORT;
+		if (!spot || this.traders.some((trader) => trader.name === name)) return false;
+		const already = this.traders.length;
+		if (!this.arrive(now, { ship, name, faction, fleet: PRISON_TRANSPORT })) return false;
+		Object.assign(this.traders[already], { routine: [DROP_OFF], first: spot });
+		return true;
+	}
+
+	/** A place beside the planet with the colony that moves along with it, if the system has one. */
+	private colonySpot(): { x: number; y: number } | null {
+		const { object } = prisonIn(this.system.id) ?? {};
+		const planet = this.system.objects.find(({ id }) => id === object);
+		if (!planet) return null;
+		const angle = Math.random() * Math.PI * 2;
+		const out = planet.radius * COLONY_ROOM;
+		return {
+			get x() {
+				return planet.x + Math.sin(angle) * out;
+			},
+			get y() {
+				return planet.y - Math.cos(angle) * out;
+			}
+		};
+	}
+
 	/** Has a fleet of a faction jump in and go to a place first. */
 	private send(
 		now: number,
@@ -472,6 +517,11 @@ export class Traffic {
 		const traffic = this.trafficAt(Date.now());
 		const specials = this.system.id === SPECIALS_SYSTEM;
 		const maker = regionOf(this.system.id)?.maker;
+		if (maker && prisonIn(this.system.id) && Math.random() < PATROLS) {
+			const { ships } = SHIP_GROUPS['military-patrols'];
+			const guard = pickByShare(Object.entries(ships) as [ShipClassId, number][]);
+			if (guard) return SHIPS[guard];
+		}
 		return (traffic && pickByShare(classOdds(traffic, specials, maker))) ?? Object.values(SHIPS)[0];
 	}
 
@@ -563,10 +613,17 @@ export class Traffic {
 			!passed && roll < pilots + fleets
 				? pickByShare(FLEETS.map((one): [Fleet, number] => [one, this.fleetShare(one)]))
 				: undefined;
-		const ship = fleet?.lead ?? this.pickClass().id;
+		let ship = fleet?.lead ?? this.pickClass().id;
+		const guards =
+			!fleet?.visits && ['patrol', 'navy'].includes(behaviorOf(SHIPS[ship]))
+				? prisonIn(this.system.id)?.faction
+				: undefined;
+		// A warship that only someone else flies has no business guarding a colony.
+		if (guards && (SHIPS[ship].faction ?? guards) !== guards) ship = 'corvette';
 		const name = pick(TRADER_NAMES.filter((name) => !taken.has(name))) ?? SHIPS[ship].name;
 		const faction =
 			SHIPS[ship].faction ??
+			guards ??
 			(fleet?.visits ? pick(this.visitors(fleet)) : this.pickFaction(fleet?.factions));
 		return { ship, name, faction, fleet };
 	}
@@ -644,6 +701,9 @@ export class Traffic {
 			routine: pilot && !fleet ? [DOCK] : undefined,
 			cruise: maxSpeed * CRUISE
 		});
+		const { faction: owner } = prisonIn(this.system.id) ?? {};
+		if (!given && lead.behaviorClass === 'patrol' && faction === owner && Math.random() < GUARDS)
+			lead.first = this.colonySpot() ?? undefined;
 		if (!fleet) return true;
 
 		const escorts = fleet.escorts.flatMap(({ ship, count }) =>

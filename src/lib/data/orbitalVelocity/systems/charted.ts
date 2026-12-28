@@ -470,7 +470,7 @@ export function chartedSystem(
 						)
 					}),
 			look,
-			...(world.cities ? { landable: true } : {}),
+			...(world.cities || world.closed ? { landable: !world.closed } : {}),
 			...(world.reference ? { reference: world.reference } : {}),
 			...(world.sells ? { sells: world.sells } : {})
 		});
@@ -534,12 +534,15 @@ export function chartedSystem(
 			objects.push(fixed.landable || shut ? offering(fixed, offers) : fixed);
 			return;
 		}
-		objects.push(offering(placeStation(kind, { ...place, ...berth(own, kind, i) }), offers));
+		objects.push(
+			offering(placeStation(kind, { ...place, ...berth(own, kind, i, post.around) }), offers)
+		);
 	});
 
 	/** Where a station goes: around a planet if there's one big enough, or else around the middle. */
-	function berth(own: Random, kind: StationClassId, i: number) {
-		const host = hosts.length ? pick(own, hosts) : center;
+	function berth(own: Random, kind: StationClassId, i: number, around?: number) {
+		const asked = objects.find(({ id: world }) => world === `${id}-${around}`);
+		const host = asked ?? (hosts.length ? pick(own, hosts) : center);
 		const rings = host?.kind === 'planet' && host.rings ? host.rings.outer : 1.1;
 		const near = !host
 			? 0

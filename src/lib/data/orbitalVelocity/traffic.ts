@@ -97,7 +97,7 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	smugglers: {
 		name: 'Smugglers',
 		description: 'Fast ships that would rather not be scanned.',
-		ships: { 'blockade-runner': 3, courier: 2, kestrel: 1, transit: 1 }
+		ships: { 'blockade-runner': 3, courier: 2, azimuth: 1, kestrel: 1, transit: 1 }
 	},
 	'attack-raiders': {
 		name: 'Raiders',
@@ -109,7 +109,6 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 			gunboat: 2,
 			kestrel: 2,
 			'blockade-runner': 1,
-			azimuth: 2,
 			zenith: 1,
 			sledge: 1,
 			sextant: 1
@@ -446,6 +445,15 @@ export const FLEETS: Fleet[] = [
 		factions: ['pirates']
 	}
 ];
+
+/** Takes people to a prison colony. Only comes to systems that have one, for whoever runs it. */
+export const PRISON_TRANSPORT: Fleet & { name: string } = {
+	name: 'Prison transport',
+	lead: 'petrel',
+	escorts: [{ ship: 'corvette', count: [2, 2] }],
+	share: 0,
+	discipline: 0.9
+};
 
 /** Seconds a trader stays docked. */
 export const DOCKED_SECONDS: [number, number] = [5, 15];

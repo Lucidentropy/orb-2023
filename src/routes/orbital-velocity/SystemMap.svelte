@@ -16,6 +16,8 @@
 	import { exitsOf, pathBetween, SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 	import { GALAXY, type NetworkId } from '$lib/data/orbitalVelocity/systems/galaxy';
 	import { factionOf, MAP_NEBULAE, regionOf, REGIONS } from '$lib/data/orbitalVelocity/regions';
+	import { COLONIES } from '$lib/data/orbitalVelocity/prison';
+	import { prisonIn } from '$lib/data/orbitalVelocity/prisonPlaces';
 	import { relicOf } from '$lib/data/orbitalVelocity/relics';
 	import { EVENT_KINDS, eventsAt } from '$lib/data/orbitalVelocity/systemEvents';
 	import { eliteOf, travellersAt, type ElitesAway } from '$lib/data/orbitalVelocity/elites';
@@ -181,7 +183,14 @@
 	let now = $state(Date.now());
 	let canvas = $state<HTMLCanvasElement>();
 	let nebulae = $state.raw<NebulaPicture[]>([]);
-	let theme = $state({ course: '', roamer: '', mission: '', tribute: '', font: 'sans-serif' });
+	let theme = $state({
+		course: '',
+		roamer: '',
+		elite: '',
+		mission: '',
+		tribute: '',
+		font: 'sans-serif'
+	});
 	let keyOpen = $state(false);
 
 	const POINTED_OUT_KEY = 'orbital-velocity:map-pointed-out';
@@ -291,6 +300,7 @@
 	const known = (system: StarSystem) =>
 		explored.includes(system.id) || (live && showWhole && mode !== 'explored');
 	const seen = (system: StarSystem) => known(system) || charted.includes(system.id);
+	const prisonOf = (system: StarSystem) => (seen(system) ? prisonIn(system.id) : null);
 
 	/**
 	 * The systems a pilot has on their map: those they've been to or charted, the ones a jump or a
@@ -367,11 +377,20 @@
 				return { id, from, length: Math.hypot(x, y), angle: Math.atan2(y, x) };
 			})
 	);
-	/** Whether a pilot is on the way from one of these systems to the other. */
-	let roaming = $derived(leaving.map(({ from, to }) => `${from.id}:${to.id}`).join());
-	let roamingLanes = $derived(new Set(roaming.split(',')));
-	const roamingBetween = (a: StarSystem, b: StarSystem) =>
-		roamingLanes.has(`${a.id}:${b.id}`) || roamingLanes.has(`${b.id}:${a.id}`);
+	const kindOfPilot = (pilot: string) => (eliteOf(pilot) ? 'elite' : 'roamer');
+	/** The color of a pilot on the way from one of these systems to the other, if there is one. */
+	let roaming = $derived(
+		leaving.map(({ id, from, to }) => `${from.id}:${to.id}=${kindOfPilot(id)}`).join()
+	);
+	let roamingLanes = $derived(
+		new Map(roaming.split(',').map((lane) => lane.split('=') as [string, 'elite' | 'roamer']))
+	);
+	const roamingBetween = (a: StarSystem, b: StarSystem) => {
+		const color = roamingLanes.get(`${a.id}:${b.id}`) ?? roamingLanes.get(`${b.id}:${a.id}`);
+		return color && theme[color];
+	};
+	/** Takes the place of the travelling pilots' color for an elite one. */
+	const eliteColor = (pilot: string) => (eliteOf(pilot) ? 'var(--game-elite)' : undefined);
 	let fights = $derived(roamers.filter(({ fighting }) => fighting));
 	let jumping = $derived(
 		roamers.filter(
@@ -413,6 +432,7 @@
 			(theme = {
 				course: color('--game-course'),
 				roamer: color('--game-roamer'),
+				elite: color('--game-elite'),
 				mission: color('--game-mission'),
 				tribute: color('--game-tribute'),
 				font: styles.fontFamily
@@ -1137,6 +1157,7 @@
 {#snippet details(system: StarSystem)}
 	{@const region = regionOf(system.id)}
 	{@const ruler = factionOf(system)}
+	{@const prison = prisonOf(system)}
 	{@const happening = eventsOf(system)}
 	{@const visiting = roamersOf(system)}
 	{@const playing = pilotsOf(system)}
@@ -1215,6 +1236,11 @@
 			{#if region?.hostile}
 				<p class="m-0 text-(--orb-danger)">Pirates attack on sight here.</p>
 			{/if}
+			{#if prison}
+				<p class="m-0 text-(--orb-warning)">
+					Prison system · {COLONIES[prison.faction]?.name}, run by {FACTIONS[prison.faction].name}
+				</p>
+			{/if}
 			{#if hasBlackHole(system) && seen(system)}
 				<p class="m-0 text-(--orb-warning)">
 					A black hole bends the light here, so places aren’t where they seem. Bring a nav computer,
@@ -1229,7 +1255,10 @@
 			{/each}
 			{#each visiting as { roamer, next, until, fighting } (roamer.pilot.id)}
 				{@const stay = stopsOf.get(roamer.pilot.id)?.[0]}
-				<p class={['m-0', fighting ? 'map-fight' : 'text-(--game-roamer)']}>
+				<p
+					class={['m-0', fighting ? 'map-fight' : 'text-(--game-roamer)']}
+					style:--game-roamer={eliteColor(roamer.pilot.id)}
+				>
 					★ {roamer.pilot.name} is here{fighting ? ', in a fight' : ''}{clock && stay && !fighting
 						? ` until ${clock.format(stay.until)}`
 						: ''}{next ? `, leaving for ${next.name} in ${secondsLeft(until)}` : ''}.
@@ -1245,7 +1274,7 @@
 			{/each}
 			{#if clock}
 				{#each dueIn(system) as { roamer, stop } (`${roamer.pilot.id}:${stop.since}`)}
-					<p class="m-0 text-(--game-roamer)">
+					<p class="m-0 text-(--game-roamer)" style:--game-roamer={eliteColor(roamer.pilot.id)}>
 						★ {roamer.pilot.name} is due {hoursOf(stop, clock)}.
 					</p>
 				{/each}
@@ -1475,7 +1504,10 @@
 						showDetails(phase === 'jumping' && next ? next : system);
 					}}
 				>
-					<span class={fighting ? 'map-fight' : 'text-(--game-roamer)'}>★ {roamer.pilot.name}</span>
+					<span
+						class={fighting ? 'map-fight' : 'text-(--game-roamer)'}
+						style:--game-roamer={eliteColor(roamer.pilot.id)}>★ {roamer.pilot.name}</span
+					>
 					<span class="text-orb-subtle">
 						{#if phase === 'jumping' && next}
 							Jumping from {system.name} to {next.name}
@@ -1585,13 +1617,15 @@
 				{@const mark = visiting.length
 					? fought
 						? 'var(--orb-danger)'
-						: 'var(--game-roamer)'
+						: (visiting.map(({ roamer }) => eliteColor(roamer.pilot.id)).find(Boolean) ??
+							'var(--game-roamer)')
 					: playing.length
 						? 'var(--game-pilot)'
 						: null}
 				{@const wanted = missionsAt(system)}
 				{@const hasNote = notesOn(system).length > 0}
 				{@const close = zoom >= PORT_NAMES_FROM}
+				{@const prison = prisonOf(system)}
 				<button
 					class="map-node absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent p-0 shadow-none"
 					style:left="{system.map.x * zoom}px"
@@ -1601,7 +1635,7 @@
 						? ', on your course'
 						: ''}{payersIn(system).length ? ', pays you tribute' : ''}{hasNote
 						? ', in your notes'
-						: ''}{wanted.length ? ', wanted for a mission' : ''}"
+						: ''}{wanted.length ? ', wanted for a mission' : ''}{prison ? ', prison system' : ''}"
 					onclick={(event) => (event.shiftKey ? plot(system) : pick(system))}
 					oncontextmenu={(event) => openMenu(event, system)}
 				>
@@ -1641,17 +1675,20 @@
 							{route.indexOf(system) + 1}
 						</span>
 					{/if}
-					{#if fought || hasNote || (close && (happening.length || visiting.length || playing.length || wanted.length))}
+					{#if fought || hasNote || (close && (prison || happening.length || visiting.length || playing.length || wanted.length))}
 						<span
 							class="map-beside absolute top-1/2 left-full -ml-1 flex -translate-y-1/2 flex-col items-start text-left text-sm leading-tight tracking-wider whitespace-nowrap"
 						>
 							{#if close}
+								{#if prison}<span class="text-(--orb-warning)">Prison system</span>{/if}
 								{#each happening as event (event.id)}
 									<span style:color={toneOf(event)}>{EVENT_KINDS[event.kind].name}</span>
 								{/each}
 							{/if}
 							{#each visiting.filter(({ fighting }) => fighting || close) as { roamer, fighting } (roamer.pilot.id)}
-								<span class={fighting ? 'map-fight' : 'text-(--game-roamer)'}
+								<span
+									class={fighting ? 'map-fight' : 'text-(--game-roamer)'}
+									style:--game-roamer={eliteColor(roamer.pilot.id)}
 									>★ {roamer.pilot.name}{fighting ? ', in a fight' : ''}</span
 								>
 							{/each}
@@ -1674,6 +1711,7 @@
 			{#each flows as { id, from, length, angle } (id)}
 				<span
 					class={['map-flow', isCalm() && 'map-flow-still']}
+					style:--game-roamer={eliteColor(id)}
 					style:left="{from.map.x * zoom}px"
 					style:top="{from.map.y * zoom}px"
 					style:width="{length * zoom}px"
@@ -1686,6 +1724,7 @@
 				{@const at = inFlight(one)}
 				<span
 					class="pointer-events-none absolute flex -translate-x-1.5 -translate-y-1/2 items-center gap-2 text-sm tracking-wider whitespace-nowrap text-(--game-roamer)"
+					style:--game-roamer={eliteColor(one.roamer.pilot.id)}
 					style:left="{at.x}px"
 					style:top="{at.y}px"
 					aria-hidden="true"

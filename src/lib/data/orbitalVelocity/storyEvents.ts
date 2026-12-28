@@ -11,7 +11,7 @@ import { joined } from './allies';
 import { formatCredits } from './goods';
 import { isObject } from './lookTuning';
 import { cargoText } from './missions';
-import { daysOff, lockUp, shiftWorked, withFavors } from './prison';
+import { colonyOf, daysOff, lockUp, shiftWorked, withFavors } from './prison';
 import { ENCOUNTER_EVENTS } from './spaceEncounters';
 
 const LOAN = 500;
@@ -63,7 +63,7 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 			'Customs is waiting on the pad, and they open the sealed crate before you’ve shut the engines down. There’s another sealed crate inside. They don’t like that at all.',
 			'“Anything you’d like to say?” You say it isn’t yours. Everyone laughs, and somebody writes it on the wall under the others.'
 		],
-		choices: [{ label: 'OK', does: lockUp }]
+		choices: [{ label: 'OK', does: (save) => lockUp(save) }]
 	},
 	'arrested-contraband': {
 		title: 'You’re under arrest',
@@ -72,11 +72,11 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 			'The people who run {port} already had their eye on you, so customs looks through your hold as soon as you’re down. They find {goods}, and take it away.',
 			'You tell them it’s for personal use. They write that down very slowly.'
 		],
-		choices: [{ label: 'OK', does: lockUp }]
+		choices: [{ label: 'OK', does: (save) => lockUp(save) }]
 	},
 	'prison-wrench': {
 		title: 'There’s a wrench in your bucket',
-		kicker: 'Long Sunday',
+		kicker: '{colony}',
 		text: [
 			'It wasn’t there this morning. Two people are looking at you and whistling different tunes.'
 		],
@@ -87,7 +87,7 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 	},
 	'prison-tray': {
 		title: 'Somebody threw a tray',
-		kicker: 'Long Sunday',
+		kicker: '{colony}',
 		text: [
 			'It hit the warden’s portrait square on the nose. The guard would like to know who has an arm like that. You saw the whole thing.'
 		],
@@ -98,7 +98,7 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 	},
 	'prison-letter': {
 		title: 'A guard needs help with a letter',
-		kicker: 'Long Sunday',
+		kicker: '{colony}',
 		text: [
 			'It’s to someone in the kitchen at another colony. So far it says “Dear”, and he’s been at it since spring.'
 		],
@@ -109,6 +109,72 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 				note: 'Someone owes you a favor',
 				does: owed
 			}
+		]
+	},
+	'prison-parade': {
+		title: 'The parade has left',
+		kicker: '{colony}',
+		text: [
+			'It went out through the gate, nobody has told it to stop, and it’s getting smaller. The sergeant has lost their voice, and is looking at you.'
+		],
+		choices: [
+			{ label: 'Shout for them to halt', note: 'A day off', does: (save) => lessTime(save) },
+			{ label: 'Wave', note: 'Someone owes you a favor', does: owed }
+		]
+	},
+	'prison-vote': {
+		title: 'They’re voting on the soup',
+		kicker: '{colony}',
+		text: [
+			'It’s nine for and nine against, and has been since lunch. Both sides have noticed that you haven’t put your hand up yet.'
+		],
+		choices: [
+			{ label: 'Vote, so everyone can go', note: 'A day off', does: (save) => lessTime(save) },
+			{ label: 'Ask for a recount', note: 'Someone owes you a favor', does: owed }
+		]
+	},
+	'prison-coin': {
+		title: 'The count is one coin short',
+		kicker: '{colony}',
+		text: [
+			'The clerk has locked the doors until it turns up. You can see it from here. It’s under somebody’s boot.'
+		],
+		choices: [
+			{ label: 'Point at the boot', note: 'A day off', does: (save) => lessTime(save) },
+			{ label: 'Look somewhere else', note: 'Someone owes you a favor', does: owed }
+		]
+	},
+	'prison-plant': {
+		title: 'One of the plants is humming',
+		kicker: '{colony}',
+		text: [
+			'It isn’t on the list, and someone has given it a name. The gardener would like it gone by lunch.'
+		],
+		choices: [
+			{ label: 'Pull it up', note: 'A day off', does: (save) => lessTime(save) },
+			{ label: 'Hide it behind the beans', note: 'Someone owes you a favor', does: owed }
+		]
+	},
+	'prison-caller': {
+		title: 'A caller has been waiting for eleven years',
+		kicker: '{colony}',
+		text: [
+			'They don’t remember who they rang for. The supervisor wants the line cleared, but everyone on your row has got to know them, and they’re all listening.'
+		],
+		choices: [
+			{ label: 'Clear the line', note: 'A day off', does: (save) => lessTime(save) },
+			{ label: 'Ask how their sister is', note: 'Someone owes you a favor', does: owed }
+		]
+	},
+	'prison-meter': {
+		title: 'The meter runs backward',
+		kicker: '{colony}',
+		text: [
+			'Light is charged by the hour here, and someone has found a way to be paid for it. The foreman has seen the numbers and can’t make sense of them.'
+		],
+		choices: [
+			{ label: 'Explain it to the foreman', note: 'A day off', does: (save) => lessTime(save) },
+			{ label: 'Explain it to everyone else', note: 'Someone owes you a favor', does: owed }
 		]
 	},
 	freed: {
@@ -133,6 +199,33 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 		kicker: 'Escaped',
 		text: [
 			'Nobody looks twice at a cart of jumpsuits, even one that sneezes. You climb out a few hours later, folded, on the same dock as your ship.',
+			'Whoever locked you up has noticed, and thinks less of you for it.'
+		],
+		choices: [{ label: 'OK' }]
+	},
+	'escaped-shuttle': {
+		title: 'Out with the repair crew',
+		kicker: 'Escaped',
+		text: [
+			'You carry a ladder to the shuttle, and nobody has ever stopped anyone with a ladder. The crew is one too many when it leaves, and exactly right again once it has dropped you off beside your ship.',
+			'Whoever locked you up has noticed, and thinks less of you for it.'
+		],
+		choices: [{ label: 'OK' }]
+	},
+	'escaped-courier': {
+		title: 'Signed for',
+		kicker: 'Escaped',
+		text: [
+			'You go out in a mail sack, with a stamp on your forehead and no return address. The courier drops you beside your ship, and needs a signature. You sign.',
+			'Whoever locked you up has noticed, and thinks less of you for it.'
+		],
+		choices: [{ label: 'OK' }]
+	},
+	'escaped-barge': {
+		title: 'Taken out with the trash',
+		kicker: 'Escaped',
+		text: [
+			'Nobody searches the garbage twice. You climb out on the dock beside your ship, and people give you plenty of room.',
 			'Whoever locked you up has noticed, and thinks less of you for it.'
 		],
 		choices: [{ label: 'OK' }]
@@ -214,14 +307,14 @@ function lessTime(save: PilotSave): PilotSave {
 	return save.sentence && !after.sentence ? withEvent(after, 'freed') : after;
 }
 
-/** A pilot's save after a shift at the prison colony, where something always happens unless they're let go. */
+/** A pilot's save after a shift at a prison colony, where something always happens unless they're let go. */
 export function afterShift(save: PilotSave, job: PrisonJobId): PilotSave {
 	if (!save.sentence) return save;
 	const after = shiftWorked(save, job);
-	return withEvent(
-		after,
-		after.sentence ? INCIDENTS[save.sentence.shifts % INCIDENTS.length] : 'freed'
-	);
+	if (!after.sentence) return withEvent(after, 'freed');
+	const { name, incident } = colonyOf(save.sentence);
+	const incidents = incident ? [incident, ...INCIDENTS] : INCIDENTS;
+	return withEvent(after, incidents[save.sentence.shifts % incidents.length], { colony: name });
 }
 
 export const isStoryEvent = (value: unknown): value is StoryEventId =>

@@ -1,5 +1,7 @@
 import type { StarSystem, SystemObject, SystemTraffic } from '$lib/types/orbitalVelocity';
 import { placePhenomenon } from '../phenomena';
+import { prisonIn } from '../prisonPlaces';
+import { DEFAULT_TRAFFIC } from '../traffic';
 import { chartedSystem } from './charted';
 import { GALAXY, type ChartedSystem } from './galaxy';
 import { gatewaysIn } from './gates';
@@ -53,6 +55,24 @@ const OUTPOSTS: Partial<SystemTraffic> = {
 };
 const HAVENS: Partial<SystemTraffic> = { ...GUTTER, most: 6, every: [7, 20] };
 
+/** What a prison colony adds to its system's patrols, and how many more ships there are for it, unless patrols are already that common. */
+const GUARDED = { patrols: 2.5, ships: 1.1 };
+
+function guarded(traffic: Partial<SystemTraffic>): Partial<SystemTraffic> {
+	const { most, every, groups = {} } = { ...DEFAULT_TRAFFIC, ...traffic };
+	const patrols = groups['military-patrols'] ?? 0;
+	if (patrols >= GUARDED.patrols) return traffic;
+	return {
+		...traffic,
+		most: Math.round(most * GUARDED.ships),
+		every: [every[0] / GUARDED.ships, every[1] / GUARDED.ships],
+		groups: {
+			...groups,
+			'military-patrols': patrols + GUARDED.patrols
+		}
+	};
+}
+
 function trafficOf({ region, faction, posts, worlds }: ChartedSystem): Partial<SystemTraffic> {
 	if (region !== 'border') {
 		const traffic = TRAFFIC[region] ?? {};
@@ -95,10 +115,12 @@ const adriftIn = (system: string): SystemObject[] =>
 
 /** Makes one of the systems that the map describes in full. */
 export const chart = (system: ChartedSystem): StarSystem =>
-	chartedSystem(system, FILES[`./${system.id}.json`] ?? {}, trafficOf(system), [
-		...gatewaysIn(system.id),
-		...adriftIn(system.id)
-	]);
+	chartedSystem(
+		system,
+		FILES[`./${system.id}.json`] ?? {},
+		prisonIn(system.id) ? guarded(trafficOf(system)) : trafficOf(system),
+		[...gatewaysIn(system.id), ...adriftIn(system.id)]
+	);
 
 /** The systems that the map describes in full, other than those nobody can find yet. */
 export const CHARTED_SYSTEMS: StarSystem[] = GALAXY.systems

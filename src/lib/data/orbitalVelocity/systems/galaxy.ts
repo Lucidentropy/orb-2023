@@ -54,6 +54,8 @@ export interface ChartedWorld {
 	about?: string;
 	reference?: string;
 	cities?: boolean;
+	/** Nobody can land there. */
+	closed?: boolean;
 	offers?: PortOffer[];
 	sells?: TradeGoodId[];
 	/** Colors a gas giant in place of its look's own. */
@@ -74,6 +76,8 @@ export interface ChartedPost {
 	standing?: number;
 	/** Nobody can land there. */
 	closed?: boolean;
+	/** The number of the world it circles, from the star out. */
+	around?: number;
 	/** Where it stays, for one that isn't in orbit. */
 	x?: number;
 	y?: number;

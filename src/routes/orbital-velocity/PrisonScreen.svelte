@@ -1,7 +1,14 @@
 <script lang="ts">
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
-	import { COLONY, fineLeft, PRISON, PRISON_JOBS } from '$lib/data/orbitalVelocity/prison';
+	import {
+		colonyOf,
+		fineLeft,
+		groundsOf,
+		PRISON,
+		PRISON_ESCAPES,
+		PRISON_JOBS
+	} from '$lib/data/orbitalVelocity/prison';
 	import type { PrisonExit, PrisonJobId, Sentence, StarSystem } from '$lib/types/orbitalVelocity';
 	import { onDestroy, type ComponentProps } from 'svelte';
 	import PortScene from './PortScene.svelte';
@@ -13,7 +20,7 @@
 	interface Props {
 		sentence: Sentence;
 		credits: number;
-		/** Where the light comes from. */
+		/** Where the light comes from at a colony that isn't on the map. */
 		star: StarSystem;
 		/** Something is over this window, so keys aren't for it. */
 		covered: boolean;
@@ -26,8 +33,11 @@
 
 	let { sentence, credits, star, covered, preview, refused, onwork, onleave }: Props = $props();
 
-	const JOBS = Object.keys(PRISON_JOBS) as PrisonJobId[];
 	const TICK_MS = 100;
+
+	let colony = $derived(colonyOf(sentence));
+	let grounds = $derived(groundsOf(colony));
+	let jobs = $derived(sentence.jobs);
 
 	let shift = $state<PrisonJobId | null>(null);
 	/** Seconds of the shift that have gone by. */
@@ -67,8 +77,8 @@
 			why: fine > credits ? `You have ${formatCredits(credits)}` : ''
 		},
 		{
-			exit: 'cart' as const,
-			name: 'Leave in the laundry cart',
+			exit: 'escape' as const,
+			name: PRISON_ESCAPES[sentence.escape].name,
 			about: 'Whoever locked you up won’t like it',
 			why: short > 0 ? `Needs ${count(short, 'more favor')}` : ''
 		}
@@ -78,11 +88,11 @@
 		if (covered || shift || event.repeat) return;
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
 		const at = Number(/^(?:Digit|Numpad)([1-5])$/.exec(event.code)?.[1]) - 1;
-		const exit = exits[at - JOBS.length];
-		if (!JOBS[at] && !exit) return;
+		const exit = exits[at - jobs.length];
+		if (!jobs[at] && !exit) return;
 		event.preventDefault();
 		event.stopPropagation();
-		if (JOBS[at]) work(JOBS[at]);
+		if (jobs[at]) work(jobs[at]);
 		else if (!exit.why) onleave(exit.exit);
 	}
 </script>
@@ -90,14 +100,20 @@
 <svelte:window onkeydowncapture={onKey} />
 
 <GameWindow
-	title={COLONY.name}
+	title={colony.name}
 	kicker={sentence.faction ? `Penal colony · ${FACTIONS[sentence.faction].name}` : 'Penal colony'}
 	prominent
 	flush
 >
-	<PortScene port={COLONY} {star} ship="shuttle" portrait={() => false} {preview} />
+	<PortScene
+		port={grounds.planet}
+		star={grounds.system ?? star}
+		ship="shuttle"
+		portrait={() => false}
+		{preview}
+	/>
 	<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 sm:px-5">
-		<p class="about m-0 max-w-md text-lg text-white">{COLONY.description}</p>
+		<p class="about m-0 max-w-md text-lg text-white">{colony.description}</p>
 		<div class="mt-auto grid gap-x-5 gap-y-4 pt-24 md:grid-cols-2">
 			<section class="flex flex-col gap-1.5" aria-label="Work">
 				<h3 class="game-heading mb-1">Work it off</h3>
@@ -109,7 +125,7 @@
 						<span class="text-orb-highlight">{PRISON_JOBS[shift].busy}</span>
 					</div>
 				{:else}
-					{#each JOBS as job, at (job)}
+					{#each jobs as job, at (job)}
 						<button class="game-tile over" onclick={() => work(job)}>
 							<span class="min-w-0 flex-1">
 								<span class="game-text block text-xl leading-tight text-white"
@@ -132,7 +148,7 @@
 							<span class="block text-orb-muted">{about}</span>
 						</span>
 						{#if why}<span class="text-right text-orb-highlight">{why}</span>{/if}
-						<kbd class="game-key max-md:hidden">{JOBS.length + at + 1}</kbd>
+						<kbd class="game-key max-md:hidden">{jobs.length + at + 1}</kbd>
 					</button>
 				{/each}
 			</section>
