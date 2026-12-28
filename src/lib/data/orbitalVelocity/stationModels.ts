@@ -4239,6 +4239,769 @@ const ORBITER = model({
 	}
 });
 
+const ASPHALT: LinearColor = [0.03, 0.032, 0.038];
+const ROAD_PAINT: LinearColor = [0.27, 0.265, 0.24];
+const ROAD_YELLOW: LinearColor = [0.36, 0.22, 0.03];
+const CHROME: LinearColor = [0.3, 0.32, 0.35];
+const ENAMEL: LinearColor = [0.4, 0.37, 0.29];
+const PINK_NEON: LinearColor = [1, 0.03, 0.2];
+const AMBER_NEON: LinearColor = [1, 0.42, 0.04];
+const BUN: LinearColor = [0.42, 0.2, 0.05];
+const DINING_ROOM: LinearColor = [0.62, 0.36, 0.13];
+
+/** A ball small enough to need only a few faces. */
+const bead = (r: number): Profile =>
+	[-1, -0.5, 0, 0.5, 1].map((up) => [
+		r * Math.max(0, Math.cos(up * QUARTER)),
+		r * Math.sin(up * QUARTER)
+	]);
+
+/** A box with round ends along x, `long` between the middles of its ends. */
+function loaf(
+	[x, y, z]: Vec3,
+	[long, tall, r]: Vec3,
+	rest: Pick<StationPart, 'color' | 'light' | 'skin' | 'gloss'>
+): StationPart[] {
+	const end: Profile =
+		tall < 0.02 ? rod(r * 2, -tall / 2, tall / 2) : tube(r, -tall / 2, tall / 2, 0.006);
+	return [
+		block([x, y, z], [long, tall, r * 2], rest),
+		lathe(end, { at: [x + long / 2, y, z], arc: [0, 0.5], ...rest }),
+		lathe(end, { at: [x - long / 2, y, z], arc: [0.5, 1], ...rest })
+	];
+}
+
+/** A glowing tube through points on a flat sign that faces z, in front of a wider metal channel. */
+const neon = (points: Vec3[], thick: number, color: StationPart['color']): StationPart[] =>
+	points.slice(1).flatMap((to, i): StationPart[] => {
+		const from = points[i];
+		const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+		const middle = times3(add3(from, to), 0.5);
+		const [long, turn] = [Math.hypot(dx, dy), [0, 0, Math.atan2(dy, dx)] as Vec3];
+		return [
+			block(add3(middle, [0, 0, -thick * 0.9]), [long + thick * 1.9, thick * 1.9, thick], {
+				color: DARK,
+				skin: 'bare',
+				turn
+			}),
+			block(middle, [long + thick * 0.8, thick, thick], { color, light: 'steady', turn })
+		];
+	});
+
+/** Parts made smaller by a share and moved to a place. Only for those without copies around the axis. */
+function shrunk(parts: StationPart[], by: number, to: Vec3): StationPart[] {
+	const place = (at: Vec3 = MIDDLE) => add3(times3(at, by), to);
+	const moved = new Map<StationMove, StationMove>();
+	const movesOf = (moves?: StationMove) => {
+		if (!moves || moves.kind === 'slide') return moves;
+		if (!moved.has(moves)) moved.set(moves, { ...moves, at: place(moves.at) });
+		return moved.get(moves);
+	};
+	return parts.map((part): StationPart => {
+		const rest = { at: place(part.at), moves: movesOf(part.moves) };
+		if (part.kind === 'lathe') return { ...part, ...rest, profile: scaled(part.profile, by) };
+		return part.kind === 'block' ? { ...part, ...rest, size: times3(part.size, by) } : part;
+	});
+}
+
+/**
+ * A Star Camper parked on a deck, `long` from end to end, with its nose away from the viewer until it's
+ * turned. The numbers are those of the ship in `camper.ts`: x to the right, y toward the nose and z up.
+ */
+function starCamper(on: Vec3, long: number, angle: number): StationPart[] {
+	type Look = Pick<StationPart, 'color' | 'light' | 'skin' | 'gloss' | 'turn'>;
+	const CREAM: Look = { color: [0.42, 0.395, 0.32], skin: 'bare' };
+	const ORANGE: Look = { color: [0.5, 0.13, 0.015], skin: 'bare' };
+	const BROWN: Look = { color: [0.12, 0.04, 0.014], skin: 'bare' };
+	const TRIM: Look = { color: CHROME, skin: 'bare' };
+	const BLACK: Look = { color: [0.03, 0.03, 0.034], skin: 'bare' };
+	const GLASS: Look = { color: [0.05, 0.085, 0.105], skin: 'bare', gloss: 1 };
+	const LAMP: Look = { color: WARM_WINDOWS, light: 'steady' };
+	const box = ([x, y, z]: Vec3, [wide, deep, tall]: Vec3, look: Omit<WallPiece, 'size'>) =>
+		block([x, z, -y], [wide, tall, deep], look);
+	const turned = ([x, y, z]: Vec3, turn: Vec3, profile: Profile, look: Look) =>
+		lathe(profile, { ...look, at: [x, z, -y], turn });
+	const slope: Vec3 = [0.464, 0, 0];
+	const kick: Vec3 = [-0.604, 0, 0];
+	const forward: Vec3 = [-QUARTER, 0, 0];
+	const sideways: Vec3 = [QUARTER, QUARTER, 0];
+	const ground = -0.259;
+
+	const middle = [
+		box([0, -0.035, 0.035], [0.4, 1.79, 0.37], CREAM),
+		box([0, 0.48, -0.073], [0.4, 0.96, 0.156], CREAM),
+		box([0, 0.5, 0.102], [0.4, 0.91, 0.196], { ...CREAM, front: [1, 0.79] }),
+		box([0, 0.02, -0.175], [0.3, 1.76, 0.05], BLACK),
+		// The front: a windscreen under a visor, a grille and a bumper.
+		box([0, 0.914, 0.1], [0.385, 0.006, 0.2], { ...BLACK, turn: slope }),
+		box([0, 0.88, 0.211], [0.38, 0.09, 0.025], CREAM),
+		...[-0.05, 0, 0.05].map((x) => box([x, 0.915, 0.226], [0.02, 0.02, 0.012], LAMP)),
+		box([0, 0.963, -0.062], [0.19, 0.012, 0.078], BLACK),
+		...[-0.085, -0.062, -0.039].map((z) => box([0, 0.971, z], [0.19, 0.008, 0.007], TRIM)),
+		box([0, 0.978, -0.128], [0.42, 0.03, 0.036], TRIM),
+		// On the roof: air conditioning, a hatch, luggage, a board tied on top and a dish.
+		box([0, 0.42, 0.246], [0.17, 0.2, 0.05], TRIM),
+		box([0, 0.66, 0.232], [0.08, 0.08, 0.02], GLASS),
+		box([-0.07, -0.33, 0.265], [0.11, 0.15, 0.06], BROWN),
+		box([0.07, -0.31, 0.272], [0.1, 0.11, 0.075], ORANGE),
+		box([0.065, -0.45, 0.26], [0.11, 0.11, 0.05], BLACK),
+		box([-0.075, -0.49, 0.257], [0.1, 0.12, 0.045], { color: 'accent', skin: 'bare' }),
+		box([-0.07, -0.65, 0.262], [0.1, 0.15, 0.055], CREAM),
+		box([0.085, -0.74, 0.3], [0.08, 0.44, 0.018], ORANGE),
+		turned([-0.11, 0.17, 0.27], [0.7, 0.4, 0], scaled(BOWL, 0.066), TRIM),
+		// The back: a window, the spare wheel and a bumper.
+		box([0.01, -0.932, 0.13], [0.17, 0.008, 0.095], TRIM),
+		box([0.01, -0.936, 0.13], [0.15, 0.008, 0.076], LAMP),
+		turned([0.03, -0.95, -0.01], forward, tube(0.066, -0.03, 0.03, 0.01), BLACK),
+		turned([0.03, -0.95, -0.01], forward, tube(0.046, -0.036, 0, 0.004), ORANGE),
+		box([0, -0.955, -0.135], [0.4, 0.034, 0.03], TRIM)
+	];
+	const sides = [-1, 1].flatMap((s): StationPart[] => {
+		const flat = (y: number, z: number, deep: number, tall: number, out: number, look: Look) =>
+			box([s * (0.2 + out / 2), y, z], [out, deep, tall], look);
+		const window = (y: number, z: number, deep: number, tall: number, look: Look) => [
+			flat(y, z, deep + 0.022, tall + 0.022, 0.012, TRIM),
+			flat(y, z, deep, tall, 0.016, look)
+		];
+		return [
+			flat(0.24, 0, 1.36, 0.042, 0.006, ORANGE),
+			flat(0.265, -0.037, 1.33, 0.018, 0.006, BROWN),
+			flat(-0.585, 0.1, 0.36, 0.05, 0.005, { ...ORANGE, turn: kick }),
+			flat(-0.605, 0.075, 0.4, 0.018, 0.006, { ...BROWN, turn: kick }),
+			flat(-0.76, 0.06, 0.38, 0.022, 0.005, { ...ORANGE, turn: kick }),
+			...window(0.77, 0.1, 0.12, 0.1, GLASS),
+			...window(0.33, 0.115, 0.17, 0.085, LAMP),
+			...window(0.07, 0.115, 0.15, 0.085, LAMP),
+			...window(-0.16, 0.125, 0.09, 0.06, GLASS),
+			...window(-0.35, 0.115, 0.11, 0.085, LAMP),
+			flat(0.56, 0.02, 0.15, 0.33, 0.007, BLACK),
+			flat(0.56, 0.022, 0.13, 0.315, 0.01, CREAM),
+			flat(0.56, 0.115, 0.08, 0.09, 0.014, GLASS),
+			flat(0.56, 0.001, 0.13, 0.042, 0.012, ORANGE),
+			// The awning, rolled up.
+			...Array.from({ length: 12 }, (_, i) =>
+				flat(0.505 - i * 0.07, 0.188, 0.07, 0.032, 0.034, i % 2 ? ORANGE : CREAM)
+			),
+			...[0.71, -0.55].flatMap((y) => [
+				turned([s * 0.17, y, -0.165], sideways, tube(0.094, -0.05, 0.05, 0.012), BLACK),
+				turned([s * 0.2, y, -0.165], sideways, tube(0.054, -0.026, 0.026, 0.006), TRIM)
+			]),
+			box([s * 0.098, 0.92, 0.1], [0.165, 0.012, 0.165], { ...GLASS, turn: slope }),
+			box([s * 0.145, 0.966, -0.052], [0.08, 0.014, 0.05], TRIM),
+			...[0.126, 0.164].map((x) => box([s * x, 0.974, -0.052], [0.028, 0.012, 0.028], LAMP)),
+			box([s * 0.146, 0.968, -0.092], [0.05, 0.012, 0.014], ORANGE),
+			box([s * 0.252, 0.862, 0.095], [0.022, 0.02, 0.088], BLACK),
+			box([s * 0.225, 0.855, 0.12], [0.06, 0.008, 0.008], TRIM),
+			box([s * 0.176, -0.936, 0.02], [0.026, 0.012, 0.09], { color: RED_LIGHT, light: 'steady' }),
+			// Stub wings with a fin at each end, and a rocket strapped to the root of each.
+			block([s * 0.36, -0.035, 0.4], [0.5, 0.36, 0.03], {
+				...CREAM,
+				front: [0.55, 0.5],
+				turn: [QUARTER, s * (QUARTER - 0.3), 0]
+			}),
+			box([s * 0.53, -0.58, 0.05], [0.016, 0.3, 0.15], { ...ORANGE, front: [1, 0.55] }),
+			turned(
+				[s * 0.29, 0, 0.04],
+				forward,
+				[
+					[0, -0.8],
+					[0.062, -0.8],
+					[0.08, -0.66],
+					[0.078, -0.16]
+				],
+				CREAM
+			),
+			turned(
+				[s * 0.29, 0, 0.04],
+				forward,
+				[
+					[0.079, -0.16],
+					[0.05, -0.07],
+					[0.012, -0.02],
+					[0, -0.02]
+				],
+				ORANGE
+			),
+			...[-0.7, -0.44, -0.28].map((y) =>
+				turned([s * 0.29, y, 0.04], forward, band(0.088, 0.02, 0.024), TRIM)
+			),
+			turned([s * 0.29, -0.82, 0.04], forward, tube(0.055, -0.05, 0.03, 0.006), BLACK)
+		];
+	});
+
+	const by = long / 2;
+	const [c, s] = [Math.cos(angle), Math.sin(angle)];
+	return shrunk([...middle, ...sides], by, MIDDLE).map((part): StationPart => {
+		const [x, y, z] = part.at ?? MIDDLE;
+		const [rx, ry, rz] = part.turn ?? MIDDLE;
+		return {
+			...part,
+			at: add3(on, [c * x + s * z, y - ground * by, c * z - s * x]),
+			turn: [rx, ry + angle, rz]
+		};
+	});
+}
+
+type WallPiece = Omit<Part<'block'>, 'kind' | 'at'>;
+
+/** The chrome building, `long` between its round ends, standing on y = 0 with its door toward the viewer. */
+function dinerBuilding(): StationPart[] {
+	const [long, r] = [0.86, 0.27];
+	const room = (y: number, tall: number, wider: number, look: Parameters<typeof loaf>[2]) =>
+		loaf([0, y + tall / 2, 0], [long, tall, r + wider], look);
+	/** Spots along the front wall and around both of its ends, with the turn that faces each outward. */
+	const wall = (count: number, out: number): { at: [number, number]; turn: number }[] => {
+		const bend = (Math.PI * (r + out)) / 2;
+		const total = long + bend * 2;
+		return Array.from({ length: count }, (_, i) => {
+			const along = ((i + 0.5) / count) * total;
+			if (along > bend && along < bend + long)
+				return { at: [along - bend - long / 2, r + out], turn: 0 };
+			const side = along <= bend ? -1 : 1;
+			const angle = side * ((side < 0 ? bend - along : along - bend - long) / (r + out));
+			return {
+				at: [side * (long / 2) + Math.sin(angle) * (r + out), Math.cos(angle) * (r + out)],
+				turn: angle
+			};
+		});
+	};
+	const onWall = (
+		count: number,
+		out: number,
+		y: number,
+		make: (i: number) => WallPiece | null
+	): StationPart[] =>
+		wall(count, out).flatMap(({ at: [x, z], turn }, i) => {
+			const made = make(i);
+			if (!made) return [];
+			const { size, ...rest } = made;
+			return [block([x, y, z], size, { turn: [0, turn, 0], ...rest })];
+		});
+	const cup: Vec3 = [0.2, 0.41, 0];
+	const steam = (x: number, tall: number) =>
+		neon(
+			Array.from(
+				{ length: 9 },
+				(_, i): Vec3 => [cup[0] + x + Math.sin(i * 0.95) * 0.02, cup[1] + 0.235 + (i / 8) * tall, 0]
+			),
+			0.014,
+			BLUE_LIGHT
+		).flatMap((part) =>
+			part.light ? [part, { ...part, at: add3(part.at ?? MIDDLE, [0, 0, -0.025]) }] : [part]
+		);
+	const bun = { color: BUN, smooth: true, skin: 'bare' } as const;
+	const burger: Vec3 = [-0.24, 0.366, 0];
+
+	return [
+		...room(0, 0.012, 0.1, { color: ENAMEL, skin: 'bare' }),
+		...onWall(52, 0.075, 0.0125, (i) => ({
+			size: [0.036, 0.004, 0.034],
+			color: i % 2 ? DARK : 'accent',
+			skin: 'bare'
+		})),
+		...onWall(56, 0.04, 0.0125, (i) => ({
+			size: [0.032, 0.004, 0.034],
+			color: i % 2 ? 'accent' : DARK,
+			skin: 'bare'
+		})),
+		// Walls: chrome, then red enamel between bright strips, up to the counter.
+		...room(0.012, 0.03, 0.004, { color: CHROME, skin: 'ribbed' }),
+		...room(0.042, 0.062, 0, { color: 'accent', skin: 'bare' }),
+		...[0.056, 0.073, 0.09].flatMap((y) =>
+			room(y - 0.003, 0.006, 0.005, { color: CHROME, skin: 'bare' })
+		),
+		...room(0.104, 0.012, 0.012, { color: CHROME, skin: 'bare' }),
+		// The dining room, seen through its windows: red booths, lamps and a few people.
+		...room(0.116, 0.1, -0.05, { color: DINING_ROOM, light: 'steady' }),
+		...onWall(27, -0.026, 0.138, (i) => ({
+			size: [0.012, 0.05, 0.036],
+			color: i % 9 === 4 ? DARK : 'accent',
+			skin: 'bare'
+		})),
+		...onWall(27, -0.036, 0.198, (i) =>
+			i % 2 ? { size: [0.02, 0.012, 0.012], color: [1, 0.85, 0.5], light: 'steady' } : null
+		),
+		...wall(54, -0.032).flatMap(({ at: [x, z] }, i) =>
+			scatter(i) < 0.3
+				? [
+						lathe(bead(0.0105), {
+							color: DARK,
+							smooth: true,
+							skin: 'bare',
+							at: [x, 0.166, z]
+						}),
+						block([x, 0.14, z], [0.026, 0.034, 0.014], {
+							color: [GREEN, HULL, YELLOW, SOLAR][i % 4],
+							skin: 'bare'
+						})
+					]
+				: []
+		),
+		...onWall(18, -0.006, 0.166, () => ({
+			size: [0.011, 0.1, 0.014],
+			color: CHROME,
+			skin: 'bare'
+		})),
+		block([0, 0.166, 0.012 - r], [long + 0.12, 0.1, 0.02], {
+			color: CHROME,
+			skin: 'ribbed'
+		}),
+		// The roof, in steps like an old railroad car, with neon under its edge.
+		...room(0.216, 0.014, 0.02, { color: CHROME, skin: 'bare' }),
+		...room(0.23, 0.014, 0.03, { color: PINK_NEON, light: 'steady' }),
+		...room(0.244, 0.016, 0.036, { color: CHROME, skin: 'bare' }),
+		...room(0.26, 0.022, 0, { color: ENAMEL, skin: 'bare' }),
+		...room(0.282, 0.018, -0.05, { color: CHROME, skin: 'bare' }),
+		...loaf([0, 0.32, 0], [long - 0.1, 0.04, 0.13], {
+			color: DINING_ROOM,
+			light: 'steady'
+		}),
+		...spread(17, 0.058).flatMap((x) => [
+			block([x, 0.32, 0], [0.008, 0.042, 0.268], { color: CHROME, skin: 'bare' })
+		]),
+		...loaf([0, 0.347, 0], [long - 0.1, 0.014, 0.145], {
+			color: CHROME,
+			skin: 'bare'
+		}),
+		...loaf([0, 0.359, 0], [long - 0.12, 0.012, 0.11], {
+			color: 'accent',
+			skin: 'bare'
+		}),
+		// The way in, under a round canopy.
+		block([0, 0.11, r + 0.02], [0.17, 0.2, 0.09], { color: CHROME, skin: 'bare' }),
+		block([0, 0.1, r + 0.066], [0.125, 0.165, 0.006], {
+			color: [0.95, 0.6, 0.24],
+			light: 'steady'
+		}),
+		...[-0.0625, 0, 0.0625].map((x) =>
+			block([x, 0.1, r + 0.07], [0.009, 0.17, 0.01], {
+				color: 'accent',
+				skin: 'bare'
+			})
+		),
+		...[-0.015, 0.015].map((x) =>
+			block([x, 0.09, r + 0.077], [0.005, 0.05, 0.006], {
+				color: CHROME,
+				skin: 'bare'
+			})
+		),
+		...[0.215, 0.235].flatMap((y, i) =>
+			lathe(tube(0.14 - i * 0.02, y, y + 0.018, 0.005), {
+				color: i ? CHROME : 'accent',
+				skin: 'bare',
+				at: [0, 0, r + 0.03]
+			})
+		),
+		lathe(band(0.143, 0.01, 0.008, 0.224), {
+			color: BLUE_LIGHT,
+			light: 'steady',
+			at: [0, 0, r + 0.03]
+		}),
+		...[0.012, 0.004].map((y, i) =>
+			block([0, y, r + 0.1 + i * 0.03], [0.2 + i * 0.05, 0.012, 0.09], {
+				color: CHROME,
+				skin: 'bare'
+			})
+		),
+		// A burger and a bottomless cup of coffee on the roof, both big enough to see from orbit.
+		...[
+			lathe(tube(0.155, 0, 0.045, 0.018), bun),
+			lathe(tube(0.168, 0.045, 0.085, 0.014), { color: [0.09, 0.03, 0.012], skin: 'bare' }),
+			block([0, 0.09, 0], [0.25, 0.01, 0.25], {
+				color: [0.75, 0.4, 0.02],
+				skin: 'bare',
+				turn: [0, 0.6, 0]
+			}),
+			lathe(tube(0.158, 0.095, 0.112, 0.006), { color: 'accent', skin: 'bare' }),
+			...Array.from({ length: 18 }, (_, i) =>
+				block(around((i / 18) * TAU, 0.15, 0.12 + (i % 2) * 0.006), [0.06, 0.009, 0.06], {
+					color: [0.1, 0.34, 0.03],
+					skin: 'bare',
+					turn: [0, (i / 18) * TAU, i % 2 ? 0.25 : -0.2]
+				})
+			),
+			lathe(ball(0.16, 0.128, 0, QUARTER, 0.72), bun),
+			...Array.from({ length: 22 }, (_, i) => {
+				const [up, angle] = [0.35 + 0.6 * Math.sqrt((i + 0.5) / 22), i * 2.39996];
+				const flat = Math.sqrt(1 - up * up) * 0.161;
+				return block(around(angle, flat, 0.128 + up * 0.116), [0.014, 0.005, 0.008], {
+					color: ENAMEL,
+					skin: 'bare',
+					turn: [0, angle, -Math.asin(flat / 0.161)]
+				});
+			})
+		].map((part) => ({ ...part, at: add3(part.at ?? MIDDLE, burger) })),
+		...shrunk(
+			[
+				lathe(
+					[
+						[0, 0],
+						[0.05, 0],
+						[0.1, 0.016],
+						[0.1, 0.02],
+						[0.05, 0.008],
+						[0, 0.008]
+					],
+					{ color: ENAMEL, smooth: true, skin: 'bare', at: [0, -0.045, 0] }
+				),
+				lathe(
+					[
+						[0, -0.035],
+						[0.036, -0.035],
+						[0.058, 0],
+						[0.069, 0.05],
+						[0.071, 0.105],
+						[0.065, 0.105],
+						[0.062, 0.09],
+						[0, 0.09]
+					],
+					{ color: ENAMEL, smooth: true, skin: 'bare', at: MIDDLE }
+				),
+				lathe(tube(0.0635, 0.086, 0.094, 0.002), {
+					color: [0.05, 0.018, 0.008],
+					skin: 'bare',
+					at: MIDDLE
+				}),
+				lathe(band(0.0725, 0.006, 0.014, 0.066), { color: 'accent', skin: 'bare', at: MIDDLE }),
+				lathe(hoop(0.036, 0.013, 0.016, 0, 0.003), {
+					color: ENAMEL,
+					skin: 'bare',
+					at: [0.085, 0.045, 0],
+					turn: [QUARTER, 0, 0]
+				})
+			],
+			1.75,
+			cup
+		),
+		...[-0.05, 0, 0.05].flatMap((x, i) => steam(x, i === 1 ? 0.2 : 0.15)),
+		// Behind the kitchen: water, gas, vents and a dish for the game.
+		...bottles(QUARTER, 0.3, 0.09, { count: 5, size: 0.034, long: 0.16 }),
+		...[-0.3, -0.18].map((x) =>
+			lathe(tube(0.026, 0.27, 0.4, 0.004), {
+				color: PANEL,
+				skin: 'ribbed',
+				at: [x, 0, -0.17]
+			})
+		),
+		...trackingDish([-0.45, 0.36, -0.13], [0.9, 0, 0.3], 0.085, { seconds: 48 })
+	];
+}
+
+/** A sign on a pole standing on y = 0: a milkshake in neon, with an arrow of running bulbs under a starburst. */
+function roadSign(): StationPart[] {
+	const sign: Vec3 = [0, 0.62, 0];
+	const swoosh = Array.from({ length: 19 }, (_, i): Vec3 => {
+		const angle = 0.25 * Math.PI + (i / 18) * 1.25 * Math.PI;
+		return [sign[0] + Math.cos(angle) * 0.25, sign[1] + Math.sin(angle) * 0.32, sign[2] + 0.05];
+	});
+	const burst: Vec3 = [sign[0], sign[1] + 0.42, sign[2]];
+	const bothSides = (parts: StationPart[]) =>
+		parts.flatMap((part): StationPart[] => {
+			const [x, y, z] = part.at ?? MIDDLE;
+			return [part, { ...part, at: [x, y, -z] }];
+		});
+	const drawn = (points: [number, number][], thick: number, color: StationPart['color']) =>
+		bothSides(
+			neon(
+				points.map(([x, y]) => add3(sign, [x, y, 0.036])),
+				thick,
+				color
+			)
+		);
+	return [
+		block([0, 0.2, 0], [0.034, 0.44, 0.034], { color: CHROME, skin: 'bare' }),
+		block([0, 0.02, 0], [0.12, 0.04, 0.12], { color: PANEL }),
+		block(sign, [0.27, 0.46, 0.036], { color: CHROME, skin: 'bare' }),
+		block(sign, [0.25, 0.44, 0.044], { color: 'accent', skin: 'bare' }),
+		...drawn(
+			[
+				[-0.075, 0.05],
+				[-0.045, -0.13],
+				[0.045, -0.13],
+				[0.075, 0.05],
+				[-0.075, 0.05]
+			],
+			0.016,
+			BLUE_LIGHT
+		),
+		...drawn(
+			[
+				[0, -0.13],
+				[0, -0.17]
+			],
+			0.016,
+			BLUE_LIGHT
+		),
+		...drawn(
+			[
+				[-0.055, -0.178],
+				[0.055, -0.178]
+			],
+			0.016,
+			BLUE_LIGHT
+		),
+		...drawn(
+			[
+				[-0.066, 0.075],
+				[-0.05, 0.11],
+				[-0.015, 0.128],
+				[0.03, 0.115],
+				[0.066, 0.075]
+			],
+			0.02,
+			[1, 0.62, 0.5]
+		),
+		...drawn(
+			[
+				[0.025, 0.12],
+				[0.06, 0.195]
+			],
+			0.013,
+			AMBER_NEON
+		),
+		...bothSides([
+			lathe(ball(0.022), {
+				color: PINK_NEON,
+				light: 'steady',
+				at: add3(sign, [-0.02, 0.155, 0.04])
+			})
+		]),
+		...swoosh.slice(1).map((to, i) => pipe(swoosh[i], to, 0.034, YELLOW, { skin: 'bare' })),
+		...swoosh.map((at) =>
+			block(at, [0.017, 0.017, 0.052], { color: [1, 0.8, 0.4], light: 'chase' })
+		),
+		block(add3(swoosh[18], [0.05, 0, 0]), [0.12, 0.11, 0.034], {
+			color: YELLOW,
+			skin: 'bare',
+			front: [0.02, 1],
+			turn: [0, 0, -QUARTER]
+		}),
+		...moving(
+			[
+				lathe(ball(0.036), { color: 'accent', smooth: true, skin: 'bare', at: burst }),
+				...Array.from({ length: 16 }, (_, i): StationPart[] => {
+					const up = 1 - ((i + 0.5) / 16) * 2;
+					const angle = i * 2.39996;
+					const flat = Math.sqrt(1 - up * up);
+					const out: Vec3 = [Math.cos(angle) * flat, up, Math.sin(angle) * flat];
+					const tip = add3(burst, times3(out, i % 2 ? 0.07 : 0.1));
+					return [
+						pipe(burst, tip, 0.006, CHROME, { skin: 'bare' }),
+						lathe(bead(0.0105), {
+							color: i % 2 ? BLUE_LIGHT : AMBER_NEON,
+							light: 'steady',
+							at: tip
+						})
+					];
+				}).flat()
+			],
+			{ kind: 'turn', at: burst, axis: UP, speed: 0.35 }
+		)
+	];
+}
+
+const LOT_LIGHTS: [number, number][] = [
+	[-0.25, 0.31],
+	[0.25, 0.31],
+	[-0.3, 0.76],
+	[0.3, 0.76],
+	[-0.84, -0.03],
+	[0.83, 0.2],
+	[-0.18, -0.48],
+	[0.34, -0.74]
+];
+
+const LANDING_ZONES: Vec3[] = [
+	[-0.68, 0.09, 0.09],
+	[0.52, 0.4, 0.15],
+	[0, 0.6, 0.2],
+	[-0.5, 0.42, 0.15],
+	[-0.66, -0.15, 0.09],
+	[-0.42, -0.54, 0.13],
+	[0.05, -0.62, 0.15]
+];
+
+/** The length of the ship itself, next to a station with a radius of 220. */
+const CAMPER_LONG = 38 / 220;
+
+/** A streamlined chrome diner in the middle of a landing field the size of a small town. */
+const DINER = model({
+	colors: {
+		...colors([0.36, 0.012, 0.018], WARM_WINDOWS),
+		hull: [0.3, 0.31, 0.32],
+		plating: [0.42, 0.4, 0.34],
+		lights: [0.03, 0.8, 0.72]
+	},
+	detail: 44,
+	counts: {},
+	parts: () => {
+		const deck = -0.12;
+		const paint = { color: ROAD_PAINT, skin: 'bare' } as const;
+		const yellow = { color: ROAD_YELLOW, skin: 'bare' } as const;
+		const line = (
+			[x, z]: [number, number],
+			[toX, toZ]: [number, number],
+			look: Pick<StationPart, 'color' | 'skin'> = paint,
+			wide = 0.006
+		): StationPart =>
+			block(
+				[(x + toX) / 2, deck + 0.001, (z + toZ) / 2],
+				[wide, 0.004, Math.hypot(toX - x, toZ - z)],
+				{ ...look, turn: [0, Math.atan2(toX - x, toZ - z), 0] }
+			);
+		const lamp = (x: number, z: number, color: LinearColor) =>
+			block([x, deck + 0.003, z], [0.008, 0.006, 0.008], {
+				color,
+				light: 'steady'
+			});
+		const circle = (
+			x: number,
+			z: number,
+			r: number,
+			wide: number,
+			look: typeof paint | typeof yellow
+		) => lathe(hoop(r, wide, 0.004, 0, 0.001), { at: [x, deck + 0.001, z], ...look });
+
+		const [loopLong, loopRound, loopZ] = [0.215, 0.255, -0.07];
+		const onLoop = (x: number, z: number): [number, number] => {
+			const from = Math.max(-loopLong, Math.min(loopLong, x));
+			const far = Math.hypot(x - from, z - loopZ);
+			return [from + ((x - from) / far) * loopRound, loopZ + ((z - loopZ) / far) * loopRound];
+		};
+		const leadIn = (x: number, z: number, r: number): StationPart => {
+			const [toX, toZ] = onLoop(x, z);
+			const far = Math.hypot(toX - x, toZ - z);
+			return line([x + ((toX - x) / far) * r, z + ((toZ - z) / far) * r], [toX, toZ], yellow);
+		};
+		const landingZone = ([x, z, r]: Vec3): StationPart[] => {
+			const facing = Math.atan2(onLoop(x, z)[1] - z, onLoop(x, z)[0] - x);
+			const spot = (angle: number, out: number): [number, number] => [
+				x + Math.cos(facing + angle) * out * r,
+				z + Math.sin(facing + angle) * out * r
+			];
+			const size = r < 0.1 ? 1 : r < 0.18 ? 2 : 3;
+			const lights = size * 4 + 4;
+			return [
+				lathe(rod(r * 1.1, -0.001, 0.001), {
+					color: [0.017, 0.017, 0.019],
+					skin: 'bare',
+					at: [x, deck, z]
+				}),
+				circle(x, z, r, 0.009, paint),
+				circle(x, z, r * 0.52, 0.007, yellow),
+				...[0, 1, 2, 3].flatMap((i) => [
+					line(spot(i * QUARTER, 0.64), spot(i * QUARTER, 0.95), paint, 0.008),
+					line(spot(i * QUARTER, 0), spot(i * QUARTER, 0.2), yellow, 0.007)
+				]),
+				...Array.from({ length: size }, (_, i) =>
+					line(
+						spot(Math.PI - 0.13, 1.1 + (i * 0.018) / r),
+						spot(Math.PI + 0.13, 1.1 + (i * 0.018) / r),
+						paint,
+						0.009
+					)
+				),
+				...Array.from({ length: lights }, (_, i) => {
+					const [lx, lz] = spot(((i + 0.5) / lights) * TAU, 1.07);
+					return lamp(lx, lz, [0.12, 1, 0.3]);
+				}),
+				leadIn(x, z, r)
+			];
+		};
+
+		const [left, right, back, front] = [0.485, 0.645, -0.57, -0.23];
+		const middle = (left + right) / 2;
+		const freightZone = [
+			line([left, back], [left, front]),
+			line([right, back], [right, front]),
+			line([left, back], [right, back]),
+			line([left, front], [right, front]),
+			line([middle, back + 0.03], [middle, front - 0.03], yellow),
+			line([middle - 0.035, front - 0.03], [middle + 0.035, front - 0.03], yellow, 0.009),
+			...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) =>
+				[left, right].map((x) =>
+					line(
+						[x + (x < middle ? 0.004 : -0.004), back + 0.02 + i * 0.041],
+						[x + (x < middle ? 0.026 : -0.026), back + 0.042 + i * 0.041],
+						yellow,
+						0.007
+					)
+				)
+			),
+			...[left - 0.013, right + 0.013].flatMap((x) =>
+				spread(5, 0.08).map((z) => lamp(x, (back + front) / 2 + z, AMBER_NEON))
+			)
+		];
+		const pumps: Vec3 = [0.66, deck, 0.06];
+
+		return [
+			lathe(tube(0.95, deck - 0.035, deck, 0.006), { color: ASPHALT }),
+			lathe(hoop(0.985, 0.04, 0.034, deck - 0.01, 0.008), { color: CHROME, skin: 'bare' }),
+			lathe(band(0.991, 0.02, 0.009, deck - 0.012), { color: BLUE_LIGHT, light: 'steady' }),
+			lathe(hoop(0.955, 0.035, 0.035, deck - 0.05, 0.008), { color: 'accent', skin: 'bare' }),
+			...shrunk(dinerBuilding(), 0.5, [0, deck, -0.07]),
+			...shrunk(roadSign(), 0.56, [-0.72, deck, -0.42]),
+			circle(0, 0, 0.915, 0.006, yellow),
+			circle(0, 0, 0.9, 0.006, yellow),
+			block([0.93, deck + 0.003, 0], [0.007, 0.006, 0.007], {
+				color: [0.1, 0.3, 1],
+				light: 'steady',
+				around: 40
+			}),
+			...LANDING_ZONES.flatMap(landingZone),
+			...freightZone,
+			...[-1, 1].flatMap((side) => [
+				line([-loopLong, loopZ + side * loopRound], [loopLong, loopZ + side * loopRound], yellow),
+				lathe(hoop(loopRound + 0.003, 0.006, 0.004, 0, 0.001), {
+					at: [side * loopLong, deck + 0.001, loopZ],
+					arc: side > 0 ? [0, 0.5] : [0.5, 1],
+					...yellow
+				})
+			]),
+			...starCamper([0.52, deck + 0.003, 0.4], CAMPER_LONG, 1.95),
+			// Lamps on tall poles, two to each.
+			...LOT_LIGHTS.flatMap(([x, z]) => [
+				block([x, deck + 0.09, z], [0.007, 0.18, 0.007], { color: CHROME, skin: 'bare' }),
+				block([x, deck + 0.18, z], [0.085, 0.006, 0.008], { color: CHROME, skin: 'bare' }),
+				...[-0.036, 0.036].map((side) =>
+					block([x + side, deck + 0.178, z], [0.03, 0.009, 0.02], {
+						color: WARM_LIGHT,
+						light: 'steady'
+					})
+				)
+			]),
+			// Fuel pumps, under lit globes.
+			block(add3(pumps, [0, 0.004, 0]), [0.13, 0.008, 0.2], { color: ENAMEL, skin: 'bare' }),
+			...[-0.06, 0, 0.06].flatMap((z) => [
+				block(add3(pumps, [0, 0.032, z]), [0.026, 0.05, 0.022], { color: 'accent', skin: 'bare' }),
+				lathe(bead(0.012), {
+					color: [0.75, 0.75, 0.66],
+					light: 'steady',
+					at: add3(pumps, [0, 0.067, z])
+				})
+			]),
+			...dockPort(around(-0.95, 0.965, deck - 0.03), outward(-0.95), 0.03),
+			...dockPort(around(Math.PI + 0.95, 0.965, deck - 0.03), outward(Math.PI + 0.95), 0.03),
+			// Under the deck.
+			lathe(
+				[
+					[0.93, deck - 0.066],
+					[0.72, deck - 0.14],
+					[0.4, deck - 0.2],
+					[0, deck - 0.22]
+				].reverse() as Profile,
+				{ color: HULL, windows: 0.25 }
+			),
+			lathe(hoop(0.74, 0.04, 0.03, deck - 0.14, 0.008), { color: CHROME, skin: 'bare' }),
+			lathe(tube(0.22, deck - 0.34, deck - 0.2, 0.03), { color: PANEL, windows: 0.4 }),
+			...radiators(4, 0.2, deck - 0.28, { long: 0.24, tall: 0.12, offset: 0.5 }),
+			...bottles(0, 0.22, deck - 0.27, { count: 3, size: 0.035, long: 0.13 }),
+			beacon([0.975, deck + 0.004, 0], { around: 8 }),
+			beacon([0, deck - 0.35, 0])
+		].map((part: StationPart) => ({ ...part, spins: true }));
+	}
+});
+
 export const STATION_MODELS: Record<StationClassId, StationModel> = {
 	ring: RING,
 	outpost: OUTPOST,
@@ -4251,6 +5014,7 @@ export const STATION_MODELS: Record<StationClassId, StationModel> = {
 	observatory: OBSERVATORY,
 	spaceport: SPACEPORT,
 	hulk: HULK,
+	diner: DINER,
 	wheel: WHEEL,
 	relay: RELAY,
 	refinery: REFINERY,

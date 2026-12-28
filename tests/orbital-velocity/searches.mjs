@@ -37,6 +37,7 @@ describe('Search missions', () => {
 				assert.ok(away >= SEARCH.apart[0] && away <= SEARCH.apart[1]);
 				assert.ok(!regionOf(stop.system)?.hostile);
 				assert.equal(landingRefused(portOf(stop), NEW_PILOT), null);
+				assert.notEqual(portOf(stop).stationClass, 'diner');
 				total += away;
 			}
 			assert.equal(jumps, total);

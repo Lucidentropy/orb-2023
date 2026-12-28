@@ -57,7 +57,8 @@ const STATION_TECH: Partial<Record<StationClassId, number>> = {
 	mine: 2,
 	relay: 2,
 	outpost: 2,
-	hulk: 2
+	hulk: 2,
+	diner: 5
 };
 
 const REGION_TECH: Record<RegionKind, number> = {

@@ -31,8 +31,17 @@ const PLANET_ROOMS = [
 	'Out past the cargo sheds, where the landing lights do not reach. It is busy at every hour, as somebody is always just in from a long run.'
 ];
 
+const DINER_COUNTER = {
+	name: 'The Counter',
+	description:
+		'A long counter with red stools, booths along the windows and a jukebox that takes any currency. They have something stronger under the counter if you ask, but most people are here for the coffee.'
+};
+
+const isDiner = (port: SystemObject) => port.kind === 'station' && port.stationClass === 'diner';
+
 /** The bar at a port: always the same one for the same place. */
 export function barAt(port: SystemObject): { name: string; description: string } {
+	if (isDiner(port)) return DINER_COUNTER;
 	const random = seededRandom(hashText(`bar:${port.id}`));
 	const rooms = port.kind === 'station' ? STATION_ROOMS : PLANET_ROOMS;
 	return {

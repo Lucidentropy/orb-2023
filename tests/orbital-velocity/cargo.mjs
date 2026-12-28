@@ -15,6 +15,8 @@ const {
 	cargoSpaceOf,
 	escortSpaceOf,
 	factsOf,
+	hasSurprise,
+	isSurprise,
 	landWith,
 	LATE_PAY,
 	MISSIONS,
@@ -25,6 +27,7 @@ const {
 	shortWith,
 	spaceShort,
 	spaceTaken,
+	systemsNear,
 	tagsOf,
 	taken,
 	withoutRoom
@@ -181,6 +184,20 @@ describe('The jobs on the board', () => {
 		for (const { system, port } of PORTS)
 			for (const to of portsWithin(system, port, MISSIONS.reach))
 				assert.equal(to.port.standing, undefined, to.port.id);
+	});
+	test('no job gives away a place that’s meant as a surprise, but they have jobs of their own', () => {
+		const surprises = PORTS.filter(({ port }) => isSurprise(port));
+		assert.ok(surprises.length);
+		for (const { system, port } of PORTS) {
+			for (const to of portsWithin(system, port, MISSIONS.farReach))
+				assert.ok(!isSurprise(to.port), `${port.id} to ${to.port.id}`);
+			for (const to of systemsNear(system, MISSIONS.reach))
+				assert.ok(to.system === system || !hasSurprise(to.system), `${port.id} to ${to.system.id}`);
+		}
+		for (const { system, port } of surprises) {
+			const boards = Array.from({ length: 20 }, (_, i) => i * MISSIONS.boardMs);
+			assert.ok(boards.flatMap((now) => boardAt(system, port, now)).length, port.id);
+		}
 	});
 	test('scientists fit in a ship with probes', () => {
 		const { offer } = special.find(({ offer }) => offer.calm);

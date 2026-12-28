@@ -222,6 +222,12 @@ export const portsOf = (system: StarSystem) =>
 		(object) => object.landable && !object.quiet && !object.gateway && !isDerelict(object)
 	);
 
+/** Ports that jobs and bar talk never lead to, as they're for pilots to come across on their own. */
+export const isSurprise = (port: SystemObject) =>
+	port.kind === 'station' && port.stationClass === 'diner';
+
+export const hasSurprise = ({ objects }: StarSystem) => objects.some(isSurprise);
+
 export const boardTime = (now: number) => Math.floor(now / MISSIONS.boardMs);
 
 /** A port somewhere, and how many jumps it is from where the mission starts. */
@@ -249,7 +255,9 @@ export function portsWithin(system: StarSystem, from: SystemObject | null, reach
 			const jumps = to === system ? 0 : (pathBetween(system, to)?.length ?? -1);
 			if (jumps < 0 || regionOf(to.id)?.hostile || !isSafeTrip(system, to)) return [];
 			return portsOf(to).flatMap((port) =>
-				port === from || port.standing !== undefined ? [] : [{ system: to, port, jumps }]
+				port === from || port.standing !== undefined || isSurprise(port)
+					? []
+					: [{ system: to, port, jumps }]
 			);
 		})
 		.sort((a, b) => a.jumps - b.jumps);
@@ -258,7 +266,7 @@ export function portsWithin(system: StarSystem, from: SystemObject | null, reach
 /** Systems within reach for a mission's ships to wait in, and how far each is. */
 export function systemsNear(system: StarSystem, reach: number): { system: StarSystem; jumps: number }[] {
 	return systemsWithin(system, reach).flatMap((to) => {
-		if (!to.traffic && to !== system) return [];
+		if (to !== system && (!to.traffic || hasSurprise(to))) return [];
 		const jumps = to === system ? 0 : (pathBetween(system, to)?.length ?? -1);
 		return jumps < 0 ? [] : [{ system: to, jumps }];
 	});

@@ -132,6 +132,18 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		spin: 0,
 		model: STATION_MODELS.hulk
 	},
+	diner: {
+		description:
+			'A small chrome place in the middle of an enormous landing field, with a burger and a coffee cup on the roof. Open all night, and out here it’s always night.',
+		landable: true,
+		shipyard: false,
+		outfitter: true,
+		postOffice: true,
+		radius: 220,
+		axis: [-0.08, 0.8, 0.6],
+		spin: 0.02,
+		model: STATION_MODELS.diner
+	},
 	wheel: {
 		description: 'A round wheel with gardens under the glass. The floor is always on the outside.',
 		landable: true,

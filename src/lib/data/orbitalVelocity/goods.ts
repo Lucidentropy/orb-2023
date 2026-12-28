@@ -286,6 +286,7 @@ const STATION_GOODS: Partial<Record<StationClassId, Levels>> = {
 	ring: { food: 'high', water: 'high', textiles: 'medium', electronics: 'medium' },
 	spaceport: { food: 'medium', metals: 'medium', machinery: 'medium', luxuries: 'medium' },
 	hulk: { metals: 'low', food: 'high', machinery: 'high', arms: 'low', stims: 'low' },
+	diner: { food: 'high', water: 'high', luxuries: 'medium', stims: 'low' },
 	wheel: {
 		food: 'high',
 		water: 'medium',
@@ -328,6 +329,7 @@ const STATION_AGING: Partial<Record<StationClassId, Levels>> = {
 	observatory: { fruit: 'high' },
 	fortress: { fruit: 'high', vintage: 'medium' },
 	outpost: { fruit: 'high', compost: 'high' },
+	diner: { fruit: 'high', vinegar: 'high', compost: 'low' },
 	ring: { fruit: 'medium', vintage: 'high', compost: 'medium' },
 	spaceport: { fruit: 'medium', wine: 'medium', vintage: 'medium' },
 	wheel: { fruit: 'high', vintage: 'high' },

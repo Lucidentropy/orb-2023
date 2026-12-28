@@ -93,7 +93,10 @@
 	let star = $derived(id.startsWith('star:') ? (id.slice(5) as StarStampKind) : null);
 	let place = $derived(STATION_STAMPS.findIndex((stamp) => stamp.id === id));
 	let station = $derived(STATION_STAMPS[place]);
-	let [sky, ink] = $derived(star ? STARS[star] : [INKS[place % INKS.length], '#f3ead2']);
+	let diner = $derived(station?.stationClass === 'diner');
+	let [sky, ink] = $derived(
+		star ? STARS[star] : [diner ? '#1b2a55' : INKS[place % INKS.length], '#f3ead2']
+	);
 </script>
 
 {#snippet ball(radius: number, x = 50, y = 50)}
@@ -151,6 +154,48 @@
 	/>
 {/snippet}
 
+{#snippet landingField()}
+	<ellipse cx="50" cy="78" rx="49" ry="17" fill="#36dbe0" />
+	<ellipse cx="50" cy="76" rx="49" ry="17" fill={ink} />
+	<ellipse cx="50" cy="76" rx="46" ry="15" fill="#33363f" />
+	<g fill="none" stroke={ink} stroke-width="1.2">
+		<ellipse cx="50" cy="76" rx="42" ry="13" stroke="#e0a83c" />
+		<ellipse cx="50" cy="85" rx="9" ry="2.6" />
+		<ellipse cx="76" cy="81" rx="7" ry="2.2" />
+		<ellipse cx="24" cy="81" rx="7" ry="2.2" />
+	</g>
+	<path d="M25 78V60q0-6 6-6h40q6 0 6 6v18z" fill="#c9ced8" />
+	<path d="M25 63h52v7H25z" fill="#ffc45e" />
+	<path d="M32 63v7M39 63v7M46 63v7M56 63v7M63 63v7M70 63v7" stroke="#c9ced8" stroke-width="1.6" />
+	<path d="M25 71.5h52V75H25zM29 54q1-4 5-4h34q4 0 5 4z" fill="#d8323a" />
+	<path d="M23 59h56v2.5H23z" fill="#ff5b9a" />
+	<path d="M46.5 64h9v14h-9z" fill={ink} />
+	<path d="M48 65.5h6V78h-6z" fill="#ffc45e" />
+	<path d="M31 41a10 8.5 0 0 1 20 0zM31.5 46.5h19q0 4-4 4h-11q-4 0-4-4z" fill="#e59a3c" />
+	<path d="M30 41h22l-2 3H32z" fill="#6fbf3f" />
+	<path d="M31 43.5h20v3H31z" fill="#6b3417" />
+	<path d="M56 38h14l-2 10q-.5 2-3 2h-4q-2.5 0-3-2z" fill={ink} />
+	<path d="M69.5 40.5q5-.5 4 3.5t-5 3" fill="none" stroke={ink} stroke-width="1.8" />
+	<path
+		d="M60 35q-2-3 0-5.5t0-5.5M66 35q-2-3 0-5.5t0-5.5"
+		fill="none"
+		stroke="#36dbe0"
+		stroke-width="1.8"
+		stroke-linecap="round"
+	/>
+	<path d="M13 40h2.5v32H13z" fill="#c9ced8" />
+	<path d="M5 17h18v25H5z" fill="#e0a83c" />
+	<path d="M6.5 18.5h15v22h-15z" fill="#a51f2b" />
+	<path d="M10 27h8l-1.5 9.5h-5zM11 38h6" fill="none" stroke="#36dbe0" stroke-width="1.5" />
+	<path d="M9.5 26q0-4 4.5-4t4.5 4z" fill={ink} />
+	<circle cx="13" cy="21.5" r="1.5" fill="#ff5b9a" />
+	<path
+		d="M14 6v10M9 11h10M10.5 7.5l7 7M17.5 7.5l-7 7M15 22l2-3"
+		stroke="#ffc45e"
+		stroke-width="1.3"
+	/>
+{/snippet}
+
 <svg viewBox="0 0 120 150" class={['shrink-0', extra]} aria-hidden="true">
 	{#if held}
 		<mask id="{uid}-edge">
@@ -168,13 +213,17 @@
 					{#each SPECKS as [x, y] (x)}
 						<circle cx={x} cy={y} r="1" fill="white" opacity="0.7" />
 					{/each}
-					{#if station}
+					{#if diner}
+						{@render landingField()}
+					{:else if station}
 						<circle cx="78" cy="84" r="44" fill="white" opacity="0.12" />
 						<path
 							d={STATIONS[station.stationClass] ?? STATIONS.ring}
 							fill={ink}
 							fill-rule={['ring', 'mine'].includes(station.stationClass) ? 'evenodd' : 'nonzero'}
-							transform={station.stationClass === 'hulk' ? `rotate(${place * 70} 50 50)` : undefined}
+							transform={station.stationClass === 'hulk'
+								? `rotate(${place * 70} 50 50)`
+								: undefined}
 						/>
 					{:else if star === 'yellow'}
 						{@render ball(20)}

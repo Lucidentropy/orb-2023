@@ -9,7 +9,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { barAt } from './bars';
 import { FACTIONS } from './factions';
-import { boardTime, isSafeTrip, offerOf, pick, placeAt, portsOf } from './missions';
+import { boardTime, isSafeTrip, isSurprise, offerOf, pick, placeAt, portsOf } from './missions';
 import { factionOf, regionOf } from './regions';
 import { planetClassOf, type PlanetClassId } from './survey';
 import { pathBetween, SYSTEMS } from './systems';
@@ -140,7 +140,9 @@ interface Hint {
 
 /** Everywhere a trail can go: ports that let anyone land. */
 const PORTS: SearchPort[] = SYSTEMS.filter(({ id }) => !regionOf(id)?.hostile).flatMap((system) =>
-	portsOf(system).flatMap((port) => (port.standing === undefined ? [{ system, port }] : []))
+	portsOf(system).flatMap((port) =>
+		port.standing === undefined && !isSurprise(port) ? [{ system, port }] : []
+	)
 );
 
 const kindOf = ({ port }: SearchPort): string =>

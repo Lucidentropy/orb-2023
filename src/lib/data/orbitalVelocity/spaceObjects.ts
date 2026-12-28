@@ -240,6 +240,7 @@ const STATION_NAMES: Record<StationClassId, string> = {
 	observatory: 'Observatory',
 	spaceport: 'Spaceport',
 	hulk: 'Hulk',
+	diner: 'Rest stop',
 	wheel: 'Wheel',
 	relay: 'Relay',
 	refinery: 'Refinery',

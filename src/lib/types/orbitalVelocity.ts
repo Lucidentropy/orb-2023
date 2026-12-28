@@ -4216,6 +4216,7 @@ export type StationClassId =
 	| 'observatory'
 	| 'spaceport'
 	| 'hulk'
+	| 'diner'
 	| 'wheel'
 	| 'relay'
 	| 'refinery'
