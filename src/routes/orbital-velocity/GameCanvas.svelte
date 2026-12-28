@@ -7752,7 +7752,7 @@
 			strain: condition.strain,
 			flipped: options.current.shipFlipped,
 			speed: port ? 0 : Math.hypot(me.vx, me.vy),
-			wire: wires.ship(ownShip.shipClass, ships.lookOf(myId, ownShip.shipClass)),
+			shape: wires.shape(ownShip.shipClass, ships.lookOf(myId, ownShip.shipClass)),
 			condition: {
 				shield: shield ? condition.shield / shield : 0,
 				hull: health ? condition.health / health : 0

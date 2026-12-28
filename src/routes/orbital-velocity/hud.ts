@@ -1,6 +1,6 @@
 import type { PartHealth } from '$lib/orbitalVelocity/combat';
 import { BREAKS, STRAIN_ZONES, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
-import { drawTopWire, drawWire } from './wireframe';
+import { drawTopView, drawWire } from './wireframe';
 
 /** Everything the instruments are drawn in, read from the tokens in gameUi.css. */
 export interface HudPalette {
@@ -599,7 +599,7 @@ export interface HudOwnShip {
 	/** `detail` says something is wrong. */
 	trouble: boolean;
 	speed: number;
-	wire: Float32Array | null;
+	shape: Float32Array | null;
 	condition: { shield: number; hull: number };
 	/** How hot each zone of its shield is, and which have burned out. */
 	strain: ShieldStrain;
@@ -704,7 +704,7 @@ export function drawOwnShip(
 	palette: HudPalette,
 	picture: number
 ): number {
-	const { name, detail, trouble, speed, wire, condition, strain, parts, flipped, disabled } = ship;
+	const { name, detail, trouble, speed, shape, condition, strain, parts, flipped, disabled } = ship;
 	const { shield, hull } = condition;
 	const { x, y, width } = place;
 	const { highlight, letters, ink, low } = palette;
@@ -738,8 +738,8 @@ export function drawOwnShip(
 		colorOf(parts.generator, parts.internals),
 		colorOf(parts.weapons)
 	];
-	if (wire && picture)
-		drawTopWire(ctx, wire, middle, center, wide * 1.45, tall * 1.6, colors, flipped);
+	if (shape && picture)
+		drawTopView(ctx, shape, middle, center, wide * 1.45, tall * 1.6, colors, flipped);
 	const turn = flipped ? -1 : 1;
 	if (!disabled) drawZones(ctx, strain, shield, middle, center, wide * turn, tall * turn, palette);
 	ctx.font = `12px ${letters}`;

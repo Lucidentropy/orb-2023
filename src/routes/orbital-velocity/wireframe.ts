@@ -7,7 +7,7 @@ import type {
 	Station,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
-import { atRest, buildShipMesh, SHIP_FLOATS } from './modelMesh';
+import { atRest, buildShipMesh, DETAIL_LEVELS, SHIP_FLOATS } from './modelMesh';
 import { nextFrame } from './pause';
 import { buildStationMesh, STATION_LAYOUT, STATION_PIXELS } from './stationMesh';
 
@@ -82,6 +82,20 @@ async function shipWire(id: ShipClassId, look: ShipLook): Promise<Wire> {
 	return toWire(edges.map(([a, b]) => [upright(a), upright(b)]));
 }
 
+/** The triangles of a plain version of a ship: three corners each, to the right, toward the nose and up. */
+async function shipShape(id: ShipClassId, look: ShipLook): Promise<Float32Array> {
+	const { model } = SHIPS[id];
+	const mesh = buildShipMesh(
+		atRest(model.build(look.details)),
+		look.colors,
+		DETAIL_LEVELS[DETAIL_LEVELS.length - 1]
+	);
+	const shape = new Float32Array((mesh.length / SHIP_FLOATS) * 3);
+	for (let i = 0, at = 0; i < mesh.length; i += SHIP_FLOATS, at += 3)
+		shape.set(mesh.subarray(i, i + 3), at);
+	return shape;
+}
+
 async function stationWire({ stationClass, counts }: Station): Promise<Wire> {
 	const { model } = STATIONS[stationClass];
 	const source = { parts: model.parts(counts), detail: model.detail };
@@ -130,6 +144,11 @@ export class Wireframes {
 
 	ship(id: ShipClassId, look: ShipLook): Wire | null {
 		return this.get(`${id} ${JSON.stringify(look.details)}`, () => shipWire(id, look));
+	}
+
+	/** For `drawTopView`. */
+	shape(id: ShipClassId, look: ShipLook): Float32Array | null {
+		return this.get(`shape ${id} ${JSON.stringify(look.details)}`, () => shipShape(id, look));
 	}
 
 	object(object: SystemObject): Wire | null {
@@ -197,51 +216,86 @@ export function drawWire(
 	ctx.restore();
 }
 
-/** A ship's lines from above, nose up, sorted into its three sections. */
-interface TopView {
-	/** Stern, middle and bow: the ends of each line, as four numbers around the middle. */
-	sections: [number[], number[], number[]];
-	width: number;
-	height: number;
-}
+/** The view from above is worked out this many times finer than it's shown. */
+const FINER = 2;
+/** A drop this deep, as a share of the ship's size, gets a line inside the outline. */
+const LEDGE = 0.02;
+/** How strong the ship's surface and the lines on it are, next to its outline. */
+const SURFACE = 0.14;
+const INSIDE = 0.75;
 
-const topViews = new WeakMap<Wire, TopView>();
-const topPictures = new WeakMap<Wire, { key: string; canvas: HTMLCanvasElement }>();
+const topViews = new WeakMap<Float32Array, { key: string; canvas: HTMLCanvasElement }>();
 
-function topViewOf(wire: Wire): TopView {
-	const known = topViews.get(wire);
-	if (known) return known;
+/** How high a shape from `shipShape` is at each pixel, with a margin of 3 around it. */
+function heightsOf(shape: Float32Array, fit: [number, number], noseDown: boolean) {
 	const [low, high] = [
 		[Infinity, Infinity],
 		[-Infinity, -Infinity]
 	];
-	const flat: number[] = [];
-	for (let i = 0; i < wire.length; i += 3) {
-		const point = [wire[i], -wire[i + 2]];
-		point.forEach((part, axis) => {
-			low[axis] = Math.min(low[axis], part);
-			high[axis] = Math.max(high[axis], part);
-		});
-		flat.push(...point);
+	for (let i = 0; i < shape.length; i += 3)
+		for (const axis of [0, 1]) {
+			low[axis] = Math.min(low[axis], shape[i + axis]);
+			high[axis] = Math.max(high[axis], shape[i + axis]);
+		}
+	const [across, along] = [high[0] - low[0] || 1, high[1] - low[1] || 1];
+	const size = Math.min(fit[0] / across, fit[1] / along);
+	const [width, height] = [Math.ceil(across * size) + 6, Math.ceil(along * size) + 6];
+	const heights = new Float32Array(width * height).fill(-Infinity);
+	const px = (at: number) => 3 + (noseDown ? high[0] - shape[at] : shape[at] - low[0]) * size;
+	const py = (at: number) =>
+		3 + (noseDown ? shape[at + 1] - low[1] : high[1] - shape[at + 1]) * size;
+	for (let i = 0; i < shape.length; i += 9) {
+		const [ax, bx, cx] = [px(i), px(i + 3), px(i + 6)];
+		const [ay, by, cy] = [py(i), py(i + 3), py(i + 6)];
+		const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+		if (Math.abs(area) < 1e-6) continue;
+		const right = Math.ceil(Math.max(ax, bx, cx));
+		const bottom = Math.ceil(Math.max(ay, by, cy));
+		for (let y = Math.floor(Math.min(ay, by, cy)); y < bottom; y++)
+			for (let x = Math.floor(Math.min(ax, bx, cx)); x < right; x++) {
+				const [mx, my] = [x + 0.5, y + 0.5];
+				const a = ((bx - mx) * (cy - my) - (by - my) * (cx - mx)) / area;
+				const b = ((cx - mx) * (ay - my) - (cy - my) * (ax - mx)) / area;
+				if (a < 0 || b < 0 || a + b > 1) continue;
+				const up = a * shape[i + 2] + b * shape[i + 5] + (1 - a - b) * shape[i + 8];
+				if (up > heights[y * width + x]) heights[y * width + x] = up;
+			}
 	}
-	const [width, height] = low.map((least, axis) => high[axis] - least);
-	const view: TopView = { sections: [[], [], []], width, height };
-	for (let i = 0; i < flat.length; i += 4) {
-		const line = flat.slice(i, i + 4).map((part, k) => part - (low[k % 2] + high[k % 2]) / 2);
-		const along = 0.5 - (line[1] + line[3]) / 2 / (height || 1);
-		view.sections[Math.max(0, Math.min(2, Math.floor(along * 3)))].push(...line);
-	}
-	topViews.set(wire, view);
-	return view;
+	return { heights, width, height, ledge: Math.max(across, along) * LEDGE };
+}
+
+/** The outline of a ship from above, with a line wherever its surface drops, in white. */
+function traceTop(shape: Float32Array, fit: [number, number], noseDown: boolean) {
+	const { heights, width, height, ledge } = heightsOf(shape, fit, noseDown);
+	const canvas = document.createElement('canvas');
+	canvas.width = width;
+	canvas.height = height;
+	const pen = canvas.getContext('2d');
+	if (!pen) return canvas;
+	const image = pen.createImageData(width, height);
+	const beside = [1, -1, width, -width];
+	const near = [...beside, 2, -2, width * 2, width * -2];
+	for (let y = 2; y < height - 2; y++)
+		for (let x = 2; x < width - 2; x++) {
+			const at = y * width + x;
+			const up = heights[at];
+			if (up === -Infinity) continue;
+			const edge = near.some((step) => heights[at + step] === -Infinity);
+			const drops = !edge && beside.some((step) => up - heights[at + step] > ledge);
+			image.data.fill(255, at * 4, at * 4 + 3);
+			image.data[at * 4 + 3] = 255 * (edge ? 1 : drops ? INSIDE : SURFACE);
+		}
+	pen.putImageData(image, 0, 0);
+	return canvas;
 }
 
 /**
- * Draws a ship from above around (`x`, `y`), nose up or down, as big as fits in `width` by `height`.
- * `colors` are for its stern, middle and bow. The picture is kept until one of those changes.
+ * Draws a ship's outline from above around (`x`, `y`), nose up or down, as big as fits in `width` by
+ * `height`. `colors` are for its stern, middle and bow. The picture is kept until one of those changes.
  */
-export function drawTopWire(
+export function drawTopView(
 	ctx: CanvasRenderingContext2D,
-	wire: Wire,
+	shape: Float32Array,
 	x: number,
 	y: number,
 	width: number,
@@ -249,35 +303,29 @@ export function drawTopWire(
 	colors: [string, string, string],
 	noseDown: boolean
 ): void {
-	const view = topViewOf(wire);
-	const size = Math.min(width / (view.width || 1), height / (view.height || 1));
 	const { a: zoom, e, f } = ctx.getTransform();
-	const key = [size, zoom, noseDown, ...colors].join();
-	let picture = topPictures.get(wire);
-	if (picture?.key !== key) {
-		const canvas = picture?.canvas ?? document.createElement('canvas');
-		canvas.width = Math.ceil((view.width * size + 2) * zoom);
-		canvas.height = Math.ceil((view.height * size + 2) * zoom);
+	const key = [width, height, zoom, noseDown, ...colors].join();
+	let view = topViews.get(shape);
+	if (view?.key !== key) {
+		const fine = zoom * FINER;
+		const traced = traceTop(shape, [width * fine, height * fine], noseDown);
+		const canvas = view?.canvas ?? document.createElement('canvas');
+		canvas.width = Math.ceil(traced.width / FINER);
+		canvas.height = Math.ceil(traced.height / FINER);
 		const pen = canvas.getContext('2d');
 		if (!pen) return;
-		pen.translate(canvas.width / 2, canvas.height / 2);
-		pen.scale(zoom, zoom);
-		if (noseDown) pen.rotate(Math.PI);
-		pen.lineWidth = 0.8;
-		pen.globalAlpha = 0.7;
-		view.sections.forEach((lines, section) => {
-			pen.strokeStyle = colors[section];
-			pen.beginPath();
-			for (let i = 0; i < lines.length; i += 4) {
-				pen.moveTo(lines[i] * size, lines[i + 1] * size);
-				pen.lineTo(lines[i + 2] * size, lines[i + 3] * size);
-			}
-			pen.stroke();
+		pen.drawImage(traced, 0, 0, traced.width / FINER, traced.height / FINER);
+		pen.globalCompositeOperation = 'source-atop';
+		const third = canvas.height / 3;
+		const down = noseDown ? colors : colors.toReversed();
+		down.forEach((color, band) => {
+			pen.fillStyle = color;
+			pen.fillRect(0, Math.round(band * third), canvas.width, Math.ceil(third) + 1);
 		});
-		picture = { key, canvas };
-		topPictures.set(wire, picture);
+		view = { key, canvas };
+		topViews.set(shape, view);
 	}
-	const { canvas } = picture;
+	const { canvas } = view;
 	ctx.drawImage(
 		canvas,
 		(Math.round(x * zoom + e - canvas.width / 2) - e) / zoom,
