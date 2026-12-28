@@ -501,6 +501,7 @@
 	import { withMoves } from '$lib/orbitalVelocity/shipMoves';
 	import { FightReports } from './fightReports';
 	import { OtherShots } from './otherShots';
+	import { OutOfTouch } from './outOfTouch';
 
 	const SEND_MS = 66;
 	const IDLE_SEND_MS = 1000;
@@ -1172,6 +1173,9 @@
 	const fade = new Fade();
 	const cloak = new Cloak();
 	const npcCloaks = new NpcCloaks();
+	const outOfTouch = new OutOfTouch();
+	/** When the server last said anything about the game, by `performance.now()`. */
+	let heardAt = 0;
 	/** Whether the own ship has something that shows cloaked ships, as of this frame. */
 	let cloakScanner = false;
 	const pings = new Pings();
@@ -2627,7 +2631,8 @@
 	}
 
 	/** Whether the ship that's hailing the pilot has left, or is in no state to talk. */
-	const callerGone = (id: string) => silent(id) || combat.isHostile(id);
+	const callerGone = (id: string) =>
+		silent(id) || combat.isHostile(id) || outOfTouch.shown(id) < 0.4;
 
 	/** Whether a ship can't answer the radio, or not anymore. */
 	const silent = (id: string) => inHyperspace || !traders.has(id) || !!combat.downOf(id);
@@ -2952,10 +2957,13 @@
 		}
 	}
 
+	/** Whether this browser moves a ship, so it goes on without the server. */
+	const flownHere = (id: string) => combat.flies(id) && !combat.isRemote(id);
+
 	/** Works out which ships are around and where, the largest first so that small ones are drawn over them. */
 	function findShips(dt: number, now: number) {
 		const seen = combat.place([...others.positions(now)]).filter(([id, ship]) => {
-			if (fallen.get(id) === 'gone') return false;
+			if (fallen.get(id) === 'gone' || !outOfTouch.see(id, flownHere(id))) return false;
 			if (sendsShuttle(SHIPS[ship.shipClass])) {
 				docking.set(id, 1);
 				followShuttle(id, ship);
@@ -6004,8 +6012,8 @@
 	/** Whether something shows the pilot cloaked ships like this one: a scanner, or a ping that just found it. */
 	const uncovered = (id: string) => cloakScanner || pingShown.has(id);
 
-	/** Whether a ship is cloaked and the pilot has nothing that shows it. */
-	const unseen = (id: string) => npcCloaks.unseen(id, uncovered(id));
+	/** Whether a ship is cloaked and the pilot has nothing that shows it, or has faded with the connection gone. */
+	const unseen = (id: string) => npcCloaks.unseen(id, uncovered(id)) || outOfTouch.shown(id) < 0.4;
 
 	/** N: targets the closest ship that's after the pilot. */
 	function targetHostile() {
@@ -6364,6 +6372,7 @@
 		targetScan.clear();
 		smugglers.clear();
 		npcCloaks.clear();
+		outOfTouch.clear();
 		pings.clear();
 		pingRead.clear();
 		pingShown.clear();
@@ -8593,6 +8602,7 @@
 					players = room?.players ?? [];
 				},
 				game: (data) => {
+					heardAt = performance.now();
 					if (data.type !== 'ships' && data.type !== 'moves' && data.type !== 'fight')
 						return receive(data);
 					if (data.system !== system.id || outOfSystem()) return;
@@ -8660,6 +8670,7 @@
 					);
 					for (const ids of [docking, shuttlesAt, otherShuttles, markings])
 						for (const id of ids.keys()) if (!here.has(id)) ids.delete(id);
+					outOfTouch.keep(here);
 					playBack(data.now, data.ships);
 				}
 			},
@@ -8985,6 +8996,8 @@
 				marks.lineWidth = 1;
 			}
 
+			const late = connection?.overdue ? Math.min(connection.latest, now - heardAt) / 1000 : 0;
+			outOfTouch.step(real, status === 'open' ? late : null, flownHere);
 			findShips(dt, now);
 			if (targetShip && (unseen(targetShip) || !shown.some(([id]) => id === targetShip)))
 				targetShip = null;
@@ -8993,14 +9006,15 @@
 			jumpOuts.step(dt);
 			showDamage(dt);
 			for (const [id, ship] of shown)
-				if (npcCloaks.shown(id, false) > 0.5) ships.exhaust(effects, id, ship);
+				if (npcCloaks.shown(id, false) > 0.5 && outOfTouch.shown(id) > 0.5)
+					ships.exhaust(effects, id, ship);
 			for (const [id, ship] of shown) showJumpOut(id, ship);
 			jumpRipples.step(dt);
 			gravityGrid?.step(dt, jump && (jump.preparing ? 'preparing' : 'left'));
 			if (edgeGrid) edgeGrid.systemRadius = systemRadius(system);
 			edgeGrid?.step(dt);
 			for (const [id, ship] of shown) {
-				if (npcCloaks.shown(id, false) <= 0.5) continue;
+				if (npcCloaks.shown(id, false) <= 0.5 || outOfTouch.shown(id) <= 0.5) continue;
 				jumpRipples.follow(id, ship, dt);
 				edgeGrid?.follow(id, ship);
 			}
@@ -9152,7 +9166,8 @@
 					? combat.shown(id, ship.shipClass, factions.get(id))
 					: otherShots.shown(id);
 				const covered = cloak.on && combat.wingmateOf(id) && effectsOf(ownShip).cloakEscorts;
-				const ghost = npcCloaks.shown(id, uncovered(id)) * (covered ? cloak.shown : 1);
+				const ghost =
+					npcCloaks.shown(id, uncovered(id)) * (covered ? cloak.shown : 1) * outOfTouch.shown(id);
 				if (ghost < 0.02) continue;
 				placeShip(
 					ship,

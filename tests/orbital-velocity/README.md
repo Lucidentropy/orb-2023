@@ -40,7 +40,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `multiplayer.mjs` | Remote interpolation, NPC traffic, room updates, travel, refitting and save behavior                              |
 | `server.mjs`      | Malformed connections, editors closed on the live site, market prices while the database is down, whether a pilot can be saved, and equipment on ships whose class has changed |
 | `saves.mjs`       | A pilot opened on two servers, saving again after the database fails, new pilots, reconnecting, guests and trials, and earlier copies |
-| `connection.mjs`  | The latency next to FPS: steady, uneven, late and slow connections, slow pages, and counting traffic               |
+| `connection.mjs`  | The latency next to FPS: steady, uneven, late and slow connections, slow pages, counting traffic, and ships fading without a connection |
 | `licenses.mjs`    | What licenses open, earning them from missions and the wormholes that take a pass                                 |
 | `money.mjs`       | Prices paid for ships, equipment, licenses, rounds and escorts, trading, mission pay, fines, bribes and plunder   |
 | `tribute.mjs`     | Which stations can be made to pay, the rating it takes, their defenders, pay and discount, and the server’s checks |

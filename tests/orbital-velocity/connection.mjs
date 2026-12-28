@@ -5,6 +5,7 @@ import { describe, test } from 'node:test';
 import { WebSocket } from 'ws';
 import { close, page, server } from './game.mjs';
 
+const { OutOfTouch } = await page('outOfTouch.ts');
 const { ConnectionMeter, METER_TICK_MS, TrafficMeter } = await page(
 	'../../lib/client/connectionMeter.ts'
 );
@@ -97,5 +98,46 @@ describe('The latency next to FPS', () => {
 		ws.send(JSON.stringify({ type: 'ping' }));
 		const [answer] = await once(ws, 'message');
 		assert.deepEqual(JSON.parse(answer), { type: 'pong' });
+	});
+});
+
+describe('ships while the server is silent', () => {
+	const run = (touch, seconds, waited, flownHere = () => false) => {
+		for (let i = 0; i < seconds * 20; i++) touch.step(0.05, waited, flownHere);
+	};
+	test('stay through a short drop', () => {
+		const touch = new OutOfTouch();
+		touch.see('trader', false);
+		run(touch, 2, null);
+		run(touch, 1, 0);
+		run(touch, 2, null);
+		assert.equal(touch.shown('trader'), 1);
+	});
+	test('fade out after a longer one, and back in', () => {
+		const touch = new OutOfTouch();
+		touch.see('trader', false);
+		run(touch, 5, null);
+		assert.equal(touch.see('trader', false), 0);
+		assert.equal(touch.see('newcomer', false), 0);
+		run(touch, 1.1, 0);
+		assert.equal(touch.see('trader', false), 1);
+		assert.equal(touch.see('newcomer', false), 1);
+	});
+	test('fade out while an answer is long overdue', () => {
+		const touch = new OutOfTouch();
+		touch.see('trader', false);
+		run(touch, 5, 2.5);
+		assert.equal(touch.shown('trader'), 1);
+		run(touch, 2, 3.5);
+		assert.equal(touch.shown('trader'), 0);
+	});
+	test('stay while this browser flies them', () => {
+		const touch = new OutOfTouch();
+		touch.see('escort', true);
+		run(touch, 6, null, (id) => id === 'escort');
+		assert.equal(touch.see('escort', true), 1);
+		assert.equal(touch.see('hunter', true), 1);
+		run(touch, 2, null);
+		assert.equal(touch.see('escort', false), 0);
 	});
 });
