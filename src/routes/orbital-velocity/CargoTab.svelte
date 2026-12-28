@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { CARGO_GROUPS } from '$lib/data/orbitalVelocity/cargoGroups';
 	import { turnsText } from '$lib/data/orbitalVelocity/cargoTraits';
+	import { FISH_PRICES } from '$lib/data/orbitalVelocity/fishBuyers';
 	import { fishTons } from '$lib/data/orbitalVelocity/fishing';
 	import { formatCredits, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import {
@@ -113,7 +114,8 @@
 						name: `Space fish × ${holdings.fish}`,
 						amount: `${fishTons(holdings.fish)} t`,
 						takes: takes('fish', fishTons(holdings.fish)),
-						about: 'Caught by you.'
+						about: 'Caught by you. In some bars there’s someone who buys them.',
+						value: `Usually ${FISH_PRICES.least} to ${formatCredits(FISH_PRICES.most)} each`
 					}
 				]
 			: [])

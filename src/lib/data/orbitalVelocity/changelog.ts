@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.75',
+		date: '2026-12-28',
+		changes: [
+			'You can sell space fish now. In some bars there’s someone who buys them, and Orb Station always has one. Others pay more, up to 120 cr a fish.'
+		]
+	},
+	{
 		version: 'v0.004.74',
 		date: '2026-12-28',
 		changes: [

@@ -3,6 +3,7 @@ import { GAMBLING, isStake, isTable, throwDice } from '$lib/data/orbitalVelocity
 import { hearOut, noteFrom } from '$lib/data/orbitalVelocity/barLife';
 import { crewAfterDay, crewBonus, plunderedCredits } from '$lib/data/orbitalVelocity/crew';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+import { fishBuyerAt } from '$lib/data/orbitalVelocity/fishBuyers';
 import { FISHING } from '$lib/data/orbitalVelocity/fishing';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
 import {
@@ -78,6 +79,7 @@ const DEALINGS = [
 	'jettison',
 	'scoop',
 	'fish',
+	'sell-fish',
 	'pay',
 	'robbed',
 	'tribute',
@@ -214,6 +216,8 @@ export class Dealings {
 					: this.scoop(id, save, update.good, update.tons);
 			case 'fish':
 				return this.fish(id, save);
+			case 'sell-fish':
+				return this.sellFish(id, save);
 			case 'pay':
 				return this.pay(id, save, update);
 			case 'robbed':
@@ -459,6 +463,20 @@ export class Dealings {
 		const record = counted(save.record, { fishCaught: 1 });
 		this.room.keep(id, { ...save, record, fish: save.fish + (kept ? 1 : 0) });
 		this.room.send(id, { type: 'caught', kept });
+	}
+
+	private sellFish(id: string, save: PilotSave): void {
+		const port = this.room.placeOf(id)?.port;
+		const buyer = port && fishBuyerAt(port);
+		if (!buyer) return this.room.refuse(id, 'Nobody here buys space fish');
+		if (!save.fish) return this.room.refuse(id, 'You have no space fish to sell');
+		const credits = save.fish * buyer.price;
+		this.room.keep(id, {
+			...save,
+			fish: 0,
+			credits: save.credits + credits,
+			record: counted(save.record, { tradeEarned: credits })
+		});
 	}
 
 	/** Pays a ship to break off, for a jump of fuel, or to patch the hull up. */

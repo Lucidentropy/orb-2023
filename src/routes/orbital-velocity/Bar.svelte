@@ -15,6 +15,8 @@
 		turnAt
 	} from '$lib/data/orbitalVelocity/barLife';
 	import { bonusText, CREW, crewInBar } from '$lib/data/orbitalVelocity/crew';
+	import { fishBuyerAt } from '$lib/data/orbitalVelocity/fishBuyers';
+	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { cantTake } from '$lib/data/orbitalVelocity/missions';
 	import { madeOut } from '$lib/data/orbitalVelocity/notes';
 	import type {
@@ -47,7 +49,7 @@
 		star: StarSystem;
 		port: SystemObject;
 		pilot: ComponentProps<typeof Missions>['pilot'] &
-			Pick<PilotHoldings, 'cards' | 'crew' | 'record' | 'languages'>;
+			Pick<PilotHoldings, 'cards' | 'crew' | 'fish' | 'record' | 'languages'>;
 		cards: Omit<
 			ComponentProps<typeof ArcadianStars>,
 			'star' | 'port' | 'holdings' | 'shipClass' | 'now' | 'onleave' | 'sorting'
@@ -68,6 +70,8 @@
 		onrefuse: (id: string) => void;
 		onhire: (id: string, keep: boolean) => void;
 		onjoin: (id: CrewId) => void;
+		/** Sells every space fish aboard to the buyer here. */
+		onsellfish: () => void;
 		ondismiss: (id: string) => void;
 		ongamble: (stake: number, table: number) => void;
 		/** The dice have stopped. */
@@ -99,6 +103,7 @@
 		onrefuse,
 		onhire,
 		onjoin,
+		onsellfish,
 		ondismiss,
 		ongamble,
 		onsettled,
@@ -174,15 +179,19 @@
 	let recruits = $derived(crewInBar(port.id, pilot));
 	let recruiting = $state<CrewId | null>(null);
 	let joined = $derived(!!recruiting && recruiting in pilot.crew.days);
+	let buyer = $derived(fishBuyerAt(port));
+	/** The pilot is talking to the person who buys fish, and has sold them some. */
+	let selling = $state(false);
+	let sold = $state(false);
 	let ready = $derived(joined || recruits.some(({ id, ready }) => id === recruiting && ready));
 
 	$effect(() => {
-		if (page === 'room') onspot(patron || recruiting ? 'person' : 'room');
+		if (page === 'room') onspot(patron || recruiting || selling ? 'person' : 'room');
 		else if (page === 'cards') onspot(cards.table ? 'cards' : 'deck');
 		else onspot(page);
 	});
 
-	let people = $derived((offers?.length ?? 0) + recruits.length);
+	let people = $derived((offers?.length ?? 0) + recruits.length + (buyer ? 1 : 0));
 	let tabs = $derived<PlaceTab<Page>[]>([
 		{
 			id: 'room',
@@ -192,7 +201,7 @@
 				: people
 					? `${people} ${people === 1 ? 'person' : 'people'} to talk to`
 					: 'Nobody needs a pilot',
-			news: !!offers?.length || recruits.some(({ ready }) => ready)
+			news: !!offers?.length || recruits.some(({ ready }) => ready) || (!!buyer && pilot.fish > 0)
 		},
 		{ id: 'talk', label: 'Talk', note: 'Listen in at the bar' },
 		{
@@ -230,7 +239,10 @@
 		</div>
 		<button
 			class="game-btn-secondary game-btn-small shrink-0 self-start"
-			onclick={() => (talkingTo = recruiting = null)}
+			onclick={() => {
+				talkingTo = recruiting = null;
+				selling = false;
+			}}
 		>
 			Back to the room
 		</button>
@@ -253,7 +265,7 @@
 >
 	<h3 class="sr-only">{TITLES[page]}</h3>
 	{#if page === 'room'}
-		{#if !recruiting && !patron}
+		{#if !recruiting && !patron && !selling}
 			<p class="m-0 max-w-prose text-orb-highlight">{description}</p>
 		{/if}
 		{#if !offers}
@@ -293,7 +305,40 @@
 					{/if}
 				</footer>
 			</article>
-		{:else if !offers.length && !recruits.length}
+		{:else if selling && buyer}
+			<article class="person game-well flex flex-col">
+				{@render personHead(buyer.name, buyer.look)}
+				<p class="m-0 max-w-prose px-4 pb-4 text-xl leading-snug text-white" role="status">
+					“{pilot.fish ? buyer.quote : sold ? buyer.thanks : buyer.empty}”
+				</p>
+				<footer class="game-window-foot px-4 py-3">
+					<div>
+						<p class="game-label m-0">Pays for a space fish</p>
+						<p class="m-0 text-3xl leading-tight text-white tabular-nums">
+							{formatCredits(buyer.price)}
+						</p>
+					</div>
+					<div class="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+						{#if pilot.fish}
+							<p class="m-0 text-orb-muted tabular-nums">
+								{pilot.fish.toLocaleString('en-US')} aboard
+							</p>
+							<button
+								class="game-btn-primary"
+								onclick={() => {
+									sold = true;
+									onsellfish();
+								}}
+							>
+								Sell all for {formatCredits(pilot.fish * buyer.price)}
+							</button>
+						{:else}
+							<p class="m-0 text-orb-muted">You have no space fish.</p>
+						{/if}
+					</div>
+				</footer>
+			</article>
+		{:else if !offers.length && !recruits.length && !buyer}
 			<p class="game-empty">Nobody here is looking for a pilot right now.</p>
 		{:else if patron}
 			<article class="person game-well flex flex-col">
@@ -325,6 +370,22 @@
 						</button>
 					</li>
 				{/each}
+				{#if buyer}
+					<li class="m-0">
+						<button
+							class="game-tile h-full"
+							onclick={() => {
+								selling = true;
+								sold = false;
+							}}
+						>
+							<span class="flex flex-col gap-1 py-1.5">
+								<span class="game-text text-xl leading-tight text-white">{buyer.name}</span>
+								<span class="text-orb-muted">Buys space fish. {buyer.look}</span>
+							</span>
+						</button>
+					</li>
+				{/if}
 				{#each offers as offer (offer.id)}
 					<li class="m-0">
 						<button class="game-tile h-full" onclick={() => (talkingTo = offer.id)}>

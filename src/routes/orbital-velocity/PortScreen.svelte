@@ -17,6 +17,7 @@
 	import { ARENA } from '$lib/data/orbitalVelocity/arena';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { crewInBar } from '$lib/data/orbitalVelocity/crew';
+	import { fishBuyerAt } from '$lib/data/orbitalVelocity/fishBuyers';
 	import { formatCredits, marketOf } from '$lib/data/orbitalVelocity/goods';
 	import { unreadIn } from '$lib/data/orbitalVelocity/mail';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
@@ -151,6 +152,8 @@
 		onfit: (fit: ShipFit) => void;
 		onspares: (change: SpareChange) => void;
 		ontrade: (good: GoodId, tons: number) => void;
+		/** Sells every space fish aboard to the buyer in the bar. */
+		onsellfish: () => void;
 		onaccept: (id: string) => void;
 		onrefuse: (id: string) => void;
 		onabandon: (id: string) => void;
@@ -213,6 +216,7 @@
 		onfit,
 		onspares,
 		ontrade,
+		onsellfish,
 		onaccept,
 		onrefuse,
 		onabandon,
@@ -364,7 +368,10 @@
 				}
 			]
 		]);
-		const people = market?.bar.length || crewInBar(port.id, holdings).some(({ ready }) => ready);
+		const people =
+			market?.bar.length ||
+			crewInBar(port.id, holdings).some(({ ready }) => ready) ||
+			(holdings.fish > 0 && fishBuyerAt(port));
 		const faction = portFaction(port);
 		const fee = faction && pardonCost(port, holdings.standing);
 		open.push([
@@ -563,6 +570,7 @@
 			{onrefuse}
 			{onhire}
 			{onjoin}
+			{onsellfish}
 			{ondismiss}
 			ongamble={(stake, table) => {
 				counter.hold();

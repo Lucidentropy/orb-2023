@@ -3,10 +3,12 @@ import { describe, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { data, logic, page, server, ship, storage } from './game.mjs';
 
+const { fishBuyerAt, FISH_PRICES } = await data('fishBuyers');
 const { FISH_PER_TON, FISHING } = await data('fishing');
 const { cargoSpaceOf, fishFits, roomFor, spaceTaken } = await data('missions');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { SHIPS, STARTING_SHIP } = await data('ships');
+const { SYSTEMS } = await data('systems/index');
 const { seededRandom } = await logic('random');
 const { Fishing } = await page('fishing.ts');
 const { orbitalVelocity } = await server('orbitalVelocity');
@@ -146,5 +148,75 @@ describe('Space fish', () => {
 		bare.fly(null);
 		bare.fish();
 		assert.equal(bare.caught().length, 0);
+	});
+});
+
+describe('Selling space fish', () => {
+	const ports = SYSTEMS.flatMap(({ objects }) => objects.filter(({ landable }) => landable));
+	const buyers = ports.filter(fishBuyerAt);
+
+	test('some bars have a buyer, always the same one, and Orb Station does', () => {
+		const bars = ports.filter(({ quiet, gateway }) => !quiet && !gateway);
+		assert.ok(buyers.length > bars.length * 0.1 && buyers.length < bars.length * 0.35);
+		assert.ok(buyers.every(({ quiet }) => !quiet));
+		for (const port of buyers) {
+			const buyer = fishBuyerAt(port);
+			assert.deepEqual(fishBuyerAt(port), buyer);
+			assert.ok(buyer.price >= FISH_PRICES.least && buyer.price <= FISH_PRICES.most);
+		}
+		const home = buyers.find(({ id }) => id === 'orb-station');
+		assert.equal(fishBuyerAt(home).price, FISH_PRICES.least);
+	});
+	test('all of it is sold at once, only while landed where someone buys it', async () => {
+		const pilot = { id: 'one', name: 'One', connected: true, guest: false, rights: [] };
+		const sell = async (portId, { fly = false, fish = 12 } = {}) => {
+			storage.reset();
+			const system = SYSTEMS.find(({ objects }) => objects.some(({ id }) => id === portId));
+			const save = {
+				...structuredClone(NEW_PILOT),
+				introduced: true,
+				ship: newShip(STARTING_SHIP),
+				system: system.id,
+				landed: portId,
+				credits: 1000,
+				fish
+			};
+			storage.pilots.set(pilot.id, save);
+			const sent = [];
+			const room = orbitalVelocity.createRoom({
+				send: (_, message) => sent.push(message),
+				sendAll() {}
+			});
+			room.join(pilot);
+			await setImmediate();
+			const landed = fly ? null : portId;
+			room.message(pilot, {
+				type: 'ship',
+				system: save.system,
+				...ship({ shipClass: STARTING_SHIP, landed })
+			});
+			sent.length = 0;
+			room.message(pilot, { type: 'sell-fish' });
+			room.message(pilot, { type: 'sell-fish' });
+			return {
+				refused: sent.filter(({ type }) => type === 'refused').length,
+				pilot: sent.findLast(({ type }) => type === 'pilot')
+			};
+		};
+		const sold = await sell('orb-station');
+		assert.equal(sold.pilot.fish, 0);
+		assert.equal(sold.pilot.credits, 1000 + 12 * FISH_PRICES.least);
+		assert.equal(sold.pilot.record.tradeEarned, 12 * FISH_PRICES.least);
+		assert.equal(sold.refused, 1);
+
+		const nobody = ports.find((port) => !port.quiet && !port.gateway && !fishBuyerAt(port));
+		for (const failed of [
+			await sell('orb-station', { fly: true }),
+			await sell('orb-station', { fish: 0 }),
+			await sell(nobody.id)
+		]) {
+			assert.equal(failed.refused, 2);
+			assert.equal(failed.pilot, undefined);
+		}
 	});
 });

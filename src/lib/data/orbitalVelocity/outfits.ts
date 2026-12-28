@@ -1500,7 +1500,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'tools',
 		name: 'Fishing rig',
 		description:
-			'Casts a bobber on a long line with X, or Cast line here in the right-click menu. Wait for something to pull it under, then click the bobber before it lets go. Nobody can say what space fish eat, or breathe.',
+			'Casts a bobber on a long line with X, or Cast line here in the right-click menu. Wait for something to pull it under, then click the bobber before it lets go. Nobody can say what space fish eat, or breathe, but in some bars there’s someone who buys them.',
 		mass: 1,
 		price: 3000,
 		mount: null,

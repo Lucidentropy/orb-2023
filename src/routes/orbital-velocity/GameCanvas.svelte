@@ -10454,6 +10454,7 @@
 								onfit={refit}
 								onspares={(change) => ask({ type: 'spares', ...change })}
 								ontrade={(good, tons) => ask({ type: 'trade', good, tons })}
+								onsellfish={() => ask({ type: 'sell-fish' })}
 								onaccept={(id) => ask({ type: 'mission', accept: id })}
 								onabandon={(id) => ask({ type: 'mission', abandon: id })}
 								onrearm={rearm}

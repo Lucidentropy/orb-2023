@@ -480,6 +480,8 @@ export type OvDealing =
 	| { type: 'sweep' }
 	/** The pilot clicked the bobber while something was on the line. */
 	| { type: 'fish' }
+	/** Sells every space fish aboard to whoever buys them in the bar. */
+	| { type: 'sell-fish' }
 	/** Pays a ship that's attacking to leave, or a ship nobody is playing for fuel or repairs. */
 	| { type: 'pay'; ship: string; shipClass: ShipClassId; faction?: FactionId | null; why: PayReason }
 	/** The pilot made a ship hand over its cargo. */
@@ -3190,6 +3192,16 @@ export interface MissionGiver {
 	name: string;
 	/** What they look like or how they come across, in a sentence. */
 	look: string;
+}
+
+/** Someone in a bar who buys space fish. */
+export interface FishBuyer extends MissionGiver {
+	/** Credits for one fish. */
+	price: number;
+	/** What they say to a pilot with fish aboard, to one without, and after buying some. */
+	quote: string;
+	empty: string;
+	thanks: string;
 }
 
 /** How big a kind of ship is, from the smallest to the biggest. See `SIZE_CLASSES`. */
