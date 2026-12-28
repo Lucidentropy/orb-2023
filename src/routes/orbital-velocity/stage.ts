@@ -57,6 +57,7 @@ interface Workbench {
 
 interface Copy {
 	texture: WebGLTexture;
+	framebuffer: WebGLFramebuffer;
 	width: number;
 	height: number;
 }
@@ -479,20 +480,29 @@ export class Stage {
 		return this.behind.texture;
 	}
 
-	/** Copies the stage into `old`, or into a new one if that has another size. */
+	/**
+	 * Copies the stage into `old`, or into a new one if that has another size. Blitting keeps it on the
+	 * graphics card, while `copyTexSubImage2D` can be very slow in Firefox on Linux.
+	 */
 	private copyTo(old: Copy | null): Copy {
 		const { gl, width, height } = this;
 		let copy = old;
 		if (copy?.width !== width || copy.height !== height) {
-			if (copy) gl.deleteTexture(copy.texture);
-			const { texture, framebuffer } = textureTarget(gl, width, height, gl.RGB8);
-			gl.deleteFramebuffer(framebuffer);
-			copy = { texture, width, height };
+			if (copy) this.drop(copy);
+			copy = { ...textureTarget(gl, width, height), width, height };
 		}
 		this.startFull();
-		gl.bindTexture(gl.TEXTURE_2D, copy.texture);
-		gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+		gl.disable(gl.SCISSOR_TEST);
+		gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, copy.framebuffer);
+		const all = [0, 0, width, height] as const;
+		gl.blitFramebuffer(...all, ...all, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+		this.startFull();
 		return copy;
+	}
+
+	private drop({ texture, framebuffer }: Copy): void {
+		this.gl.deleteFramebuffer(framebuffer);
+		this.gl.deleteTexture(texture);
 	}
 
 	/** Keeps a copy of everything on the stage so far, for `putBack` in later frames. */
@@ -511,7 +521,7 @@ export class Stage {
 
 	/** Lets go of what `keep` kept. */
 	forget(): void {
-		if (this.kept) this.gl.deleteTexture(this.kept.texture);
+		if (this.kept) this.drop(this.kept);
 		this.kept = null;
 	}
 
