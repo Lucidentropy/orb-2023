@@ -102,6 +102,7 @@ export type HitWeapon = Pick<
 	| 'breach'
 	| 'ricochet'
 	| 'burn'
+	| 'sparesWrecks'
 	| 'effect'
 	| 'heat'
 >;
@@ -114,11 +115,11 @@ export const isDerelict = ({ health }: Toughness) => health <= 0;
 /** A derelict that has taken more than it can and is coming apart. */
 export const isBreaking = (ship: Toughness) => ship.breach >= ship.hull * WRECK_RESERVE;
 
-/** Takes damage off the hull, wearing down its parts, and past an empty hull off the reserve. */
-function hurtHull(ship: Toughness, amount: number): void {
+/** Takes damage off the hull, wearing down its parts, and past an empty hull off the reserve unless it `spares` that. */
+function hurtHull(ship: Toughness, amount: number, spares = false): void {
 	if (amount <= 0) return;
 	const taken = Math.min(ship.health, amount);
-	ship.breach += amount - taken;
+	if (!spares) ship.breach += amount - taken;
 	ship.health -= taken;
 	const share = taken / (ship.hull || 1);
 	for (const part of SHIP_PARTS)
@@ -143,7 +144,7 @@ export function takeHit(
 	resist: Resistance = {},
 	zone?: number
 ): 'shield' | 'hull' {
-	const { damage, type, stall = 0, burn, effect } = weapon;
+	const { damage, type, stall = 0, burn, effect, sparesWrecks } = weapon;
 	const part = share * (1 - (resist[type] ?? 0));
 	ship.stalled = Math.max(ship.stalled, stall * part);
 	const heats = heatIn(weapon) * part * (1 - ship.heat.resist);
@@ -161,7 +162,7 @@ export function takeHit(
 		if (effect) afflict(ship, effect, part);
 	};
 	if (ship.shield <= 0) {
-		hurtHull(ship, damage.hull * part);
+		hurtHull(ship, damage.hull * part, sparesWrecks);
 		bare();
 		return 'hull';
 	}
@@ -174,7 +175,8 @@ export function takeHit(
 	const through = onShield > ship.shield ? 1 - ship.shield / onShield : 0;
 	ship.shield = Math.max(0, ship.shield - onShield);
 	const holed = bleed * (weapon.breach ?? 1);
-	hurtHull(ship, damage.hull * part * Math.max(through, holed, weapon.bypass ?? 0));
+	const past = Math.max(through, holed, weapon.bypass ?? 0);
+	hurtHull(ship, damage.hull * part * past, sparesWrecks);
 	if (bleed) bare();
 	else {
 		warm(ship.heat, heats * SHIELDED);

@@ -699,6 +699,19 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: 'emp-torpedo',
 		effects: {}
 	},
+	'disabling-torpedo-tube': {
+		id: 'disabling-torpedo-tube',
+		group: 'launchers',
+		name: 'Disabling torpedo tube',
+		description:
+			'Takes a ship’s power and leaves the rest of it whole, so you can board it. A ship that’s already without power takes no damage from these.',
+		mass: 0,
+		price: 175000,
+		sizeClass: 'medium',
+		mount: 'secondary',
+		weapon: 'disabling-torpedo',
+		effects: {}
+	},
 	'interceptor-launcher': {
 		id: 'interceptor-launcher',
 		group: 'launchers',

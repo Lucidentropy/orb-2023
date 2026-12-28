@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.74',
+		date: '2026-12-27',
+		changes: [
+			'There’s a new launcher, the Disabling torpedo tube. Its torpedoes can take a ship’s power but never break it up, so you can board it afterward. It fits the same slots as other torpedo tubes, and you need the Ordnance license.'
+		]
+	},
+	{
 		version: 'v0.004.73',
 		date: '2026-12-27',
 		changes: [

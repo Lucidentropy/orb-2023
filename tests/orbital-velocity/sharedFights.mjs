@@ -181,6 +181,21 @@ describe('Shared fights', () => {
 			assert.ok(player.combat.downOf(id));
 		}
 	});
+	test('disabling torpedoes leave a ship whole, whoever runs it', (t) => {
+		const { players, run } = world(t, 'one', 'two');
+		const [one, two] = players;
+		const id = hunted(one);
+		run(1);
+		for (let i = 0; i < 10; i++) {
+			strike(two, id, 'disabling-torpedo', 5);
+			strike(one, id, 'disabling-torpedo', 5);
+			run(0.2);
+		}
+		for (const { combat } of players) assert.equal(combat.downOf(id), 'derelict');
+		strike(two, id, 'torpedo', 5);
+		run(0.5);
+		assert.notEqual(one.combat.downOf(id), 'derelict');
+	});
 	test('a ship goes on with the damage it has when the player running it leaves', (t) => {
 		const { players, run, leave } = world(t, 'one', 'two');
 		const [one, two] = players;

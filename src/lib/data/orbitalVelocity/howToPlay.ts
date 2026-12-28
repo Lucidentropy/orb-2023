@@ -89,7 +89,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Disabling and boarding',
-				'A ship that runs out of hull loses its power before it breaks up. Stop shooting, pull up beside it slowly and press B to take its credits, cargo, fuel or equipment, or to try to capture the ship.'
+				'A ship that runs out of hull loses its power before it breaks up. Stop shooting, pull up beside it slowly and press B to take its credits, cargo, fuel or equipment, or to try to capture the ship. Disabling torpedoes stop by themselves: they can’t break up a ship that has no power left.'
 			],
 			[
 				'Getting out of it',

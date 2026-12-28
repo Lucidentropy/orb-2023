@@ -16,6 +16,7 @@ const { SHIP_ARMS } = await data('shipArms');
 const { SHIPS } = await data('ships');
 const { sightBetween } = await data('sizeClasses');
 const { shortestTurn } = await logic('flight');
+const { isBreaking, isDerelict, takeHit } = await logic('combat');
 
 describe('Collisions and debris', () => {
 	const body = (x, vx, mass = 1) => ({ x, y: 0, vx, vy: 5, mass, radius: 10 });
@@ -84,6 +85,34 @@ describe('How close other ships come', () => {
 	});
 });
 
+describe('Disabling torpedoes', () => {
+	const target = (shield, health) => ({
+		shield,
+		health,
+		hull: 300,
+		stalled: 0,
+		breach: 0,
+		parts: { engines: 1, steering: 1, weapons: 1, generator: 1, internals: 1 },
+		ailments: {},
+		burning: { left: 0, rate: 0 },
+		heat: { now: 0, over: false, base: 100, room: 100, cooling: 1, resist: 0 },
+		mass: 100
+	});
+	test('take a ship’s power but never break it up, however many hit', () => {
+		for (const [shield, health] of [
+			[0, 5],
+			[200, 300]
+		]) {
+			const spared = target(shield, health);
+			for (let i = 0; i < 20; i++) takeHit(spared, WEAPONS['disabling-torpedo'], 3);
+			assert.ok(isDerelict(spared));
+			assert.equal(spared.breach, 0);
+			assert.equal(isBreaking(spared), false);
+			takeHit(spared, WEAPONS.torpedo);
+			assert.equal(isBreaking(spared), true);
+		}
+	});
+});
 describe('Weapon tuning and station defenses', () => {
 	test('every weapon round trips through the editor, dropping unknown fields', () => {
 		for (const weapon of Object.values(WEAPONS)) {

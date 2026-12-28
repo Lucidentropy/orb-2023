@@ -31,6 +31,7 @@ const LOCKS: Partial<Record<WeaponId, LockKind>> = {
 	'heavy-torpedo': 'wake',
 	'cruise-missile': 'wake',
 	'emp-torpedo': 'field',
+	'disabling-torpedo': 'field',
 	'emp-missile': 'field',
 	snare: 'field',
 	anchor: 'field'

@@ -160,6 +160,9 @@ export function weaponFacts(weapon: Weapon): [string, string][] {
 		...(weapon.stall
 			? [['Stops shields recharging', `${weapon.stall} s a hit`] as [string, string]]
 			: []),
+		...(weapon.sparesWrecks
+			? [['Ships without power', 'Take no hull damage from it'] as [string, string]]
+			: []),
 		...(weapon.rocks ? [['Against rocks', `${weapon.rocks}× damage`] as [string, string]] : [])
 	];
 }

@@ -43,7 +43,7 @@ export const DAMAGE_TYPES: Record<DamageType, DamageKind> = {
 		id: 'emp',
 		name: 'EMP',
 		description:
-			'Strips shields and keeps them from coming back for a while. Does next to nothing to a hull.',
+			'Strips shields and keeps them from coming back for a while. Most of it does next to nothing to a hull.',
 		shield: [0.7, 0.85, 1]
 	}
 };
@@ -767,6 +767,30 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		stall: 6,
 		seeker: { rocks: false, ships: true, smallest: 60, view: 1.2 },
 		smoke: { life: 3.5, width: 2.2, endWidth: 11, density: 0.5, color: [0.2, 0.26, 0.34] }
+	},
+	'disabling-torpedo': {
+		id: 'disabling-torpedo',
+		durability: 2,
+		guidance: 'torpedo',
+		look: 'tube',
+		type: 'emp',
+		shot: 'torpedo',
+		secondary: true,
+		reload: 6,
+		life: 11,
+		speed: 320,
+		acceleration: 120,
+		homing: 0.45,
+		damage: { shield: 150, hull: 220 },
+		sparesWrecks: true,
+		spread: 0,
+		impact: 400,
+		color: [0.72, 0.5, 1],
+		length: 21,
+		width: 8,
+		blast: 130,
+		seeker: { rocks: false, ships: true, smallest: 60, view: 1.2 },
+		smoke: { life: 3.5, width: 2.2, endWidth: 11, density: 0.5, color: [0.28, 0.22, 0.36] }
 	},
 	interceptor: {
 		id: 'interceptor',

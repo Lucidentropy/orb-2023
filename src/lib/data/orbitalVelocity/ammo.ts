@@ -27,6 +27,7 @@ export type AmmoId =
 	| 'torpedoes'
 	| 'heavyTorpedoes'
 	| 'empTorpedoes'
+	| 'disablingTorpedoes'
 	| 'bombs'
 	| 'mines'
 	| 'empMines'
@@ -92,6 +93,12 @@ export const AMMO: Record<AmmoId, Ammo> = {
 	torpedoes: { name: 'Torpedoes', one: 'Torpedo', price: 600, shape: 'torpedo' },
 	heavyTorpedoes: { name: 'Heavy torpedoes', one: 'Heavy torpedo', price: 1500, shape: 'torpedo' },
 	empTorpedoes: { name: 'EMP torpedoes', one: 'EMP torpedo', price: 900, shape: 'emp' },
+	disablingTorpedoes: {
+		name: 'Disabling torpedoes',
+		one: 'Disabling torpedo',
+		price: 1000,
+		shape: 'emp'
+	},
 	bombs: { name: 'Bombs', one: 'Bomb', price: 100, shape: 'bomb' },
 	mines: { name: 'Mines', one: 'Mine', price: 140, shape: 'mine' },
 	empMines: { name: 'EMP mines', one: 'EMP mine', price: 220, shape: 'empMine' },
@@ -136,6 +143,7 @@ export const WEAPON_AMMO: Partial<Record<WeaponId, { ammo: AmmoId; rounds: numbe
 	torpedo: { ammo: 'torpedoes', rounds: 6 },
 	'heavy-torpedo': { ammo: 'heavyTorpedoes', rounds: 3 },
 	'emp-torpedo': { ammo: 'empTorpedoes', rounds: 5 },
+	'disabling-torpedo': { ammo: 'disablingTorpedoes', rounds: 5 },
 	bomb: { ammo: 'bombs', rounds: 14 },
 	mine: { ammo: 'mines', rounds: 5 },
 	'emp-mine': { ammo: 'empMines', rounds: 5 },

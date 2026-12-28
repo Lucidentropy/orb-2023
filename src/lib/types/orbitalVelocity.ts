@@ -1468,6 +1468,7 @@ export type WeaponId =
 	| 'torpedo'
 	| 'heavy-torpedo'
 	| 'emp-torpedo'
+	| 'disabling-torpedo'
 	| 'interceptor'
 	| 'cluster'
 	| 'bomblet'
@@ -1833,6 +1834,8 @@ export interface Weapon {
 	breach?: number;
 	/** Glances off a shield that holds and flies on, doing only this share of its shield damage. */
 	ricochet?: number;
+	/** Does no hull damage to a ship that has lost its power, so it never breaks one up. */
+	sparesWrecks?: boolean;
 	/** Keeps burning on a bare hull: this much hull damage in all, over `seconds`. */
 	burn?: { seconds: number; hull: number };
 	effect?: WeaponEffect;
@@ -1943,6 +1946,7 @@ export type OutfitId =
 	| 'deluge-rack'
 	| 'heavy-torpedo-tube'
 	| 'emp-torpedo-tube'
+	| 'disabling-torpedo-tube'
 	| 'interceptor-launcher'
 	| 'cluster-launcher'
 	| 'mine-layer'
