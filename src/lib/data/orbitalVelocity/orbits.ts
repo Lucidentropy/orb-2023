@@ -183,11 +183,20 @@ function reachOf(object: SystemObject, objects: SystemObject[]): number {
 	return Math.max(object.radius, ...reaches);
 }
 
+export interface SweptArea {
+	x: number;
+	y: number;
+	radius: number;
+	/** Whether it's a star or planet that passes through. */
+	world?: boolean;
+}
+
 /** Circles covering everywhere the objects can ever be, whatever the time. */
-export function sweptAreas(objects: SystemObject[]): { x: number; y: number; radius: number }[] {
+export function sweptAreas(objects: SystemObject[]): SweptArea[] {
 	return objects.flatMap((object) => {
 		const { orbit } = object;
-		if (!orbit) return [{ x: object.x, y: object.y, radius: object.radius }];
+		const world = object.kind === 'planet';
+		if (!orbit) return [{ x: object.x, y: object.y, radius: object.radius, world }];
 		const parent = parentOf(object, objects);
 		// Covered by the parent, which counts everything around it.
 		if (parent?.orbit) return [];
@@ -196,7 +205,7 @@ export function sweptAreas(objects: SystemObject[]): { x: number; y: number; rad
 		const steps = Math.ceil((FULL_TURN * orbit.distance) / radius) + 1;
 		return Array.from({ length: steps }, (_, i) => {
 			const place = pointOn(orbit, (i / steps) * FULL_TURN);
-			return { x: x + place.x, y: y + place.y, radius };
+			return { x: x + place.x, y: y + place.y, radius, world };
 		});
 	});
 }

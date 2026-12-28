@@ -3,10 +3,12 @@ import {
 	ASTEROID_CLEARANCE,
 	ASTEROID_LAYERS,
 	ASTEROID_MATERIALS,
+	ASTEROID_THINNING,
 	MIXED_SHARE,
 	ROCK_KINDS,
 	VEINS
 } from '$lib/data/orbitalVelocity/asteroids';
+import type { SweptArea } from '$lib/data/orbitalVelocity/orbits';
 import { WORLDS_RADIUS } from '$lib/data/orbitalVelocity/space';
 import type {
 	Asteroid,
@@ -289,11 +291,8 @@ function shaded(material: AsteroidMaterial, shade: number, gray: number): Linear
 	return color.map((part) => (part + (dull - part) * gray) * shade) as LinearColor;
 }
 
-/** Scatters asteroids over the system's layers without overlaps in a layer, clear of the obstacles. `shape` indexes the classes' shapes end to end. */
-export function scatterAsteroids(
-	field: AsteroidField,
-	obstacles: { x: number; y: number; radius: number }[]
-): Asteroid[] {
+/** Scatters asteroids over the system's layers without overlaps in a layer, clear of the obstacles and with few near stars and planets. `shape` indexes the classes' shapes end to end. */
+export function scatterAsteroids(field: AsteroidField, obstacles: SweptArea[]): Asteroid[] {
 	if (field.placed) return field.placed;
 	const random = seededRandom(field.seed);
 	const [inner, outer] = field.belt ?? [0, WORLDS_RADIUS];
@@ -314,15 +313,24 @@ export function scatterAsteroids(
 				const distance = Math.sqrt(between(random, [inside ** 2, outside ** 2]));
 				const x = Math.cos(angle) * distance;
 				const y = Math.sin(angle) * distance;
+				let chance = 1;
+				for (const p of obstacles) {
+					const edge = p.radius + radius + ASTEROID_CLEARANCE;
+					const thinned = p.world && !field.belt && attempt < ASTEROID_THINNING.tries;
+					const reach = thinned ? ASTEROID_THINNING.base + p.radius * ASTEROID_THINNING.share : 0;
+					const away = (p.x - x) ** 2 + (p.y - y) ** 2;
+					if (away >= (edge + reach) ** 2) continue;
+					const gap = Math.sqrt(away) - edge;
+					chance = gap < 0 ? 0 : Math.min(chance, (gap / reach) ** 2);
+					if (!chance) break;
+				}
+				if (chance < 1 && random() >= chance) continue;
 				const crowded = asteroids.some(
 					(a) =>
 						a.depth === layer.depth &&
 						(a.x - x) ** 2 + (a.y - y) ** 2 < (a.radius + radius + SPACING) ** 2
 				);
-				const blocked = obstacles.some(
-					(p) => Math.hypot(p.x - x, p.y - y) < p.radius + radius + ASTEROID_CLEARANCE
-				);
-				if (crowded || blocked) continue;
+				if (crowded) continue;
 
 				const material = pickMaterial(random, field.materials);
 				const other =

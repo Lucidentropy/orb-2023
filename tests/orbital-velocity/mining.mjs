@@ -38,6 +38,22 @@ describe('Asteroid fields', () => {
 			0
 		);
 	});
+	test('rocks are rare close to stars and planets, but none go missing', () => {
+		const thin = { x: 1500, y: 0, radius: 600, world: true };
+		const near = (rocks) =>
+			rocks.filter((rock) => Math.hypot(rock.x - thin.x, rock.y) - rock.radius < 1300).length;
+		const many = field({ counts: { huge: 2, large: 40, medium: 250, small: 600 } });
+		const usual = scatterAsteroids(many, [{ ...thin, world: false }]);
+		const thinned = scatterAsteroids(many, [thin]);
+		assert.ok(near(thinned) < near(usual) / 2);
+		assert.equal(thinned.length, usual.length);
+		assert.deepEqual(scatterAsteroids(many, [thin]), thinned);
+		const belt = { ...many, belt: [500, 3000] };
+		assert.deepEqual(
+			scatterAsteroids(belt, [thin]),
+			scatterAsteroids(belt, [{ ...thin, world: false }])
+		);
+	});
 	test('every setup can be saved, and is known again whatever its numbers', () => {
 		for (const id of Object.keys(ASTEROID_SETUPS)) {
 			assert.deepEqual(

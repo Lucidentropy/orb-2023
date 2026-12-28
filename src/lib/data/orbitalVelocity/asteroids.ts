@@ -78,6 +78,13 @@ export const readAsteroidLayers = (value: unknown): AsteroidField['layers'] | nu
 /** Gap kept between the edge of any object in the system and the asteroids. */
 export const ASTEROID_CLEARANCE = 220;
 
+/**
+ * Rocks get rarer toward stars and planets, over this many pixels past the clearance: `base` plus
+ * `share` of the radius. A rock that finds no place in `tries` goes wherever there's room, and a
+ * field in a belt isn't thinned out.
+ */
+export const ASTEROID_THINNING = { base: 300, share: 1, tries: 10 };
+
 /** Largest first, so big rocks get placed before the space fills up. */
 export const ASTEROID_CLASSES: Record<AsteroidSize, AsteroidClass> = {
 	huge: {

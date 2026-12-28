@@ -29,6 +29,7 @@ export const CHANGELOG: Release[] = [
 			'Every star keeps you from jumping when you’re close to it, and so do planets, from less far away. With nothing around, you can jump from anywhere.',
 			'The biggest ships, class E and F, block jumps near them too.',
 			'Systems are half again as wide, so there’s more room before you reach the edge. Planets and stations are where they were.',
+			'There are far fewer asteroids close to stars and planets. They’re elsewhere in the system instead.',
 			'When a ship runs into the edge of a system, yours or anyone else’s, a faint grid lights up there.',
 			'Ships that lose power stop at the edge of the system instead of floating past it, and ships that run from you or keep their distance turn back before they get there.',
 			'Enemies come closer to big ships now. Fighters used to turn away from a Dreadnought before most of its turrets, or even their own guns, could reach.',
