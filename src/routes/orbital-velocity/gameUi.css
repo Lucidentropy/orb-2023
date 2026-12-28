@@ -35,6 +35,8 @@
 	--game-lit-strong: color-mix(in srgb, var(--orb-highlight) 24%, transparent);
 	--game-glow: 0 0 0.75rem var(--orb-highlight);
 	--game-on: var(--orb-highlight);
+	--game-solid: var(--orb-highlight);
+	--game-solid-ink: #04121f;
 	--game-heading: #fff;
 	/* The Sandbox window's second color. */
 	--game-tool: #f2c98a;
@@ -86,6 +88,7 @@
 	--game-control-small: 1.75rem;
 
 	--game-quick: 0.15s ease;
+	--game-ease: 0.5s cubic-bezier(0.45, 0, 0.2, 1);
 
 	color: var(--orb-highlight);
 	color-scheme: dark;
@@ -1058,6 +1061,104 @@
 	opacity: 0.5;
 }
 
+.game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-danger, .game-tile):not(.menu *) {
+	--game-fill: color-mix(in srgb, var(--game-solid) 50%, var(--orb-bg-deep));
+	background-image: linear-gradient(100deg, var(--game-fill) 50%, transparent 50%);
+	background-position: 100% 0;
+	background-repeat: no-repeat;
+	background-size: 220% 100%;
+	transition:
+		color var(--game-ease),
+		border-color var(--game-ease),
+		background-color var(--game-ease),
+		background-position var(--game-ease);
+}
+
+.game-ui .game-tile:not(.menu *) {
+	--game-fill: color-mix(in srgb, var(--game-solid) 30%, var(--orb-bg-deep));
+}
+
+.game-ui .game-btn-danger:not(.menu *) {
+	--game-fill: color-mix(in srgb, var(--orb-danger) 50%, var(--orb-bg-deep));
+}
+
+.game-ui .game-tile.game-tile-community:not(.menu *) {
+	--game-fill: color-mix(in srgb, var(--game-community) 30%, var(--orb-bg-deep));
+}
+
+.game-ui .game-btn-secondary:not(.menu *) {
+	border-color: transparent;
+	background-color: color-mix(in srgb, var(--game-solid) 30%, var(--orb-bg-deep));
+	color: white;
+}
+
+.game-ui .game-btn-primary:not(.menu *),
+.game-ui .game-btn-secondary[aria-pressed='true']:not(.menu *),
+.game-ui
+	.game-tile.game-tile.game-tile:is(
+		[aria-pressed='true'],
+		[aria-current='true'],
+		[aria-selected='true']
+	):not(.menu *) {
+	--game-fill: color-mix(in srgb, var(--game-solid) 60%, white);
+	border-color: var(--game-solid);
+	background-color: var(--game-solid);
+	color: var(--game-solid-ink);
+	-webkit-text-stroke: 0.3px;
+}
+
+.game-ui
+	:is(.game-btn-primary, .game-btn-secondary, .game-btn-danger, .game-tile.game-tile.game-tile):is(
+		:hover,
+		:focus-visible
+	):not(:disabled, .menu *) {
+	border-color: var(--game-fill);
+	background-image: linear-gradient(100deg, var(--game-fill) 50%, transparent 50%);
+	background-position: 0 0;
+	background-repeat: no-repeat;
+	background-size: 220% 100%;
+	text-shadow: none;
+}
+
+.game-ui .game-btn-primary:is(:hover, :focus-visible):not(:disabled, .menu *),
+.game-ui
+	.game-btn-secondary[aria-pressed='true']:is(:hover, :focus-visible):not(:disabled, .menu *) {
+	background-color: var(--game-solid);
+	color: var(--game-solid-ink);
+}
+
+.game-ui
+	.game-tile:is([aria-pressed='true'], [aria-current='true'], [aria-selected='true']):not(.menu *) {
+	--orb-highlight: var(--game-solid-ink);
+	--orb-border-faint: rgb(0 0 0 / 0.25);
+	--game-on: var(--game-solid-ink);
+	--game-shield: #00427d;
+	--game-hull: #7a3a00;
+}
+
+.game-ui
+	.game-tile:is([aria-pressed='true'], [aria-current='true'], [aria-selected='true']):not(.menu *)
+	:is(span, p, svg):not(.game-key) {
+	color: var(--game-solid-ink);
+}
+
+.game-ui
+	.game-tile:is([aria-pressed='true'], [aria-current='true'], [aria-selected='true']):not(.menu *)
+	.game-tag {
+	border-color: var(--game-solid-ink);
+	background: none;
+}
+
+.game-ui .game-key {
+	-webkit-text-stroke: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-danger, .game-tile):not(.menu *) {
+		transition: none;
+	}
+}
+
 /* Something said or written that a click puts in the pilot's notes. */
 .game-ui .game-keep {
 	display: block;
@@ -1160,4 +1261,5 @@
 	--game-lit-strong: color-mix(in srgb, var(--orb-highlight) 24%, transparent);
 	--game-glow: 0 0 0.75rem var(--orb-highlight);
 	--game-on: var(--orb-highlight);
+	--game-solid: var(--orb-highlight);
 }

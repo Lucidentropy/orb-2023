@@ -23,7 +23,8 @@ export const CHANGELOG: Release[] = [
 			'A few captains have been known to turn up out of nowhere when a pilot is attacked. Nobody knows how they find out.',
 			'Your browser keeps copies of your pilot now, one for each of the last three days you played. If you ever lose progress, you can send one in from Options, and an admin can put it back.',
 			'You can click Start game right after the page opens. It no longer waits for the planet on the title screen, mostly in Firefox.',
-			'When you report an issue, you can let Orbot message you on Discord about it. It can tell you when a fix is live.'
+			'When you report an issue, you can let Orbot message you on Discord about it. It can tell you when a fix is live.',
+			'Buttons are easier to tell from the blue text around them. They’re solid now, whatever you’ve picked is bright blue, and a lighter color slides across when you point at one.'
 		]
 	},
 	{

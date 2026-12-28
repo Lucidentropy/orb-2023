@@ -30,13 +30,13 @@ The game shares the page with the site's header and its account and Discord moda
 Orbital Velocity is a space trader in the spirit of Escape Velocity, drawn in 3D. The interface takes EV's structure and none of its 1990s chrome:
 
 - **From EV:** a column of instruments down the right side (radar, bars, hyperspace, target), windows built as a list beside a detail view, one obvious main action at the bottom right, and a key for everything.
-- **Our own:** flat, thin-lined panels in one blue on near-black, with no bevels, textures, gradients on controls or rounded corners. The 3D view is the picture; the interface is the instrument glass in front of it and should never compete with it.
+- **Our own:** flat, thin-lined panels in one blue on near-black, with no bevels, textures, soft gradients on controls or rounded corners. The 3D view is the picture; the interface is the instrument glass in front of it and should never compete with it.
 
 Three marks carry the identity. Use them, and don't invent a fourth:
 
 1. **The bracket corner.** Targets in space get corner brackets. Every window, panel and instrument has the same bright corner (`game-frame`, `drawBox`), so the interface looks like the targeting system.
 2. **The slanted title and its streak.** A white, uppercase title skewed 12° with a blue glow, over a line that fades to the right (`game-title`, `game-streak`). It comes from the VELOCITY wordmark on the title screen.
-3. **The lit left edge.** Anything that can be pressed or picked has a 2px bar down its left side that brightens on hover and when it's on: buttons, tiles, menu items.
+3. **The lit left edge.** Choices have a 2px bar down their left side: tiles, menu items, rows in a list. It brightens on hover and when they're on. Buttons outside the title menu are solid instead, so they stand out from blue text.
 
 The name is written "Orbital Velocity", or "OV" in notes. In the wordmark, ORBITAL is widely spaced blue capitals over a large slanted white VELOCITY. Don't redraw it or set it in another typeface.
 
@@ -68,6 +68,8 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 | The Sandbox window's second color | `--game-tool` | `#f2c98a` | |
 | Section headings | `--game-heading` | white | |
 | Edge and fill of whatever is on | `--game-on` | `--orb-highlight` | |
+| Solid buttons, picked tiles | `--game-solid` | `--orb-highlight` | |
+| Text on them | `--game-solid-ink` | `#04121f` | |
 | Trouble | `--orb-danger`, `--orb-danger-muted` | `#e05a5a`, `#e8afaf` | |
 | Caution | `--orb-warning` | `#ffc44d` | |
 
@@ -136,7 +138,7 @@ A 4px grid. Use the tokens, or the matching Tailwind steps (`gap-1` to `gap-6`).
 - Every control is one of the two heights, so rows of mixed controls line up. Don't pad a control by hand: use `game-btn-small` for the short one.
 - Corners are square everywhere. Lines are 1px, and 2px only for the three identity marks and for what's selected.
 - No shadows except the soft one under a window. No gradients except the streak, a heading's line and the fade behind a full-screen title.
-- Transitions are 0.15s on color only. Nothing slides or bounces, and all of it stops under reduced motion (`isCalm()`).
+- Transitions are 0.15s on color only (`--game-quick`), except on buttons and tiles, where a lighter fill with a crisp, slanted edge slides in from the left over 0.5s (`--game-ease`). Nothing else slides, nothing bounces or glows on hover, and all of it stops under reduced motion (`isCalm()`).
 
 ## Layout
 
@@ -255,8 +257,8 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 
 | Class | For |
 | --- | --- |
-| `game-btn-primary` | The one main action of a window |
-| `game-btn-secondary` | Every other button. `aria-pressed="true"` shows it as on |
+| `game-btn-primary` | The one main action of a window, solid blue with dark text |
+| `game-btn-secondary` | Every other button, solid dark blue with white text. `aria-pressed="true"` shows it as on, in the main button's colors |
 | `game-btn-danger` | Something that can't be undone |
 | `game-btn-small`, `game-btn-icon` | The short height, and a square button with only a symbol |
 | `game-key` | A key on a button or in a line: `Jump <kbd class="game-key">J</kbd>` |
@@ -284,7 +286,7 @@ The site's classes (`btn-*`, `tab`, `field-*`, `badge-*`, `orb-card`) and `Modal
 
 - **Esc** closes whatever is in front, one layer at a time: a panel, the map, then the menu. In port it takes off.
 - **Every action has a key**, shown on its button with `game-key`, and listed in `GameControls.svelte`.
-- **Selected, pressed and focused** each look the same everywhere: selected is a lit fill with a bright edge, hover is the same but fainter with white text, focus is a 1px bright outline. State is never shown by color alone, since the edge or fill changes too.
+- **Selected, pressed and focused** each look the same everywhere: selected is a lit fill with a bright edge, or solid blue with dark text on tiles and buttons, hover is a fainter fill with white text, or one shade lighter on what's already solid blue, focus is a 1px bright outline. State is never shown by color alone, since the edge or fill changes too.
 - **Settings apply as they change.** Player options have no Save button, only Reset. Tools that write game data do have Save, and say "Not saved" until it's pressed.
 - **Disabled** controls are 45% see-through and say why nearby, in muted text ("Needs 12 t of space").
 - **Empty states** are one plain line in muted text where the content would be. When that leaves a whole page or a large panel with nothing else in it, the line is a `game-empty`, which is larger and in the middle of the room that's left. Each sentence is a `<span>` that starts on its own line, so none leaves a last word behind. Waiting for the server looks the same, so nothing jumps.
