@@ -251,7 +251,7 @@ export function drawMusic(
 	const { x, y, width } = place;
 	ctx.save();
 	drawBox(ctx, place, SHORT_HEIGHT, palette);
-	caption(ctx, 'Music', x + PAD, y + 17, palette);
+	caption(ctx, 'Radio', x + PAD, y + 17, palette);
 	ctx.textAlign = 'right';
 	ctx.font = `14px ${palette.letters}`;
 	ctx.fillStyle = palette.ink;

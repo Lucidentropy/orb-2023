@@ -1,17 +1,19 @@
 <script lang="ts">
-	import { PLAYLISTS } from '$lib/data/orbitalVelocity/flightMusic';
+	import { SCAN, STATIONS } from '$lib/data/orbitalVelocity/flightMusic';
 	import type { FlightMusic } from './flightMusic.svelte';
+	import RadioScene from './RadioScene.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
-	import Segmented from './ui/Segmented.svelte';
 
 	interface Props {
 		music: FlightMusic;
 		volume: number;
 		onvolume: (level: number) => void;
+		/** Tunes to one of the stations. */
+		ontune: (station: number) => void;
 		onclose: () => void;
 	}
 
-	let { music, volume, onvolume, onclose }: Props = $props();
+	let { music, volume, onvolume, ontune, onclose }: Props = $props();
 	let bodyHeight = $state(0);
 	const track = $derived(music.track);
 	const time = (seconds: number) =>
@@ -21,6 +23,10 @@
 	const length = $derived(music.duration ? time(music.duration) : track.length);
 	const playLabel = $derived(music.playing ? 'Pause' : 'Play');
 	const muteLabel = $derived(music.muted ? 'Unmute' : 'Mute');
+	const onScan = $derived(music.tuned === SCAN);
+	const REPEATS = { off: 'off', all: 'all tracks', one: 'this track' } as const;
+	const NEXT_REPEAT = { off: 'all', all: 'one', one: 'off' } as const;
+	const repeatLabel = $derived(`Repeat: ${REPEATS[music.repeat]}`);
 
 	// Seven segments, clockwise from the top with the middle bar last.
 	const segments = [
@@ -45,7 +51,7 @@
 		'012356'
 	];
 
-	/** Scroll just the playlist when the current row is out of view. */
+	/** Scroll just the list when the current row is out of view. */
 	function reveal(row: HTMLButtonElement) {
 		const list = row.parentElement;
 		if (!list) return;
@@ -56,55 +62,87 @@
 	}
 </script>
 
-<GameWindow title="Flight music" size="small" flush {onclose}>
+<GameWindow title="Radio" caption size="small" flush {onclose}>
 	<div
 		bind:clientHeight={bodyHeight}
 		class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 sm:px-5"
 	>
-		<div
-			class="game-well grid shrink-0 grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 px-3 py-2 sm:grid-cols-[auto_1fr_auto] sm:gap-x-4"
+		<RadioScene
+			station={music.station}
+			offAir={music.offAir}
+			problem={music.problem}
+			inBar={music.inBar}
 		>
-			<div class="flex flex-col items-center gap-1 border-r border-border-faint pr-3 sm:pr-4">
-				<span class="game-label">{music.status}</span>
-				<span class="sr-only">{elapsed} elapsed</span>
-				<svg
-					class="w-20"
-					viewBox="0 0 76 26"
-					stroke="currentColor"
-					stroke-width="2"
-					aria-hidden="true"
+			<div
+				class="grid grid-cols-[auto_1fr] items-end gap-x-3 gap-y-1 px-4 pb-2 sm:grid-cols-[auto_1fr_auto] sm:gap-x-4 sm:px-5 sm:pb-3"
+			>
+				<div class="flex flex-col gap-1">
+					<span class="game-label whitespace-nowrap">{music.status}</span>
+					<span class="sr-only">{elapsed} elapsed</span>
+					<svg
+						class="digits w-28"
+						viewBox="0 0 76 26"
+						stroke="currentColor"
+						stroke-width="2"
+						aria-hidden="true"
+					>
+						{#each elapsed.padStart(5, '0').split('') as digit, index (index)}
+							{#if digit === ':'}
+								<path d="M38 7v3M38 16v3" />
+							{:else}
+								<g transform="translate({index * 18 - (index > 2 ? 10 : 0)} 0)">
+									{#each segments as d, segment (segment)}
+										<path
+											{d}
+											opacity={digits[Number(digit)].includes(String(segment)) ? 1 : 0.12}
+										/>
+									{/each}
+								</g>
+							{/if}
+						{/each}
+					</svg>
+				</div>
+				<div
+					class="game-text flex h-17 min-w-0 flex-col justify-end leading-tight"
+					aria-live="polite"
 				>
-					{#each elapsed.padStart(5, '0').split('') as digit, index (index)}
-						{#if digit === ':'}
-							<path d="M38 7v3M38 16v3" />
-						{:else}
-							<g transform="translate({index * 18 - (index > 2 ? 10 : 0)} 0)">
-								{#each segments as d, segment (segment)}
-									<path {d} opacity={digits[Number(digit)].includes(String(segment)) ? 1 : 0.12} />
-								{/each}
-							</g>
-						{/if}
-					{/each}
-				</svg>
+					<div class="truncate text-2xl text-white" title={track.title}>{track.title}</div>
+					<div
+						class="line-clamp-2 text-sm leading-tight text-orb-highlight"
+						title="{track.artist} · {track.detail}"
+					>
+						{track.artist} · {track.detail}
+					</div>
+				</div>
+				<div
+					class="col-span-full flex items-center gap-x-3 text-sm max-sm:h-5 sm:col-auto sm:flex-col sm:items-end"
+				>
+					{#if track.license}
+						<a
+							class="no-underline! hover:underline!"
+							href={track.href}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							{track.source}
+						</a>
+						<a
+							class="no-underline! hover:underline!"
+							href={track.license.href}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							{track.license.label}
+						</a>
+					{:else}
+						<span class="game-label">{track.source}</span>
+					{/if}
+				</div>
 			</div>
-			<div class="game-text min-w-0 leading-tight wrap-anywhere" aria-live="polite">
-				<div class="text-xl text-white">{track.title}</div>
-				<div class="mt-1 text-orb-muted max-sm:text-sm">{track.artist} · {track.detail}</div>
-			</div>
-			<div class="col-span-full flex gap-x-3 text-sm sm:col-auto sm:flex-col sm:items-end">
-				{#if track.license}
-					<a href={track.href} target="_blank" rel="noopener noreferrer">{track.source}</a>
-					<a href={track.license.href} target="_blank" rel="noopener noreferrer">
-						{track.license.label}
-					</a>
-				{:else}
-					<span class="game-label">{track.source}</span>
-				{/if}
-			</div>
-		</div>
-		<!-- Pin the controls only when there's also room for a playlist row. -->
+		</RadioScene>
+		<!-- Pin the controls only when there's also room for a few tracks. -->
 		<div
-			class="top-0 z-10 shrink-0 bg-(--game-panel) pb-3"
+			class="top-0 z-10 shrink-0 bg-(--game-panel) pt-1 pb-3"
 			class:sticky={bodyHeight >= 160}
 			role="group"
 			aria-label="Playback"
@@ -123,9 +161,9 @@
 					value={music.elapsed}
 					oninput={(event) => music.seek(event.currentTarget.valueAsNumber)}
 				/>
-				<span>{length}</span>
+				<span class="w-11 shrink-0 text-right">{length}</span>
 			</div>
-			<div class="flex items-center justify-between gap-3">
+			<div class="flex items-center justify-between gap-2 sm:gap-3">
 				<div class="flex items-center gap-1">
 					<button
 						class="game-btn-secondary game-btn-icon"
@@ -156,6 +194,46 @@
 					>
 						<svg class="size-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
 							<path d="M12 2h2v12h-2zM2 2v12l9-6z" />
+						</svg>
+					</button>
+					<button
+						class="game-btn-secondary game-btn-icon disabled:opacity-100!"
+						aria-label="Shuffle"
+						title={onScan ? 'Scan always plays in random order' : 'Shuffle'}
+						aria-pressed={music.random}
+						disabled={onScan}
+						onclick={() => music.shuffle()}
+					>
+						<svg
+							class="size-4"
+							viewBox="0 0 20 20"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							aria-hidden="true"
+						>
+							<path d="M1 5h2c6 0 7 10 13 10h2m-4-4 4 4-4 4M1 15h2c6 0 7-10 13-10h2m-4-4 4 4-4 4" />
+						</svg>
+					</button>
+					<button
+						class="game-btn-secondary game-btn-icon"
+						aria-label={repeatLabel}
+						title={repeatLabel}
+						aria-pressed={music.repeat !== 'off'}
+						onclick={() => (music.repeat = NEXT_REPEAT[music.repeat])}
+					>
+						<svg
+							class={['size-5', music.repeat === 'off' && 'opacity-50']}
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							aria-hidden="true"
+						>
+							<path d="M3 12V6h17m-4-4 4 4-4 4M21 12v6H4m4-4-4 4 4 4" />
+							{#if music.repeat === 'one'}
+								<path d="M10.5 10.5 12.5 9.5V15" />
+							{/if}
 						</svg>
 					</button>
 				</div>
@@ -190,110 +268,76 @@
 						step="5"
 						style:--filled={volume / 100}
 						value={volume}
-						aria-label="Flight music volume"
+						aria-label="Radio volume"
 						aria-valuetext="{volume}%"
 						oninput={(event) => {
 							if (music.muted) music.mute();
 							onvolume(event.currentTarget.valueAsNumber);
 						}}
 					/>
-					<span class="game-text w-10 shrink-0 text-right tabular-nums max-[360px]:sr-only"
+					<span class="game-text w-10 shrink-0 text-right tabular-nums max-sm:sr-only"
 						>{volume}%</span
 					>
 				</div>
 			</div>
 		</div>
-		{#if music.problem}
-			<p class="game-error shrink-0 pb-3" role="alert">{music.problem}</p>
-		{:else if music.inBar}
-			<p class="shrink-0 pb-3 text-orb-muted">
-				The bar has its own music. Flight music {music.playing
-					? 'will resume when you leave.'
-					: 'is paused.'}
-			</p>
-		{/if}
-		<div
-			class="flex shrink-0 flex-wrap items-center gap-2 border-t border-border-faint py-2 sm:gap-4 sm:py-3"
-		>
-			<label class="flex min-w-32 flex-1 items-center gap-3">
-				<span class="game-label max-sm:sr-only">Playlist</span>
-				<select
-					class="game-field min-w-0 max-w-40"
-					aria-label="Playlist"
-					value={music.playlist}
-					onchange={(event) => music.choosePlaylist(Number(event.currentTarget.value))}
-				>
-					{#each PLAYLISTS as playlist, index (playlist.name)}
-						<option value={index}>{playlist.name} ({playlist.tracks.length})</option>
-					{/each}
-				</select>
-			</label>
-			<button
-				class="game-btn-secondary game-btn-small"
-				title="Shuffle"
-				aria-label="Shuffle"
-				aria-pressed={music.shuffled}
-				onclick={() => music.shuffle()}
-			>
-				<svg
-					class="size-4"
-					viewBox="0 0 20 20"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					aria-hidden="true"
-				>
-					<path d="M1 5h2c6 0 7 10 13 10h2m-4-4 4 4-4 4M1 15h2c6 0 7-10 13-10h2m-4-4 4 4-4 4" />
-				</svg>
-				<span class="max-sm:hidden">Shuffle</span>
-			</button>
-			<select class="game-field w-auto sm:hidden" aria-label="Repeat" bind:value={music.repeat}>
-				<option value="off">Repeat off</option>
-				<option value="all">Repeat all</option>
-				<option value="one">Repeat one</option>
-			</select>
-			<div class="hidden items-center gap-2 sm:flex">
-				<span class="game-label">Repeat</span>
-				<Segmented
-					label="Repeat"
-					options={[
-						{ id: 'off', label: 'Off' },
-						{ id: 'all', label: 'All' },
-						{ id: 'one', label: 'One' }
-					] as const}
-					value={music.repeat}
-					onpick={(mode) => (music.repeat = mode)}
-				/>
-			</div>
-		</div>
-		<div
-			class="relative flex min-h-14 flex-col gap-1 overflow-y-auto sm:min-h-24"
-			role="group"
-			aria-label="Playlist"
-		>
-			{#each music.tracks as song, index (song.src)}
-				{@const current = index === music.index}
+		<div class="stations mb-1 grid shrink-0 grid-cols-9 gap-1" role="group" aria-label="Stations">
+			{#each STATIONS as { id, name, dial, icon }, index (id)}
 				<button
-					class="game-tile shrink-0"
-					aria-current={current}
-					{@attach current ? reveal : undefined}
-					onclick={() => (current ? music.toggle() : music.select(index))}
+					class="game-tile game-card"
+					title={name}
+					aria-label={name}
+					aria-pressed={index === music.tuned}
+					onclick={() => ontune(index)}
 				>
-					<span class="w-5 shrink-0 text-center tabular-nums" aria-hidden="true">
-						{current && music.playing && !music.inBar ? '▶' : String(index + 1).padStart(2, '0')}
-					</span>
-					<span class="grid min-w-0 flex-1 items-baseline gap-x-3 sm:grid-cols-[1.3fr_1fr]">
-						<span class="truncate text-white">{song.title}</span>
-						<span class="truncate text-sm text-orb-muted">{song.artist}</span>
-					</span>
-					<span class="tabular-nums">{song.length}</span>
+					<svg class="size-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path fill-rule="evenodd" d={icon} />
+					</svg>
+					<span class="text-xs tabular-nums">{dial}</span>
 				</button>
 			{/each}
 		</div>
+		{#key music.station}
+			<div
+				class="relative mt-1 flex min-h-29 flex-[1_1_18rem] flex-col gap-1 overflow-y-auto [scrollbar-gutter:stable]"
+				role="group"
+				aria-label="On {music.station.name}"
+			>
+				{#each music.tracks as song, index (song.src)}
+					{@const current = index === music.index}
+					<button
+						class="game-tile shrink-0"
+						aria-current={current}
+						{@attach current ? reveal : undefined}
+						onclick={() => (current ? music.toggle() : music.select(index))}
+					>
+						<span class="w-5 shrink-0 text-center tabular-nums" aria-hidden="true">
+							{current && music.playing ? '▶' : String(index + 1).padStart(2, '0')}
+						</span>
+						<span class="grid min-w-0 flex-1 items-baseline gap-x-3 sm:grid-cols-[1.3fr_1fr]">
+							<span class="truncate text-white">{song.title}</span>
+							<span class="truncate text-sm text-orb-muted">{song.artist}</span>
+						</span>
+						<span class="tabular-nums">{song.length}</span>
+					</button>
+				{/each}
+			</div>
+		{/key}
 	</div>
 </GameWindow>
 
 <style>
+	.digits {
+		filter: drop-shadow(0 0 0.375rem var(--glow));
+	}
+
+	.stations .game-tile.game-card {
+		align-items: center;
+		justify-content: center;
+		gap: 0.25rem;
+		padding: 0.375rem 0;
+	}
+
 	input[type='range'] {
 		--thumb: 0.5rem;
 		flex: 1;

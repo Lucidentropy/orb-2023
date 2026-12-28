@@ -5,6 +5,7 @@ import { data, page, render, storage } from './game.mjs';
 const { load } = await page('[[screen=ovScreen]]/+page.server.ts');
 const { default: Page } = await page('[[screen=ovScreen]]/+page.svelte');
 const { default: Port } = await page('PortScreen.svelte');
+const { FlightMusic } = await page('flightMusic.svelte.ts');
 const { CreditCounter, shareCredits } = await page('creditCounter.svelte.ts');
 const { default: Outfitter } = await page('Outfitter.svelte');
 const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
@@ -129,6 +130,7 @@ function screen(view, services = {}, ship = newShip('shuttle')) {
 			hires: null,
 			dice: null,
 			cards: { table: null, onask() {}, ondone() {} },
+			radio: new FlightMusic(),
 			onmusic() {},
 			escorts: [],
 			refused: '',
@@ -161,11 +163,11 @@ describe('Port components', () => {
 	test('one music button follows the passenger gauge, or cargo on a ship without seats', () => {
 		const shuttle = screen('port');
 		const fighter = screen('port', {}, newShip('fighter'));
-		assert.match(shuttle, /Passengers[\s\S]*aria-label="Flight music"/);
+		assert.match(shuttle, /Passengers[\s\S]*aria-label="Radio"/);
 		assert.doesNotMatch(fighter, /Passengers/);
-		assert.match(fighter, /Cargo[\s\S]*aria-label="Flight music"/);
+		assert.match(fighter, /Cargo[\s\S]*aria-label="Radio"/);
 		for (const html of [shuttle, fighter]) {
-			assert.equal(html.match(/aria-label="Flight music"/g)?.length, 1);
+			assert.equal(html.match(/aria-label="Radio"/g)?.length, 1);
 		}
 	});
 	test('shipyard lists the ships it sells that day, with one of them picked', (t) => {

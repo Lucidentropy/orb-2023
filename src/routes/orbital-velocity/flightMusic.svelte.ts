@@ -1,7 +1,40 @@
-import { PLAYLISTS } from '$lib/data/orbitalVelocity/flightMusic';
+import { BAR_STATION, SCAN, STATIONS } from '$lib/data/orbitalVelocity/flightMusic';
+
+/** What's on and how it's set, to come back to later. */
+type Listening = Pick<
+	FlightMusic,
+	'tuned' | 'index' | 'elapsed' | 'playing' | 'muted' | 'shuffled' | 'repeat' | 'order'
+>;
+
+/** How long a track has to start before the station counts as off the air, in ms. */
+const PATIENCE = 20_000;
+/** How long a track takes to come up and to go, in ms, so that neither is a pop. */
+const FADE = { up: 200, down: 150 };
+
+/** Moves how loud a player is to a level that may change meanwhile. Returns what stops it. */
+function fade(audio: HTMLAudioElement, to: () => number, ms: number, done: () => void) {
+	const from = audio.volume;
+	const start = Date.now();
+	let timer: ReturnType<typeof setTimeout>;
+	const move = () => {
+		const part = Math.min(1, Math.max(0, (Date.now() - start) / ms));
+		audio.volume = from + (to() - from) * part;
+		if (part < 1) timer = setTimeout(move, 20);
+		else done();
+	};
+	timer = setTimeout(move, 20);
+	return () => clearTimeout(timer);
+}
+
+function drop(audio: HTMLAudioElement) {
+	audio.pause();
+	audio.removeAttribute('src');
+	audio.load();
+}
 
 export class FlightMusic {
-	playlist = $state(0);
+	/** Which of the stations it's tuned to. */
+	tuned = $state(0);
 	index = $state(0);
 	playing = $state(false);
 	waiting = $state(false);
@@ -14,22 +47,49 @@ export class FlightMusic {
 	elapsed = $state(0);
 	duration = $state(0);
 	problem = $state('');
-	private order = PLAYLISTS[0].tracks.map((_, index) => index);
+	/** The track couldn't be loaded, so there's nothing on until the pilot tries again. */
+	offAir = $state(false);
+	order: number[] = [];
 	private player: HTMLAudioElement | null = null;
+	private started = false;
+	/** The player is silent until it's heard to start. */
+	private quiet = false;
+	private stopFade: (() => void) | null = null;
+	/** Stops the last track at once, while it's still fading out. */
+	private cutLast: (() => void) | null = null;
+	private giveUp: ReturnType<typeof setTimeout> | undefined;
 	private volume = $state(0);
+	/** What the pilot had on before they walked into the bar. */
+	private own: Listening | null = null;
+	/** Where the bar's station was when they last left one, so the next bar carries on from there. */
+	private barSpot: { index: number; elapsed: number } | null = null;
+
+	constructor() {
+		this.index = Math.floor(Math.random() * this.tracks.length);
+		this.arrange();
+	}
+
+	get station() {
+		return STATIONS[this.tuned];
+	}
 
 	get tracks() {
-		return PLAYLISTS[this.playlist].tracks;
+		return this.station.tracks;
 	}
 
 	get track() {
 		return this.tracks[this.index];
 	}
 
+	/** Whether the tracks come in any order, which they always do on Scan. */
+	get random() {
+		return this.shuffled || this.tuned === SCAN;
+	}
+
 	get status() {
+		if (this.offAir) return 'Off the air';
 		if (this.problem) return 'Stopped';
-		if (this.inBar) return 'In bar';
-		if (!this.playing) return this.player ? 'Paused' : 'Off';
+		if (!this.playing) return this.player || this.elapsed ? 'Paused' : 'Off';
 		if (this.hushed) return 'Paused';
 		if (this.waiting) return 'Loading';
 		return this.muted || !this.volume ? 'Muted' : 'Playing';
@@ -37,7 +97,7 @@ export class FlightMusic {
 
 	setVolume(percent: number) {
 		this.volume = (percent / 100) * 0.5;
-		if (this.player) this.player.volume = this.volume;
+		if (this.player && !this.quiet && !this.stopFade) this.player.volume = this.volume;
 	}
 
 	mute() {
@@ -45,26 +105,89 @@ export class FlightMusic {
 		if (this.player) this.player.muted = this.muted;
 	}
 
-	/** A visit to the bar suspends playback without changing the pilot's play/pause choice. */
+	/** A bar puts its own station on. What the pilot had on goes on where it was once they leave. */
 	setBar(inside: boolean) {
 		if (this.inBar === inside) return;
 		this.inBar = inside;
-		if (inside) this.player?.pause();
-		else if (this.playing) this.resume();
+		if (inside) {
+			const { tuned, index, elapsed, playing, muted, shuffled, repeat, order } = this;
+			this.own = { tuned, index, elapsed, playing, muted, shuffled, repeat, order };
+			const { tracks } = STATIONS[BAR_STATION];
+			this.change({
+				tuned: BAR_STATION,
+				...(this.barSpot ?? { index: Math.floor(Math.random() * tracks.length), elapsed: 0 }),
+				playing: true,
+				muted: false,
+				shuffled: false,
+				repeat: 'all',
+				order: tracks.map((_, index) => index)
+			});
+		} else if (this.own) {
+			if (this.tuned === BAR_STATION) this.barSpot = { index: this.index, elapsed: this.elapsed };
+			this.change(this.own);
+			this.own = null;
+		}
+	}
+
+	private change(to: Listening) {
+		this.letGo();
+		this.clear();
+		Object.assign(this, to);
+		if (this.playing) this.resume();
 	}
 
 	/** Holds it for other music, and lets it go on afterwards if the pilot still wants it. */
 	hush(on: boolean) {
 		if (this.hushed === on) return;
 		this.hushed = on;
-		if (on) this.player?.pause();
+		if (on) this.pause();
 		else if (this.playing) this.resume();
 	}
 
 	toggle() {
 		this.playing = !this.playing;
 		if (this.playing) this.resume();
-		else this.player?.pause();
+		else this.pause();
+	}
+
+	private pause() {
+		clearTimeout(this.giveUp);
+		const { player } = this;
+		if (!player) return;
+		if (this.quiet || player.paused) player.pause();
+		else
+			this.fadeTo(
+				() => 0,
+				FADE.down,
+				() => player.pause()
+			);
+	}
+
+	private fadeTo(level: () => number, ms: number, done = () => {}) {
+		this.stopFade?.();
+		this.stopFade = fade(this.player!, level, ms, () => {
+			this.stopFade = null;
+			done();
+		});
+	}
+
+	private rise() {
+		this.quiet = false;
+		this.fadeTo(() => this.volume, FADE.up);
+	}
+
+	private clear() {
+		this.problem = '';
+		this.offAir = false;
+	}
+
+	private lose() {
+		this.letGo();
+		this.offAir = true;
+		this.problem =
+			this.tuned === SCAN
+				? 'This one is off the air right now. Press Play to try again, or go on to the next.'
+				: `${this.station.name} is off the air right now. Press Play to try again, or pick another station.`;
 	}
 
 	seek(seconds: number) {
@@ -74,16 +197,24 @@ export class FlightMusic {
 		}
 	}
 
-	choosePlaylist(playlist: number) {
+	/** Puts on the station the pilot had on last time. */
+	recall(id: string) {
+		const station = STATIONS.findIndex((one) => one.id === id);
+		if (this.inBar || station < 0 || station === this.tuned) return;
+		this.tune(station);
+	}
+
+	tune(station: number) {
 		const current = this.track;
-		this.playlist = playlist;
+		this.tuned = station;
 		const match = this.tracks.indexOf(current);
-		this.index = Math.max(0, match);
+		const start = this.random ? Math.floor(Math.random() * this.tracks.length) : 0;
+		this.index = match < 0 ? start : match;
 		this.arrange();
-		if (match >= 0) return;
-		const resume = this.playing;
-		this.dispose();
-		this.problem = '';
+		if (match >= 0 && !this.offAir) return;
+		const resume = this.playing || this.offAir;
+		this.letGo();
+		this.clear();
 		if (resume) this.toggle();
 	}
 
@@ -94,7 +225,7 @@ export class FlightMusic {
 
 	private arrange() {
 		const indices = this.tracks.map((_, index) => index);
-		if (!this.shuffled) {
+		if (!this.random) {
 			this.order = indices;
 			return;
 		}
@@ -112,7 +243,7 @@ export class FlightMusic {
 	}
 
 	select(index: number) {
-		this.dispose();
+		this.letGo();
 		this.index = index;
 		this.playing = true;
 		this.resume();
@@ -129,46 +260,74 @@ export class FlightMusic {
 	}
 
 	private resume() {
-		this.problem = '';
-		if (this.inBar || this.hushed) return;
+		this.clear();
+		if (this.hushed) return;
 		if (!this.player) {
 			const audio = new Audio();
 			this.player = audio;
-			audio.volume = this.volume;
 			audio.muted = this.muted;
-			audio.onplaying = () => (this.waiting = false);
+			audio.onplaying = () => {
+				clearTimeout(this.giveUp);
+				this.started = true;
+				this.waiting = false;
+				if (this.quiet) this.rise();
+			};
 			audio.onwaiting = () => (this.waiting = true);
 			audio.ontimeupdate = () => (this.elapsed = audio.currentTime);
 			audio.ondurationchange = () => {
 				this.duration = Number.isFinite(audio.duration) ? audio.duration : 0;
 			};
 			audio.onended = () => this.ended();
-			audio.onerror = () => {
-				this.dispose();
-				this.problem = 'Couldn’t load this track. Try again or pick another.';
-			};
+			audio.onerror = () => this.lose();
 			audio.src = this.track.src;
+			audio.currentTime = this.elapsed;
 		}
 		const player = this.player;
+		if (player.paused) {
+			this.stopFade?.();
+			this.stopFade = null;
+			this.quiet = true;
+			player.volume = 0;
+		} else if (!this.quiet) this.rise();
 		this.waiting = true;
+		clearTimeout(this.giveUp);
+		if (!this.started) this.giveUp = setTimeout(() => this.lose(), PATIENCE);
 		player.play().catch((error: DOMException) => {
-			if (player !== this.player || this.inBar || !this.playing || error.name === 'AbortError')
-				return;
+			if (player !== this.player || !this.playing || error.name === 'AbortError') return;
+			clearTimeout(this.giveUp);
 			this.playing = this.waiting = false;
 			this.problem = 'Playback stopped. Press Play to try again.';
 		});
 	}
 
+	/** Stops everything right away, as on leaving the game. */
 	dispose() {
-		this.playing = this.waiting = false;
+		this.letGo();
+		this.cutLast?.();
+	}
+
+	/** Lets go of the track, which fades out by itself while something else may start. */
+	private letGo() {
+		clearTimeout(this.giveUp);
+		this.stopFade?.();
+		this.stopFade = null;
+		this.playing = this.waiting = this.started = this.quiet = false;
 		this.elapsed = this.duration = 0;
 		const audio = this.player;
 		if (!audio) return;
 		this.player = null;
 		audio.onplaying = audio.onwaiting = audio.ontimeupdate = audio.ondurationchange = null;
 		audio.onended = audio.onerror = null;
-		audio.pause();
-		audio.removeAttribute('src');
-		audio.load();
+		this.cutLast?.();
+		if (audio.paused || !audio.volume) return drop(audio);
+		const finish = () => {
+			this.cutLast = null;
+			drop(audio);
+		};
+		const stop = fade(audio, () => 0, FADE.down, finish);
+		this.cutLast = () => {
+			stop();
+			finish();
+		};
 	}
 }

@@ -3421,6 +3421,8 @@ export interface GameOptions {
 	/** Null follows the device. */
 	reducedMotion: boolean | null;
 	flightMusic: number;
+	/** The ID of the station the radio is tuned to. */
+	station: string;
 	/** How loud the music in bars is, 0 to 100. */
 	music: number;
 	/** How loud the people in bars are, 0 to 100. */
@@ -3447,6 +3449,7 @@ export type GraphicsQuality = Omit<
 	| 'autoLoad'
 	| 'reducedMotion'
 	| 'flightMusic'
+	| 'station'
 	| 'music'
 	| 'crowd'
 	| 'comms'

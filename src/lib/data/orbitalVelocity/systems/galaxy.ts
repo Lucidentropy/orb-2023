@@ -79,6 +79,12 @@ export interface ChartedPost {
 	y?: number;
 }
 
+/** One with a standing is open to pilots who have it, also where every other port is closed. */
+export interface PortChange extends Partial<Pick<ChartedPost, 'about' | 'faction' | 'standing'>> {
+	/** Makes it another kind of station, in the same place and with the same name. */
+	kind?: StationClassId;
+}
+
 /** A system on the map. Those made from a recipe in code only have where they are and what their ports offer here. */
 export interface ChartedSystem
 	extends Pick<StarSystem, 'id' | 'name' | 'map' | 'links' | 'faction' | 'reference'> {
@@ -98,6 +104,8 @@ export interface ChartedSystem
 	posts?: ChartedPost[];
 	/** What ports made from a recipe offer, by their IDs. */
 	ports?: Record<string, PortOffer[]>;
+	/** What's different about ports made from a recipe, by their IDs. */
+	changes?: Record<string, PortChange>;
 	comet?: boolean;
 	/** How many dead ships drift there. */
 	wrecks?: number;

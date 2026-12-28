@@ -67,8 +67,8 @@
 			{#if label === (seats ? 'Passengers' : 'Cargo')}
 				<button
 					class="game-btn-secondary game-btn-icon"
-					aria-label="Flight music"
-					title="Flight music (Shift+M)"
+					aria-label="Radio"
+					title="Radio (Shift+M)"
 					onclick={onmusic}
 				>
 					<svg class="size-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">

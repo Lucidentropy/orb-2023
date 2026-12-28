@@ -11,6 +11,11 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.74',
 		date: '2026-12-27',
 		changes: [
+			'The music player is a radio now, with eight stations. Each plays its own kind of music, has its own host, and broadcasts from a place you can visit. Scan plays all of them in random order. The radio remembers which station you had on, except one you picked in a bar.',
+			'The radio is in the Q menu too, and in bars there’s a button for it beside the music controls.',
+			'Bars don’t have music of their own anymore. They put Slow-Fi on your radio, and you can switch to any other station there. What you had on before comes back when you leave.',
+			'The radio has 54 more songs, all by Kevin MacLeod. They’re on every station except Broadside and Orb Rebel Radio.',
+			'The Q menu is shorter. Leave a message and Raise flag are under Social, and what your ship can do, such as jettisoning cargo or cloaking, is under Ship.',
 			'You can open the Q menu with just the mouse. Right-click anywhere in space, on anything in it or on the radar, and pick Open radial menu.',
 			'The card game in bars is called Arcadian Stars now. It used to be Arcadian Galaxy. Your cards, deck and record are the same.',
 			'The bar’s tabs stay where they are during a card game, and the page no longer jumps up when you open one.',

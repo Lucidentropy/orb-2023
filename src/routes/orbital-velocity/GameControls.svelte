@@ -125,7 +125,7 @@
 				{
 					input: 'Click a message beacon',
 					action:
-						'Read what another pilot left there. Right-click open space to leave one of your own, or pick Leave a message in the Q ring.'
+						'Read what another pilot left there. Right-click open space to leave one of your own, or pick Leave a message under Social in the Q ring.'
 				},
 				{ input: 'Right-click', action: 'See what you can do with what’s under the pointer.' },
 				{
@@ -152,7 +152,7 @@
 				{ keys: ['I'], action: 'Your missions.' },
 				{ keys: ['U'], action: 'Who’s online. Clicking the pilot count does the same.' },
 				{ keys: ['O'], action: 'Options.' },
-				{ keys: ['Shift+M'], action: 'Open the music player, or click Music above Credits.' },
+				{ keys: ['Shift+M'], action: 'Open the radio, or click Radio above Credits.' },
 				{ keys: ['H'], action: 'These controls.' },
 				{ input: '1 to 9', action: 'In port, go to the place with that number.' },
 				{

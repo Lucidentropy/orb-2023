@@ -687,8 +687,20 @@
 		const inside = !!port && portView === 'bar';
 		untrack(() => music.setBar(inside));
 	});
-	$effect(() => music.setVolume(options.current.flightMusic));
+	const musicLevel = $derived(music.inBar ? 'music' : 'flightMusic');
+	$effect(() => music.setVolume(options.current[musicLevel]));
+	$effect.pre(() => {
+		const { station } = options.current;
+		untrack(() => music.recall(station));
+	});
 	onDestroy(() => music.dispose());
+
+	/** A station picked in a bar is only for that visit, so it isn't saved. */
+	function tuneRadio(station: number) {
+		music.tune(station);
+		if (!music.inBar) options.change({ station: music.station.id }, false);
+	}
+
 	let portSpot = $state<PortSpot | null>(null);
 	/** Credits, cargo, missions, standing and lifetime counts, as the server last said. */
 	let holdings = $state.raw<PilotHoldings>({
@@ -1342,7 +1354,7 @@
 		if (inHyperspace || intro) return {};
 		return {
 			bars: 'How your ship is doing (C)',
-			music: `Flight music · ${music.track.title} by ${music.track.artist} (Shift+M)`,
+			music: `Radio · ${music.track.title} by ${music.track.artist} (Shift+M)`,
 			performance: options.current.metrics
 				? 'Hide the performance numbers'
 				: 'Show the performance numbers',
@@ -4369,11 +4381,11 @@
 		);
 	}
 
-	/** What the radial menu offers, for things that are done less often. The most common come first. `at` is where the mouse was. */
+	/** What the radial menu offers, for things that are done less often. It has six places at most where that works. `at` is where the mouse was. */
 	function radialItems(at: { x: number; y: number } | null): RadialItem[] {
 		const fitted = effectsOf(ownShip);
 		const goods = GOOD_IDS.filter((good) => holdings.cargo[good]);
-		const items: RadialItem[] = [
+		const aboard: RadialItem[] = [
 			{
 				label: 'Jettison cargo',
 				icon: RADIAL_ICONS.crate,
@@ -4388,21 +4400,25 @@
 			}
 		];
 		if (gameRules.allFade || fitted.fade || fitted.cloak)
-			items.push({
+			aboard.push({
 				label: !fitted.cloak ? 'Fade' : cloak.on ? 'Drop cloak' : 'Cloak',
 				icon: RADIAL_ICONS.cloak,
 				action: fadeOut
 			});
 		if (fitted.coolantFlush)
-			items.push({ label: 'Vent heat', icon: RADIAL_ICONS.vent, action: flushCoolant });
+			aboard.push({ label: 'Vent heat', icon: RADIAL_ICONS.vent, action: flushCoolant });
 		if (fitted.probes)
-			items.push({ label: 'Survey probe', icon: RADIAL_ICONS.probe, action: () => probeAhead(at) });
+			aboard.push({ label: 'Survey probe', icon: RADIAL_ICONS.probe, action: () => probeAhead(at) });
 		if (fitted.fishing)
-			items.push({
+			aboard.push({
 				label: 'Cast line',
 				icon: RADIAL_ICONS.fish,
 				action: () => castLine()
 			});
+		const items: RadialItem[] =
+			aboard.length > 1
+				? [{ label: 'Ship', icon: RADIAL_ICONS.ship, items: aboard }]
+				: [...aboard];
 		if (flying.length)
 			items.push({
 				label: 'Escorts',
@@ -4424,8 +4440,20 @@
 				note: targetName() ?? undefined,
 				items: targetItems()
 			},
-			{ label: 'Leave a message', icon: RADIAL_ICONS.message, action: () => writeBeacon(me) },
-			{ label: 'Raise flag', icon: RADIAL_ICONS.flag, action: raiseFlag }
+			{
+				label: 'Social',
+				icon: RADIAL_ICONS.social,
+				items: [
+					{ label: 'Leave a message', icon: RADIAL_ICONS.message, action: () => writeBeacon(me) },
+					{ label: 'Raise flag', icon: RADIAL_ICONS.flag, action: raiseFlag }
+				]
+			},
+			{
+				label: 'Radio',
+				icon: RADIAL_ICONS.radio,
+				note: music.playing ? music.track.title : undefined,
+				action: () => showPanel('music')
+			}
 		);
 		if (inArena)
 			items.push({
@@ -7579,7 +7607,7 @@
 				]
 			: []),
 		{ label: 'Options', key: 'O', ...screenItem('options') },
-		...(started ? [{ label: 'Music', key: 'Shift+M', action: () => showPanel('music') }] : []),
+		...(started ? [{ label: 'Radio', key: 'Shift+M', action: () => showPanel('music') }] : []),
 		{
 			label: 'Star guides',
 			items: [
@@ -10024,8 +10052,9 @@
 				{#snippet children(MusicPlayer)}
 					<MusicPlayer
 						{music}
-						volume={options.current.flightMusic}
-						onvolume={(flightMusic) => options.change({ flightMusic })}
+						volume={options.current[musicLevel]}
+						onvolume={(level) => options.change({ [musicLevel]: level })}
+						ontune={tuneRadio}
 						onclose={() => press(() => (panel = null))}
 					/>
 				{/snippet}
@@ -10289,6 +10318,7 @@
 								onlanguage={meetLanguage}
 								onnote={(turn, line) => ask({ type: 'note', turn, line })}
 								onheard={(turn) => ask({ type: 'heard', turn })}
+								radio={music}
 								onmusic={() => press(() => togglePanel('music'))}
 								ongift={giftCredits}
 								volume={options.current.music}

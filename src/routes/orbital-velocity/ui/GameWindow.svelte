@@ -7,6 +7,8 @@
 		title: string;
 		/** A larger title, for the name of a place. */
 		prominent?: boolean;
+		/** A small title, for a window with a headline of its own inside. */
+		caption?: boolean;
 		/** A short line over the title. */
 		kicker?: string;
 		/** Colors the kicker and the streak of a window that only testers or admins have. */
@@ -38,6 +40,7 @@
 	let {
 		title,
 		prominent = false,
+		caption = false,
 		kicker,
 		tone,
 		size = 'medium',
@@ -122,12 +125,19 @@
 		aria-labelledby={id}
 	>
 		<div class="game-window-back surface" aria-hidden="true"></div>
-		<header class="game-window-head px-4 pt-4 sm:px-5">
+		<header class={['game-window-head px-4 sm:px-5', caption ? 'pt-2' : 'pt-4']}>
 			<div class="min-w-0">
 				{#if kicker}
 					<p class={['game-kicker', toneClass(tone)]}>{kicker}</p>
 				{/if}
-				<h2 {id} class={['game-title', prominent && 'game-title-large']}>{title}</h2>
+				<h2
+					{id}
+					class={caption
+						? 'game-label m-0 bg-none p-0'
+						: ['game-title', prominent && 'game-title-large']}
+				>
+					{title}
+				</h2>
 			</div>
 			{#if tools || onclose}
 				<div class="game-window-tools">
@@ -143,12 +153,15 @@
 				</div>
 			{/if}
 		</header>
-		<div class={['game-streak mx-4 sm:mx-5', toneClass(tone)]} aria-hidden="true"></div>
+		<div
+			class={['game-streak mx-4 sm:mx-5', caption && 'mt-2!', toneClass(tone)]}
+			aria-hidden="true"
+		></div>
 		<div
 			class={[
 				'min-h-0',
 				flush
-					? 'mt-3 flex flex-1 flex-col'
+					? ['flex flex-1 flex-col', !caption && 'mt-3']
 					: 'mt-4 flex flex-col gap-3 overflow-y-auto px-4 pb-4 sm:px-5',
 				!flush && 'flex-1',
 				size === 'medium' && '[scrollbar-gutter:stable]'

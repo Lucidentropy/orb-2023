@@ -136,6 +136,7 @@ export function onMap(
 		asteroids: system?.rocks ?? 'none',
 		rocks: system?.rockKind ?? rocksAt(place.map.x, place.map.y) ?? rocks,
 		ports: system?.ports,
+		changes: system?.changes,
 		extras: [...extras, ...posts, ...gatewaysIn(id, extras)]
 	};
 }

@@ -46,7 +46,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `tribute.mjs`     | Which stations can be made to pay, the rating it takes, their defenders, pay and discount, and the server’s checks |
 | `encounters.mjs`  | Stars and scoops, spare equipment, plundered equipment, effects of hits and languages                             |
 | `bar.mjs`         | Dice odds under any house rules, dice that land on the thrown faces, five different things to overhear, how long heard talk lasts, and notes |
-| `music.mjs`       | Flight music credits, playlists, shuffle, repeat, pausing in bars, volume and unavailable tracks                  |
+| `music.mjs`       | Radio credits, stations, shuffle, repeat, pausing in bars, volume and unavailable tracks                          |
 | `arcadian.mjs`    | Arcadian Stars: battle rules, what each kind of card does, decks, opponents, where cards come from, and saves     |
 | `helmets.mjs`     | Random, saved and named pilots' helmets, who sees them, and models that are whole and fit the picture              |
 | `crew.mjs`        | Crew: finding people, seats, how bonuses grow and what they do, profit on goods, and saves                         |

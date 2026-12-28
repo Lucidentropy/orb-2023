@@ -24,7 +24,7 @@ import { WORLDS_RADIUS } from '../space';
 import { placeStation, STATIONS, type StationPlace } from '../stations';
 import { spaceOut } from './spacing';
 import { withAdded } from '../addedObjects';
-import { offering, type PortOffer } from './galaxy';
+import { offering, type PortChange, type PortOffer } from './galaxy';
 import { skyAt } from '../regions';
 import { savedClasses } from '../systemClasses';
 import { DEFAULT_TRAFFIC, savedTraffic } from '../traffic';
@@ -56,6 +56,8 @@ export interface SystemRecipe
 	traffic?: Partial<SystemTraffic>;
 	/** What each port offers, by its ID, in place of what it would get by chance. */
 	ports?: Record<string, PortOffer[]>;
+	/** What's different about a port, by its ID, from what it would be by chance. */
+	changes?: Record<string, PortChange>;
 }
 
 type LookName = keyof typeof PLANET_LOOKS;
@@ -562,7 +564,11 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		objects: withAdded(
 			saved,
 			[...objects, ...extras]
-				.map((object) => (recipe.noLanding ? closed(object) : object))
+				.map((object) => {
+					const change = recipe.changes?.[object.id];
+					const shut = recipe.noLanding && change?.standing === undefined;
+					return changed(shut ? closed(object) : object, change);
+				})
 				.map((object) =>
 					recipe.ports?.[object.id] ? offering(object, recipe.ports[object.id]) : object
 				)
@@ -576,6 +582,17 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 			seed: seed + 5000,
 			...(savedRocks(saved) ?? rocksFrom(recipe.rocks ?? 'mixed', recipe.asteroids))
 		}
+	};
+}
+
+function changed(object: SystemObject, change?: PortChange): SystemObject {
+	if (!change || object.kind !== 'station') return object;
+	const { kind, about, ...rest } = change;
+	const { id, name, x, y, radius, orbit } = object;
+	return {
+		...(kind ? placeStation(kind, { id, name, x, y, radius, ...(orbit && { orbit }) }) : object),
+		...rest,
+		...(about ? { description: about } : {})
 	};
 }
 

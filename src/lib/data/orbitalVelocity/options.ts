@@ -1,4 +1,5 @@
 import type { GameOptions, GraphicsQuality } from '$lib/types/orbitalVelocity';
+import { STATIONS } from './flightMusic';
 import { isDiscipline, isFormation } from './formations';
 import { isAllowed, type NumberControl } from './tuning';
 
@@ -68,6 +69,7 @@ export const DEFAULT_OPTIONS: GameOptions = {
 	autoLoad: false,
 	reducedMotion: null,
 	flightMusic: 40,
+	station: 'scan',
 	music: 50,
 	crowd: 50,
 	formation: 'vee',
@@ -88,7 +90,7 @@ export const LEVELS: Record<LevelKey, NumberControl> = {
 	stars: percent('Stars', 0, 100),
 	fog: percent('Fog', 0, 200),
 	sparks: percent('Engine sparks', 0, 100),
-	flightMusic: percent('Flight music', 0, 100),
+	flightMusic: percent('Radio', 0, 100),
 	music: percent('Music in bars', 0, 100),
 	crowd: percent('Crowd in bars', 0, 100)
 };
@@ -139,6 +141,7 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	fog: level('fog'),
 	sparks: level('sparks'),
 	flightMusic: level('flightMusic'),
+	station: (value) => STATIONS.some(({ id }) => id === value),
 	music: level('music'),
 	crowd: level('crowd'),
 	smoothing: flag,

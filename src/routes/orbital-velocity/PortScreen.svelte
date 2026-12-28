@@ -60,6 +60,7 @@
 	import Bar from './Bar.svelte';
 	import BarMusic from './BarMusic.svelte';
 	import { sharedCredits } from './creditCounter.svelte';
+	import type { FlightMusic } from './flightMusic.svelte';
 	import PortOffice from './PortOffice.svelte';
 	import PortScene from './PortScene.svelte';
 	import PortStats from './PortStats.svelte';
@@ -105,6 +106,8 @@
 		/** Writes down one of the things said in this turn of the talk in the bar. */
 		onnote: (turn: number, line: number) => void;
 		onheard: (turn: number) => void;
+		radio: FlightMusic;
+		/** Opens the radio. */
 		onmusic: () => void;
 		ongift: () => void;
 		/** How loud the music in the bar is, 0 to 100. */
@@ -181,6 +184,7 @@
 		onlanguage,
 		onnote,
 		onheard,
+		radio,
 		onmusic,
 		ongift,
 		volume,
@@ -450,7 +454,7 @@
 <svelte:window onkeydowncapture={onKey} />
 
 {#snippet music()}
-	<BarMusic {volume} {onvolume} {crowd} {oncrowd} />
+	<BarMusic music={radio} {volume} {onvolume} {crowd} {oncrowd} onradio={onmusic} />
 {/snippet}
 
 {#snippet deskIcon(id: Desk)}

@@ -5,16 +5,20 @@ import { data, page, render } from './game.mjs';
 
 const { FlightMusic } = await page('flightMusic.svelte.ts');
 const { default: MusicPlayer } = await page('MusicPlayer.svelte');
-const { FLIGHT_MUSIC, PLAYLISTS } = await data('flightMusic');
+const { FLIGHT_MUSIC, STATIONS } = await data('flightMusic');
+const { findSystem } = await data('systems/index');
 const { readOptions, DEFAULT_OPTIONS } = await data('options');
+const { RADIO_SCENES } = await data('radioScenes');
 
 function setup(t) {
+	t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
 	const original = globalThis.Audio;
 	const players = [];
 	globalThis.Audio = class {
 		currentTime = 0;
 		duration = 120;
 		paused = true;
+		volume = 1;
 		constructor() {
 			players.push(this);
 		}
@@ -38,75 +42,109 @@ function setup(t) {
 		if (original) globalThis.Audio = original;
 		else delete globalThis.Audio;
 	});
-	return { music, players };
+	/** Waits for one track to have faded out and the next one in. */
+	const settle = () => t.mock.timers.tick(300);
+	return { music, players, settle };
 }
 
-test('the flight playlist credits the recordings and loads nothing before play', (t) => {
+test('the radio credits the recordings and loads nothing before play', (t) => {
 	const { music, players } = setup(t);
 	const { body } = render(MusicPlayer, {
-		props: { music, volume: 40, onvolume() {}, onclose() {} }
+		props: { music, volume: 40, onvolume() {}, ontune() {}, onclose() {} }
 	});
 	for (const track of FLIGHT_MUSIC) {
 		assert.ok(body.includes(track.title));
 		assert.ok(body.includes(track.artist));
 	}
-	const webamp = PLAYLISTS.find((list) => list.name === 'Webamp').tracks;
-	assert.equal(webamp[0].title, 'Corneria');
-	assert.deepEqual(FLIGHT_MUSIC.slice(0, webamp.length), webamp);
-	const bar = PLAYLISTS.find((list) => list.name === 'Bar').tracks;
-	assert.equal(bar.length, 8);
-	for (const song of [...webamp, ...bar]) {
+	const on = (station) => STATIONS.find(({ name }) => name === station).tracks;
+	assert.deepEqual(
+		['Broadside', 'Orb Rebel Radio', 'Slow-Fi'].map((name) => on(name).length),
+		[10, 22, 18]
+	);
+	assert.equal(on('Orb Rebel Radio')[0].title, 'Corneria');
+	assert.equal(FLIGHT_MUSIC.length, 131);
+	for (const song of FLIGHT_MUSIC) {
 		assert.ok(song.src.startsWith('/audio/'));
 		assert.ok(existsSync(new URL(`../../static${song.src}`, import.meta.url)), song.src);
 	}
-	assert.doesNotMatch(body, /Wikimedia Commons|CC0 1\.0/);
-	music.choosePlaylist(PLAYLISTS.findIndex((list) => list.name === 'Electronic'));
+	music.tune(STATIONS.findIndex(({ name }) => name === 'Broadside'));
+	const local = render(MusicPlayer, {
+		props: { music, volume: 40, onvolume() {}, ontune() {}, onclose() {} }
+	}).body;
+	assert.doesNotMatch(local, /Wikimedia Commons|CC0 1\.0/);
+	music.tune(STATIONS.findIndex(({ name }) => name === 'Earth Sounds'));
 	const commons = render(MusicPlayer, {
-		props: { music, volume: 40, onvolume() {}, onclose() {} }
+		props: { music, volume: 40, onvolume() {}, ontune() {}, onclose() {} }
 	}).body;
 	assert.ok(commons.includes(music.track.href));
 	assert.ok(commons.includes(music.track.license.href));
-	music.choosePlaylist(PLAYLISTS.findIndex((list) => list.name === 'Bar'));
+	music.tune(STATIONS.findIndex(({ name }) => name === 'Slow-Fi'));
 	const credit = render(MusicPlayer, {
-		props: { music, volume: 40, onvolume() {}, onclose() {} }
+		props: { music, volume: 40, onvolume() {}, ontune() {}, onclose() {} }
 	}).body;
 	assert.match(credit, /Ursa Minor[\s\S]*Bandcamp[\s\S]*CC BY 4\.0/);
+	const macleod = FLIGHT_MUSIC.filter(({ source }) => source === 'incompetech.com');
+	assert.equal(macleod.length, 54);
+	assert.equal(new Set(macleod.map(({ href }) => href)).size, 54);
+	for (const song of macleod) {
+		assert.match(song.artist, /Kevin MacLeod$/);
+		assert.equal(song.license.href, 'https://creativecommons.org/licenses/by/4.0/');
+	}
 	assert.equal(players.length, 0);
 	assert.equal(readOptions({ music: 5 }).flightMusic, DEFAULT_OPTIONS.flightMusic);
 	assert.equal(readOptions({ flightMusic: 75, music: 5 }).flightMusic, 75);
 });
 
-test('the seek bar and playback controls stay together ahead of the playlist', (t) => {
+test('the seek bar and playback controls stay together ahead of the stations', (t) => {
 	const { music } = setup(t);
 	music.toggle();
 	music.seek(42);
 	const { body } = render(MusicPlayer, {
-		props: { music, volume: 40, onvolume() {}, onclose() {} }
+		props: { music, volume: 40, onvolume() {}, ontune() {}, onclose() {} }
 	});
 	const labels = Array.from(body.matchAll(/aria-label="([^"]+)"/g), (match) => match[1]);
-	assert.deepEqual(labels.slice(labels.indexOf('Playback'), labels.indexOf('Playlist')), [
+	assert.deepEqual(labels.slice(labels.indexOf('Playback'), labels.indexOf('Stations')), [
 		'Playback',
 		'Seek',
 		'Previous track',
 		'Pause',
 		'Next track',
+		'Shuffle',
+		'Repeat: all tracks',
 		'Mute',
-		'Flight music volume'
+		'Radio volume'
 	]);
+	const repeats = ['one', 'off'].map((repeat) => {
+		music.repeat = repeat;
+		return render(MusicPlayer, {
+			props: { music, volume: 40, onvolume() {}, ontune() {}, onclose() {} }
+		}).body.match(/title="(Repeat[^"]+)"/)[1];
+	});
+	assert.deepEqual(repeats, ['Repeat: this track', 'Repeat: off']);
 	assert.ok(body.includes('aria-valuetext="0:42 of 2:00"'));
+	const playback = body.indexOf('aria-label="Playback"');
+	assert.ok(body.indexOf(STATIONS[0].about) < body.indexOf('aria-live="polite"'));
+	assert.ok(body.indexOf('aria-live="polite"') < playback);
+	const icons = body.slice(body.indexOf('aria-label="Stations"'));
+	for (const { name, dial, about } of STATIONS) {
+		assert.ok(icons.includes(`title="${name}"`));
+		assert.ok(icons.includes(`>${dial}</span>`));
+		assert.equal(body.includes(about), name === 'Scan');
+	}
 });
 
-test('changing playlists keeps shared tracks and limits shuffle to the chosen music', (t) => {
-	const { music, players } = setup(t);
-	music.choosePlaylist(PLAYLISTS.findIndex((list) => list.name === 'Webamp'));
+test('changing stations keeps shared tracks and limits shuffle to the chosen music', (t) => {
+	const { music, players, settle } = setup(t);
+	music.tune(STATIONS.findIndex(({ name }) => name === 'Broadside'));
 	assert.equal(players.length, 0);
 	music.toggle();
 	music.seek(12);
-	music.choosePlaylist(0);
+	music.tune(0);
 	assert.equal(players.length, 1);
 	assert.equal(music.elapsed, 12);
 	music.shuffle();
-	music.choosePlaylist(PLAYLISTS.findIndex((list) => list.name === 'Chiptune'));
+	music.tune(STATIONS.findIndex(({ name }) => name === 'Nostalginator'));
+	settle();
 	assert.ok(players[0].paused);
 	const list = music.tracks;
 	const heard = new Set();
@@ -117,57 +155,108 @@ test('changing playlists keeps shared tracks and limits shuffle to the chosen mu
 	assert.deepEqual(heard, new Set(list));
 });
 
-test('bar visits suspend the same track and respect a manual pause', (t) => {
-	const { music, players } = setup(t);
+test('every station but Scan broadcasts from a relay of its own that pilots can visit', () => {
+	const [scan, ...stations] = STATIONS;
+	assert.equal(scan.home, undefined);
+	assert.equal(new Set(stations.map(({ home }) => home.port)).size, stations.length);
+	for (const { name, dial, from, home } of stations) {
+		const port = findSystem(home.system).objects.find(({ id }) => id === home.port);
+		assert.equal(port.stationClass, 'relay');
+		assert.ok(port.landable, port.name);
+		assert.ok(from.startsWith(`${port.name}, `), from);
+		assert.ok(port.description.includes(`${name}, ${dial}`), port.description);
+	}
+});
+
+test('every track is on one station besides Scan, and each station has a story', () => {
+	const [scan, ...stations] = STATIONS;
+	assert.deepEqual(scan.tracks, FLIGHT_MUSIC);
+	assert.deepEqual(
+		stations.flatMap(({ tracks }) => tracks),
+		FLIGHT_MUSIC
+	);
+	assert.equal(new Set(FLIGHT_MUSIC).size, FLIGHT_MUSIC.length);
+	assert.equal(new Set(STATIONS.map(({ dial }) => dial)).size, STATIONS.length);
+	for (const { id, name, from, about, icon } of STATIONS) {
+		assert.ok(name && from && about && icon);
+		assert.ok(RADIO_SCENES[id]);
+	}
+});
+
+test('a bar puts its station on, and the pilot’s own music goes on where it was afterwards', (t) => {
+	const { music, players, settle } = setup(t);
+	music.tune(STATIONS.findIndex(({ name }) => name === 'Nostalginator'));
 	music.toggle();
-	const [track] = players;
-	music.seek(42);
-	music.setBar(true);
-	assert.ok(track.paused);
-	music.setVolume(60);
+	music.shuffle();
+	music.repeat = 'one';
 	music.mute();
-	music.setBar(false);
-	assert.equal(players.length, 1);
-	assert.equal(track.paused, false);
-	assert.equal(track.currentTime, 42);
-	assert.ok(track.muted);
-	assert.equal(track.volume, 0.3);
-	music.toggle();
+	music.seek(42);
+	const own = music.track;
+	settle();
 	music.setBar(true);
+	settle();
+	assert.ok(players[0].paused);
+	assert.equal(music.station.name, 'Slow-Fi');
+	assert.deepEqual([music.status, music.shuffled, music.repeat], ['Playing', false, 'all']);
+	music.seek(30);
+	const song = music.track;
 	music.setBar(false);
-	assert.ok(track.paused);
+	settle();
+	assert.ok(players[1].paused);
+	assert.equal(music.track, own);
+	assert.deepEqual([players[2].src, players[2].currentTime], [own.src, 42]);
+	assert.deepEqual([players[2].paused, players[2].muted], [false, true]);
+	assert.deepEqual([music.shuffled, music.repeat], [true, 'one']);
 	music.setBar(true);
-	music.step(1);
-	assert.equal(players.length, 1);
+	assert.equal(music.track, song);
+	assert.equal(players[3].currentTime, 30);
+});
+
+test('any station plays in a bar, and a radio that was off is off again outside', (t) => {
+	const { music, players, settle } = setup(t);
+	music.setBar(true);
+	assert.equal(music.status, 'Playing');
+	music.tune(STATIONS.findIndex(({ name }) => name === 'Broadside'));
+	assert.equal(music.status, 'Playing');
+	assert.equal(players.at(-1).src, music.track.src);
 	music.setBar(false);
-	assert.equal(players[1].src, FLIGHT_MUSIC[1].src);
-	assert.ok(players[1].muted);
+	settle();
+	assert.ok(players.at(-1).paused);
+	assert.deepEqual([music.station.name, music.status], ['Scan', 'Off']);
+	assert.equal(players.length, 2);
+	music.setBar(true);
+	assert.equal(music.station.name, 'Slow-Fi');
 });
 
 test('other music holds the track, which goes on afterwards only if it was playing', (t) => {
-	const { music, players } = setup(t);
+	const { music, players, settle } = setup(t);
 	music.toggle();
 	music.seek(42);
+	settle();
 	music.hush(true);
+	settle();
 	assert.deepEqual([players[0].paused, music.status], [true, 'Paused']);
 	music.hush(false);
 	assert.deepEqual([players[0].paused, players[0].currentTime], [false, 42]);
 	music.toggle();
 	music.hush(true);
 	music.hush(false);
+	settle();
 	assert.ok(players[0].paused);
 });
 
 test('shuffle visits each track once, previous goes back and repeat respects the end', (t) => {
 	const { music, players } = setup(t);
+	music.tune(STATIONS.findIndex(({ name }) => name === 'Nostalginator'));
+	const first = music.index;
 	music.toggle();
 	music.shuffle();
 	const heard = new Set([music.index]);
-	for (let i = 1; i < FLIGHT_MUSIC.length; i++) {
+	for (let i = 1; i < music.tracks.length; i++) {
 		players.at(-1).onended();
 		heard.add(music.index);
 	}
-	assert.equal(heard.size, FLIGHT_MUSIC.length);
+	assert.equal(heard.size, music.tracks.length);
 	const last = music.index;
 	music.step(-1);
 	music.step(1);
@@ -183,14 +272,39 @@ test('shuffle visits each track once, previous goes back and repeat respects the
 	music.repeat = 'all';
 	music.toggle();
 	players.at(-1).onended();
-	assert.equal(music.index, 0);
+	assert.equal(music.index, first);
 });
 
-test('a broken stream stops without retrying and another track can play', (t) => {
+test('the saved station comes back, and Scan plays in any order', (t) => {
+	const { music, players } = setup(t);
+	assert.equal(readOptions({ station: 'broadside' }).station, 'broadside');
+	assert.equal(readOptions({ station: 'attic' }).station, 'scan');
+	music.recall('broadside');
+	assert.deepEqual([music.station.name, music.status], ['Broadside', 'Off']);
+	assert.equal(music.random, false);
+	assert.equal(players.length, 0);
+	music.setBar(true);
+	music.recall('nostalginator');
+	assert.equal(music.station.name, 'Slow-Fi');
+	assert.equal(players.length, 1);
+	music.setBar(false);
+	assert.equal(music.station.name, 'Broadside');
+	music.recall('scan');
+	assert.deepEqual([music.random, music.shuffled], [true, false]);
+	const heard = new Set();
+	for (let i = 0; i < music.tracks.length; i++) {
+		heard.add(music.track);
+		music.step(1);
+	}
+	assert.equal(heard.size, music.tracks.length);
+});
+
+test('a broken stream is off the air, without retrying, and another track can play', (t) => {
 	const { music, players } = setup(t);
 	music.toggle();
 	players[0].onerror();
-	assert.ok(music.problem);
+	assert.equal(music.status, 'Off the air');
+	assert.match(music.problem, /^This one is off the air/);
 	assert.equal(music.playing, false);
 	assert.equal(players.length, 1);
 	music.step(1);
@@ -199,4 +313,105 @@ test('a broken stream stops without retrying and another track can play', (t) =>
 	music.dispose();
 	assert.ok(players[1].paused);
 	assert.equal(players[1].src, undefined);
+});
+
+test('a station that is off the air says so, and Play or another station tries again', (t) => {
+	const { music, players } = setup(t);
+	music.tune(STATIONS.findIndex(({ name }) => name === 'Earth Sounds'));
+	music.toggle();
+	players[0].onerror();
+	assert.match(music.problem, /^Earth Sounds is off the air right now/);
+	const { body } = render(MusicPlayer, {
+		props: { music, volume: 40, onvolume() {}, ontune() {}, onclose() {} }
+	});
+	assert.match(body, /role="alert"[^>]*>\s*Earth Sounds is off the air/);
+	music.toggle();
+	assert.deepEqual([music.status, music.problem, players.length], ['Playing', '', 2]);
+	players[1].onerror();
+	music.tune(STATIONS.findIndex(({ name }) => name === 'Broadside'));
+	assert.deepEqual([music.status, music.problem, players.length], ['Playing', '', 3]);
+});
+
+test('a track that never starts is off the air after 20 seconds, unless it was stopped', async (t) => {
+	const { music } = setup(t);
+	const { play } = Audio.prototype;
+	Audio.prototype.play = async () => {};
+	music.toggle();
+	t.mock.timers.tick(19_000);
+	assert.equal(music.status, 'Loading');
+	t.mock.timers.tick(1_000);
+	assert.equal(music.status, 'Off the air');
+	for (const stop of [() => music.toggle(), () => music.hush(true), () => music.dispose()]) {
+		music.hush(false);
+		music.toggle();
+		stop();
+		t.mock.timers.tick(30_000);
+		assert.equal(music.offAir, false);
+		music.dispose();
+	}
+	music.hush(false);
+	Audio.prototype.play = play;
+	music.toggle();
+	t.mock.timers.tick(30_000);
+	assert.equal(music.status, 'Playing');
+});
+
+test('playback that the browser refuses is stopped, not off the air', async (t) => {
+	const { music } = setup(t);
+	Audio.prototype.play = () => Promise.reject(new DOMException('No', 'NotAllowedError'));
+	music.toggle();
+	await new Promise(setImmediate);
+	assert.equal(music.status, 'Stopped');
+	assert.match(music.problem, /^Playback stopped/);
+});
+
+test('tracks fade in and out, and quick changes leave one player playing', (t) => {
+	const { music, players, settle } = setup(t);
+	music.toggle();
+	assert.equal(players[0].volume, 0);
+	t.mock.timers.tick(100);
+	assert.ok(players[0].volume > 0 && players[0].volume < 0.2);
+	settle();
+	assert.equal(players[0].volume, 0.2);
+	music.step(1);
+	assert.deepEqual([players[0].paused, players[1].volume], [false, 0]);
+	t.mock.timers.tick(80);
+	assert.ok(players[0].volume > 0 && players[0].volume < 0.2);
+	music.setVolume(80);
+	settle();
+	assert.deepEqual([players[0].paused, players[0].src], [true, undefined]);
+	assert.equal(players[1].volume, 0.4);
+	for (let i = 0; i < 6; i++) {
+		music.step(1);
+		t.mock.timers.tick(60);
+		assert.ok(players.filter(({ paused }) => !paused).length <= 2);
+	}
+	settle();
+	assert.deepEqual(
+		players.filter(({ paused }) => !paused),
+		[players.at(-1)]
+	);
+	music.toggle();
+	assert.equal(players.at(-1).paused, false);
+	settle();
+	assert.ok(players.at(-1).paused && players.at(-1).src);
+	music.toggle();
+	settle();
+	assert.deepEqual([players.at(-1).paused, players.at(-1).volume], [false, 0.4]);
+	music.step(1);
+	music.dispose();
+	assert.ok(players.every(({ paused }) => paused));
+});
+
+test('a new station starts at a random song with shuffle on, and at the first without', (t) => {
+	t.mock.method(Math, 'random', () => 0.5);
+	const { music } = setup(t);
+	const tune = (station) => music.tune(STATIONS.findIndex(({ name }) => name === station));
+	tune('Nostalginator');
+	assert.equal(music.index, 0);
+	tune('Night Shift');
+	assert.equal(music.index, 0);
+	music.shuffle();
+	tune('Nostalginator');
+	assert.equal(music.index, Math.floor(music.tracks.length / 2));
 });
