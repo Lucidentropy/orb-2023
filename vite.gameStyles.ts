@@ -5,6 +5,9 @@ const GAME = '.game-ui, .game-ui *';
 const INSIDE = `:where(${GAME})`;
 const OUTSIDE = `:where(:not(${GAME}))`;
 
+/** Pseudo-elements that may have one colon, which is how a production build writes them. */
+const ONE_COLON = /^:(before|after|first-line|first-letter)(?![\w-])/;
+
 /** Where a selector's pseudo-element starts, or its end. Nothing can be added after a pseudo-element. */
 function subjectEnd(selector: string): number {
 	let depth = 0;
@@ -13,7 +16,9 @@ function subjectEnd(selector: string): number {
 		if (char === '\\') i++;
 		else if (char === '(' || char === '[') depth++;
 		else if (char === ')' || char === ']') depth--;
-		else if (char === ':' && selector[i + 1] === ':' && !depth) return i;
+		else if (char === ':' && !depth) {
+			if (selector[i + 1] === ':' || ONE_COLON.test(selector.slice(i))) return i;
+		}
 	}
 	return selector.length;
 }

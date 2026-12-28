@@ -12,7 +12,21 @@ export const CHANGELOG: Release[] = [
 		date: '2026-12-28',
 		changes: [
 			'You can sell space fish now. In some bars there’s someone who buys them, and Orb Station always has one. Others pay more, up to 120 cr a fish.',
-			'While you’re aboard another ship, yours stays locked to it. If it drifts, you drift along, and you’re still beside it when you leave.'
+			'Switches and checkboxes show whether they’re on or off again. The knob and the mark had gone missing, like on Let ships hail you.',
+			'The Liner takes a lot more to bring down. Its hull went from 340 to 800 and its shield from 300 to 500, and the shield comes back faster.',
+			'If the server can’t save your progress, a message tells you, also in flight. It keeps trying, and the message goes away once you’re saved.',
+			'There are six more prison colonies, on planets all over the map. Where you end up depends on who arrests you, and each has work and trouble of its own. You can fly past most of them, but they don’t take visitors. The work you can do and the way to sneak out are different each time you’re locked up. Expect patrols, prison transports and a warning on the radio when you get there.',
+			'You can collect stamps now. There’s one for each kind of star, for the first time you fly into a system that has it, and one for each station at least 7 jumps from Home, for landing there. They’re on the new Stamps tab of your status. Stars you’ve already seen count.',
+			'The list of targets shows each ship as a plain shape from above, so you can tell them apart at a glance. Places have icons for what they are: planets, stars, stations, gates and the stranger things.',
+			'Special captains have their names in a soft violet now, elite captains in pink and other players in teal, everywhere you see them: on their ships, in the target list, on the radar and the map, in messages and when you hail them.',
+			'Now and then you run into something on your way: a ship that’s broken down, an escape pod, someone who’d like a race. You pick what to do about it, and it can go well or badly. Some choices need cargo, credits or the right person in your crew.',
+			'Six more card sharks play Arcadian Stars, all of them a long way from Home, so there are fourteen now. Each has a captain card that does something no other card does, such as a ticking parcel that changes ships with every hit. Beating every card shark takes all fourteen.',
+			'The Scout and the Azimuth look completely different, and neither looks like an airplane now. The Scout is a glass ball with fuel tanks and a big engine bolted to an open frame, and the Azimuth is a polished cabin between two long runners. They fly the same as before.',
+			'While you’re aboard another ship, yours stays locked to it. If it drifts, you drift along, and you’re still beside it when you leave.',
+			'The shipyard has more room for the ships. The pictures in the row are bigger, a ship’s main numbers are on its picture, and its background comes first, with the details under Specs.',
+			'Purchase in the shipyard opens a window that shows what it costs to buy a ship and keep yours, or to replace yours.',
+			'You can right-click a ship in the shipyard to buy it, replace yours with it, or switch to another ship you keep there.',
+			'You can filter the shipyard by class.'
 		]
 	},
 	{
