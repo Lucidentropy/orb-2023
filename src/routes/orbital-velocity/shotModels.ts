@@ -10,6 +10,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { afterPaint } from '$lib/client/afterPaint';
 import { compileInBackground } from './compileProgram';
+import { cameraBasis } from './view';
 import type { Stage } from './stage';
 
 type Vec3 = [number, number, number];
@@ -50,6 +51,7 @@ layout(location = 5) in vec4 aTurn;
 layout(location = 6) in vec4 aTint;
 /** The left and top of what's drawn, and its size, in pixels. */
 uniform vec4 uBox;
+uniform mat3 uCamera;
 out vec3 vNormal;
 out vec3 vColor;
 out vec2 vLook;
@@ -68,8 +70,8 @@ vec3 turned(vec3 p) {
 
 void main() {
 	vec3 size = vec3(aPlace.w, aPlace.z, aPlace.w);
-	vec3 p = turned(aPosition * size);
-	vNormal = turned(normalize(aNormal / size));
+	vec3 p = uCamera * turned(aPosition * size);
+	vNormal = uCamera * turned(normalize(aNormal / size));
 	vColor = aColor;
 	vLook = aLook;
 	vAlong = -aPosition.y;
@@ -251,7 +253,7 @@ export class ShotModels {
 		await afterPaint();
 		const { gl } = this.stage;
 		const program = await compileInBackground(gl, VERTEX, FRAGMENT);
-		for (const name of ['uBox', 'uSun', 'uSunColor'])
+		for (const name of ['uBox', 'uSun', 'uSunColor', 'uCamera'])
 			this.uniforms[name] = gl.getUniformLocation(program, name);
 		this.shots = gl.createBuffer();
 		this.program = program;
@@ -303,8 +305,8 @@ export class ShotModels {
 	): void {
 		if (!this.program) return;
 		const { stage } = this;
-		const { scale, origin } = stage;
-		const [px, py] = [x * scale + origin[0], y * scale + origin[1]];
+		const { x: px, y: py, scale } = stage.effectPoint(x, y);
+		if (!scale) return;
 		const { reach: own } = SHOT_MODELS[id];
 		const reach = (own ? length * own : Math.max(length, width * 3)) * scale + MARGIN;
 		if (px < -reach || py < -reach || px > stage.width + reach || py > stage.height + reach) return;
@@ -386,7 +388,9 @@ export class ShotModels {
 		gl.useProgram(program);
 		if (sheet) gl.uniform4f(this.uniforms.uBox, 0, 0, sheet.columns, sheet.rows);
 		else gl.uniform4f(this.uniforms.uBox, left, top, columns, rows);
-		gl.uniform3fv(this.uniforms.uSun, sun);
+		const rotate = stage.effectRotation;
+		gl.uniformMatrix3fv(this.uniforms.uCamera, false, cameraBasis(rotate));
+		gl.uniform3fv(this.uniforms.uSun, rotate ? rotate(...sun) : sun);
 		gl.uniform3fv(this.uniforms.uSunColor, sunColor);
 		for (const [id, batch] of this.batches) {
 			if (!batch.count) continue;

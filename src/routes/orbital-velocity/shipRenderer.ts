@@ -32,6 +32,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import { compileProgram } from './compileProgram';
+import type { ShipCameraView } from './chaseCamera';
 import { cropToView, drawCrop, startCrop, type Crop } from './crop';
 import { DAMAGE_GLSL, scarOffset } from './damage';
 import { deckHeights } from './deckHeights';
@@ -102,6 +103,7 @@ uniform mat3 uRotation;
 uniform float uReach;
 /** How far the middle is from that of the square, as a share of half of it. */
 uniform vec2 uNudge;
+uniform float uPerspective;
 /** Where a weapon is on the ship and how large it is. The hull itself is at 0 with a size of 1. */
 uniform vec4 uMount;
 /** Radians a weapon is turned from the nose. */
@@ -149,7 +151,8 @@ void main() {
 	vLook = aLook;
 	vPoint = p;
 	vFace = aFace;
-	gl_Position = vec4(p.xy / uReach + uNudge, -p.z / 4.0, 1.0);
+	float distance = max(0.25, 1.0 - p.z * uPerspective);
+	gl_Position = vec4(p.xy / uReach + uNudge * distance, -p.z / 4.0, distance);
 }`;
 
 const HULL_FRAGMENT = `#version 300 es
@@ -450,10 +453,12 @@ uniform vec3 uPlace;
 uniform float uRadius;
 uniform float uReach;
 uniform vec2 uNudge;
+uniform float uPerspective;
 out vec2 vPoint;
 void main() {
 	vPoint = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
-	gl_Position = vec4((uPlace.xy + vPoint * uRadius) / uReach + uNudge, -uPlace.z / 4.0, 1.0);
+	float distance = max(0.25, 1.0 - uPlace.z * uPerspective);
+	gl_Position = vec4((uPlace.xy + vPoint * uRadius) / uReach + uNudge * distance, -uPlace.z / 4.0, distance);
 }`;
 
 const GLOW_FRAGMENT = `#version 300 es
@@ -753,6 +758,7 @@ export class ShipRenderer {
 			'uRotation',
 			'uReach',
 			'uNudge',
+			'uPerspective',
 			'uPanels',
 			'uFinish',
 			'uTexture',
@@ -793,7 +799,15 @@ export class ShipRenderer {
 		gl.useProgram(this.hull);
 		for (let i = 0; i < MOST_CASTERS; i++)
 			gl.uniform1i(gl.getUniformLocation(this.hull, `uCastMap${i}`), i + 1);
-		for (const name of ['uPlace', 'uRadius', 'uReach', 'uNudge', 'uFlame', 'uStrength'])
+		for (const name of [
+			'uPlace',
+			'uRadius',
+			'uReach',
+			'uNudge',
+			'uPerspective',
+			'uFlame',
+			'uStrength'
+		])
 			this.uniforms[`glow.${name}`] = gl.getUniformLocation(this.glow, name);
 
 		this.empty = gl.createVertexArray();
@@ -1324,22 +1338,33 @@ export class ShipRenderer {
 	}
 
 	/** Where a place on a ship's model is on screen, in pixels from the middle of the ship. */
-	spot(id: string, ship: ShipState, [x, y, z]: Hardpoint['at']): [number, number] {
+	spot(
+		id: string,
+		ship: ShipState,
+		[x, y, z]: Hardpoint['at'],
+		view?: ShipCameraView
+	): [number, number] {
 		const { stats } = this.ships[ship.shipClass];
 		const { lean } = this.move(id, ship, stats.turnRate);
-		this.setRotation(ship.angle, this.leaning && !this.wrecks.has(id) ? lean * stats.lean : 0);
-		const [px, py] = this.place([x, y, z]);
-		return [(px * stats.length) / 2, (-py * stats.length) / 2];
+		this.setRotation(
+			ship.angle,
+			this.leaning && !this.wrecks.has(id) ? lean * stats.lean : 0,
+			view
+		);
+		const [px, py, pz] = this.place([x, y, z]);
+		const half = stats.length / 2;
+		const size = view ? half / Math.max(0.25, 1 - pz * half * view.inverseDepth) : half;
+		return [px * size, -py * size];
 	}
 
 	/** Where the top of a ship's cockpit is on screen, in pixels from the middle of the ship. */
-	cockpit(id: string, ship: ShipState): [number, number] {
+	cockpit(id: string, ship: ShipState, view?: ShipCameraView): [number, number] {
 		if (this.state !== 'ready') return [0, 0];
 		const shipClass = this.ships[ship.shipClass];
 		const built = this.builtYet(id, shipClass);
 		if (!built) return [0, 0];
 		built.cockpit ??= cockpitOf(shipClass, built.shape, built.look.colors);
-		return this.spot(id, ship, built.cockpit);
+		return this.spot(id, ship, built.cockpit, view);
 	}
 
 	/** Where the end of a weapon's barrel is, in pixels from the middle of the ship. `shot` picks one if it has several. */
@@ -1364,7 +1389,8 @@ export class ShipRenderer {
 		/** Without any given, a ship still shows its main battery. */
 		weapons?: ShownWeapon[],
 		/** Draws only the weapons, at this size against the ship's, for a picture of them on their own. */
-		weaponsAlone?: number
+		weaponsAlone?: number,
+		view?: ShipCameraView
 	): void {
 		const { gl, stage } = this;
 		if (this.state !== 'ready') return;
@@ -1388,7 +1414,8 @@ export class ShipRenderer {
 		let reach = Math.max(built.reach, shell?.reach ?? 0);
 		for (const [i, { dx, dy }] of pieces ? wreck!.loose! : [])
 			reach = Math.max(reach, Math.hypot(dx, dy) / half + (pieces![i]?.radius ?? 0) + 0.05);
-		const placement = placementFor(stage, x, y, half * reach);
+		const perspective = view ? Math.min(half * view.inverseDepth, 0.45 / reach) : 0;
+		const placement = placementFor(stage, x, y, (half * reach) / (1 - reach * perspective));
 		if (!placement) return;
 		const { crop, nudge } = placement;
 		reach = placement.size / half;
@@ -1406,7 +1433,7 @@ export class ShipRenderer {
 		const casting = shadows && !pieces && (wreck?.shown ?? 1) > 0.5;
 		if (casting) built.outline ??= bakeOutline(gl, mesh, built.reach, stats.length >= 400);
 		startCrop(stage, crop, true);
-		this.setRotation(ship.angle, this.leaning && !wreck ? motion.lean * stats.lean : 0);
+		this.setRotation(ship.angle, this.leaning && !wreck ? motion.lean * stats.lean : 0, view);
 		const placed = ShipShadows.placed(stage, x, y, half, built.reach);
 		if (casting) this.casts.keep(id, placed, this.rotation, built.outline!);
 		else this.casts.forget(id);
@@ -1419,11 +1446,13 @@ export class ShipRenderer {
 		gl.uniform1i(this.uniforms['hull.uBellyShade'], shape.bellyShade ? 1 : 0);
 		gl.uniform1i(this.uniforms['hull.uFlatShade'], shape.flatShade ? 1 : 0);
 		gl.bindTexture(gl.TEXTURE_2D, shade ? built.heights! : null);
-		if (shadows) this.casts.use(gl, this.uniforms, id, placed, light.sun);
+		const sun = view ? { ...light.sun, from: view.rotate(...light.sun.from) } : light.sun;
+		if (shadows) this.casts.use(gl, this.uniforms, id, placed, sun);
 		else gl.uniform1i(this.uniforms['hull.uCasters'], 0);
 		gl.uniformMatrix3fv(this.uniforms['hull.uRotation'], false, this.rotation);
 		gl.uniform1f(this.uniforms['hull.uReach'], reach);
 		gl.uniform2fv(this.uniforms['hull.uNudge'], nudge);
+		gl.uniform1f(this.uniforms['hull.uPerspective'], perspective);
 		gl.uniform1f(this.uniforms['hull.uPanels'], panelsFor(stats.length) * (shape.panels ?? 1));
 		gl.uniform3fv(this.uniforms['hull.uAccent'], accent);
 		gl.uniform3fv(this.uniforms['hull.uFaction'], faction);
@@ -1442,10 +1471,11 @@ export class ShipRenderer {
 		gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, IDENTITY);
 		gl.uniform1f(this.uniforms['hull.uTime'], isCalm() ? 0 : (performance.now() / 1000) % 3600);
 		gl.uniform3fv(this.uniforms['hull.uScar'], scarOffset(look.seed));
-		gl.uniform3fv(this.uniforms['hull.uSun'], light.sun.from);
-		gl.uniform3fv(this.uniforms['hull.uSunColor'], colorLeft(light.sun));
-		gl.uniform3fv(this.uniforms['hull.uSky'], light.sun.sky);
-		gl.uniform3fv(this.uniforms['hull.uStarFrom'], light.star?.from ?? [0, 0, 1]);
+		gl.uniform3fv(this.uniforms['hull.uSun'], sun.from);
+		gl.uniform3fv(this.uniforms['hull.uSunColor'], colorLeft(sun));
+		gl.uniform3fv(this.uniforms['hull.uSky'], sun.sky);
+		const starFrom = light.star?.from ?? [0, 0, 1];
+		gl.uniform3fv(this.uniforms['hull.uStarFrom'], view ? view.rotate(...starFrom) : starFrom);
 		gl.uniform3fv(this.uniforms['hull.uStarLight'], light.star?.color ?? [0, 0, 0]);
 		const { haze } = light;
 		gl.uniform4f(this.uniforms['hull.uHaze'], ...(haze?.color ?? [0, 0, 0]), haze?.strength ?? 0);
@@ -1511,7 +1541,7 @@ export class ShipRenderer {
 				this.finest ||
 				scale * half * stage.scale * graphics.shipDetail >= FINE_WEAPON_PIXELS;
 			const { base, barrels, spinner, axis } = this.weaponMesh(shown, built, fine);
-			const aim = modelAim(ship.angle, wanted);
+			const aim = view ? wanted : modelAim(ship.angle, wanted);
 			gl.uniform1f(this.uniforms['hull.uAim'], aim);
 			gl.uniform1f(this.uniforms['hull.uFired'], powered ? recoil : 0);
 			const slid = recoil * RECOIL;
@@ -1547,7 +1577,7 @@ export class ShipRenderer {
 		}
 
 		if (!weaponsAlone && !wreck?.dark)
-			this.drawGlow(shape, reach, nudge, exhaust, throttle, powered);
+			this.drawGlow(shape, reach, nudge, exhaust, throttle, powered, perspective);
 		if (shell) {
 			const seconds = isCalm() ? 0 : performance.now() / 1000;
 			motion.hits = this.shields.draw(
@@ -1559,7 +1589,8 @@ export class ShipRenderer {
 				half,
 				seconds,
 				strain,
-				spots
+				spots,
+				perspective
 			);
 		}
 		const alpha = stage.alpha;
@@ -1596,10 +1627,11 @@ export class ShipRenderer {
 	}
 
 	/** Column-major: the roll (right side down when positive), the heading, then the camera's lean. */
-	private setRotation(heading: number, roll: number): void {
-		const [ct, st] = [Math.cos(this.viewTilt), Math.sin(this.viewTilt)];
+	private setRotation(heading: number, roll: number, view?: ShipCameraView): void {
+		const tilt = view?.tilt ?? this.viewTilt;
+		const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
 		// The lean squashes the view top to bottom. This keeps the nose on screen pointing exactly where the ship flies.
-		const angle = modelHeading(heading);
+		const angle = view?.heading ?? modelHeading(heading);
 		const [c, s] = [Math.cos(angle), Math.sin(angle)];
 		const [cr, sr] = [Math.cos(roll), Math.sin(roll)];
 		const [right, up] = [
@@ -1630,7 +1662,8 @@ export class ShipRenderer {
 		nudge: [number, number],
 		exhaust: ShipExhaust,
 		throttle: number,
-		powered: boolean
+		powered: boolean,
+		perspective: number
 	): void {
 		const { gl } = this;
 		const at = (name: string) => this.uniforms[`glow.${name}`];
@@ -1641,6 +1674,7 @@ export class ShipRenderer {
 		gl.uniform3fv(at('uFlame'), exhaust.color);
 		gl.uniform1f(at('uReach'), reach);
 		gl.uniform2fv(at('uNudge'), nudge);
+		gl.uniform1f(at('uPerspective'), perspective);
 		const strength = IDLE_GLOW + (1 - IDLE_GLOW) * throttle;
 		gl.disable(gl.DEPTH_TEST);
 		for (const { at: engine, radius } of engines) {

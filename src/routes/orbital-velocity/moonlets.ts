@@ -241,13 +241,13 @@ export class MoonletRenderer {
 		h: number,
 		sun: Sunlight,
 		front: boolean,
-		pause: Pause
+		pause: Pause,
+		basis = axisBasis(planet.axis, planet.turn)
 	): void {
 		if (!hasRocks(planet)) return;
 		if (!this.ready) return void this.start(pause);
 		const { stage, uniforms } = this;
 		const { gl } = stage;
-		const basis = axisBasis(planet.axis, planet.turn);
 		const axis = circlingAxis(planet, basis);
 		const across = Math.hypot(axis[0], axis[1]);
 		const side = across > 0.001 ? [axis[1] / across, -axis[0] / across, 0] : [1, 0, 0];
@@ -304,6 +304,8 @@ export class MoonletRenderer {
 			gl.viewport(-left, tall + top - stage.height, stage.width, stage.height);
 			gl.enable(gl.CULL_FACE);
 			gl.useProgram(this.program);
+			gl.uniform1i(uniforms.uPlanetCount, 0);
+			gl.uniform1f(uniforms.uClarity, 1);
 			gl.uniform2f(uniforms.uHalfView, w / 2, h / 2);
 			gl.uniform3fv(uniforms.uSun, sun.from);
 			gl.uniform3fv(uniforms.uSky, sun.sky);

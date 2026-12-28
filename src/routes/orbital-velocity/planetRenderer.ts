@@ -1,4 +1,5 @@
 import { afterPaint } from '$lib/client/afterPaint';
+import type { ViewRotation } from './chaseCamera';
 import { NO_FEATURES } from '$lib/data/orbitalVelocity/planets';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import { dipNow, NOVA_REACH, novaNow } from '$lib/orbitalVelocity/starChanges';
@@ -32,7 +33,7 @@ import { graphics, isCalm } from './graphics';
 import { PLAIN_SUNLIGHT, sunUniforms, type Sunlight } from './lighting';
 import { gentle, nextFrame, type Pause } from './pause';
 import { FLARE_FRAGMENT, FLARE_VERTEX, flareReach, plumesAt } from './solarFlares';
-import { axisBasis, circlingAxis, leanedAxis } from './view';
+import { axisBasis, cameraBasis, circlingAxis, inCameraLight, leanedAxis } from './view';
 import { hasRocks, MoonletRenderer } from './moonlets';
 import { finishGpu, startGpu } from './gpuMeter';
 import type { Stage } from './stage';
@@ -166,9 +167,13 @@ function companionOf(surface: StarSurface, basis: number[], seconds: number): nu
 }
 
 /** Where a star's companion is on the screen from the star's middle, in pixels. */
-export function companionPlace({ surface, axis, turn, radius }: Planet, seconds: number) {
+export function companionPlace(
+	{ surface, axis, turn, radius }: Planet,
+	seconds: number,
+	face?: ViewRotation
+) {
 	if (surface.type !== 'star') return [0, 0];
-	const [x, y] = companionOf(surface, axisBasis(axis, turn), seconds);
+	const [x, y] = companionOf(surface, cameraBasis(face, axisBasis(axis, turn)), seconds);
 	return [x * radius, -y * radius];
 }
 
@@ -589,7 +594,8 @@ export class PlanetRenderer {
 		y: number,
 		w: number,
 		h: number,
-		sun: Sunlight = PLAIN_SUNLIGHT
+		sun: Sunlight = PLAIN_SUNLIGHT,
+		face?: ViewRotation
 	): void {
 		const { stage } = this;
 		const i = this.planets.indexOf(planet);
@@ -602,16 +608,18 @@ export class PlanetRenderer {
 		const baked = this.baked[i];
 		if (!baked || (!crop && !circled)) return;
 		startGpu(stage.gl, 'planets');
+		const basis = cameraBasis(face, axisBasis(planet.axis, planet.turn));
+		sun = inCameraLight(sun, face);
 		const alpha = Math.min(1, (performance.now() - baked.readyAt) / FADE_MS);
 		const circling = (front: boolean) => {
 			if (!circled) return;
 			stage.alpha = alpha;
-			this.moonlets.draw(planet, x, y, w, h, sun, front, gentle);
+			this.moonlets.draw(planet, x, y, w, h, sun, front, gentle, basis);
 		};
 		circling(false);
 		if (crop) {
 			void this.follow(i);
-			this.render(planet, baked, reach, crop, sun);
+			this.render(planet, baked, reach, crop, sun, basis);
 			stage.alpha = alpha;
 			drawCrop(stage, crop, cx, cy, size);
 		}
@@ -620,7 +628,14 @@ export class PlanetRenderer {
 		finishGpu(stage.gl);
 	}
 
-	private render(planet: Planet, baked: Baked, reach: number, crop: Crop, sun: Sunlight): void {
+	private render(
+		planet: Planet,
+		baked: Baked,
+		reach: number,
+		crop: Crop,
+		sun: Sunlight,
+		basis: number[]
+	): void {
 		const { atmosphere: air, rings, features } = planet;
 		const cities = baked.cities && planet.cities;
 		const { surface } = baked;
@@ -645,7 +660,7 @@ export class PlanetRenderer {
 		const turned = (speed: number) => (speed * seconds) % FULL_TURN;
 		const cycle = (length: number) => [(seconds / length) % 1, (seconds / length + 0.5) % 1];
 		const view = {
-			uBasis: axisBasis(planet.axis, planet.turn),
+			uBasis: basis,
 			uReach: reach,
 			uPixel: (2 * reach) / pixels,
 			uPart: [

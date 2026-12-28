@@ -3,7 +3,7 @@ import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import type { ShipState, ShipStats, SystemObject } from '$lib/types/orbitalVelocity';
 
 /** How far past an object's edge a ship can still land, in pixels. */
-const LANDING_REACH = 40;
+export const LANDING_REACH = 40;
 /** Pixels per second. */
 const LANDING_SPEED = 100;
 
@@ -88,11 +88,18 @@ export function alignMomentum(
 }
 
 /** Moves a ship by its speed, and by its engines while they're on. `maxSpeed` only holds back its engines. */
-export function fly(ship: ShipState, acceleration: number, maxSpeed: number, dt: number): void {
-	if (ship.thrust) {
+export function fly(
+	ship: ShipState,
+	acceleration: number,
+	maxSpeed: number,
+	dt: number,
+	reverse = false
+): void {
+	if (ship.thrust || reverse) {
 		const most = Math.max(maxSpeed, Math.hypot(ship.vx, ship.vy));
-		ship.vx += Math.sin(ship.angle) * acceleration * dt;
-		ship.vy -= Math.cos(ship.angle) * acceleration * dt;
+		const push = acceleration * dt * (reverse ? -1 : 1);
+		ship.vx += Math.sin(ship.angle) * push;
+		ship.vy -= Math.cos(ship.angle) * push;
 		const speed = Math.hypot(ship.vx, ship.vy);
 		if (speed > most) {
 			ship.vx *= most / speed;

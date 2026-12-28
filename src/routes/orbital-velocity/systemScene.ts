@@ -3,6 +3,7 @@ import { isCloud, isSun, lightSourceOf, shiningRadius } from '$lib/data/orbitalV
 import { heatColor, novaNow } from '$lib/orbitalVelocity/starChanges';
 import type { LinearColor, Planet, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { AsteroidRenderer } from './asteroidRenderer';
+import type { ChaseCamera, PlanetOccluder, ViewRotation } from './chaseCamera';
 import type { SkyGlow } from './fog';
 import { Glare } from './glare';
 import { sunlightAt } from './lighting';
@@ -103,25 +104,40 @@ export class SystemScene {
 		await pause();
 	}
 
-	private drawObject(object: SystemObject, x: number, y: number, w: number, h: number): void {
+	private drawObject(
+		object: SystemObject,
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		face?: ViewRotation
+	): void {
 		const sun = sunlightAt(this.system, object);
-		if (object.kind === 'planet') return this.planets.draw(object, x, y, w, h, sun);
+		if (object.kind === 'planet') return this.planets.draw(object, x, y, w, h, sun, face);
 		// The wormhole in a gate is behind the gate.
 		if (object.kind === 'phenomenon' || object.gateway)
-			this.phenomena.draw(object, x, y, w, h, sun);
-		if (object.kind === 'station') this.stations.draw(object, x, y, w, h, sun);
+			this.phenomena.draw(object, x, y, w, h, sun, face);
+		if (object.kind === 'station') this.stations.draw(object, x, y, w, h, sun, face);
 	}
 
 	/** The glare of stars, over everything else. It follows how brightly each lights ships. */
-	private shine(x: number, y: number, w: number, h: number): void {
+	private shine(
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		objects = this.system.objects,
+		face?: ViewRotation
+	): void {
 		const { glare } = this;
 		if (!glare) return;
-		for (const object of this.system.objects) {
+		for (const object of objects) {
 			const at = [w / 2 + object.x - x, h / 2 + object.y - y] as const;
 			if (object.kind === 'planet' && object.surface.type === 'star') {
 				const { colors, oblate, companion, companionHeat } = object.surface;
 				const light = lightSourceOf(object)!.light;
-				const [ax, ay] = object.axis.map((part) => part / Math.hypot(...object.axis));
+				const axis = face ? face(...object.axis) : object.axis;
+				const [ax, ay] = axis.map((part) => part / Math.hypot(...axis));
 				const own = raySeed(object.id);
 				const squash: [number, number, number] = [ax, ay, oblate];
 				glare.draw(...at, object.radius * 1.05, colors.light, light * 0.55, own, squash);
@@ -129,7 +145,7 @@ export class SystemScene {
 				const nova = novaNow(object.surface, seconds)?.flare ?? 0;
 				const strength = nova * 2.5 + (companionHeat ? companion * 0.5 : 0);
 				if (!strength) continue;
-				const [cx, cy] = companionPlace(object, seconds);
+				const [cx, cy] = companionPlace(object, seconds, face);
 				const color = companionHeat ? heatColor(companionHeat) : NOVA_COLOR;
 				const size = object.radius * Math.max(companion * 1.05, 0.08);
 				glare.draw(at[0] + cx, at[1] + cy, size, color, strength, own + 17);
@@ -141,7 +157,14 @@ export class SystemScene {
 	 * The star that lights the sky of a view around (`x`, `y`): the brightest one from there, less
 	 * whatever the next one gives, so that the light never jumps from one star to another.
 	 */
-	private skyGlow(x: number, y: number, w: number, h: number, zoom: number): SkyGlow | null {
+	private skyGlow(
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		zoom: number,
+		camera?: ChaseCamera
+	): SkyGlow | null {
 		let best: SkyGlow | null = null;
 		let [most, next] = [0, 0];
 		for (const object of this.system.objects) {
@@ -155,10 +178,13 @@ export class SystemScene {
 				continue;
 			}
 			[most, next] = [seen, most];
-			best = {
+			const at = camera?.glow(object, reach) ?? {
 				x: w / 2 + (object.x - x) * zoom,
 				y: h / 2 + (object.y - y) * zoom,
-				reach: reach * zoom,
+				reach: reach * zoom
+			};
+			best = {
+				...at,
 				color: source.color,
 				strength: source.light
 			};
@@ -211,14 +237,49 @@ export class SystemScene {
 		return rocks;
 	}
 
+	drawChase(camera: ChaseCamera, w: number, h: number): PlanetOccluder[] {
+		const occluders: PlanetOccluder[] = [];
+		const objects = this.backToFront()
+			.map((object) => ({ object, ...camera.project(object) }))
+			.filter(({ scale }) => scale > 0)
+			.sort((a, b) => b.depth - a.depth);
+		for (const { object, x, y, scale, depth } of objects) {
+			const radius = object.radius * scale;
+			if (
+				object.kind === 'planet' &&
+				this.planets.shows(object) &&
+				x + radius > 0 &&
+				x - radius < w &&
+				y + radius > 0 &&
+				y - radius < h
+			)
+				occluders.push([x, y, radius, depth, object.radius]);
+			this.stage.within(() => {
+				this.stage.zoom(scale);
+				this.stage.setClarity(camera.clarity(depth, isSun(object) ? 0.12 : 0.42));
+				const view = [
+					object.x + (w / 2 - x) / scale,
+					object.y + (h / 2 - y) / scale,
+					w / scale,
+					h / scale
+				] as const;
+				const face = camera.face(object);
+				this.drawObject(object, ...view, face);
+				this.shine(...view, [object], face);
+			});
+		}
+		return occluders.reverse();
+	}
+
 	/** Whether the nebula and stars have finished fading in. */
 	get skyShown(): boolean {
 		return this.backdrop.shown;
 	}
 
 	/** Draws only the nebula and stars around (`x`, `y`). */
-	drawSky(x: number, y: number, w: number, h: number): void {
-		this.backdrop.draw(x, y, w, h, { x: 0, y: 0 });
+	drawSky(x: number, y: number, w: number, h: number, camera?: ChaseCamera): void {
+		const glow = camera && this.skyGlow(x, y, w, h, 1, camera);
+		this.backdrop.draw(x, y, w, h, { x: 0, y: 0 }, glow, camera?.heading);
 	}
 
 	/** Draws the asteroids that pass in front of the ships, after `draw` and the ships. */

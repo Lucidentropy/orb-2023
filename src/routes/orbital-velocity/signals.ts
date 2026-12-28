@@ -175,12 +175,11 @@ export class SignalTracker {
 	drawNames(
 		ctx: CanvasRenderingContext2D,
 		onScreen: (place: Spot) => [number, number],
-		near: number,
+		scaleAt: (place: Spot) => number,
 		{ letters, outline, highlight }: HudPalette
 	): void {
 		const { found } = this;
 		if (!found.length) return;
-		const below = Math.max(SIZE * near, SMALLEST) / 2 + 18;
 		ctx.save();
 		ctx.font = `14px ${letters}`;
 		ctx.textAlign = 'center';
@@ -190,6 +189,7 @@ export class SignalTracker {
 		ctx.fillStyle = highlight;
 		for (const signal of found) {
 			const [x, y] = onScreen(signal);
+			const below = Math.max(SIZE * scaleAt(signal), SMALLEST) / 2 + 18;
 			const { name } = SIGNAL_KINDS[signal.kind];
 			ctx.strokeText(name, x, y + below);
 			ctx.fillText(name, x, y + below);

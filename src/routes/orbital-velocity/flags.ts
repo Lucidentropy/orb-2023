@@ -76,20 +76,20 @@ export class Flags {
 		image.src = COUNTRIES[country].flag;
 	}
 
-	/** Draws them at a zoom of `near`. `baseOf` says where on screen a ship's cockpit is, or null if the ship can't be seen. */
+	/** Draws them. `baseOf` says where on screen a ship's cockpit is and at what zoom, or null if the ship can't be seen. */
 	draw(
 		ctx: CanvasRenderingContext2D,
-		baseOf: (id: string) => [number, number] | null,
-		near: number,
+		baseOf: (id: string) => [x: number, y: number, near: number] | null,
 		calm: boolean
 	): void {
 		for (const [id, { country, age }] of this.raised) {
 			const picture = this.pictures.get(country);
 			const base = picture && baseOf(id);
 			if (!picture || !base) continue;
+			const [x, y, near] = base;
 			const lift = calm ? 1 : liftOf(age);
 			ctx.save();
-			ctx.translate(...base);
+			ctx.translate(x, y);
 			if (calm) ctx.globalAlpha *= Math.min(1, age * 4, (FLAG_SECONDS - age) * 4);
 			else {
 				ctx.rotate(((1 - lift) * Math.PI) / 2);

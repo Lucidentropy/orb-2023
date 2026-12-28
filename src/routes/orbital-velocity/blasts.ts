@@ -169,8 +169,9 @@ export class Blasts {
 	): void {
 		if (!this.program || life[2] <= 0) return;
 		const { stage } = this;
-		const { scale, origin } = stage;
-		const [px, py, reach] = [x * scale + origin[0], y * scale + origin[1], radius * scale];
+		const { x: px, y: py, scale } = stage.effectPoint(x, y);
+		if (!scale) return;
+		const reach = radius * scale;
 		if (px < -reach || py < -reach || px > stage.width + reach || py > stage.height + reach) return;
 		const at = this.count * FLOATS;
 		if (at === this.data.length) {

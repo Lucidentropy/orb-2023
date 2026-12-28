@@ -11,7 +11,8 @@ import { buildStationMesh, PAINTS, STATION_LAYOUT, STATION_PIXELS } from './stat
 import { moveAt, movedReach, stationGroups } from './stationMoves';
 import { sunUniforms, type Sunlight } from './lighting';
 import { gentle, nextFrame, type Pause } from './pause';
-import { axisBasis, SHADE_GLSL, SUN_GLSL } from './view';
+import { axisBasis, cameraBasis, inCameraLight, SHADE_GLSL, SUN_GLSL } from './view';
+import type { ViewRotation } from './chaseCamera';
 import { finishGpu, startGpu } from './gpuMeter';
 import type { Stage } from './stage';
 import { SURFACE_GLSL } from './surface';
@@ -28,6 +29,7 @@ layout(location = 2) in vec3 aColor;
 layout(location = 3) in vec4 aLook;
 layout(location = 4) in vec4 aPanel;
 uniform mat3 uBasis;
+uniform mat3 uCamera;
 /** Where a part that moves on its own is by now. */
 uniform mat4 uMove;
 uniform float uTurn;
@@ -55,8 +57,9 @@ void main() {
 	bool loose = uChunk.w > 0.0;
 	vec3 p = loose ? uTumble * aPosition * uChunk.w + uChunk.xyz : uBasis * turn((uMove * vec4(aPosition, 1.0)).xyz);
 	vPlace = loose ? aPosition * 0.5 + uChunk.xyz * 9.0 : aPosition;
+	p = uCamera * p;
 	vPoint = p;
-	vNormal = loose ? uTumble * aNormal : uBasis * turn(mat3(uMove) * aNormal);
+	vNormal = uCamera * (loose ? uTumble * aNormal : uBasis * turn(mat3(uMove) * aNormal));
 	vColor = aColor;
 	vLook = aLook;
 	vCell = aPanel.xy;
@@ -298,7 +301,7 @@ void main() {
 }`;
 
 /** What the vertex shader needs, whichever fragment shader it's with. */
-const PLACING = ['uBasis', 'uTurn', 'uReach', 'uMove', 'uChunk', 'uTumble'];
+const PLACING = ['uBasis', 'uCamera', 'uTurn', 'uReach', 'uMove', 'uChunk', 'uTumble'];
 const UNIFORMS = [
 	...PLACING,
 	'uPaint',
@@ -487,7 +490,15 @@ export class StationRenderer {
 	}
 
 	/** Draws a station, if it's in view, in a view `w` by `h` CSS pixels whose middle is at (`x`, `y`) in the system. */
-	draw(station: Station, x: number, y: number, w: number, h: number, sun: Sunlight): void {
+	draw(
+		station: Station,
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		sun: Sunlight,
+		face?: ViewRotation
+	): void {
 		const { stage } = this;
 		if (this.readyAt === null) return;
 		const meshes = this.meshesFor(station);
@@ -507,7 +518,7 @@ export class StationRenderer {
 		);
 		const mesh = meshes.levels[wanted] ?? meshes.levels[1]!;
 		if (!meshes.levels[wanted]) this.refine(station, meshes);
-		this.render(station, mesh, reach, crop, sun);
+		this.render(station, mesh, reach, crop, inCameraLight(sun, face), cameraBasis(face));
 		stage.alpha = Math.min(1, (performance.now() - this.readyAt) / FADE_MS);
 		drawCrop(stage, crop, cx, cy, size);
 		stage.alpha = 1;
@@ -519,7 +530,8 @@ export class StationRenderer {
 		parts: StationMesh,
 		reach: number,
 		crop: Crop,
-		sun: Sunlight
+		sun: Sunlight,
+		camera: number[]
 	): void {
 		const { uniforms } = this;
 		const { colors, powered, litWindows, damage, seed, finish, texture, wear } = station;
@@ -530,6 +542,7 @@ export class StationRenderer {
 		const basis = axisBasis(station.axis, station.turn);
 		const drawParts = (at: Uniforms) => {
 			gl.uniformMatrix3fv(at.uBasis, false, basis);
+			gl.uniformMatrix3fv(at.uCamera, false, camera);
 			gl.uniform1f(at.uReach, reach);
 			gl.uniform4f(at.uChunk, 0, 0, 0, 0);
 			for (const { mesh, spins, moves } of parts) {

@@ -103,12 +103,11 @@ export class BeaconField {
 	drawNames(
 		ctx: CanvasRenderingContext2D,
 		onScreen: (place: Spot) => [number, number],
-		near: number,
+		scaleAt: (place: Spot) => number,
 		me: string,
 		{ letters, outline, highlight, muted }: HudPalette
 	): void {
 		if (!this.all.length) return;
-		const below = Math.max(SIZE * near, SMALLEST) / 2 + 16;
 		ctx.save();
 		ctx.font = `14px ${letters}`;
 		ctx.textAlign = 'center';
@@ -117,6 +116,7 @@ export class BeaconField {
 		ctx.strokeStyle = outline;
 		for (const beacon of this.all) {
 			const [x, y] = onScreen(beacon);
+			const below = Math.max(SIZE * scaleAt(beacon), SMALLEST) / 2 + 16;
 			const own = beacon.by === me;
 			const text = own ? 'Your message' : `Message from ${beacon.name}`;
 			ctx.fillStyle = own || this.hasRead(beacon) ? muted : highlight;

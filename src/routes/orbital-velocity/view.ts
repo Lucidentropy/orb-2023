@@ -1,5 +1,29 @@
 import type { Planet } from '$lib/types/orbitalVelocity';
+import type { ViewRotation } from './chaseCamera';
 import { graphics } from './graphics';
+import type { Sunlight } from './lighting';
+
+const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+export function cameraBasis(face?: ViewRotation, basis = IDENTITY): number[] {
+	return face
+		? [
+				...face(basis[0], basis[1], basis[2]),
+				...face(basis[3], basis[4], basis[5]),
+				...face(basis[6], basis[7], basis[8])
+			]
+		: basis;
+}
+
+export function inCameraLight(sun: Sunlight, face: ViewRotation | undefined): Sunlight {
+	if (!face) return sun;
+	const { shade } = sun;
+	return {
+		...sun,
+		from: face(...sun.from),
+		shade: shade && { ...shade, at: face(...shade.at), from: face(...shade.from) }
+	};
+}
 
 /**
  * How far the camera leans back from straight overhead. Only the models lean: positions stay flat,

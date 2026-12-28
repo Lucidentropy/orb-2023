@@ -16,7 +16,8 @@ import type { Pause } from './pause';
 import { PHENOMENON_FRAGMENTS, PHENOMENON_VERTEX } from './phenomenonShaders';
 import { raySeed } from './rays';
 import type { Stage } from './stage';
-import { axisBasis } from './view';
+import { axisBasis, cameraBasis } from './view';
+import type { ViewRotation } from './chaseCamera';
 
 /** The wormhole that a gate holds open, as a share of the gate's radius. */
 const GATE_HOLE = 0.6;
@@ -81,7 +82,8 @@ export class PhenomenonRenderer {
 		y: number,
 		w: number,
 		h: number,
-		sun: Sunlight = PLAIN_SUNLIGHT
+		sun: Sunlight = PLAIN_SUNLIGHT,
+		face?: ViewRotation
 	): void {
 		const look = object.kind === 'station' ? portalOf(object) : object;
 		const program = look && this.programs.get(look.phenomenon);
@@ -99,7 +101,7 @@ export class PhenomenonRenderer {
 			const crop = cropToView(cx, cy, size, w, h, scale);
 			if (crop) {
 				startCrop(stage, crop, false);
-				this.paint(program, look, reach, scale, [0, 0, 1, 1], sun);
+				this.paint(program, look, reach, scale, [0, 0, 1, 1], sun, face);
 				drawCrop(stage, crop, cx, cy, size);
 			}
 		} else {
@@ -112,7 +114,7 @@ export class PhenomenonRenderer {
 				((size * scale) / width) * 2,
 				((size * scale) / height) * 2
 			];
-			this.paint(program, look, reach, scale, place, sun, behind);
+			this.paint(program, look, reach, scale, place, sun, face, behind);
 		}
 		finishGpu(gl);
 	}
@@ -124,6 +126,7 @@ export class PhenomenonRenderer {
 		scale: number,
 		place: number[],
 		sun: Sunlight,
+		face?: ViewRotation,
 		behind: WebGLTexture | null = null
 	): void {
 		const { gl, width, height } = this.stage;
@@ -145,8 +148,8 @@ export class PhenomenonRenderer {
 		gl.uniform1f(at('uUnit'), radius * scale);
 		gl.uniform1f(at('uOwn'), raySeed(id));
 		gl.uniform1f(at('uTime'), isCalm() ? seconds * 0.2 : seconds);
-		gl.uniformMatrix3fv(at('uBasis'), false, axisBasis(axis, turn));
-		gl.uniform3fv(at('uSun'), sun.from);
+		gl.uniformMatrix3fv(at('uBasis'), false, cameraBasis(face, axisBasis(axis, turn)));
+		gl.uniform3fv(at('uSun'), face ? face(...sun.from) : sun.from);
 		gl.uniform3fv(at('uPrimary'), colors.primary);
 		gl.uniform3fv(at('uSecondary'), colors.secondary);
 		gl.uniform3fv(at('uFade'), colors.fade ?? colors.primary);

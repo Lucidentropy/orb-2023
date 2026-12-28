@@ -129,11 +129,17 @@ export class Fishing {
 		return 'missed';
 	}
 
+	/** A bobber that can be clicked, and how far something may have dragged it from there. */
+	get bobber(): (Spot & { drag: number }) | null {
+		const { line } = this;
+		if (!line || line.phase === 'reeling' || line.phase === 'fading') return null;
+		return { x: line.at.x, y: line.at.y, drag: this.biting ? DRAG : 0 };
+	}
+
 	/** Whether a place is within `reach` of a bobber that can be clicked. */
 	covers(place: Spot, reach: number): boolean {
-		const { line } = this;
-		if (!line || line.phase === 'reeling' || line.phase === 'fading') return false;
-		return away(line.at, place).far <= reach + (this.biting ? DRAG : 0);
+		const { bobber } = this;
+		return !!bobber && away(bobber, place).far <= reach + bobber.drag;
 	}
 
 	/** Pulls the line in. True if there was a fish on it. */

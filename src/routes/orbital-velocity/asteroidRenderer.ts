@@ -9,6 +9,12 @@ import { sweptAreas } from '$lib/data/orbitalVelocity/orbits';
 import type { Obstacle } from '$lib/orbitalVelocity/autopilot';
 import type { Asteroid, AsteroidField, AsteroidMaterial, StarSystem } from '$lib/types/orbitalVelocity';
 import { fieldClasses, asteroidSteps, scatterAsteroids, shapeOf } from './asteroids';
+import {
+	sceneryHeight,
+	type ChaseCamera,
+	type PlanetOccluder,
+	type ViewRotation
+} from './chaseCamera';
 import { compileInBackground } from './compileProgram';
 import { collide, type Body } from './collisions';
 import { patchesFor } from './crop';
@@ -27,6 +33,7 @@ const IN_THE_WAY = 20;
 const MOST_PIECES = 250;
 /** Pixels per second. Shots that would push a rock less than this leave it where it is. */
 const LEAST_PUSH = 2;
+const MOST_OCCLUDERS = 32;
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 aPosition;
@@ -38,6 +45,8 @@ uniform vec2 uCenter;
 uniform vec2 uHalfView;
 uniform float uRadius;
 uniform float uLayer;
+uniform vec2 uRockDepth;
+out vec3 vChase;
 out vec3 vObject;
 out vec3 vNormal;
 out float vPit;
@@ -48,7 +57,9 @@ void main() {
 	vNormal = aNormal;
 	vPit = aPit;
 	vVein = aVein;
-	gl_Position = vec4((uCenter + p.xy * uRadius) / uHalfView, -p.z * 0.3 + uLayer, 1.0);
+	vec2 at = uCenter + p.xy * uRadius;
+	vChase = vec3(uHalfView + at * vec2(1.0, -1.0), uRockDepth.x - p.z * uRockDepth.y);
+	gl_Position = vec4(at / uHalfView, -p.z * 0.3 + uLayer, 1.0);
 }`;
 
 const FRAGMENT = `#version 300 es
@@ -57,6 +68,11 @@ in vec3 vObject;
 in vec3 vNormal;
 in float vPit;
 in float vVein;
+in vec3 vChase;
+uniform int uPlanetCount;
+uniform vec4 uPlanets[${MOST_OCCLUDERS}];
+uniform float uPlanetRadii[${MOST_OCCLUDERS}];
+uniform float uClarity;
 uniform mat3 uRotation;
 uniform float uRadius;
 uniform vec3 uColor;
@@ -89,6 +105,15 @@ float grain(vec3 p) {
 }
 
 void main() {
+	for (int i = 0; i < uPlanetCount; i++) {
+		vec4 planet = uPlanets[i];
+		vec2 off = (vChase.xy - planet.xy) / planet.z;
+		float radiusSquared = dot(off, off);
+		if (radiusSquared < 1.0) {
+			float surfaceDepth = planet.w - uPlanetRadii[i] * sqrt(1.0 - radiusSquared);
+			if (vChase.z > surfaceDepth) discard;
+		}
+	}
 	// The grain keeps the same size in pixels on every rock, so small ones don't shimmer.
 	vec3 p = vObject * uRadius * 0.16 + 40.0;
 	float g = grain(p);
@@ -108,7 +133,7 @@ void main() {
 		float glint = max(dot(normal, normalize(uSun + vec3(0.0, 0.0, 1.0))), 0.0);
 		lit += (rock + 0.06) * uSunColor * gloss * (pow(glint, 28.0) * 3.5 + edge * 0.5);
 	}
-	color = vec4(pow(lit, vec3(1.0 / 2.2)), 1.0);
+	color = vec4(pow(lit, vec3(1.0 / 2.2)), 1.0) * uClarity;
 }`;
 
 const UNIFORMS = [
@@ -122,7 +147,12 @@ const UNIFORMS = [
 	'uGloss',
 	'uSun',
 	'uSunColor',
-	'uSky'
+	'uSky',
+	'uRockDepth',
+	'uPlanetCount',
+	'uPlanets[0]',
+	'uPlanetRadii[0]',
+	'uClarity'
 ] as const;
 
 export { VERTEX as ROCK_VERTEX, FRAGMENT as ROCK_FRAGMENT, UNIFORMS as ROCK_UNIFORMS };
@@ -145,12 +175,17 @@ interface Shape {
 export function setRotation(
 	out: Float32Array,
 	[x, y, z]: [number, number, number],
-	angle: number
+	angle: number,
+	face?: ViewRotation
 ): void {
 	const [c, s] = [Math.cos(angle), Math.sin(angle)];
 	const t = 1 - c;
 	const [ct, st] = [Math.cos(VIEW_TILT), Math.sin(VIEW_TILT)];
 	const column = (i: number, a: number, b: number, d: number) => {
+		if (face) {
+			out.set(face(a, b, d), i);
+			return;
+		}
 		out[i] = a;
 		out[i + 1] = b * ct + d * st;
 		out[i + 2] = d * ct - b * st;
@@ -259,7 +294,15 @@ export class AsteroidRenderer {
 	 * Draws the asteroids around (`x`, `y`), the middle of a view `w` by `h` CSS pixels: those behind
 	 * and level with the ships, or with `front` those in front of them. Returns how many were in it.
 	 */
-	draw(x: number, y: number, w: number, h: number, front = false): number {
+	draw(
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		front = false,
+		camera?: ChaseCamera,
+		occluders: PlanetOccluder[] = []
+	): number {
 		const { stage, uniforms } = this;
 		const { gl, width, height } = stage;
 		if (!front) this.movePieces();
@@ -267,45 +310,57 @@ export class AsteroidRenderer {
 		const layered = front
 			? this.scenery.filter((a) => a.depth! > 1)
 			: [...this.scenery.filter((a) => a.depth! < 1), ...this.asteroids, ...this.pieces];
-		const visible = layered.filter((a) => {
-			const depth = a.depth ?? 1;
-			const reach = a.radius * depth;
-			return (
-				Math.abs(a.x - x) * depth < w / 2 + reach && Math.abs(a.y - y) * depth < h / 2 + reach
-			);
-		});
+		const visible = [];
+		for (const rock of layered) {
+			const depth = rock.depth ?? 1;
+			const elevation = camera ? sceneryHeight(rock) : 0;
+			const projected = camera?.project(rock, elevation);
+			const dx = projected ? projected.x - w / 2 : (rock.x - x) * depth;
+			const dy = projected ? projected.y - h / 2 : (rock.y - y) * depth;
+			const radius = rock.radius * depth * (projected?.scale ?? 1);
+			if (!radius || Math.abs(dx) >= w / 2 + radius || Math.abs(dy) >= h / 2 + radius) continue;
+			visible.push({ rock, dx, dy, radius, elevation, depth: projected?.depth ?? 0 });
+		}
 		if (!visible.length) return 0;
 
 		startGpu(gl, 'asteroids');
 		const scale = width / w;
 		const patches = patchesFor(
 			stage,
-			visible.map((a) => {
-				const depth = a.depth ?? 1;
-				return [
-					(w / 2 + (a.x - x) * depth) * scale,
-					(h / 2 + (a.y - y) * depth) * scale,
-					a.radius * depth * scale
-				];
-			})
+			visible.map(({ dx, dy, radius }) => [
+				(w / 2 + dx) * scale,
+				(h / 2 + dy) * scale,
+				radius * scale
+			])
 		);
 		// The wall clock, so everyone sees a rock at about the same point in its turn.
 		const seconds = Date.now() / 1000;
 		const fade = Math.min(1, (performance.now() - this.readyAt) / FADE_MS);
+		const occluding = occluders.slice(0, MOST_OCCLUDERS);
+		const planets = occluding.flatMap(([x, y, radius, depth]) => [x, y, radius, depth]);
+		const planetRadii = occluding.map((planet) => planet[4]);
 		for (const { left, top, columns, rows, members } of patches) {
 			const tall = stage.startPicture(columns, rows, true);
 			gl.viewport(-left, tall + top - height, width, height);
 			gl.enable(gl.CULL_FACE);
 			gl.useProgram(this.program);
 			gl.uniform2f(uniforms.uHalfView, w / 2, h / 2);
+			gl.uniform1i(uniforms.uPlanetCount, planets.length / 4);
+			if (planets.length && camera) {
+				gl.uniform4fv(uniforms['uPlanets[0]'], planets);
+				gl.uniform1fv(uniforms['uPlanetRadii[0]'], planetRadii);
+			}
 			for (const member of members) {
-				const a = visible[member];
+				const { rock: a, dx, dy, radius, elevation, depth: cameraDepth } = visible[member];
 				const shape = this.shapes[a.shape];
-				setRotation(this.rotation, a.axis, (a.phase + a.spin * seconds) % (Math.PI * 2));
+				const face = camera?.face(a, elevation);
+				setRotation(this.rotation, a.axis, (a.phase + a.spin * seconds) % (Math.PI * 2), face);
 				gl.uniformMatrix3fv(uniforms.uRotation, false, this.rotation);
 				const depth = a.depth ?? 1;
-				gl.uniform2f(uniforms.uCenter, (a.x - x) * depth, (y - a.y) * depth);
-				gl.uniform1f(uniforms.uRadius, a.radius * depth);
+				gl.uniform2f(uniforms.uCenter, dx, -dy);
+				gl.uniform1f(uniforms.uRadius, radius);
+				if (planets.length) gl.uniform2f(uniforms.uRockDepth, cameraDepth, a.radius * depth);
+				gl.uniform1f(uniforms.uClarity, camera?.clarity(cameraDepth) ?? 1);
 				// Keeps rocks of different layers from cutting into each other where they overlap.
 				gl.uniform1f(uniforms.uLayer, depth < 1 ? 0.6 : depth > 1 ? -0.6 : 0);
 				gl.uniform3fv(uniforms.uColor, a.color);
@@ -314,7 +369,7 @@ export class AsteroidRenderer {
 				const { gloss } = ROCK_KINDS[a.material ?? 'stone'];
 				gl.uniform2f(uniforms.uGloss, gloss, a.mixed ? ROCK_KINDS[a.mixed].gloss : gloss);
 				const sun = sunlightAt(this.system, a);
-				gl.uniform3fv(uniforms.uSun, sun.from);
+				gl.uniform3fv(uniforms.uSun, face ? face(...sun.from) : sun.from);
 				gl.uniform3fv(
 					uniforms.uSunColor,
 					colorLeft(sun).map((part) => part * layerOf(a).sunlight)
@@ -323,7 +378,7 @@ export class AsteroidRenderer {
 				gl.bindVertexArray(shape.vao);
 				gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
 			}
-			stage.alpha = front ? fade * layerOf(visible[members[0]]).opacity : fade;
+			stage.alpha = front ? fade * layerOf(visible[members[0]].rock).opacity : fade;
 			stage.paint(columns, rows, left / scale, top / scale, columns / scale, rows / scale);
 		}
 		stage.alpha = 1;
@@ -347,6 +402,11 @@ export class AsteroidRenderer {
 	/** The rock at a place in the system. */
 	rockAt(x: number, y: number): Asteroid | null {
 		return this.rocks.findLast((a) => Math.hypot(a.x - x, a.y - y) < a.radius * 0.9) ?? null;
+	}
+
+	/** The rock drawn at a point on screen in the chase camera. */
+	rockUnder(camera: ChaseCamera, x: number, y: number): Asteroid | null {
+		return camera.nearest(this.rocks, x, y, (scale, { radius }) => radius * scale * 0.9);
 	}
 
 	/** Puts other rocks in place of all there are. Their shapes have to be ones the field already has. */

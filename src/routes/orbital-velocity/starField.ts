@@ -161,7 +161,8 @@ export class StarField {
 		velocity: { x: number; y: number },
 		fade: number,
 		time: number,
-		glow?: SkyGlow | null
+		glow?: SkyGlow | null,
+		heading = 0
 	): void {
 		const { stage, uniforms } = this;
 		const { gl, width } = stage;
@@ -177,7 +178,7 @@ export class StarField {
 			gl.uniform2fv(uniforms.uSmear, smear);
 			gl.uniform2f(
 				uniforms.uOffset,
-				wrap(w / 2 - x * depth, STAR_FIELD.width),
+				wrap(w / 2 - x * depth - (heading / (2 * Math.PI)) * STAR_FIELD.width, STAR_FIELD.width),
 				wrap(h / 2 - y * depth, STAR_FIELD.height)
 			);
 			// Stars are in no particular order, so leaving out the last ones thins them evenly.

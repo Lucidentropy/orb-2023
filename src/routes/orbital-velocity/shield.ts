@@ -40,13 +40,15 @@ layout(location = 1) in vec3 aNormal;
 uniform mat3 uRotation;
 uniform float uReach;
 uniform vec2 uNudge;
+uniform float uPerspective;
 out vec3 vPlace;
 out vec3 vNormal;
 void main() {
 	vPlace = aPosition;
 	vNormal = uRotation * aNormal;
 	vec3 at = uRotation * aPosition;
-	gl_Position = vec4(at.xy / uReach + uNudge, 0.0, 1.0);
+	float distance = max(0.25, 1.0 - at.z * uPerspective);
+	gl_Position = vec4(at.xy / uReach + uNudge * distance, 0.0, distance);
 }`;
 
 const FRAGMENT = `#version 300 es
@@ -399,6 +401,7 @@ export class Shields {
 				'uRotation',
 				'uReach',
 				'uNudge',
+				'uPerspective',
 				'uHits',
 				'uLooks',
 				'uTints',
@@ -493,7 +496,8 @@ export class Shields {
 		half: number,
 		seconds: number,
 		strain: number[] | null = null,
-		spots: HotSpot[] | null = null
+		spots: HotSpot[] | null = null,
+		perspective = 0
 	): ShieldHit[] {
 		const now = performance.now();
 		const shown = hits.filter(({ at }) => now - at < HIT_SECONDS * 1000);
@@ -517,6 +521,7 @@ export class Shields {
 		gl.uniformMatrix3fv(at.uRotation, false, rotation);
 		gl.uniform1f(at.uReach, reach);
 		gl.uniform2fv(at.uNudge, nudge);
+		gl.uniform1f(at.uPerspective, perspective);
 		gl.uniform4fv(at.uHits, places);
 		gl.uniform3fv(at.uLooks, looks);
 		gl.uniform3fv(at.uTints, tints);

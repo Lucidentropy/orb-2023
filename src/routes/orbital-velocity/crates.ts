@@ -288,7 +288,7 @@ export class Crates {
 	draw(
 		ctx: CanvasRenderingContext2D,
 		onScreen: (place: { x: number; y: number }) => [number, number],
-		near: number,
+		scaleAt: (place: { x: number; y: number }) => number,
 		color: string,
 		letters: string,
 		named: ReadonlySet<Crate | null>
@@ -298,11 +298,11 @@ export class Crates {
 		ctx.fillStyle = color;
 		ctx.font = `12px ${letters}`;
 		ctx.textAlign = 'center';
-		const size = Math.max(4, SIZE * Math.min(1.5, near * 1.6));
 		for (const crate of this.drifting) {
 			if (!crate.loose && !named.has(crate)) continue;
 			const [x, y] = onScreen(crate);
 			if (x < -40 || y < -40 || x > ctx.canvas.width + 40 || y > ctx.canvas.height + 40) continue;
+			const near = scaleAt(crate);
 			if (!crate.loose) {
 				const below = Math.max(sizeOf(crate) * near, SMALLEST) + 14;
 				ctx.fillText(`${crateName(crate)} · ${crate.tons} t`, x, y + below);
@@ -312,7 +312,7 @@ export class Crates {
 			ctx.globalAlpha = Math.max(0.15, Math.min(1, (LOOSE_LIFE - crate.age) / FADING));
 			ctx.translate(x, y);
 			ctx.rotate(crate.turn);
-			lump(ctx, crate, size, color);
+			lump(ctx, crate, Math.max(4, SIZE * Math.min(1.5, near * 1.6)), color);
 			ctx.restore();
 		}
 		ctx.restore();

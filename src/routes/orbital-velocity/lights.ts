@@ -113,17 +113,19 @@ export class Lights {
 		solid = false
 	): void {
 		if (strength <= 0) return;
-		const { scale, origin } = this.stage;
-		const [left, top] = origin;
+		const segment = this.stage.effectLine(x0, y0, x1, y1);
+		if (!segment) return;
+		const [ax, ay, bx, by, scale] = segment;
 		const at = this.count * FLOATS;
 		if (at === this.data.length) {
 			const larger = new Float32Array(this.data.length * 2);
 			larger.set(this.data);
 			this.data = larger;
 		}
-		const ends = [x0 * scale + left, y0 * scale + top, x1 * scale + left, y1 * scale + top];
+		const width =
+			this.stage.perspectiveEffects && half > 0 ? Math.max(0.65, half * scale) : half * scale;
 		this.data.set(
-			[...ends, half * scale, SHAPES[shape] + (solid ? SOLID : 0), strength, r, g, b],
+			[ax, ay, bx, by, width, SHAPES[shape] + (solid ? SOLID : 0), strength, r, g, b],
 			at
 		);
 		this.count++;

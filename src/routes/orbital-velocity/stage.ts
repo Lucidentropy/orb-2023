@@ -5,6 +5,7 @@ import { graphics } from './graphics';
 import { Blasts } from './blasts';
 import { Lights } from './lights';
 import { ShotModels } from './shotModels';
+import type { ChaseCamera } from './chaseCamera';
 
 const SAMPLES = 4;
 /**
@@ -66,6 +67,8 @@ interface View {
 	left: number;
 	top: number;
 	alpha: number;
+	clarity?: number;
+	projection?: { camera: ChaseCamera; cx: number; cy: number; pixels: number };
 }
 
 /** A framebuffer with a texture to draw into. */
@@ -214,6 +217,54 @@ export class Stage {
 
 	zoom(scale: number): void {
 		this.view.scale *= scale;
+	}
+
+	projectEffects(camera: ChaseCamera, cx: number, cy: number): void {
+		this.view.projection = { camera, cx, cy, pixels: this.view.scale };
+	}
+
+	setClarity(clarity: number): void {
+		this.view.clarity = clarity;
+	}
+
+	get effectRotation() {
+		return this.view.projection?.camera.rotate;
+	}
+
+	get perspectiveEffects(): boolean {
+		return !!this.view.projection;
+	}
+
+	effectPoint(x: number, y: number): { x: number; y: number; scale: number } {
+		const { projection, scale, left, top } = this.view;
+		if (!projection) return { x: x * scale + left, y: y * scale + top, scale };
+		const { camera, cx, cy, pixels } = projection;
+		const point = camera.project({ x: x + left / scale - cx, y: y + top / scale - cy });
+		return { x: point.x * pixels, y: point.y * pixels, scale: point.scale * pixels };
+	}
+
+	effectLine(
+		x0: number,
+		y0: number,
+		x1: number,
+		y1: number
+	): [number, number, number, number, number] | null {
+		const { projection, scale, left, top } = this.view;
+		if (!projection)
+			return [x0 * scale + left, y0 * scale + top, x1 * scale + left, y1 * scale + top, scale];
+		const { camera, cx, cy, pixels } = projection;
+		const x = left / scale - cx;
+		const y = top / scale - cy;
+		const segment = camera.segment({ x: x0 + x, y: y0 + y }, { x: x1 + x, y: y1 + y });
+		if (!segment) return null;
+		const [a, b] = segment;
+		return [
+			a.x * pixels,
+			a.y * pixels,
+			b.x * pixels,
+			b.y * pixels,
+			((2 * a.scale * b.scale) / (a.scale + b.scale)) * pixels
+		];
 	}
 
 	private reset(): void {
@@ -382,7 +433,7 @@ export class Stage {
 		part = [0, 1, 1, 0]
 	): void {
 		const { gl, at, width, height } = this;
-		const { scale, left, top, alpha } = this.view;
+		const { scale, left, top, alpha, clarity = 1 } = this.view;
 		this.startFull();
 		gl.useProgram(this.image);
 		gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -390,7 +441,7 @@ export class Stage {
 		const down = (value: number) => 1 - ((value * scale + top) / height) * 2;
 		gl.uniform4f(at.uPlace, across(x), down(y), across(x + w), down(y + h));
 		gl.uniform4fv(at.uPart, part);
-		gl.uniform1f(at.uAlpha, alpha);
+		gl.uniform1f(at.uAlpha, alpha * clarity);
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 	}
 
@@ -462,6 +513,15 @@ export class Stage {
 	forget(): void {
 		if (this.kept) this.gl.deleteTexture(this.kept.texture);
 		this.kept = null;
+	}
+
+	redirect(target: NonNullable<Stage['output']>): () => void {
+		const { output, view } = this;
+		this.output = target;
+		return () => {
+			this.output = output;
+			this.view = view;
+		};
 	}
 
 	/** Draws something out of sight, then puts it on a 2D canvas, at the scale that has. */

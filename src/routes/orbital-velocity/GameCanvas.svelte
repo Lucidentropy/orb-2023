@@ -127,6 +127,7 @@
 	import {
 		alignMomentum,
 		INERTIA_DAMPENING,
+		LANDING_REACH,
 		approach,
 		brake,
 		coast,
@@ -424,6 +425,8 @@
 	import { showroom, ShowroomScene } from './showroom';
 	import { Stage } from './stage';
 	import { SystemScene } from './systemScene';
+	import { ChaseCamera, ChaseLayer, type PlanetOccluder, type ShipCameraView } from './chaseCamera';
+	import { stopAtPlanet } from './chaseCollision';
 	import { EdgeGrid } from './edgeGrid';
 	import { drawEdgeMarkers, type Box, type EdgeMark } from './edgeMarkers';
 	import { drawRadar, placeOnRadar, radarSize } from './radar';
@@ -445,7 +448,7 @@
 	import { AnomalyRenderer } from './anomalyRenderer';
 	import { WhaleRenderer } from './whaleRenderer';
 	import { Wrecks } from './wrecks';
-	import { Zoom } from './zoom';
+	import { wheelFactor, Zoom } from './zoom';
 	import {
 		afflict,
 		ailing,
@@ -1412,8 +1415,15 @@
 
 	/** How close to a crate a click counts, in pixels of the view. */
 	const CRATE_CLICK = 16;
-	const crateAt = (place: { x: number; y: number }) =>
-		port || inHyperspace ? null : crates.nearest(place, CRATE_CLICK / Math.min(1, zoom.now));
+	/** How much of its click reach a small thing's own model fills, for when the chase camera is close to it. */
+	const MODEL_SHARE = 0.6;
+	const crateAt = (x: number, y: number) => {
+		if (port || inHyperspace) return null;
+		if (!chaseFrame) return crates.nearest(toSystem(x, y), CRATE_CLICK / Math.min(1, zoom.now));
+		return chaseFrame.nearest(crates.crates, x, y, (scale) =>
+			Math.max(CRATE_CLICK, CRATE_CLICK * MODEL_SHARE * scale)
+		);
+	};
 
 	/** The ships Tab has been through since it last started over. */
 	const tabbed = new Set<string>();
@@ -1618,6 +1628,10 @@
 	/** What the view follows: the ship, or its escape pod once that's away. */
 	const eye = (): ShipState => death?.pod ?? me;
 	const zoom = new Zoom(untrack(() => sandbox));
+	let chase = $state(false);
+	let chaseFrame: ChaseCamera | null = null;
+	let chaseLayer: ChaseLayer | null = null;
+	let chaseDistance = 1;
 
 	/** Slides the view to its focus. Flying, jumping or closing the editor brings it back to the ship. */
 	function moveCamera(dt: number) {
@@ -1632,6 +1646,7 @@
 	}
 
 	function toSystem(offsetX: number, offsetY: number) {
+		if (chaseFrame) return chaseFrame.unproject(offsetX, offsetY);
 		return {
 			x: eye().x + shift.x + (offsetX - canvas.clientWidth / 2) / zoom.now,
 			y: eye().y + shift.y + (offsetY - canvas.clientHeight / 2) / zoom.now
@@ -1642,18 +1657,52 @@
 	function onWheel(event: WheelEvent) {
 		if (event.ctrlKey || port || (boxed && document.activeElement !== canvas)) return;
 		event.preventDefault();
+		if (chaseFrame) {
+			chaseDistance = Math.max(0.72, Math.min(2.8, chaseDistance / wheelFactor(event)));
+			return;
+		}
 		zoom.wheel(event);
+	}
+
+	function shipUnder(x: number, y: number): string | null {
+		const camera = chaseFrame;
+		if (!camera) {
+			const place = toSystem(x, y);
+			return shipAt(place.x, place.y);
+		}
+		let hit: string | null = null;
+		let nearest = Infinity;
+		for (const [id, ship] of shown) {
+			if (unseen(id) || !canTarget(ship)) continue;
+			const at = camera.project(ship);
+			if (!at.scale || at.depth >= nearest) continue;
+			const reach = Math.max(9, (lengthOf(ship) / 2 + SHIP_MARGIN) * at.scale);
+			if (Math.hypot(x - at.x, y - at.y) > reach) continue;
+			nearest = at.depth;
+			hit = id;
+		}
+		return hit;
 	}
 
 	/** The object under the pointer. The system editor can pick any, and the game only those that can be targeted. */
 	function objectUnder(event: MouseEvent) {
-		const { x, y } = toSystem(event.offsetX, event.offsetY);
+		const { offsetX, offsetY } = event;
 		const editing = panel === 'system';
-		return objectAt(
-			system.objects.filter(({ untargetable }) => editing || !untargetable),
-			x,
-			y
-		);
+		const objects = system.objects.filter(({ untargetable }) => editing || !untargetable);
+		const camera = chaseFrame;
+		if (camera)
+			return (
+				objects
+					.map((object) => ({ object, ...camera.project(object) }))
+					.filter(
+						({ object, x, y, scale }) =>
+							scale &&
+							objectAt([object], object.x + (offsetX - x) / scale, object.y + (offsetY - y) / scale)
+					)
+					.sort((a, b) => a.depth - b.depth)[0]?.object ?? null
+			);
+		const { x, y } = toSystem(offsetX, offsetY);
+		return objectAt(objects, x, y);
 	}
 
 	function startDrag(event: PointerEvent) {
@@ -1744,10 +1793,9 @@
 		const speaker = speakerAt(event.offsetX, event.offsetY);
 		if (speaker) return aimAtSpeaker(speaker);
 		if (onBobber(event.offsetX, event.offsetY)) return reelIn();
-		const { x, y } = toSystem(event.offsetX, event.offsetY);
-		const ship = shipAt(x, y);
+		const ship = shipUnder(event.offsetX, event.offsetY);
 		const beacon = panel === 'system' ? null : beaconAt(event.offsetX, event.offsetY);
-		const crate = panel === 'system' ? null : crateAt({ x, y });
+		const crate = panel === 'system' ? null : crateAt(event.offsetX, event.offsetY);
 		const object = objectUnder(event);
 		if (ship && !(object && panel !== 'system' && passesShip(ship, object))) aimAtShip(ship);
 		else if (beacon) openBeacon(beacon);
@@ -3222,8 +3270,17 @@
 		}
 	}
 
-	const onBobber = (x: number, y: number) =>
-		!port && !jump && fishing.covers(toSystem(x, y), BOBBER_REACH / zoom.now);
+	const onBobber = (x: number, y: number) => {
+		if (port || jump) return false;
+		if (!chaseFrame) return fishing.covers(toSystem(x, y), BOBBER_REACH / zoom.now);
+		const { bobber } = fishing;
+		return (
+			!!bobber &&
+			!!chaseFrame.nearest([bobber], x, y, (scale) =>
+				Math.max(BOBBER_REACH, (BOBBER_REACH * MODEL_SHARE + bobber.drag) * scale)
+			)
+		);
+	};
 
 	/** Casts a fishing line toward a place, or waits for a click on one. */
 	function castLine(place?: { x: number; y: number }) {
@@ -3243,8 +3300,13 @@
 		else reply('Nothing on the line');
 	}
 
-	const beaconAt = (x: number, y: number) =>
-		port || inHyperspace ? null : beacons.at(toSystem(x, y), BEACON_REACH / zoom.now);
+	const beaconAt = (x: number, y: number) => {
+		if (port || inHyperspace) return null;
+		if (!chaseFrame) return beacons.at(toSystem(x, y), BEACON_REACH / zoom.now);
+		return chaseFrame.nearest(beacons.all, x, y, (scale) =>
+			Math.max(BEACON_REACH, BEACON_REACH * MODEL_SHARE * scale)
+		);
+	};
 
 	function openBeacon(beacon: Beacon) {
 		beacons.markRead(beacon);
@@ -3639,11 +3701,15 @@
 		const place = toSystem(x, y);
 		const onShip =
 			!port && Math.hypot(place.x - me.x, place.y - me.y) < statsOf(ownShip).length / 2;
-		const other = onShip ? null : shipAt(place.x, place.y);
-		const crate = onShip || other ? null : crateAt(place);
+		const other = onShip ? null : shipUnder(x, y);
+		const crate = onShip || other ? null : crateAt(x, y);
 		const object = onShip || other || crate ? null : objectUnder(event);
 		const rock =
-			onShip || other || object || crate ? null : scene.asteroids.rockAt(place.x, place.y);
+			onShip || other || object || crate
+				? null
+				: chaseFrame
+					? scene.asteroids.rockUnder(chaseFrame, x, y)
+					: scene.asteroids.rockAt(place.x, place.y);
 
 		const items: SpaceMenuItem[] = [];
 		if (other) items.push(...shipActions(other));
@@ -4154,9 +4220,7 @@
 		run: ShuttleRun,
 		from: ShipState,
 		paint: ReturnType<typeof ownPaint>,
-		cx: number,
-		cy: number,
-		zoomed: (draw: () => void) => void
+		placeShip: (ship: ShipState, size: number, draw: (view?: ShipCameraView) => void) => void
 	) {
 		const t = Math.min(1, (time.now() - run.at) / (SHUTTLE_SECONDS * 1000));
 		const eased = t * t * (3 - 2 * t);
@@ -4178,12 +4242,20 @@
 		};
 		// Drawn larger than it really is, and with a light on it, so it can be followed from far out.
 		const scale = 3 * (1 - 0.75 * down);
-		zoomed(() => {
-			stage.translate(cx + state.x, cy + state.y);
-			stage.lights.glow(0, 0, 60 * scale, [0.6, 0.8, 1], 0.5);
+		placeShip(state, scale, (view) => {
+			stage.lights.glow(0, 0, 60, [0.6, 0.8, 1], 0.5);
 			stage.lights.draw();
-			stage.zoom(scale);
-			ships.draw(`shuttle-${id}`, state, 0, 0, paint, shipLightAt(system, state.x, state.y));
+			ships.draw(
+				`shuttle-${id}`,
+				state,
+				0,
+				0,
+				paint,
+				shipLightAt(system, state.x, state.y),
+				undefined,
+				undefined,
+				view
+			);
 		});
 	}
 
@@ -5339,15 +5411,21 @@
 		if (!sendToServer({ type: 'flag' })) reply('Not connected to the server');
 	}
 
-	/** Where on screen a ship's cockpit is, or null while the ship can't be seen. */
+	/** Where on screen a ship's cockpit is and at what zoom, or null while the ship can't be seen. */
 	function cockpitAt(
 		id: string,
 		onScreen: (place: { x: number; y: number }) => [number, number]
-	): [number, number] | null {
+	): [x: number, y: number, near: number] | null {
 		const ship = id === myId ? me : shown.find(([other]) => other === id)?.[1];
 		if (!ship || ship.landed || unseen(id)) return null;
+		if (chaseFrame) {
+			const { x, y, scale, depth } = chaseFrame.project(ship);
+			if (!scale) return null;
+			const [dx, dy] = ships.cockpit(id, ship, chaseFrame.shipView(ship, 1 / depth));
+			return [x + dx * scale, y + dy * scale, scale];
+		}
 		const [x, y] = ships.cockpit(id, ship);
-		return onScreen({ x: ship.x + x, y: ship.y + y });
+		return [...onScreen({ x: ship.x + x, y: ship.y + y }), zoom.now];
 	}
 
 	/** Whether a ship is the one that pings for those of its faction around it: the one that finds the most. */
@@ -5422,7 +5500,7 @@
 		ctx: CanvasRenderingContext2D,
 		rocks: Asteroid[],
 		onScreen: (at: { x: number; y: number }) => [number, number],
-		near: number,
+		scaleAt: (at: { x: number; y: number }) => number,
 		color: string
 	) {
 		ctx.save();
@@ -5430,7 +5508,7 @@
 		for (const rock of rocks) {
 			const [x, y] = onScreen(rock);
 			if (x < 0 || y < 0 || x > canvas.clientWidth || y > canvas.clientHeight) continue;
-			const top = y - rock.radius * near - 10;
+			const top = y - rock.radius * scaleAt(rock) - 10;
 			ctx.beginPath();
 			ctx.moveTo(x, top - 5);
 			ctx.lineTo(x + 5, top);
@@ -7262,10 +7340,13 @@
 		if (keys.right) me.angle += turnRate * dt;
 		const { retroThrusters: hasRetros, inertiaDampeners, inertialess } = effectsOf(ownShip);
 		const straight = hasRetros || inertialess;
-		const slowing = straight && keys.reverse && !keys.thrust && brake(me, acceleration, dt);
+		const chaseReverse = !!chaseFrame && !hasRetros;
+		const reverseThrust = chaseReverse && keys.reverse && !keys.thrust && !boosting;
+		const slowing =
+			!chaseReverse && straight && keys.reverse && !keys.thrust && brake(me, acceleration, dt);
 		me.retro = hasRetros && slowing;
 		const turning = keys.left || keys.right;
-		if (keys.reverse && !straight && !turning && Math.hypot(me.vx, me.vy) > 1) {
+		if (!chaseReverse && keys.reverse && !straight && !turning && Math.hypot(me.vx, me.vy) > 1) {
 			const retro = Math.atan2(-me.vx, me.vy);
 			const turn = shortestTurn(me.angle, retro);
 			me.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
@@ -7296,15 +7377,17 @@
 			}
 			if (arrived && !waiting) autopilot = null;
 		}
-		if (inertialess && !autopilot) alignMomentum(me, { acceleration, turnRate }, dt);
-		const coasting = !autopilot && !leadTo && !me.thrust && !slowing;
+		if (inertialess && !autopilot && !reverseThrust)
+			alignMomentum(me, { acceleration, turnRate }, dt);
+		const coasting = !autopilot && !leadTo && !me.thrust && !slowing && !reverseThrust;
 		if (coasting && inertiaDampeners) {
 			brake(me, acceleration * INERTIA_DAMPENING, dt);
 		}
 		if (!autopilot && !shuttle && !fishing.busy)
 			pullShip(me, system.objects, system.gravity ?? 0, acceleration, dt);
 		const push = me.boost ? AFTERBURNER : { acceleration: 1, speed: 1 };
-		fly(me, acceleration * push.acceleration, maxSpeed * push.speed, dt);
+		const before = chaseFrame && { x: me.x, y: me.y };
+		fly(me, acceleration * push.acceleration, maxSpeed * push.speed, dt, reverseThrust);
 		const speed = Math.hypot(me.vx, me.vy);
 		if (!me.boost && speed > maxSpeed) {
 			const kept = Math.max(maxSpeed, speed - AFTERBURNER.slowing * dt) / speed;
@@ -7312,6 +7395,12 @@
 			me.vy *= kept;
 		}
 		hitRocks();
+		if (before)
+			stopAtPlanet(me, before, system.objects, (body) =>
+				body.landable
+					? Math.min(lengthOf(me) / 2, LANDING_REACH + reachFor(body) - 1)
+					: lengthOf(me) / 2
+			);
 		keepInSystem(me);
 	}
 
@@ -7657,18 +7746,18 @@
 	function nameCrates(
 		ctx: CanvasRenderingContext2D,
 		onScreen: (place: { x: number; y: number }) => [number, number],
-		near: number,
+		scaleAt: (place: { x: number; y: number }) => number,
 		{ highlight, letters }: HudPalette
 	) {
 		if (!crates.count) return;
-		const under = pointer && crateAt(toSystem(pointer.x, pointer.y));
+		const under = pointer && crateAt(pointer.x, pointer.y);
 		const named = new Set([targetCrate, under, crates.nearest(me, lengthOf(me) / 2 + 250)]);
-		crates.draw(ctx, onScreen, near, highlight, letters, named);
+		crates.draw(ctx, onScreen, scaleAt, highlight, letters, named);
 		if (!targetCrate) return;
 		ctx.save();
 		ctx.strokeStyle = highlight;
 		ctx.lineWidth = 2;
-		drawBrackets(ctx, ...onScreen(targetCrate), Math.max(11, 13 * near), 5);
+		drawBrackets(ctx, ...onScreen(targetCrate), Math.max(11, 13 * scaleAt(targetCrate)), 5);
 		ctx.restore();
 	}
 
@@ -7688,7 +7777,14 @@
 		): EdgeMark => {
 			const [x, y] = onScreen(place);
 			const distance = Math.hypot(place.x - me.x, place.y - me.y);
-			return { x, y, reach: radius * zoom.now, distance, targeted, color };
+			return {
+				x,
+				y,
+				reach: radius * (chaseFrame?.project(place).scale ?? zoom.now),
+				distance,
+				targeted,
+				color
+			};
 		};
 		const places = shown
 			.filter(
@@ -8117,10 +8213,37 @@
 				marks.setTransform(sharp, 0, 0, sharp, 0, 0);
 				marks.clearRect(0, 0, w, h);
 			}
-			const [viewX, viewY] = [eye().x + shift.x, eye().y + shift.y];
+			if (!held) {
+				chaseFrame =
+					chase &&
+					w > 0 &&
+					h > 0 &&
+					loading === null &&
+					!port &&
+					!jump &&
+					!inHyperspace &&
+					!death &&
+					!anomaly &&
+					!showroom.now &&
+					panel !== 'system'
+						? new ChaseCamera(me, lengthOf(me), w, h, chaseDistance)
+						: null;
+			}
+			const camera = chaseFrame;
+			const layer = camera && !inPort ? (chaseLayer ??= new ChaseLayer(stage)) : null;
+			let rocks = 0;
+			let occluders: PlanetOccluder[] = [];
+			if (camera && layer) {
+				scene.drawSky(me.x, me.y, w, h, camera);
+				occluders = scene.drawChase(camera, w, h);
+				rocks = scene.asteroids.draw(me.x, me.y, w, h, false, camera, occluders);
+				layer.begin(dpr);
+			}
+			const viewX = camera?.x ?? eye().x + shift.x;
+			const viewY = camera?.y ?? eye().y + shift.y;
 			const rush = jump?.rush ?? { x: 0, y: 0 };
-			const near = zoom.now;
-			let rocks = inHyperspace || inPort ? 0 : scene.draw(viewX, viewY, w, h, rush, near);
+			const near = camera?.zoom ?? zoom.now;
+			if (!camera && !inHyperspace && !inPort) rocks = scene.draw(viewX, viewY, w, h, rush, near);
 			if (!inPort) stage.forget();
 			else if (kept && !unchanged) stage.putBack();
 			else if (!kept && !held) {
@@ -8143,14 +8266,22 @@
 			const cx = wide / 2 - viewX;
 			const cy = tall / 2 - viewY;
 			/** Where a place in the system is on screen, for text and markers, which stay the same size. */
-			const onScreen = ({ x, y }: { x: number; y: number }): [number, number] => [
-				(cx + x) * near,
-				(cy + y) * near
-			];
+			const onScreen = (place: { x: number; y: number }): [number, number] => {
+				if (!camera) return [(cx + place.x) * near, (cy + place.y) * near];
+				const { x, y } = camera.project(place);
+				return [x, y];
+			};
+			const scaleAt = (place: { x: number; y: number }) => camera?.project(place).scale ?? near;
+			const markZoom = scaleAt(me);
 			const zoomed = (draw: () => void) =>
 				stage.within(() => {
 					stage.zoom(near);
 					draw();
+				});
+			const projectEffects = (draw: () => void) =>
+				stage.within(() => {
+					if (camera) stage.projectEffects(camera, cx, cy);
+					zoomed(draw);
 				});
 			if (!inHyperspace && !inPort)
 				zoomed(() =>
@@ -8161,7 +8292,7 @@
 						cy,
 						w: wide,
 						h: tall,
-						down: [0, 1]
+						down: camera ? [-Math.sin(me.angle), Math.cos(me.angle)] : [0, 1]
 					})
 				);
 			if (!inHyperspace && !inPort)
@@ -8189,19 +8320,20 @@
 			if (distorted) garble(marks);
 			for (const object of inHyperspace || inPort ? [] : system.objects) {
 				const [x, y] = onScreen(object);
+				const radius = object.radius * 1.1 * scaleAt(object);
 				const wanted = jobPorts.has(object.id);
 				marks.fillStyle = wanted ? palette.job : palette.highlight;
-				marks.fillText(object.name, x, y + object.radius * 1.1 * near + 18);
+				marks.fillText(object.name, x, y + radius + 18);
 				if (!wanted || object === target) continue;
 				marks.strokeStyle = palette.job;
 				marks.lineWidth = 2;
-				drawBrackets(marks, x, y, object.radius * 1.1 * near + 8, 13);
+				drawBrackets(marks, x, y, radius + 8, 13);
 				marks.lineWidth = 1;
 			}
 			ungarble(marks);
 			marks.fillStyle = palette.highlight;
 
-			if (!inHyperspace && !inPort) nameCrates(marks, onScreen, near, palette);
+			if (!inHyperspace && !inPort) nameCrates(marks, onScreen, scaleAt, palette);
 			const orbit = panel === 'system' && !inHyperspace && target?.orbit;
 			if (orbit) {
 				marks.save();
@@ -8214,7 +8346,7 @@
 			if (target && !inPort) {
 				marks.lineWidth = 2;
 				if (jobPorts.has(target.id)) marks.strokeStyle = palette.job;
-				drawBrackets(marks, ...onScreen(target), target.radius * 1.1 * near + 8, 13);
+				drawBrackets(marks, ...onScreen(target), target.radius * 1.1 * scaleAt(target) + 8, 13);
 				marks.lineWidth = 1;
 			}
 
@@ -8252,52 +8384,90 @@
 			else if (!covered) effects.draw();
 			const drawOwn = () => {
 				if (inPort || shipScale <= 0.01 || death?.gone || hidePlayer) return;
-				zoomed(() => {
-					stage.translate(cx + me.x, cy + me.y);
-					stage.zoom(shipScale * (jump?.scale ?? 1));
+				placeShip(me, shipScale * (jump?.scale ?? 1), (view) => {
 					stage.alpha = fade.shown * (spotted ? Math.max(SPOTTED_GHOST, cloak.shown) : cloak.shown);
 					const light = inHyperspace ? undefined : shipLightAt(system, me.x, me.y);
 					ships.strainShield(myId, heatOf(condition.strain), condition.shield > 0);
-					ships.draw(myId, mine, 0, 0, ownPaint(), light, ownWeapons());
+					ships.draw(myId, mine, 0, 0, ownPaint(), light, ownWeapons(), undefined, view);
 				});
 			};
-			if (crates.count && !covered && !inHyperspace && !inPort)
-				zoomed(() => {
-					crates.addModels(stage, cx, cy, near, isCalm());
-					const { sun } = shipLightAt(system, viewX, viewY);
-					stage.shotModels.draw(sun.from, colorLeft(sun));
-				});
+			const showCrates = crates.count && !covered && !inHyperspace && !inPort;
+			const drawCrates = () => {
+				crates.addModels(stage, cx, cy, camera ? Math.max(1, markZoom) : near, isCalm());
+				const { sun } = shipLightAt(system, viewX, viewY);
+				stage.shotModels.draw(sun.from, colorLeft(sun));
+			};
+			if (!camera && showCrates) zoomed(drawCrates);
 			const drawRings = (waves: Ping[], ripples: Ripple[]) => {
 				if (!covered && !inHyperspace && !inPort)
 					zoomed(() => pingRings?.draw(waves, ripples, cx, cy, wide, tall));
 			};
 			drawRings([], jumpRipples.shown);
-			const spot = pointer && toSystem(pointer.x, pointer.y);
-			const hovered = spot && shipAt(spot.x, spot.y);
+			if (camera && layer) layer.draw(camera);
+			if (camera && showCrates) projectEffects(drawCrates);
+			function placeShip(
+				ship: ShipState,
+				size: number,
+				draw: (view?: ShipCameraView) => void,
+				lights = false
+			) {
+				if (!camera) {
+					zoomed(() => {
+						if (lights) stage.lights.draw();
+						stage.translate(cx + ship.x, cy + ship.y);
+						stage.zoom(size);
+						draw();
+					});
+					return;
+				}
+				const { x, y, scale, depth } = camera.project(ship);
+				if (!scale) return;
+				stage.within(() => {
+					stage.translate(x, y);
+					stage.zoom(scale * size);
+					stage.setClarity(camera.clarity(depth));
+					draw(camera.shipView(ship, size / depth));
+				});
+			}
+			const hovered = pointer && shipUnder(pointer.x, pointer.y);
 			const guards = inPort ? [] : defenses.placed(system);
 			for (const guard of guards) {
 				const { id, state, turret } = guard;
 				const [x, y] = [cx + state.x, cy + state.y];
-				if (x < -200 || x > wide + 200 || y < -200 || y > tall + 200) continue;
+				if (!camera && (x < -200 || x > wide + 200 || y < -200 || y > tall + 200)) continue;
 				defenses.dress(ships, guard);
-				zoomed(() => {
-					stage.lights.draw();
-					stage.translate(x, y);
-					ships.draw(
-						id,
-						state,
-						0,
-						0,
-						paintFor(SHIP_ACCENTS.other, turret.faction),
-						shipLightAt(system, state.x, state.y),
-						[defenses.shown(guard)]
-					);
-				});
+				placeShip(
+					state,
+					1,
+					(view) => {
+						ships.draw(
+							id,
+							state,
+							0,
+							0,
+							paintFor(SHIP_ACCENTS.other, turret.faction),
+							shipLightAt(system, state.x, state.y),
+							[defenses.shown(guard)],
+							undefined,
+							view
+						);
+					},
+					true
+				);
 			}
 			let ownDrawn = false;
-			for (const [id, ship] of inPort ? [] : shown) {
+			const distantFirst = camera
+				? shown.toSorted(([, a], [, b]) => camera.project(b).depth - camera.project(a).depth)
+				: shown;
+			for (const [id, ship] of inPort ? [] : distantFirst) {
 				// A jump covers the view, so the own ship then goes on top of that instead.
-				if (!jump && !ownDrawn && lengthOf(ship) < lengthOf(me)) {
+				if (
+					!jump &&
+					!ownDrawn &&
+					(camera
+						? camera.project(ship).depth < camera.project(me).depth
+						: lengthOf(ship) < lengthOf(me))
+				) {
 					ownDrawn = true;
 					drawOwn();
 				}
@@ -8305,7 +8475,18 @@
 				const y = cy + ship.y;
 				const { length } = SHIPS[ship.shipClass].stats;
 				const margin = length + 60;
-				if (x < -margin || x > wide + margin || y < -margin || y > tall + margin) continue;
+				const [sx, sy] = onScreen(ship);
+				const shipZoom = scaleAt(ship);
+				if (
+					camera
+						? !shipZoom ||
+							sx < -margin * shipZoom ||
+							sx > w + margin * shipZoom ||
+							sy < -margin * shipZoom ||
+							sy > h + margin * shipZoom
+						: x < -margin || x > wide + margin || y < -margin || y > tall + margin
+				)
+					continue;
 				const light = {
 					...shipLightAt(system, ship.x, ship.y),
 					haze: hazeOver(system, ship.shipClass)
@@ -8318,20 +8499,21 @@
 				const covered = cloak.on && combat.wingmateOf(id) && effectsOf(ownShip).cloakEscorts;
 				const ghost = npcCloaks.shown(id, uncovered(id)) * (covered ? cloak.shown : 1);
 				if (ghost < 0.02) continue;
-				zoomed(() => {
-					stage.lights.draw();
-					stage.translate(x, y);
-					stage.zoom(scale);
-					stage.alpha = ghost;
-					ships.strainShield(
-						id,
-						traders.has(id) ? heatOf(combat.strainOf(id)) : null,
-						shieldUp(id, ship)
-					);
-					ships.draw(id, ship, 0, 0, paint, light, weapons);
-				});
+				placeShip(
+					ship,
+					scale,
+					(view) => {
+						stage.alpha = ghost;
+						ships.strainShield(
+							id,
+							traders.has(id) ? heatOf(combat.strainOf(id)) : null,
+							shieldUp(id, ship)
+						);
+						ships.draw(id, ship, 0, 0, paint, light, weapons, undefined, view);
+					},
+					true
+				);
 				if (unseen(id)) continue;
-				const [sx, sy] = [x * near, y * near];
 				const hostile = combat.isHostile(id);
 				const down = combat.downOf(id);
 				const player = !traders.has(id);
@@ -8349,7 +8531,8 @@
 					down ||
 					combat.wingmateOf(id)
 				) {
-					const above = Math.max(38, length * 0.6 * near) + flags.heightOf(id, near);
+					const lift = length * (camera ? 0.3 : 0.6) * shipZoom;
+					const above = Math.max(38, lift) + flags.heightOf(id, shipZoom);
 					const name = player ? playerLabel(id) : nameOf(id);
 					const text = down ? `${name} · ${DOWN_LABELS[down]}` : name;
 					const half = marks.measureText(text).width / 2 + HUD_GAP;
@@ -8367,18 +8550,30 @@
 				if (id !== targetShip) continue;
 				marks.lineWidth = 2;
 				marks.strokeStyle = mood;
-				drawBrackets(marks, sx, sy, (length / 2) * near + 10, 8);
+				drawBrackets(marks, sx, sy, (length / 2) * shipZoom + 10, 8);
 				marks.strokeStyle = palette.highlight;
 				marks.lineWidth = 1;
 			}
 			for (const [id, ship] of inPort ? [] : wrecks.remains()) {
-				const [x, y] = [cx + ship.x, cy + ship.y];
 				const paint = id === myId ? ownPaint() : paintOf(id);
-				zoomed(() => {
-					stage.lights.draw();
-					stage.translate(x, y);
-					ships.draw(id, ship, 0, 0, paint, shipLightAt(system, ship.x, ship.y));
-				});
+				placeShip(
+					ship,
+					1,
+					(view) => {
+						ships.draw(
+							id,
+							ship,
+							0,
+							0,
+							paint,
+							shipLightAt(system, ship.x, ship.y),
+							undefined,
+							undefined,
+							view
+						);
+					},
+					true
+				);
 			}
 			if (jump) {
 				const { length } = SHIPS[me.shipClass].stats;
@@ -8392,64 +8587,74 @@
 			}
 			if (!ownDrawn) drawOwn();
 			if (options.current.ownRing && !inPort && !jump && !inHyperspace && !death && !hidePlayer)
-				drawOwnRing(marks, ...onScreen(me), (lengthOf(me) / 2) * near, me.angle, palette);
+				drawOwnRing(
+					marks,
+					...onScreen(me),
+					(lengthOf(me) / 2) * markZoom,
+					camera ? 0 : me.angle,
+					palette
+				);
 			for (const [id, ship] of shown) {
 				const run = otherShuttles.get(id);
-				if (run && !inPort) drawShuttle(id, run, ship, paintOf(id), cx, cy, zoomed);
+				if (run && !inPort) drawShuttle(id, run, ship, paintOf(id), placeShip);
 				if (run && time.now() - run.at > SHUTTLE_SECONDS * 1000) otherShuttles.delete(id);
 			}
-			if (shuttle && !inPort) drawShuttle(myId, shuttle, me, ownPaint(), cx, cy, zoomed);
+			if (shuttle && !inPort) drawShuttle(myId, shuttle, me, ownPaint(), placeShip);
 			if (death?.pod && !inPort) drawPod(death.pod, cx, cy, zoomed);
 			// Over the ship, so that they can be seen leaving the barrels.
-			if (!covered && !port && !held)
-				zoomed(() => {
-					shots.addShots(stage, cx, cy);
-					combat.addShots(stage, cx, cy);
-					otherShots.addShots(stage, cx, cy);
-					flares.draw(stage.lights, cx, cy);
-					wrecks.addLights(stage, cx, cy);
-					for (const [id, ship] of shown) {
-						const theirs = traders.has(id) ? combat.shotsOf(id) : otherShots.shotsOf(id);
-						if (!theirs?.busy && !combat.isHostile(id)) continue;
-						stage.translate(cx + ship.x, cy + ship.y);
-						theirs?.addFlashes(
-							stage,
-							ship,
-							weaponSize(SHIPS[ship.shipClass].stats.length),
-							(weapon, shot) => ships.muzzle(id, ship, weapon, shot)
-						);
-						stage.translate(-(cx + ship.x), -(cy + ship.y));
-					}
-					for (const guard of guards) {
-						guard.shots.addShots(stage, cx, cy);
-						stage.translate(cx + guard.state.x, cy + guard.state.y);
-						guard.shots.addFlashes(
-							stage,
-							guard.state,
-							weaponSize(SHIPS[guard.state.shipClass].stats.length),
-							(weapon, shot) => ships.muzzle(guard.id, guard.state, weapon, shot)
-						);
-						stage.translate(-(cx + guard.state.x), -(cy + guard.state.y));
-					}
-					jumpOuts.addLights(stage, cx, cy, wide / 2, tall / 2);
-					probes?.addLights(stage, cx, cy, now / 1000);
-					fishing.draw(stage, cx, cy, me, near, isCalm());
-					if (!inHyperspace) beacons.draw(stage, cx, cy, near, time.now() / 1000, isCalm());
-					if (!inHyperspace) signals.draw(stage, cx, cy, near, time.now() / 1000, isCalm());
-					stage.translate(cx + me.x, cy + me.y);
-					shots.addFlashes(
+			const drawWeapons = () => {
+				shots.addShots(stage, cx, cy);
+				combat.addShots(stage, cx, cy);
+				otherShots.addShots(stage, cx, cy);
+				flares.draw(stage.lights, cx, cy);
+				wrecks.addLights(stage, cx, cy);
+				for (const [id, ship] of shown) {
+					const theirs = traders.has(id) ? combat.shotsOf(id) : otherShots.shotsOf(id);
+					if (!theirs?.busy && !combat.isHostile(id)) continue;
+					stage.translate(cx + ship.x, cy + ship.y);
+					theirs?.addFlashes(
 						stage,
-						me,
-						weaponSize(SHIPS[me.shipClass].stats.length),
-						(weapon, shot) => ships.muzzle(myId, me, weapon, shot)
+						ship,
+						weaponSize(SHIPS[ship.shipClass].stats.length),
+						(weapon, shot) => ships.muzzle(id, ship, weapon, shot)
 					);
-					const { sun } = shipLightAt(system, viewX, viewY);
-					stage.shotModels.draw(sun.from, colorLeft(sun));
-					stage.blasts.draw();
-					stage.lights.draw();
-				});
-			if (!inHyperspace && !inPort) rocks += scene.drawFront(viewX, viewY, w, h, near);
+					stage.translate(-(cx + ship.x), -(cy + ship.y));
+				}
+				for (const guard of guards) {
+					guard.shots.addShots(stage, cx, cy);
+					stage.translate(cx + guard.state.x, cy + guard.state.y);
+					guard.shots.addFlashes(
+						stage,
+						guard.state,
+						weaponSize(SHIPS[guard.state.shipClass].stats.length),
+						(weapon, shot) => ships.muzzle(guard.id, guard.state, weapon, shot)
+					);
+					stage.translate(-(cx + guard.state.x), -(cy + guard.state.y));
+				}
+				jumpOuts.addLights(stage, cx, cy, wide / 2, tall / 2);
+				probes?.addLights(stage, cx, cy, now / 1000);
+				const effectZoom = camera ? Math.max(1, markZoom) : near;
+				fishing.draw(stage, cx, cy, me, effectZoom, isCalm());
+				if (!inHyperspace) beacons.draw(stage, cx, cy, effectZoom, time.now() / 1000, isCalm());
+				if (!inHyperspace) signals.draw(stage, cx, cy, effectZoom, time.now() / 1000, isCalm());
+				stage.translate(cx + me.x, cy + me.y);
+				shots.addFlashes(stage, me, weaponSize(SHIPS[me.shipClass].stats.length), (weapon, shot) =>
+					ships.muzzle(myId, me, weapon, shot)
+				);
+				const { sun } = shipLightAt(system, viewX, viewY);
+				stage.shotModels.draw(sun.from, colorLeft(sun));
+				stage.blasts.draw();
+				stage.lights.draw();
+			};
+			const showWeapons = !covered && !port && !held;
+			if (!camera && showWeapons) zoomed(drawWeapons);
+			if (!camera && !inHyperspace && !inPort) rocks += scene.drawFront(viewX, viewY, w, h, near);
+			if (layer) layer.begin(dpr);
 			drawRings(pings.waves, []);
+			if (camera && layer) layer.draw(camera);
+			if (camera && showWeapons) projectEffects(drawWeapons);
+			if (camera && !inPort)
+				rocks += scene.asteroids.draw(me.x, me.y, w, h, true, camera, occluders);
 			if (anomaly) {
 				const bending = anomaly;
 				const { id } = bending;
@@ -8465,16 +8670,17 @@
 					console.error(error);
 				}
 			lodes = inHyperspace || inPort ? [] : lodesFound();
-			if (lodes.length) drawLodes(marks, lodes, onScreen, near, palette.fuel);
+			if (lodes.length) drawLodes(marks, lodes, onScreen, scaleAt, palette.fuel);
 			if (!covered && !inHyperspace && !port && !held)
-				beacons.drawNames(marks, onScreen, near, myId, palette);
-			if (!covered && !inHyperspace && !port && !held) signals.drawNames(marks, onScreen, near, palette);
+				beacons.drawNames(marks, onScreen, scaleAt, myId, palette);
+			if (!covered && !inHyperspace && !port && !held)
+				signals.drawNames(marks, onScreen, scaleAt, palette);
 			flags.step(dt);
 			if (!covered && !inHyperspace && !port && !held)
-				flags.draw(marks, (id) => cockpitAt(id, onScreen), near, isCalm());
+				flags.draw(marks, (id) => cockpitAt(id, onScreen), isCalm());
 			const detail = () =>
 				`${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles\n` +
-				`zoom ${near.toFixed(2)}× · ship ${Math.round(statsOf(ownShip).length * near)} px long`;
+				`zoom ${markZoom.toFixed(2)}× · ship ${Math.round(statsOf(ownShip).length * markZoom)} px at full length`;
 			if (resting) {
 				stats.end(detail);
 				fps = stats.summary.fps;
@@ -8592,6 +8798,7 @@
 			canvas?.removeEventListener('webglcontextlost', onLost);
 			socket.close();
 			scene.dispose();
+			chaseLayer?.dispose();
 			spare?.scene.dispose();
 			hyperspace.dispose();
 			ships.dispose();
@@ -8686,6 +8893,31 @@
 							aria-hidden="true"
 						>
 							<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.7M13.5 1.8v3.9H9.6" />
+						</svg>
+					</button>
+					<button
+						type="button"
+						class="game-btn-secondary game-btn-icon"
+						aria-label="Chase camera"
+						aria-pressed={chase}
+						title={chase ? 'Switch to isometric view' : 'Switch to chase camera'}
+						onclick={() =>
+							press(() => {
+								chase = !chase;
+								chaseFrame = null;
+								if (!chase) chaseLayer?.dispose();
+							})}
+					>
+						<svg
+							class={['size-4', chase && 'text-white']}
+							viewBox="0 0 16 16"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.4"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M8 2 2 12l6-2 6 2L8 2ZM5.5 14h5" />
 						</svg>
 					</button>
 				{/if}

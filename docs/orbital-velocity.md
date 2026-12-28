@@ -962,6 +962,14 @@ A pilot who's arrested on landing reads why, clicks OK, and wakes up at Long Sun
 - Ships are drawn from the longest to the shortest, the player's own among them, so small ships always pass over big ones. During a jump the own ship goes on top of everything.
 - Ships longer than 350 px get a haze in the color of the system's nebula, strongest from 1,500 px (`haze.ts`), so the biggest ones look far below. The Fog option turns it down.
 
+## Chase camera
+
+- A button beside Reload, only on the dev machine (`rights.edit`), shows the game from behind the ship (`ChaseCamera` in `chaseCamera.ts`). It's off after every reload, and the wheel moves the camera closer or further back. Ports, jumps, anomalies, showrooms, the system editor and losing the ship show the normal view until they're over.
+- The game itself stays flat: `project` puts a place on screen and `unproject` finds the place under the pointer. Planets, ships, rocks and effects are drawn upright in perspective. Rings and grids lie on the flight plane, drawn from above first and then laid down by `ChaseLayer`.
+- Clicks on anything small go by where it's drawn (`nearest`), not by the place under the pointer, since near the horizon a pixel covers a long stretch of the plane.
+- Names, brackets and flags are sized by the zoom at the thing they're for (`scaleAt`), not at the own ship.
+- While it's on, a ship without retro thrusters flies backwards with Down, and planets are solid (`chaseCollision.ts`).
+
 ## The galaxy map
 
 - **One file says what's where:** `systems/galaxy.json` has a line for each of the 243 systems: name, place, links, region, `rocks`, and `faction` where it isn't its region's. `systemMap.json` holds the Codex's edits to it (`GALAXY` merges them). A line's `reference` says what a name comes from, such as "Hoth from Star Wars", for systems and worlds. Only admins see it, on the map and in the Codex.

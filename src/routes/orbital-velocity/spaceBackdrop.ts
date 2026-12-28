@@ -337,7 +337,8 @@ export class SpaceBackdrop {
 		w: number,
 		h: number,
 		velocity: { x: number; y: number },
-		glow?: SkyGlow | null
+		glow?: SkyGlow | null,
+		heading = 0
 	): void {
 		const { stage } = this;
 		if (!this.nebula || this.readyAt === null) return;
@@ -361,7 +362,7 @@ export class SpaceBackdrop {
 		);
 
 		stage.alpha = 1;
-		this.stars?.draw(x, y, w, h, velocity, fade, this.time, glow);
+		this.stars?.draw(x, y, w, h, velocity, fade, this.time, glow, heading);
 		finishGpu(stage.gl);
 	}
 

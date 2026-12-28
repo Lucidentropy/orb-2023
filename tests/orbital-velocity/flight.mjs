@@ -31,6 +31,17 @@ describe('Flight and docking', () => {
 		assert.deepEqual([s.x, s.y, s.vx, s.vy], [2.5, -25, 5, -50]);
 	});
 
+	test('reverse thrust moves through a stop and backwards without turning the ship', () => {
+		const s = ship({ angle: Math.PI / 2, vx: 30 });
+		fly(s, 100, 60, 0.3, true);
+		close(s.vx, 0);
+		fly(s, 100, 60, 1, true);
+		close(s.vx, -60);
+		close(s.vy, 0);
+		close(s.x, -60);
+		assert.equal(s.angle, Math.PI / 2);
+	});
+
 	test('a ship without power slows to a stop within two screens, even a fast one', () => {
 		for (const speed of [120, 440, 900, 1600]) {
 			const s = ship({ vx: speed });
