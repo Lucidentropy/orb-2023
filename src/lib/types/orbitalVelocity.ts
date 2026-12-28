@@ -282,6 +282,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'escort'; capture: Pick<SavedEscort, 'shipClass' | 'name' | 'faction' | 'look'> }
 	/** Lets an escort go, or says that one was lost. */
 	| { type: 'escort'; release: string; lost?: boolean }
+	/** Pays, in port, to have a disabled escort flying again. */
+	| { type: 'escort'; revive: string }
 	/** Takes on someone in the bar, or in port puts one of the crew in a seat or takes them out of it. */
 	| { type: 'crew'; join: CrewId }
 	| { type: 'crew'; seat: CrewId }
@@ -2519,7 +2521,11 @@ export type StoryEventId =
 	| 'fine-paid'
 	| 'escaped'
 	| 'artifact-found'
-	| 'recorder-found';
+	| 'recorder-found'
+	| AllyEventId;
+
+/** Someone who offers to fly with the pilot for a while. */
+export type AllyEventId = 'allies-pair' | 'allies-hauler' | 'allies-patrol';
 
 /** What a pilot at the prison colony still has to do to get out. */
 export interface Sentence {
@@ -2553,8 +2559,8 @@ export interface StoryChoice {
 	label: string;
 	/** What comes of it, in a few words. */
 	note?: string;
-	/** What it changes, on the server, or why the pilot can't pick it. Left out, it only closes the dialog. */
-	does?: (save: PilotSave) => PilotSave | string;
+	/** What it changes, on the server, or why the pilot can't pick it. `words` are those the event was sent with. Left out, it only closes the dialog. */
+	does?: (save: PilotSave, words: Record<string, string>) => PilotSave | string;
 }
 
 /** Something that happens to the pilot, in a dialog they have to answer. */
@@ -2791,8 +2797,8 @@ export interface IntroStep {
 	choices: IntroChoice[];
 }
 
-/** How an escort came to fly with a pilot: on a contract, for good, or as a captured ship. */
-export type EscortKind = 'contract' | 'permanent' | 'captured';
+/** How an escort came to fly with a pilot: on a contract, for good, as a captured ship, or for a mission. */
+export type EscortKind = 'contract' | 'permanent' | 'captured' | 'mission';
 
 /** A ship that flies with a pilot and fights on their side. */
 export interface SavedEscort {
@@ -2806,6 +2812,18 @@ export interface SavedEscort {
 	kind: EscortKind;
 	/** Jumps left on a contract. Null for the rest. */
 	jumps: number | null;
+	/** It was destroyed or left behind, and stays out of the sky until the pilot pays for it. */
+	disabled?: true;
+	broken?: true;
+}
+
+/** A ship that flies with the pilot for as long as a mission lasts, on top of their own escorts. */
+export interface MissionEscort {
+	shipClass: ShipClassId;
+	name: string;
+	faction?: FactionId;
+	/** It has no shield or guns left and only part of its hull, and no port on the way can fix that. */
+	broken?: true;
 }
 
 /** A pilot for hire in a bar. */
@@ -2826,6 +2844,15 @@ export interface EscortOffer {
 
 /** What a pilot has told their escorts to do. */
 export type EscortOrder = 'engage' | 'form' | 'hold';
+
+/** The shape that ships flying together keep. */
+export type FormationId = 'vee' | 'vanguard' | 'line' | 'column' | 'echelon' | 'ring' | 'none';
+
+/** A ship's place in a formation, in pixels to the right of its leader and behind them. */
+export interface FormationPlace {
+	right: number;
+	behind: number;
+}
 
 /** Things a pilot has done, counted since they started. */
 export type RecordId =
@@ -2980,6 +3007,7 @@ export type MissionKind =
 	| 'patrol'
 	| 'search'
 	| 'tour'
+	| 'escort'
 	| 'story'
 	| 'project';
 
@@ -3065,6 +3093,8 @@ export interface MissionShips {
 export interface MissionHunter {
 	squad: string;
 	name: string;
+	/** Beating them only lasts until the next system, as there are more of them. */
+	returns?: true;
 }
 
 /** A planet a mission wants surveyed with probes. */
@@ -3172,6 +3202,8 @@ export interface MissionOffer {
 	letter?: LetterId;
 	/** The ship the pilot flies until the mission is over, while their own waits. */
 	lends?: LentShip;
+	/** The ships that fly with the pilot until the mission is over. Losing one fails it. */
+	escorts?: MissionEscort[];
 	/** What comes up in a dialog along the way. */
 	events?: Partial<Record<MissionMoment, StoryEventId>>;
 }
@@ -3342,6 +3374,9 @@ export interface GameOptions {
 	music: number;
 	/** How loud the people in bars are, 0 to 100. */
 	crowd: number;
+	/** How the pilot's escorts fly with them, and how strictly, 0 to 1. */
+	formation: FormationId;
+	discipline: number;
 	/** Whether ships that nobody is playing may hail the pilot or say hello. */
 	comms: boolean;
 }
@@ -3349,6 +3384,8 @@ export interface GameOptions {
 /** The options that a quality preset decides. */
 export type GraphicsQuality = Omit<
 	GameOptions,
+	| 'formation'
+	| 'discipline'
 	| 'pixelated'
 	| 'frameLimit'
 	| 'pauseUnfocused'
@@ -4131,6 +4168,8 @@ export interface Fleet {
 	 * lower they meander around the leader more and more. 1 if left out.
 	 */
 	discipline?: number;
+	/** The shape they fly in, a vee if left out. */
+	formation?: FormationId;
 }
 
 export interface StarSystem {

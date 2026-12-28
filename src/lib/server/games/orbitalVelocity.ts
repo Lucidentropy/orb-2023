@@ -10,8 +10,12 @@ import {
 	ESCORTS,
 	hiredFrom,
 	hiresAt,
-	readCapture
+	readCapture,
+	reviveFee,
+	missionEscorts,
+	withLost
 } from '$lib/data/orbitalVelocity/hiredEscorts';
+import { ALLIES, allyEvent, allyWords, isAllyEvent } from '$lib/data/orbitalVelocity/allies';
 import { FACTIONS, STARTING_STANDING } from '$lib/data/orbitalVelocity/factions';
 import {
 	counted,
@@ -69,6 +73,8 @@ import {
 	pick,
 	roomFor,
 	MISSIONS,
+	namesOf,
+	portsWithin,
 	shipsDealt,
 	shortWith,
 	spaceShort,
@@ -92,6 +98,7 @@ import {
 	complain,
 	COMPLAINTS,
 	minds,
+	READINGS,
 	remarksOn,
 	sightsLeft
 } from '$lib/data/orbitalVelocity/tours';
@@ -164,6 +171,7 @@ import {
 } from '$lib/data/orbitalVelocity/storyEvents';
 import { EVENT_KINDS } from '$lib/data/orbitalVelocity/systemEvents';
 import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
+import { HOME_SYSTEM } from '$lib/data/orbitalVelocity/systems/home';
 import { readTitle } from '$lib/data/orbitalVelocity/titles';
 import { isTrader, Traffic } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
@@ -1083,24 +1091,52 @@ export const orbitalVelocity = {
 			return goods.reduce((sum, { tons }) => sum + tons, 0);
 		}
 
-		/** Hires a pilot from the bar, takes on a captured ship, or lets an escort go. */
+		/** Hires a pilot from the bar, takes on a captured ship, brings a lost escort back or lets one go. */
 		function escort(id: string, account: Account, update: Record<string, unknown>): void {
 			const save = account.save!;
 			const pilot = pilots.get(id);
 			if (typeof update.release === 'string') {
-				const escorts = save.escorts.filter((one) => one.id !== update.release);
-				if (escorts.length === save.escorts.length) return;
+				const released = save.escorts.find((one) => one.id === update.release);
+				if (!released) {
+					const failed = save.missions.filter((mission) =>
+						missionEscorts([mission]).some((one) => one.id === update.release)
+					);
+					return update.lost === true ? fail(id, account, failed) : undefined;
+				}
 				if (update.lost !== true) {
+					const escorts = save.escorts.filter((one) => one !== released);
 					const short = shortWith(save, escorts);
 					if (short)
 						return refuse(id, `You’d be ${short} t of space short without them`);
 					return keepEscorts(id, account, { ...save, escorts });
 				}
+				if (released.disabled) return;
+				const escorts = withLost(save.escorts, released.id);
 				const after = withoutRoom(save, escorts);
 				const record = counted(save.record, { escortsLost: 1 });
 				keep(id, account, { ...after.save, record });
 				const spilled = spill(id, after.spilled);
 				return room.send(id, { type: 'escorts', escorts, ...(spilled ? { spilled } : {}) });
+			}
+			if ('revive' in update) {
+				const downed = save.escorts.find((one) => one.id === update.revive && one.disabled);
+				if (!downed) return;
+				const port = pilot && portOf(pilot);
+				if (!port || isDerelict(port)) return refuse(id, 'You can only bring them back at a port');
+				const fee = reviveFee(downed.shipClass);
+				if (fee > save.credits)
+					return refuse(
+						id,
+						`Costs ${formatCredits(fee)}, and you have ${formatCredits(save.credits)}`
+					);
+				const flying = { ...downed };
+				delete flying.disabled;
+				return keepEscorts(id, account, {
+					...save,
+					credits: save.credits - fee,
+					escorts: save.escorts.map((one) => (one === downed ? flying : one)),
+					record: counted(save.record, { escortPay: fee })
+				});
 			}
 			if (save.quest) return refuse(id, NOT_YOURS);
 			const full = save.escorts.length >= ESCORTS.most;
@@ -1197,6 +1233,15 @@ export const orbitalVelocity = {
 			tell(id, news);
 		}
 
+		function fail(id: string, account: Account, failed: Mission[]): void {
+			if (!failed.length) return;
+			const save = account.save!;
+			const news = { done: [], failed, notes: [] };
+			const missions = save.missions.filter((mission) => !failed.includes(mission));
+			keep(id, account, settle({ ...save, missions }, news));
+			tell(id, news);
+		}
+
 		/** Lets a day go by for a pilot, their hold and their missions. */
 		function nextDay(id: string, account: Account, save: PilotSave): void {
 			const after = dayAboard(paidForDay({ ...save, day: save.day + 1 }));
@@ -1234,11 +1279,7 @@ export const orbitalVelocity = {
 			const failed = save.missions.filter(
 				({ loaded, cargo }) => loaded && cargo?.kind === 'goods' && cargo.trait === 'volatile'
 			);
-			if (!failed.length) return;
-			const news = { done: [], failed, notes: [] };
-			const missions = save.missions.filter((mission) => !failed.includes(mission));
-			keep(id, account, settle({ ...save, missions }, news));
-			tell(id, news);
+			fail(id, account, failed);
 		}
 
 		/** There was fighting around the pilot, which loses them what some passengers pay for a quiet trip. */
@@ -1282,7 +1323,8 @@ export const orbitalVelocity = {
 				const after = sightSeen(mission, object.id);
 				const all = after.tour!.stops.length;
 				const count = all - sightsLeft(after).length;
-				notes.push(`${pick(Math.random, remarksOn(object))} ${count} of ${all} sights`);
+				const remarks = after.escorts ? READINGS : remarksOn(object);
+				notes.push(`${pick(Math.random, remarks)} ${count} of ${all} sights`);
 				if (!sightsLeft(after).length && after.arrived) notes.push(after.arrived);
 				return after;
 			});
@@ -1509,7 +1551,13 @@ export const orbitalVelocity = {
 					account,
 					`You’re flying the ${shipNameOf(aboard.ship)} for this one. Your own ship waits for you. Leaving the game calls the mission off.`
 				);
-			const { cargo } = mission;
+			const { cargo, escorts } = mission;
+			if (escorts)
+				tell(id, {
+					done: [],
+					failed: [],
+					notes: [`${namesOf(escorts)} will follow you from here.`]
+				});
 			if (cargo && mission.loaded && offer.source !== 'board') {
 				const name = cargo.name[0].toUpperCase() + cargo.name.slice(1);
 				const boards =
@@ -2051,7 +2099,11 @@ export const orbitalVelocity = {
 						continue;
 					}
 					if (step.do === 'event') {
-						keep(id, account, withEvent(account.save, step.what));
+						const [to] = isAllyEvent(step.what)
+							? portsWithin(sandbox!.system, null, 0).concat(portsWithin(HOME_SYSTEM, null, 0))
+							: [];
+						const words = to && allyWords(Math.random, sandbox!.system, to);
+						keep(id, account, withEvent(account.save, step.what, words));
 						continue;
 					}
 					if (step.do === 'pilot') {
@@ -2560,6 +2612,11 @@ export const orbitalVelocity = {
 						record: counted(account.save.record, { jumps: 1 })
 					});
 					const spilled = spill(player.id, after.spilled);
+					const met =
+						!sandbox && Math.random() < ALLIES.chance
+							? allyEvent(Math.random, system, account.save)
+							: null;
+					if (met) keep(player.id, account, withEvent(account.save, met.id, met.words));
 					if (changed)
 						room.send(player.id, {
 							type: 'escorts',

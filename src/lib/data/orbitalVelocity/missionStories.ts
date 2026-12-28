@@ -1,7 +1,8 @@
 import type { Random } from '$lib/orbitalVelocity/random';
 import type { MissionOffer, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { portFaction } from './law';
-import { MISSIONS, offerOf, pick, placeAt, type Reach } from './missions';
+import { isSafeTrip, MISSIONS, offerOf, pick, placeAt, type Reach } from './missions';
+import { findSystem, pathBetween } from './systems';
 
 /** Where a story step is being offered, and what's around it. */
 export interface StoryScene {
@@ -34,6 +35,9 @@ const far = (places: Reach[], least: number) => {
 	const fits = places.filter(({ jumps }) => jumps >= least);
 	return fits.length ? fits : places;
 };
+
+/** Where Cartwright Fleetworks builds its flagships, and the fewest jumps from there that it asks for help. */
+const CARTWRIGHT = { system: 'quartermaster', port: 'quartermaster-3', least: 4 };
 
 const ODILE = {
 	name: 'Odile Ferrant',
@@ -276,6 +280,50 @@ export const STORY_STEPS: StoryStep[] = [
 				pay: 14000,
 				license: 'gutter-pass',
 				jumps: where.jumps
+			});
+		}
+	},
+
+	// Two flagships on their way back to the yard that built them, one of them in pieces.
+	{
+		id: 'flagships',
+		needs: [],
+		source: 'bar',
+		chance: 0.12,
+		offer({ random, system, port, places }) {
+			const yard = findSystem(CARTWRIGHT.system);
+			const dock = yard?.objects.find(({ id }) => id === CARTWRIGHT.port);
+			if (!port || !yard || !dock || !isSafeTrip(system, yard)) return null;
+			if ((pathBetween(system, yard)?.length ?? 0) < CARTWRIGHT.least) return null;
+			const stops = places.filter(
+				({ system: to, port }) => port.outfitter && to !== yard && isSafeTrip(to, yard, system)
+			);
+			if (!stops.length) return null;
+			const to = pick(random, far(stops, 2));
+			const jumps = to.jumps + (pathBetween(to.system, yard)?.length ?? 0);
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'Two flagships home',
+				description: `“I have two Dreadnoughts outside and a crew and a half between them. Paramount can fight. Steadfast has no shield, no guns and most of a hull. The only dock that can fix her is the one that built her, Cartwright’s, on ${dock.name}. We stop at ${to.port.name} for plates on the way. They’ll follow you, and so will Marguerite Flint. She knows what a broken flagship sells for, and she has more ships than you’d like.”`,
+				arrived: `The plates are aboard Steadfast, and some of them are even bolted down. Next is Cartwright’s dock on ${dock.name}. Marguerite Flint hasn’t given up.`,
+				done: `Every horn in Cartwright’s dock goes off at once when Steadfast comes in. Somebody hands you a bolt from her hull in a small box. The money is less sentimental, and there’s a lot of it.`,
+				failed: 'Only one of the flagships will ever see Cartwright’s dock again, and not today.',
+				giver: {
+					name: 'Adaeze Thorne',
+					look: 'A captain’s jacket over dock overalls, and a cold cup of coffee in each hand.'
+				},
+				from: placeAt({ system, port }),
+				to: placeAt(to),
+				back: { system: yard.id, port: dock.id },
+				escorts: [
+					{ shipClass: 'dreadnought', name: 'Paramount' },
+					{ shipClass: 'dreadnought', name: 'Steadfast', broken: true }
+				],
+				hunter: { squad: 'company', name: 'Marguerite Flint', returns: true },
+				pay: 40000 + jumps * MISSIONS.perJump * 2,
+				favor: { faction: 'blue', amount: 10 },
+				jumps
 			});
 		}
 	},

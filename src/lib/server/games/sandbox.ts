@@ -852,6 +852,7 @@ const OFFER_FIELDS = [
 	'license',
 	'letter',
 	'lends',
+	'escorts',
 	'events',
 	'sizeClass',
 	'days',
@@ -889,7 +890,7 @@ function designed(scene: SandboxScene, given: Values): SetUp {
 		const asked = draft[key];
 		if (asked === undefined || asked === null) continue;
 		const kept = read[key];
-		if (isObject(asked) ? !kept : kept !== asked)
+		if (typeof asked === 'object' ? !kept : kept !== asked)
 			refuse(`Not allowed in "offer": ${key}. Squads: ${Object.keys(MISSION_SQUADS).join(', ')}`);
 	}
 	const [offered] = ship === undefined ? [] : idsIn(scene, [ship]);

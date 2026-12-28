@@ -1,4 +1,5 @@
 import type { GameOptions, GraphicsQuality } from '$lib/types/orbitalVelocity';
+import { isDiscipline, isFormation } from './formations';
 import { isAllowed, type NumberControl } from './tuning';
 
 export type LevelKey =
@@ -68,6 +69,8 @@ export const DEFAULT_OPTIONS: GameOptions = {
 	flightMusic: 40,
 	music: 50,
 	crowd: 50,
+	formation: 'vee',
+	discipline: 0.85,
 	comms: true
 };
 
@@ -151,6 +154,8 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	ownRing: flag,
 	autoLoad: flag,
 	reducedMotion: (value) => value === null || flag(value),
+	formation: isFormation,
+	discipline: isDiscipline,
 	comms: flag
 };
 

@@ -109,13 +109,21 @@ export const appealOf = (object: SystemObject): number => {
 /** What passengers might say about a sight. */
 export const remarksOn = (object: SystemObject): string[] => REMARKS[sightKind(object) ?? 'world'];
 
+/** What a science ship that flies along might say about one. */
+export const READINGS = [
+	'“That’s all of it. Nobody touch anything.”',
+	'“Good readings. Annoyingly good.”',
+	'“Got it. The computer wants a minute, but we can go.”',
+	'“Well, that disagrees with the textbook. Next one, please.”'
+];
+
 /** The object a stop of a tour is at, or null if it's no longer in the game. */
 export const sightAt = ({ system, object }: MissionScan): SystemObject | null =>
 	findSystem(system)?.objects.find(({ id }) => id === object) ?? null;
 
-/** The sights a tour's passengers haven't been shown yet. */
-export const sightsLeft = ({ tour, seen, loaded }: Mission): MissionScan[] =>
-	loaded ? (tour?.stops ?? []).filter(({ object }) => !seen?.includes(object)) : [];
+/** The sights that a tour's passengers, or the ships flying along, haven't been shown yet. */
+export const sightsLeft = ({ tour, seen, loaded, escorts }: Mission): MissionScan[] =>
+	loaded || escorts ? (tour?.stops ?? []).filter(({ object }) => !seen?.includes(object)) : [];
 
 /** Whether a tour's passengers would complain about something, which they do once. */
 export const minds = ({ tour, loaded, complaints }: Mission, what: TourComplaint): boolean =>

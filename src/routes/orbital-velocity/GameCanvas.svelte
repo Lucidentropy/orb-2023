@@ -49,7 +49,10 @@
 		ESCORT_ORDERS,
 		escortGreeting,
 		ESCORTS,
-		resistedLine
+		flyingOf,
+		missionEscorts,
+		resistedLine,
+		withLost
 	} from '$lib/data/orbitalVelocity/hiredEscorts';
 	import {
 		aboard,
@@ -335,6 +338,7 @@
 		cantTake,
 		fill,
 		fishFits,
+		namesOf,
 		nextStep,
 		roomFor,
 		shortWith
@@ -744,6 +748,7 @@
 	let refused = $state('');
 	/** The ships that fly with the pilot, as the server last said, and what they've been told to do. */
 	let escorts = $state.raw<SavedEscort[]>(saved.escorts ?? []);
+	let flying = $derived([...flyingOf(escorts), ...missionEscorts(holdings.missions)]);
 	let escortOrder = $state<EscortOrder>('engage');
 	/** The pilots for hire in the bar where the ship is landed. */
 	let hires = $state.raw<{ port: string; pilots: EscortOffer[] } | null>(null);
@@ -2150,8 +2155,10 @@
 				? { id: myId, ship: me, name: nameOf(myId), target: targetShip }
 				: null
 		);
+		combat.formation = options.current.formation;
+		combat.discipline = options.current.discipline;
 		combat.follow(
-			combat.spectated ? [] : escorts,
+			combat.spectated ? [] : flying,
 			{ ship: me, target: targetShip },
 			port ? 'port' : jump || inHyperspace ? 'away' : 'space'
 		);
@@ -2464,6 +2471,8 @@
 		if (!mission) return;
 		if (role === 'hunter') {
 			if (what !== 'leader' || !mission.hunter) return;
+			if (mission.hunter.returns)
+				return notify(`${mission.hunter.name} has lost this lot, but there are more of them`);
 			sendToServer({ type: 'mission', hunter: mission.id });
 			notify(`${mission.hunter.name} won’t be coming after you again`);
 		} else if (mission.ships?.goal === 'destroy') {
@@ -2838,7 +2847,10 @@
 		}
 		if (event.kind === 'disabled') {
 			if (combat.wingmateOf(event.id))
-				notify(`Your escort ${nameOf(event.id)} has lost power`, 'alert');
+				notify(
+					`${escortFor(event.id)?.kind === 'mission' ? '' : 'Your escort '}${nameOf(event.id)} has lost power`,
+					'alert'
+				);
 			else if (!event.aside) notify(`${titleOf(event.id)} has lost power`);
 			return;
 		}
@@ -2924,7 +2936,13 @@
 		if (!sight) return void (viewing = { id: '', seconds: 0 });
 		if (viewing.id !== sight.id) {
 			viewing = { id: sight.id, seconds: 0 };
-			notify(`Your passengers are looking at ${sight.name}. Stay close for a few seconds`);
+			const guide = holdings.missions.find(
+				(mission) =>
+					mission.escorts && sightsLeft(mission).some(({ object }) => object === sight.id)
+			);
+			notify(
+				`${guide?.escorts ? `${namesOf(guide.escorts)} is taking readings of` : 'Your passengers are looking at'} ${sight.name}. Stay close for a few seconds`
+			);
 		}
 		viewing.seconds += dt;
 		if (viewing.seconds < TOURS.seconds) return;
@@ -3366,16 +3384,19 @@
 	/** One of the pilot's escorts by the ID its ship has in the system. */
 	const escortFor = (id: string) => {
 		const own = combat.wingmateOf(id);
-		return own ? escorts.find((escort) => escort.id === own) : undefined;
+		return own ? flying.find((escort) => escort.id === own) : undefined;
 	};
 
-	/** An escort is gone for good: destroyed, or left behind without power. */
+	/** An escort was destroyed, or left behind without power. */
 	function loseEscort(id: string, what: string) {
-		const lost = escorts.find((escort) => escort.id === id);
+		const lost = flying.find((escort) => escort.id === id);
 		if (!lost) return;
-		escorts = escorts.filter((escort) => escort !== lost);
+		escorts = withLost(escorts, id);
 		sendToServer({ type: 'escort', release: id, lost: true });
-		notify(`Your escort ${lost.name} ${what}`, 'alert');
+		const back = ['contract', 'mission'].includes(lost.kind)
+			? ''
+			: '. You can pay to bring them back at any port';
+		notify(`${lost.kind === 'mission' ? '' : 'Your escort '}${lost.name} ${what}${back}`, 'alert');
 	}
 
 	/** Lets an escort go. The server takes it off the roster and sends the new one back. */
@@ -3389,7 +3410,7 @@
 	/** Moves the escorts' orders on to the next one. */
 	function nextEscortOrder() {
 		if (port || inHyperspace) return;
-		if (!escorts.length) return reply('No escorts are flying with you');
+		if (!flying.length) return reply('No escorts are flying with you');
 		const next = ESCORT_ORDERS.findIndex(({ id }) => id === escortOrder) + 1;
 		setEscortOrder(ESCORT_ORDERS[next % ESCORT_ORDERS.length].id);
 	}
@@ -3397,7 +3418,7 @@
 	/** Sends the escorts after the targeted ship, whether or not it's fighting the pilot. */
 	function sendEscorts() {
 		if (port || inHyperspace) return;
-		if (!escorts.length) return reply('No escorts are flying with you');
+		if (!flying.length) return reply('No escorts are flying with you');
 		const ship = shown.find(([id]) => id === targetShip)?.[1];
 		if (!targetShip || !ship || !traders.has(targetShip))
 			return reply('Target a ship to send your escorts after it (Tab)');
@@ -3525,8 +3546,10 @@
 					}
 		];
 		const own = combat.wingmateOf(id);
-		if (own) items.push({ label: 'Let go', action: () => dismissEscort(own) });
-		else if (escorts.length && traders.has(id))
+		if (own) {
+			if (escorts.some((escort) => escort.id === own))
+				items.push({ label: 'Let go', action: () => dismissEscort(own) });
+		} else if (flying.length && traders.has(id))
 			items.push({
 				label: 'Send escorts after it',
 				action: () => {
@@ -3851,7 +3874,7 @@
 				icon: RADIAL_ICONS.fish,
 				action: () => castLine()
 			});
-		if (escorts.length)
+		if (flying.length)
 			items.push({
 				label: 'Escorts',
 				icon: RADIAL_ICONS.escorts,
@@ -8883,9 +8906,13 @@
 							{escorts}
 							order={escortOrder}
 							onorder={setEscortOrder}
+							formation={options.current.formation}
+							discipline={options.current.discipline}
+							onformation={(changes) => options.change(changes, false)}
 							comms={options.current.comms}
 							oncomms={setComms}
 							ondismiss={dismissEscort}
+							onrevive={(id) => ask({ type: 'escort', revive: id })}
 							onjettison={jettison}
 							onrelease={(id) => ask({ type: 'tribute', port: id, step: 'release' })}
 							onhelmet={(helmet) => ask({ type: 'helmet', helmet })}

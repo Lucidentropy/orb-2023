@@ -1,11 +1,13 @@
 import { chatterLine, type ChatterFill, type ChatterKind } from '$lib/data/orbitalVelocity/chatter';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { ESCORTS, escortShipId } from '$lib/data/orbitalVelocity/hiredEscorts';
+import { chaseOf } from '$lib/data/orbitalVelocity/formations';
 import type { HunterSquad } from '$lib/data/orbitalVelocity/hunters';
 import { fitRandom, npcBays, npcFit, type KitId } from '$lib/data/orbitalVelocity/loadouts';
 import { atOdds } from '$lib/data/orbitalVelocity/law';
 import { ELITE, eliteOf } from '$lib/data/orbitalVelocity/elites';
 import { heatSpecsOf, weaponsOn, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
+import { SHIP_KINDS } from '$lib/data/orbitalVelocity/shipKinds';
 import { SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
@@ -28,6 +30,17 @@ import {
 } from '$lib/orbitalVelocity/combat';
 import { coldHeat, heatEffects, heatShare, warmByFiring } from '$lib/orbitalVelocity/heat';
 import { coast, keepInSystem, shortestTurn } from '$lib/orbitalVelocity/flight';
+import {
+	comeAround,
+	layOut,
+	newWander,
+	placeAt,
+	roamFrom,
+	roamOf,
+	turnRateOf,
+	wanderFrom,
+	type Wander
+} from '$lib/orbitalVelocity/formation';
 import { hasFlag, MOST_HITS, MOST_SHARED, packFlags } from '$lib/orbitalVelocity/sharedFights';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
 import type {
@@ -41,6 +54,8 @@ import type {
 	FightNews,
 	FightShip,
 	FightShots,
+	FormationId,
+	FormationPlace,
 	SavedEscort,
 	ShipClassId,
 	ShipFit,
@@ -116,14 +131,24 @@ const ESCORT_CALM = 5;
 /** How often, in seconds, a hostile ship picks again between the player and their craft, and the chance it keeps to the player whatever is closer. */
 const MARK_EVERY = 3;
 const KEEPS_TO_PLAYER = 0.35;
+/** How often a mission's hunters go for the broken ship that flies with the player, when there is one. */
+const AFTER_BROKEN = 0.6;
 /** Lines from the ships that lose sight of the player when they fade out, at most. */
 const LOST_LINES = 2;
 /** Radians per second a derelict of fighter size tumbles at, at most. Bigger ones turn slower. */
 const TUMBLE = 0.5;
-/** Pixels between an escort and the ship ahead of it in the formation, past half of both their lengths. */
-const FORMATION = 50;
 /** How far behind their places the player's escorts drop out of hyperspace, in pixels. */
 const ESCORTS_ARRIVE = 500;
+/** The share of its shield under which an escort's counts as gone, the share of its hull under which it then pulls back, and the share of its shield it goes back in at. */
+const GONE = 0.05;
+const HURT = 0.5;
+const HEALED = 0.7;
+/** How close to the player a hostile ship is for escorts to take shelter, and how fast they get around to the far side, in pixels and radians a second. */
+const DANGER_REACH = 3000;
+const SHELTER_TURN = 0.7;
+/** Seconds that escorts go for a ship first after it hit the player, and how much further off than usual they keep after a ship they're on. */
+const AVENGE = 8;
+const KEEPS_AFTER = 1.25;
 /** Pixels between ships spawned in the Sandbox, past their length. */
 const SPAWN_ROOM = 40;
 /** Seconds until ships that jump into the Sandbox are there. */
@@ -232,9 +257,18 @@ interface Fighter extends Toughness {
 	marked: number;
 	/** Whether it's a craft from the player's own carrier, which fights on their side. */
 	friendly: boolean;
-	/** For a ship the player hired or captured: which of their escorts it is, and its place in the formation. */
+	/** For a ship the player hired or captured: which of their escorts it is, its place in the formation, and how it drifts off it. */
 	wingmate: string | null;
 	slot: number;
+	wander: Wander;
+	/** For an escort, whether it has pulled back until its shield is up again, and whether it has said its shield is gone. */
+	hurt: boolean;
+	troubled: boolean;
+	/** Whether it has no shield or guns, and only part of its hull. */
+	broken: boolean;
+	/** When it last hit the player, and the escort that last hit it and when, in seconds. */
+	hitPlayer: number;
+	hitBy: { id: string; at: number } | null;
 	/** Where it waits while the escorts are told to hold. */
 	post: { x: number; y: number } | null;
 	/** Whether a boarding party has already failed to take it. */
@@ -519,10 +553,24 @@ export class NpcCombat {
 	private escort: Escort | null = null;
 	/** The player's ship, which their escorts fly with, and the ship the player has targeted. */
 	private leader: Leader | null = null;
+	/** The shape the player's escorts fly in, and how strictly they keep to it, 0 to 1. */
+	formation: FormationId = 'vee';
+	discipline = 1;
+	/** Where each escort's place is by its slot, and which way the formation points. */
+	private places: FormationPlace[] = [];
+	private heading = 0;
+	/** Radians a second that the formation turns at now, and at most. */
+	private turning = 0;
+	private mostTurn = Infinity;
+	/** How far from the player escorts without a formation may go. */
+	private roam = 0;
+	/** Which way the closest hostile ship is from the player, or null when none is close, and where the escorts that keep behind the player are. */
+	private danger: number | null = null;
+	private shelters = new Map<string, FormationPlace>();
 	/** What the player's escorts have been told to do, and a ship they've been sent after. */
 	private orders: EscortOrder = 'engage';
 	private sentAfter: string | null = null;
-	/** Escorts that were destroyed or left behind, which don't come back. */
+	/** Escorts that were destroyed or left behind, until they're off the roster. */
 	private lost = new Set<string>();
 	/** Derelicts the player has just captured, which their new escorts take the place of. */
 	private prizes = new Set<string>();
@@ -616,6 +664,12 @@ export class NpcCombat {
 			friendly: false,
 			wingmate: null,
 			slot: 0,
+			wander: newWander(),
+			hurt: false,
+			troubled: false,
+			broken: false,
+			hitPlayer: -Infinity,
+			hitBy: null,
 			post: null,
 			resisted: false,
 			guard: false,
@@ -764,8 +818,14 @@ export class NpcCombat {
 	 * goes its own way.
 	 */
 	follow(roster: SavedEscort[], leader: Leader, where: 'space' | 'port' | 'away'): void {
+		if (!this.leader || this.arriving || where !== 'space') this.heading = leader.ship.angle;
 		this.leader = leader;
 		const mine = new Set(roster.map(({ id }) => id));
+		for (const id of this.lost) {
+			if (mine.has(id)) continue;
+			this.lost.delete(id);
+			this.worn.delete(id);
+		}
 		for (const fighter of this.fighters.values()) {
 			if (!fighter.wingmate) continue;
 			const there = fighter.mood !== 'gone' && fighter.mood !== 'wrecked';
@@ -775,10 +835,19 @@ export class NpcCombat {
 			} else if (where === 'port' && there) fighter.docking ??= 0;
 		}
 		if (where !== 'space') return;
+		const lengthOf = (shipClass: ShipClassId) => SHIPS[shipClass].stats.length;
+		const lead = lengthOf(leader.ship.shipClass);
+		const lengths = roster.map(({ shipClass }) => lengthOf(shipClass));
+		this.places = layOut(this.formation, lead, lengths);
+		this.roam = roamOf(lead, lengths, this.discipline);
+		this.mostTurn = turnRateOf(
+			this.places,
+			roster.map(({ shipClass }) => SHIPS[shipClass].stats)
+		);
 		roster.forEach((mate, slot) => {
 			if (this.lost.has(mate.id)) return;
 			const known = this.fighters.get(escortShipId(mate));
-			if (known && known.mood !== 'gone') known.slot = slot;
+			if (known?.wingmate && known.mood !== 'gone') known.slot = slot;
 			else this.join(mate, slot);
 		});
 		this.arriving = false;
@@ -802,6 +871,11 @@ export class NpcCombat {
 		});
 		const worn = this.worn.get(mate.id);
 		if (worn !== undefined) fighter.health = Math.max(1, fighter.hull * worn);
+		if (mate.broken) {
+			fighter.health = Math.min(fighter.health, fighter.hull * ESCORTS.brokenHull);
+			Object.assign(fighter, { broken: true, shield: 0, weapons: [], bays: [] });
+			fighter.armament = armamentOf([]);
+		}
 		const prize = this.prizes.delete(mate.look) ? this.fighters.get(mate.look) : undefined;
 		let state: ShipState;
 		if (prize?.flown) {
@@ -840,18 +914,49 @@ export class NpcCombat {
 		this.events.push({ kind: 'launched', id, ship: fighter.flown!, look: mate.look });
 	}
 
-	/** An escort's place: behind the player and out to one side, or where it was told to wait. */
+	/** An escort's place: around the player as the formation has it, or where it was told to wait. */
 	private spotOf(fighter: Fighter, formed = false): Quarry | null {
 		if (!this.leader) return null;
 		if (!formed && this.orders === 'hold' && fighter.post)
 			return { ...fighter.post, vx: 0, vy: 0, size: 0 };
 		const { ship } = this.leader;
-		const row = Math.ceil((fighter.slot + 1) / 2);
-		const side = fighter.slot % 2 ? -1 : 1;
-		const lengths = SHIPS[ship.shipClass].stats.length + SHIPS[fighter.shipClass].stats.length;
-		const room = FORMATION + lengths / 2;
-		const place = bayPlace(ship, [side * row * room * 0.8, -row * room]);
-		return { ...place, vx: ship.vx, vy: ship.vy, size: 0 };
+		const place = this.places[fighter.slot];
+		if (!place) return null;
+		const [lead, own] = [ship, fighter].map((one) => SHIPS[one.shipClass].stats.length);
+		if (this.formation === 'none' && !formed && fighter.flown) {
+			const from = ({ x, y }: ShipState) => ({ x: x - ship.x, y: y - ship.y });
+			const others = this.wingmates().flatMap(({ id, flown, shipClass }) =>
+				flown && id !== fighter.id
+					? [{ ...from(flown), length: SHIPS[shipClass].stats.length }]
+					: []
+			);
+			const to = roamFrom(
+				from(fighter.flown),
+				others,
+				fighter.wander,
+				this.roam,
+				this.time,
+				lead,
+				own
+			);
+			return {
+				x: ship.x + to.x,
+				y: ship.y + to.y,
+				vx: ship.vx + to.vx,
+				vy: ship.vy + to.vy,
+				size: 0
+			};
+		}
+		const { x, y } = wanderFrom(
+			placeAt(this.heading, place),
+			fighter.wander,
+			this.discipline,
+			this.time,
+			lead,
+			own
+		);
+		const [vx, vy] = [ship.vx - this.turning * y, ship.vy + this.turning * x];
+		return { x: ship.x + x, y: ship.y + y, vx, vy, size: 0 };
 	}
 
 	/** The player's escorts that are in the system, flying or not. */
@@ -859,6 +964,67 @@ export class NpcCombat {
 		return [...this.fighters.values()].filter(
 			(one) => one.wingmate && one.mood !== 'gone' && one.mood !== 'wrecked'
 		);
+	}
+
+	/** Whether an escort was sent after a ship that's still up. */
+	private isSent(): boolean {
+		const target = this.sentAfter && this.fighters.get(this.sentAfter);
+		return !!target && !isDown(target) && target.mood !== 'gone';
+	}
+
+	/** Whether an escort leaves the fighting to others: one that's hurt, has nothing to shoot with or isn't made for it. */
+	private staysBack({ hurt, recharging, armament, shipClass }: Fighter): boolean {
+		const { guns, turrets, launchers } = armament;
+		if (hurt || recharging || !(guns + turrets + launchers)) return true;
+		return !SHIP_KINDS[shipClass].includes('bounty-hunter') && !this.isSent();
+	}
+
+	/** Puts the escorts that stay out of a fight on the far side of the player from the closest hostile ship. */
+	private takeShelter(ships: [string, ShipState][], dt: number): void {
+		this.shelters.clear();
+		const leader = this.leader?.ship;
+		let nearest = DANGER_REACH;
+		let toward: number | null = null;
+		if (leader && this.orders === 'engage')
+			for (const [id, ship] of ships) {
+				const fighter = this.fighters.get(id);
+				if (!fighter || fighter.friendly || fighter.mood !== 'fighting' || fighter.spares) continue;
+				const [dx, dy] = [ship.x - leader.x, ship.y - leader.y];
+				const far = Math.hypot(dx, dy);
+				if (far < nearest) [nearest, toward] = [far, Math.atan2(dx, -dy)];
+			}
+		if (!leader || toward === null) {
+			this.danger = null;
+			return;
+		}
+		const turn = shortestTurn(this.danger ?? toward, toward);
+		const most = SHELTER_TURN * dt;
+		this.danger = (this.danger ?? toward) + Math.max(-most, Math.min(most, turn));
+		const back = this.wingmates()
+			.filter((one) => !isDown(one) && this.staysBack(one))
+			.sort((a, b) => a.slot - b.slot);
+		const lengthOf = ({ shipClass }: { shipClass: ShipClassId }) => SHIPS[shipClass].stats.length;
+		const places = layOut('vee', lengthOf(leader), back.map(lengthOf));
+		back.forEach(({ id }, i) => this.shelters.set(id, places[i]));
+	}
+
+	/** Has an escort pull back once its shield is gone and its hull is low, and go back in once it has recovered. */
+	private mind(fighter: Fighter): void {
+		if (isDown(fighter) || fighter.broken) return;
+		const { shield } = SHIPS[fighter.shipClass].specs;
+		const hull = fighter.health / fighter.hull;
+		const healed = shield ? fighter.shield >= shield * HEALED : hull >= HURT;
+		const talks = this.danger !== null;
+		if (healed) {
+			if (fighter.hurt && talks) this.speak(fighter, 'escort-rejoins', { chance: 0.7 });
+			fighter.hurt = fighter.troubled = false;
+		} else if (fighter.shield <= shield * GONE && !fighter.hurt) {
+			fighter.hurt = hull < HURT;
+			if (talks && fighter.hurt) this.speak(fighter, 'escort-pulls-back', { always: true });
+			else if (talks && !fighter.troubled && shield)
+				this.speak(fighter, 'escort-trouble', { chance: 0.6 });
+			fighter.troubled = true;
+		}
 	}
 
 	/** What the player's escorts have been told to do. Told to hold, each waits where it is now. */
@@ -988,7 +1154,11 @@ export class NpcCombat {
 	private mend(fighter: Fighter, weapon: Weapon, share: number): void {
 		const { specs, stats } = SHIPS[fighter.shipClass];
 		const mends = mendsOf(weapon, specs.health, stats.length);
-		if (mends) mend(fighter, specs, mends, share);
+		if (!mends) return;
+		mend(fighter, specs, mends, share);
+		if (!fighter.broken) return;
+		fighter.shield = 0;
+		fighter.health = Math.min(fighter.health, fighter.hull * ESCORTS.brokenHull);
 	}
 
 	/** Takes one hit of the player's repair beam. */
@@ -1123,6 +1293,7 @@ export class NpcCombat {
 	/** What a ship recovers by. A tough one gets back as much as others do, which is less of all it takes. */
 	private mendingOf(fighter: Fighter): ShipSpecs {
 		const { specs } = SHIPS[fighter.shipClass];
+		if (fighter.broken) return { ...specs, shieldRecharge: 0, healthRepair: 0 };
 		const toughness = this.toughnessOf(fighter);
 		if (toughness === 1) return specs;
 		return {
@@ -1173,6 +1344,9 @@ export class NpcCombat {
 			Object.assign(fighter, { mood: 'derelict', pilot: null, shield: 0, grudge: 0, since: 0 });
 			const aside = fighter.feuding && fighter.spares && !fighter.credited;
 			this.events.push({ kind: 'disabled', id: fighter.id, ...(aside && { aside }) });
+			const { hitBy } = fighter;
+			const winner = hitBy?.at === this.time && this.fighters.get(hitBy.id);
+			if (winner) this.speak(winner, 'escort-kill', { chance: 0.7 });
 		}
 		if (isBreaking(fighter)) {
 			fighter.mood = 'wrecked';
@@ -1573,7 +1747,7 @@ export class NpcCombat {
 	private routeOf(fighter: Fighter): ShipState | undefined {
 		if (!fighter.carrier)
 			return this.isTraffic(fighter.id) ? this.served.get(fighter.id) : undefined;
-		if (fighter.friendly) return fighter.carrier === this.escort?.id ? this.escort.ship : undefined;
+		if (fighter.friendly && fighter.carrier === this.escort?.id) return this.escort.ship;
 		const carrier = this.fighters.get(fighter.carrier);
 		if (!carrier || carrier.mood === 'gone' || carrier.mood === 'leaving' || isDown(carrier))
 			return undefined;
@@ -1585,7 +1759,8 @@ export class NpcCombat {
 		const left = fighter.weapons.filter(
 			(mounted) => !LAUNCHES.has(useOf(mounted.weapon)) || fighter.sense.loaded(mounted)
 		);
-		if (!attacks(left).length) {
+		if (!attacks(left).length && fighter.wingmate) fighter.armament = armamentOf(left);
+		else if (!attacks(left).length) {
 			this.speak(fighter, 'out-of-everything', { always: true });
 			this.breakOff(fighter);
 			return;
@@ -1609,7 +1784,13 @@ export class NpcCombat {
 	private launchDrones(carrier: Fighter, ship: ShipState): void {
 		if (carrier.carrier) return;
 		const info = this.infoOf(carrier);
-		const first = this.launchCraft(carrier, ship, info?.name ?? 'Carrier', info?.faction, false);
+		const first = this.launchCraft(
+			carrier,
+			ship,
+			info?.name ?? 'Carrier',
+			info?.faction,
+			carrier.friendly
+		);
 		if (first)
 			this.speak(carrier, wingOf(carrier.shipClass).fighters ? 'launches-fighters' : 'launches', {
 				always: true,
@@ -1707,16 +1888,24 @@ export class NpcCombat {
 
 	/**
 	 * The ship a craft or escort of the player's goes for: one the escorts were sent after, then the
-	 * hostile one the player has targeted, then the closest hostile one. Escorts told to keep
-	 * formation or to hold go for nothing.
+	 * hostile one the player has targeted, then, for escorts, one that just hit the player, then the
+	 * closest hostile one. How far from the player escorts go for one depends on their discipline, and
+	 * those that stay in their places only shoot at what's in range. Escorts told to keep formation or
+	 * to hold go for nothing.
 	 */
 	private enemyFor(
-		{ flown: craft, wingmate }: Fighter,
+		{ id: own, flown: craft, wingmate, armament, target: current }: Fighter,
 		ships: [string, ShipState][],
 		renderer: ShipRenderer
 	): Foe | null {
 		if (!craft || (wingmate ? this.orders !== 'engage' : this.escort?.close)) return null;
 		const target = this.leader?.target ?? this.escort?.target;
+		const chase = chaseOf(this.discipline);
+		const center = wingmate && chase && !this.shelters.has(own) ? this.leader?.ship : craft;
+		const reach = center === craft ? armament.reach : chase;
+		const strayed = center
+			? Math.hypot(craft.x - center.x, craft.y - center.y) > (current ? reach * KEEPS_AFTER : reach)
+			: false;
 		let best: [string, ShipState] | null = null;
 		let nearest = Infinity;
 		for (const [id, ship] of ships) {
@@ -1724,7 +1913,15 @@ export class NpcCombat {
 			if (!fighter || fighter.friendly || isDown(fighter)) continue;
 			const sent = !!wingmate && id === this.sentAfter;
 			if (!sent && (fighter.mood !== 'fighting' || fighter.spares)) continue;
-			const far = sent ? -2 : id === target ? -1 : Math.hypot(ship.x - craft.x, ship.y - craft.y);
+			const size = SHIPS[ship.shipClass].stats.length;
+			if (wingmate && !sent && center) {
+				if (strayed) continue;
+				const most = id === current ? reach * KEEPS_AFTER : reach;
+				if (Math.hypot(ship.x - center.x, ship.y - center.y) - size / 2 > most) continue;
+			}
+			const avenged = !!wingmate && this.time - fighter.hitPlayer < AVENGE;
+			const rank = sent ? 3 : id === target ? 2 : avenged ? 1 : 0;
+			const far = Math.hypot(ship.x - craft.x, ship.y - craft.y) - rank * 1e6;
 			if (far < nearest) [best, nearest] = [[id, ship], far];
 		}
 		return best && this.foeOf(best[0], best[1], renderer);
@@ -1767,7 +1964,10 @@ export class NpcCombat {
 			const people = [...(alone ? [alone] : []), ...rivals.map(([, foe]) => foe)];
 			const kept = people.at(Math.floor(Math.random() * people.length));
 			fighter.mark = kept?.id ?? null;
-			if (!kept || Math.random() >= KEEPS_TO_PLAYER) {
+			const broken =
+				fighter.quest && craft.find(([id]) => this.fighters.get(id)?.broken && !spares);
+			if (broken && Math.random() < AFTER_BROKEN) fighter.mark = broken[0];
+			else if (!kept || Math.random() >= KEEPS_TO_PLAYER) {
 				fighter.mark = alone?.id ?? null;
 				for (const [id, ship] of others) {
 					const far = Math.hypot(ship.x - from.x, ship.y - from.y);
@@ -1900,9 +2100,18 @@ export class NpcCombat {
 					fighter.recharging = false;
 					this.speak(fighter, 'recharged', { chance: 0.6 });
 				}
+				const shelter = this.shelters.get(fighter.id);
+				const spot = fighter.friendly ? this.spotOf(fighter) : null;
+				const stands = !!fighter.wingmate && !chaseOf(this.discipline);
 				const backs = fighter.recharging && !!quarry;
+				if (shelter && this.leader && this.danger !== null && (fighter.hurt || !fighter.patient)) {
+					const { ship: leader } = this.leader;
+					const { x, y } = placeAt(this.danger, shelter);
+					const place = { ...leader, x: leader.x + x, y: leader.y + y, size: 0 };
+					pilot.form(ship, place, this.danger, 1, dt);
+				}
 				// Keeps its distance while its power comes back or it cools down, without running off altogether.
-				if (backs && far < fighter.armament.reach * STANDOFF)
+				else if (backs && far < fighter.armament.reach * STANDOFF)
 					pilot.flee(ship, quarry, dt, this.time);
 				else if (backs) pilot.meet(ship, { ...quarry, x: ship.x, y: ship.y, size: 0 }, dt);
 				else if (fighter.patient) {
@@ -1920,19 +2129,22 @@ export class NpcCombat {
 						},
 						dt
 					);
+				} else if (quarry && spot && stands && fighter.target !== this.sentAfter) {
+					const heading = fighter.armament.guns ? pilot.aimAt(ship, quarry) : this.heading;
+					pilot.form(ship, spot, heading, this.discipline, dt);
 				} else if (quarry && !this.leashed(fighter, quarry))
 					pilot.fight(ship, quarry, dt, this.time);
 				else {
 					// Keeps a loose station off its side of the carrier.
 					const carrier = fighter.carrier ? this.routeOf(fighter) : undefined;
-					const spot = fighter.friendly ? this.spotOf(fighter) : null;
 					if (carrier)
 						pilot.meet(
 							ship,
 							{ ...carrier, ...stationOf(carrier, fighter.bay ?? [0, 0]), size: 0 },
 							dt
 						);
-					else if (spot) pilot.meet(ship, spot, dt);
+					else if (spot && fighter.post) pilot.meet(ship, spot, dt);
+					else if (spot) pilot.form(ship, spot, this.heading, this.discipline, dt);
 				}
 				const outside =
 					!quarry || (!backs && far - quarry.size / 2 > fighter.armament.reach * 1.25);
@@ -2059,6 +2271,13 @@ export class NpcCombat {
 		if (player?.name) this.playerName = player.name;
 		const here = new Map(ships);
 		const hits: ShotHit[] = [];
+		if (this.leader) {
+			const { heading, mostTurn } = this;
+			const discipline = this.formation === 'none' ? 0 : this.discipline;
+			this.heading = comeAround(heading, this.leader.ship, dt, discipline, mostTurn);
+			this.turning = dt ? (this.heading - heading) / dt : 0;
+		}
+		this.takeShelter(ships, dt);
 		this.stepEscort(ships, !!player, dt);
 		this.stepFeuds(ships, player);
 		// Enemy point defense goes for the missiles of the player's craft too.
@@ -2080,6 +2299,7 @@ export class NpcCombat {
 				continue;
 			}
 			recover(fighter, this.mendingOf(fighter), dt);
+			if (fighter.wingmate) this.mind(fighter);
 			const burned = !isDown(fighter) && fighter.mood !== 'gone' && isDerelict(fighter);
 			const drifting = burned && (fighter.flown ?? here.get(id));
 			if (drifting) this.sink(fighter, drifting);
@@ -2090,7 +2310,8 @@ export class NpcCombat {
 					feuding: carrier.feuding,
 					foes: carrier.foes
 				});
-			if (carrier && !isAngry(carrier) && isAngry(fighter)) this.calmDown(fighter);
+			const calm = carrier && (carrier.wingmate ? this.danger === null : !isAngry(carrier));
+			if (calm && isAngry(fighter)) this.calmDown(fighter);
 			const foe = friendly
 				? this.enemyFor(fighter, ships, renderer)
 				: this.markFor(fighter, fighter.flown ?? here.get(id), player, ships, renderer);
@@ -2131,7 +2352,7 @@ export class NpcCombat {
 			if (state) {
 				const fights = angry && !!foe && state.shipClass === shipClass;
 				const seen = foe && this.sighting(fighter, state, foe, around);
-				const backing = fighter.mood === 'running' || fighter.recharging;
+				const backing = fighter.mood === 'running' || fighter.recharging || fighter.hurt;
 				const all = [...fighter.weapons, ...fighter.bays];
 				const heat = heatEffects(fighter.heat);
 				fighter.sense.watch(shots, all, this.time, dt, heat.power);
@@ -2164,6 +2385,13 @@ export class NpcCombat {
 				if (hit.ship && (friendly || hit.ship !== player?.id)) hits.push({ ...hit, by: id });
 				else hits.push(hit.ship ? { ...hit, share: hit.share * ease, by: id } : hit);
 			}
+		}
+		for (const { ship, by, weapon } of hits) {
+			const shooter = by && this.fighters.get(by);
+			if (!shooter || !(weapon.damage.shield || weapon.damage.hull)) continue;
+			const struck = ship && this.fighters.get(ship);
+			if (ship === player?.id) shooter.hitPlayer = this.time;
+			else if (struck && shooter.wingmate) struck.hitBy = { id: shooter.id, at: this.time };
 		}
 		return hits;
 	}

@@ -17,6 +17,7 @@ import { RATINGS } from './law';
 import { isObject } from './lookTuning';
 import { STANDING_LIMIT, STANDINGS } from './record';
 import { SHIPS } from './ships';
+import { flyingOf, missionEscorts } from './hiredEscorts';
 import { sizeClassOf } from './sizeClasses';
 import { surveyedPlanet } from './survey';
 import { SYSTEMS } from './systems';
@@ -424,7 +425,10 @@ const RUNS: Record<
 				: 0
 	},
 	'solo-tribute': {
-		adds: ({ next, grew }) => (next.escorts.length ? 0 : grew('portsDominated'))
+		adds: ({ next, grew }) =>
+			flyingOf(next.escorts).length || missionEscorts(next.missions).length
+				? 0
+				: grew('portsDominated')
 	},
 	'on-time': {
 		adds: ({ grew }) => grew('missionsDone'),
@@ -443,7 +447,7 @@ const RUNS: Record<
 		adds: ({ next, grew }) => (next.ship.shipClass === 'shuttle' ? grew('missionPay') : 0)
 	},
 	'escorts-home': {
-		adds: ({ before, days }) => (before.escorts.length ? days : 0),
+		adds: ({ before, days }) => (flyingOf(before.escorts).length ? days : 0),
 		ends: ({ grew }) => grew('escortsLost') > 0
 	},
 	smuggler: {

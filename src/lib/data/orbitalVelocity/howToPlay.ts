@@ -241,7 +241,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Escorts',
-				`Hire pilots in bars or keep ships you’ve captured. Up to ${ESCORTS.most} can fly with you, and you can tell them to fight, stay close or wait. Their holds are added to yours, but if you lose one, whatever no longer fits goes adrift.`
+				`Hire pilots in bars or keep ships you’ve captured. Up to ${ESCORTS.most} can fly with you, and you can tell them to fight, stay close or wait. Pick the formation they fly in, and how strictly they keep to it, on the Escorts tab of your status. Strict ones hold their places in a fight too, and loose ones chase. Haulers, unarmed ships and anyone badly hurt keep behind you. Their holds are added to yours, but if you lose one, whatever no longer fits goes adrift. Pilots you’ve taken on for good and ships you’ve captured can be brought back for a fee at any port. Those on a contract can’t. Some missions have ships that follow you as well. They don’t take a place in your wing, and the mission fails if you lose one.`
 			],
 			[
 				'Crew',

@@ -44,6 +44,7 @@
 		CrewId,
 		DeedId,
 		EscortOrder,
+		FormationId,
 		FireMode,
 		GoodId,
 		PilotHelmet,
@@ -98,10 +99,15 @@
 		escorts: SavedEscort[];
 		order: EscortOrder;
 		onorder: (order: EscortOrder) => void;
+		formation: FormationId;
+		discipline: number;
+		onformation: (changes: { formation?: FormationId; discipline?: number }) => void;
 		/** Whether ships that nobody is playing may hail the pilot. */
 		comms: boolean;
 		oncomms: (on: boolean) => void;
 		ondismiss: (id: string) => void;
+		/** Pays to have a disabled escort flying again. */
+		onrevive: (id: string) => void;
 		/** Puts every ton of a good out of the hold. */
 		onjettison: (good: GoodId) => void;
 		/** Lets a port off paying tribute. */
@@ -147,9 +153,13 @@
 		escorts,
 		order,
 		onorder,
+		formation,
+		discipline,
+		onformation,
 		comms,
 		oncomms,
 		ondismiss,
+		onrevive,
 		onjettison,
 		onrelease,
 		onhelmet,
@@ -224,7 +234,7 @@
 		</span>
 	{/snippet}
 	{#snippet status()}
-		{#if (tab === 'missions' || tab === 'crew') && refused}
+		{#if ['missions', 'crew', 'escorts'].includes(tab) && refused}
 			<span class="text-(--orb-warning)">{refused}</span>
 		{:else}
 			<span class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
@@ -282,7 +292,20 @@
 				{:else if tab === 'crew'}
 					<CrewTab {ship} {holdings} {landed} {onseat} {onrest} />
 				{:else if tab === 'escorts'}
-					<EscortList {escorts} now={now.escorts} {order} {onorder} {ondismiss} />
+					<EscortList
+						{escorts}
+						missions={holdings.missions}
+						now={now.escorts}
+						{order}
+						{onorder}
+						{formation}
+						{discipline}
+						{onformation}
+						{ondismiss}
+						{onrevive}
+						{landed}
+						credits={holdings.credits}
+					/>
 				{:else if tab === 'standing'}
 					<StandingTab {holdings} {onrelease} />
 				{:else if tab === 'missions'}

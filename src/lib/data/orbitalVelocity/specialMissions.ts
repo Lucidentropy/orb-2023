@@ -33,6 +33,9 @@ export const SPECIAL = {
 	/** How often a board has one for each class of ship, and a trip for scientists. */
 	share: 0.35,
 	trips: 0.3,
+	/** How often a board has a science ship that wants company, and what that pays next to a plain trip. */
+	expeditions: 0.25,
+	company: 1.3,
 	/** Tons in the smallest load that grows or shrinks. */
 	least: 8,
 	/** How much more they pay than a delivery of the same size. */
@@ -278,14 +281,57 @@ function sightsFrom({ random, system }: Place): MissionScan[] {
 	return stops;
 }
 
+const jumpsOf = (system: StarSystem, stops: MissionScan[]): number => {
+	const route = [system.id, ...stops.map((stop) => stop.system), system.id];
+	return route.slice(1).reduce((sum, to, i) => sum + jumpsBetween(route[i], to), 0);
+};
+
+const SCIENCE_SHIPS = ['Second Opinion', 'Margin of Error', 'Peer Review', 'Further Reading'];
+const EXPEDITIONS = [
+	'The science ship {ship} wants a close look at {sights}, and its crew has never been in a fight. Take it there and bring it back to {port}. It follows you wherever you go.',
+	'{ship} is a science ship with a list: {sights}. Its last escort got bored and left. Lead it to each one, wait while it takes its readings, and come back to {port}.'
+];
+const NOTEBOOKS = [
+	'{ship} docks with its notebooks full. Somebody aboard has already started an argument about them.',
+	'The crew of {ship} thanks you, twice, and then forgets you’re there because the results are printing.'
+];
+
+/** A science ship that flies along to see a few things and back. */
+function expedition(place: Place): MissionOffer | null {
+	const { random, id, system, port } = place;
+	const stops = sightsFrom(place);
+	const jumps = jumpsOf(system, stops);
+	if (stops.length < TOURS.sights[0] || !jumps || jumps > TOURS.most) return null;
+	const ship = pick(random, SCIENCE_SHIPS);
+	const words = {
+		ship,
+		port: port.name,
+		sights: new Intl.ListFormat('en-GB').format(stops.map((stop) => sightAt(stop)!.name))
+	};
+	return offerOf({
+		id,
+		kind: 'escort',
+		title: `Fly with ${ship}`,
+		description: fill(pick(random, EXPEDITIONS), words),
+		arrived: `${ship} has everything on its list. Take it back to ${port.name}.`,
+		done: fill(pick(random, NOTEBOOKS), words),
+		failed: `${ship} is gone, and so is everything it had written down.`,
+		from: placeAt({ system, port }),
+		back: placeAt({ system, port }),
+		tour: { stops, tip: 0, days: jumps + TOURS.slack },
+		escorts: [{ shipClass: random() < 0.6 ? 'pathfinder' : 'sounding', name: ship }],
+		pay: rounded((MISSIONS.fee * 2 + jumps * MISSIONS.perJump) * SPECIAL.company),
+		jumps
+	});
+}
+
 /** Passengers who want to be flown past a few sights and back. */
 function tour(place: Place, sizeClass: SizeClassId): MissionOffer | null {
 	const { random, id, system, port } = place;
 	const groups = TOURS.groups[sizeClass];
 	const stops = sightsFrom(place);
 	if (!groups || stops.length < TOURS.sights[0]) return null;
-	const route = [system.id, ...stops.map((stop) => stop.system), system.id];
-	const jumps = route.slice(1).reduce((sum, to, i) => sum + jumpsBetween(route[i], to), 0);
+	const jumps = jumpsOf(system, stops);
 	if (!jumps || jumps > TOURS.most) return null;
 	const [low, high] = pick(random, groups);
 	const count = low + Math.floor(random() * (high - low + 1));
@@ -340,9 +386,13 @@ export function specialOffersAt(
 		return tour(place, id) ?? [];
 	});
 	const scientists = placeFor('trip');
+	const science = placeFor('expedition');
 	return [
 		...hauls,
 		...tours,
-		...(scientists.random() < SPECIAL.trips ? [trip(scientists)] : []).filter((offer) => !!offer)
+		...(scientists.random() < SPECIAL.trips ? [trip(scientists)] : []).filter((offer) => !!offer),
+		...(science.random() < SPECIAL.expeditions ? [expedition(science)] : []).filter(
+			(offer) => !!offer
+		)
 	];
 }

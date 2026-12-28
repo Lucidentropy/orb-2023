@@ -57,6 +57,7 @@
 		patrol: 'contraband',
 		search: 'missions',
 		tour: 'passengers',
+		escort: 'escorts',
 		story: 'notes'
 	};
 	const KINDS = Object.keys(ICONS);

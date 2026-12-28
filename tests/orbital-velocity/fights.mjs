@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { data, page, ship } from './game.mjs';
+import { data, logic, page, ship } from './game.mjs';
 
 const { NpcCombat } = await page('npcCombat.ts');
 const { Magazine } = await page('npcWeapons.ts');
 const { Shots } = await page('shots.ts');
 const { SHIPS } = await data('ships');
 const { WEAPONS } = await data('weapons');
+const formations = await data('formations');
+const { escortShipId } = await data('hiredEscorts');
+const { fly } = await logic('flight');
+const { layOut } = await logic('formation');
 const { SYSTEM_RADIUS } = await data('space');
 
 const renderer = { covers: () => false, muzzle: () => [0, 0] };
@@ -143,6 +147,24 @@ describe('While the player is out of sight', () => {
 	});
 });
 
+test('A lost escort stays away until it’s off the roster, and comes back whole', () => {
+	const combat = new NpcCombat();
+	const mate = { id: 'mate', shipClass: 'corvette', name: 'Mate', look: 'mate' };
+	const follow = (roster) => combat.follow(roster, { ship: player.ship, target: null }, 'space');
+	const id = escortShipId(mate);
+	const flies = () => combat.fighters.get(id).mood !== 'gone';
+	follow([mate]);
+	combat.fighters.get(id).health /= 2;
+	combat.wear();
+	combat.destroyed(id);
+	follow([mate]);
+	assert.equal(flies(), false);
+	follow([]);
+	follow([mate]);
+	assert.equal(flies(), true);
+	assert.equal(combat.fighters.get(id).health, combat.fighters.get(id).hull);
+});
+
 describe('The player’s own fighters', () => {
 	const launch = () => {
 		const combat = new NpcCombat();
@@ -209,5 +231,241 @@ describe('Rounds', () => {
 		shots.reload[0] = WEAPONS.missile.reload;
 		assert.deepEqual(magazine.watch(shots, weapons, 0.01), [0]);
 		assert.equal(magazine.roundsOf(0).left, 3);
+	});
+});
+
+describe('Escorts in a fight', () => {
+	const leader = ship({ shipClass: 'corvette' });
+	const own = { ...foe, id: 'me', name: 'Me', x: leader.x, y: leader.y, size: 120 };
+	/** An escort of each class around a leader that stands still, and hostile ships that stay where they're put. */
+	const brawl = (discipline, classes, ...hostiles) => {
+		const combat = new NpcCombat();
+		combat.discipline = discipline;
+		const mates = classes.map((shipClass, i) => ({ id: `m${i}`, shipClass, name: 'M' }));
+		const pinned = hostiles.map((at) => {
+			const [[id]] = combat.hunt({ ...squad, wings: [] }, leader, 3000);
+			return [id, at];
+		});
+		const step = (seconds, each = () => {}) => {
+			for (let i = 0; i < seconds * 30; i++) {
+				for (const [id, at] of pinned)
+					Object.assign(combat.fighters.get(id).flown, { ...at, vx: 0, vy: 0 });
+				combat.follow(mates, { ship: leader, target: null }, 'space');
+				combat.step(1 / 30, flown(combat), own, [], rocks, renderer);
+				each();
+			}
+		};
+		const mate = (i) => combat.fighters.get(escortShipId(mates[i]));
+		const far = (i) => Math.hypot(mate(i).flown.x - leader.x, mate(i).flown.y - leader.y);
+		return { combat, step, mate, far, ids: pinned.map(([id]) => id) };
+	};
+
+	test('go as far from the leader as their discipline says', () => {
+		const furthest = (discipline, away) => {
+			const { step, far } = brawl(discipline, ['fighter'], { x: 0, y: -away });
+			let most = 0;
+			step(20, () => (most = Math.max(most, far(0))));
+			return most;
+		};
+		assert.ok(furthest(1, 800) < 250);
+		assert.ok(furthest(0.85, 800) > 350);
+		assert.ok(furthest(0.85, 1800) < 250);
+		assert.ok(furthest(0.4, 1800) > 1000);
+		assert.ok(furthest(0.4, 2800) < 500);
+	});
+
+	test('strict ones still shoot at what comes in range', () => {
+		const { step, mate, ids } = brawl(1, ['fighter'], { x: 0, y: -700 });
+		let fired = 0;
+		step(15, () => (fired += mate(0).shots.busy ? 1 : 0));
+		assert.equal(mate(0).target, ids[0]);
+		assert.ok(fired > 0);
+	});
+
+	test('haulers and unarmed ones keep behind the leader', () => {
+		const { step, mate, far } = brawl(0.4, ['handcart', 'shuttle'], { x: 0, y: -900 });
+		step(0.1);
+		mate(1).armament = { ...mate(1).armament, guns: 0, turrets: 0, launchers: 0 };
+		step(20);
+		for (const i of [0, 1]) {
+			assert.ok(far(i) < 350, `${i}: ${far(i)}`);
+			assert.ok(mate(i).flown.y > leader.y, `${i}: ${mate(i).flown.y}`);
+		}
+	});
+
+	test('hurt ones pull back until their shield is up again', () => {
+		const { combat, step, mate, far } = brawl(0.4, ['fighter'], { x: 0, y: -1500 });
+		step(8);
+		assert.ok(far(0) > 400, String(far(0)));
+		combat.drain();
+		const one = mate(0);
+		const weaken = () => Object.assign(one, { shield: 0, health: one.hull * 0.3 });
+		step(12, weaken);
+		assert.ok(one.hurt);
+		assert.ok(far(0) < 350, String(far(0)));
+		const { shield } = SHIPS.fighter.specs;
+		one.shield = shield;
+		step(0.1);
+		assert.equal(one.hurt, false);
+		const said = combat.drain().filter(({ kind, id }) => kind === 'said' && id === one.id);
+		assert.ok(said.length);
+	});
+
+	test('go for a ship that hit the leader before a closer one', () => {
+		const { combat, step, mate, ids } = brawl(
+			0.4,
+			['fighter'],
+			{ x: 0, y: -300 },
+			{ x: 0, y: 2000 }
+		);
+		const hitBy = (n) => () =>
+			ids.forEach((id, i) => {
+				combat.fighters.get(id).hitPlayer = i === n ? combat.time : -Infinity;
+			});
+		step(1, hitBy(null));
+		assert.equal(mate(0).target, ids[0]);
+		step(1, hitBy(1));
+		assert.equal(mate(0).target, ids[1]);
+	});
+});
+
+describe('Formations', () => {
+	const { FORMATIONS } = formations;
+	const lengths = [30, 60, 45, 120, 30, 45];
+
+	test('have a place for every ship, clear of the leader and of each other', () => {
+		for (const { id } of FORMATIONS)
+			for (let count = 1; count <= lengths.length; count++) {
+				const ships = lengths.slice(0, count);
+				const places = layOut(id, 80, ships);
+				assert.equal(places.length, count, id);
+				places.forEach(({ right, behind }, i) => {
+					assert.ok(Math.hypot(right, behind) > (80 + ships[i]) / 2, `${id} ${i}`);
+					for (const [j, other] of places.slice(0, i).entries()) {
+						const apart = Math.hypot(right - other.right, behind - other.behind);
+						assert.ok(apart > (ships[i] + ships[j]) / 2, `${id} ${i} ${j}`);
+					}
+				});
+			}
+	});
+
+	const flight = (formation, discipline) => {
+		const combat = new NpcCombat();
+		Object.assign(combat, { formation, discipline });
+		const leader = ship({ shipClass: 'shuttle', vy: -60 });
+		const mates = [0, 1, 2, 3].map((i) => ({ id: `m${i}`, shipClass: 'fighter', name: 'M' }));
+		const spots = layOut(
+			formation,
+			SHIPS.shuttle.stats.length,
+			mates.map(() => SHIPS.fighter.stats.length)
+		);
+		let worst = 0;
+		const [warmUp, end] = [20 * 30, 60 * 30];
+		for (let i = 0; i < end; i++) {
+			// Comes about halfway through the warm-up, so they have to swing around with the leader.
+			if (i === warmUp / 2) Object.assign(leader, { angle: Math.PI / 2, vx: 60, vy: 0 });
+			leader.x += leader.vx / 30;
+			leader.y += leader.vy / 30;
+			combat.follow(mates, { ship: leader, target: null }, 'space');
+			combat.step(1 / 30, flown(combat), null, [], rocks, renderer);
+			if (i < warmUp) continue;
+			mates.forEach((mate, n) => {
+				const { x, y } = combat.fighters.get(escortShipId(mate)).flown;
+				const { right, behind } = spots[n];
+				worst = Math.max(worst, Math.hypot(x - leader.x + behind, y - leader.y - right));
+			});
+		}
+		return worst;
+	};
+
+	test('are kept by strict escorts and not by loose ones, also after a turn', () => {
+		for (const { id } of FORMATIONS.filter(({ id }) => id !== 'none')) {
+			const strict = flight(id, 1);
+			assert.ok(strict < 40, `${id}: ${strict}`);
+			const loose = flight(id, 0.4);
+			assert.ok(loose > strict && loose > 40, `${id}: ${loose}`);
+		}
+	});
+
+	test('faster escorts follow a leader through a long turn without swinging back and forth', () => {
+		const combat = new NpcCombat();
+		const { acceleration, maxSpeed } = SHIPS.shuttle.stats;
+		const leader = ship({ shipClass: 'shuttle' });
+		const mates = ['a', 'b', 'c'].map((id) => ({ id, shipClass: 'fighter', name: 'M' }));
+		const escorts = () => mates.map((mate) => combat.fighters.get(escortShipId(mate)).flown);
+		let swung = 0;
+		for (let i = 0; i < 12 * 30; i++) {
+			if (i > 90) leader.angle += 0.5 / 30;
+			leader.thrust = i > 30;
+			fly(leader, acceleration, maxSpeed, 1 / 30);
+			combat.follow(mates, { ship: leader, target: null }, 'space');
+			const before = escorts().map(({ angle }) => angle);
+			combat.step(1 / 30, flown(combat), null, [], rocks, renderer);
+			escorts().forEach(({ angle }, n) => (swung += Math.abs(angle - before[n])));
+		}
+		const each = swung / mates.length;
+		assert.ok(each < leader.angle * 1.5, `${each} for a turn of ${leader.angle}`);
+	});
+
+	test('without one, escorts stay near the leader and never touch, closer the stricter', () => {
+		const { stats } = SHIPS.shuttle;
+		const { length } = SHIPS.fighter.stats;
+		const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+		const roam = (discipline) => {
+			const combat = new NpcCombat();
+			Object.assign(combat, { formation: 'none', discipline });
+			const leader = ship({ shipClass: 'shuttle', y: 3000, vy: -60 });
+			const mates = ['a', 'b', 'c', 'd'].map((id) => ({ id, shipClass: 'fighter', name: 'M' }));
+			const [warmUp, end] = [10 * 30, 40 * 30];
+			let furthest = 0;
+			for (let i = 0; i < end; i++) {
+				leader.thrust = i < 15;
+				if (i === 15 * 30) leader.angle = 2;
+				fly(leader, stats.acceleration, stats.maxSpeed, 1 / 30);
+				combat.follow(mates, { ship: leader, target: null }, 'space');
+				combat.step(1 / 30, flown(combat), null, [], rocks, renderer);
+				if (i < warmUp) continue;
+				const at = mates.map((mate) => combat.fighters.get(escortShipId(mate)).flown);
+				furthest += Math.max(...at.map((one) => far(one, leader))) / (end - warmUp);
+				const touch = (one, n) => at.slice(0, n).some((other) => far(one, other) < length);
+				assert.ok(!at.some(touch), String(discipline));
+			}
+			assert.ok(furthest < combat.roam + length, `${discipline}: ${furthest}`);
+			return combat.roam;
+		};
+		assert.ok(roam(1) < roam(0.85) && roam(0.85) < roam(0.4));
+	});
+
+	test('turn with a leader that stands still: strict at once, steady after a while, loose never', () => {
+		const lead = SHIPS.shuttle.stats.length;
+		const mates = ['a', 'b'].map((id) => ({ id, shipClass: 'fighter', name: 'M' }));
+		const [{ right: side }] = layOut('line', lead, [SHIPS.fighter.stats.length]);
+		/** How far the first escort is from the leader's left at some moments, and how close it came. */
+		const turned = (discipline) => {
+			const combat = new NpcCombat();
+			Object.assign(combat, { formation: 'line', discipline });
+			const leader = ship({ shipClass: 'shuttle' });
+			const off = [];
+			let closest = Infinity;
+			for (let i = 0; i <= 25 * 30; i++) {
+				if (i >= 30 && i < 60) leader.angle += Math.PI / 2 / 30;
+				combat.follow(mates, { ship: leader, target: null }, 'space');
+				combat.step(1 / 30, flown(combat), null, [], rocks, renderer);
+				const { x, y } = combat.fighters.get(escortShipId(mates[0])).flown;
+				closest = Math.min(closest, Math.hypot(x, y));
+				if (i === 4 * 30 || i === 25 * 30) off.push(Math.hypot(x, y - side));
+			}
+			return { off, closest, heading: combat.heading };
+		};
+		const strict = turned(1);
+		assert.ok(
+			strict.off.every((far) => far < 25),
+			String(strict.off)
+		);
+		assert.ok(strict.closest > Math.abs(side) / 2, String(strict.closest));
+		const steady = turned(0.85);
+		assert.ok(steady.off[0] > strict.off[0] && steady.off[1] < 60, String(steady.off));
+		assert.ok(Math.abs(steady.heading - Math.PI / 2) < 0.05);
+		assert.equal(turned(0.4).heading, 0);
 	});
 });

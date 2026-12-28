@@ -3,6 +3,7 @@ import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
 import { fly, keepInSystem, shortestTurn } from '$lib/orbitalVelocity/flight';
+import { keepPlace } from '$lib/orbitalVelocity/formation';
 import type { ShipClass, ShipState, ShipStats } from '$lib/types/orbitalVelocity';
 import { useOf } from './npcWeapons';
 
@@ -213,14 +214,20 @@ export class NpcPilot {
 		return [nx * radial - ny * along, ny * radial + nx * along];
 	}
 
+	/** The heading that points a ship a little ahead of a target. */
+	aimAt(ship: ShipState, quarry: Quarry): number {
+		const [dx, dy] = [quarry.x - ship.x, quarry.y - ship.y];
+		const lead = Math.min(1.5, Math.hypot(dx, dy) / 900);
+		return headingOf(dx + (quarry.vx - ship.vx) * lead, dy + (quarry.vy - ship.vy) * lead);
+	}
+
 	/** Goes after a target the way its tactic says, aiming a little ahead of it. */
 	fight(ship: ShipState, quarry: Quarry, dt: number, time: number): void {
 		const [dx, dy] = [quarry.x - ship.x, quarry.y - ship.y];
 		const distance = Math.hypot(dx, dy) || 1;
 		const edge = distance - quarry.size / 2;
 		const [ux, uy] = [dx / distance, dy / distance];
-		const lead = Math.min(1.5, distance / 900);
-		const aim = headingOf(dx + (quarry.vx - ship.vx) * lead, dy + (quarry.vy - ship.vy) * lead);
+		const aim = this.aimAt(ship, quarry);
 		if (this.tactic === 'run') return this.flee(ship, quarry, dt, time);
 		if (this.tactic === 'dogfight' || this.tactic === 'swarm')
 			return this.dogfight(ship, quarry, edge, ux, uy, aim, dt);
@@ -311,6 +318,13 @@ export class NpcPilot {
 		const [vx, vy] = [place.vx + (dx / distance) * speed, place.vy + (dy / distance) * speed];
 		this.seek(ship, vx, vy, null, dt);
 		return distance;
+	}
+
+	/** Flies in formation: to its place in one that points to `heading`, keeping up with whoever leads it. */
+	form(ship: ShipState, place: Quarry, heading: number, discipline: number, dt: number): void {
+		ship.thrust = this.burning;
+		keepPlace(ship, this.stats, place, heading, discipline, dt);
+		this.burning = ship.thrust;
 	}
 
 	/** Burns straight on, as a ship does before it jumps out. */

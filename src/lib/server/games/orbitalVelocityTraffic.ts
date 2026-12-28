@@ -23,12 +23,22 @@ import {
 	TRADER_NAMES
 } from '$lib/data/orbitalVelocity/traffic';
 import { Autopilot } from '$lib/orbitalVelocity/autopilot';
-import { brake, fly, shortestTurn } from '$lib/orbitalVelocity/flight';
+import { brake, fly } from '$lib/orbitalVelocity/flight';
+import {
+	comeAround,
+	keepPlace,
+	layOut,
+	newWander,
+	placeAt,
+	wanderFrom,
+	type Wander
+} from '$lib/orbitalVelocity/formation';
 import { clearPlace, Jump } from '$lib/orbitalVelocity/jump';
 import { occluderOf, wayOut } from '$lib/orbitalVelocity/occlusion';
 import type {
 	FactionId,
 	Fleet,
+	FormationPlace,
 	ShipClass,
 	ShipClassId,
 	ShipGroupId,
@@ -54,15 +64,8 @@ const GENTLE = 0.4;
 /** How far out from the middle of a port a ship can dock, as a share of its radius, and how fast, in pixels per second. */
 const DOCK_REACH = 0.5;
 const DOCK_SPEED = 25;
-/** Room between the ships of a fleet, in pixels. */
-const FLEET_ROOM = 45;
 /** The share of its top speed that the slowest escort needs to keep up, with some to spare for catching up. */
 const ESCORT_PACE = 0.6;
-/** Seconds that an escort takes to close in on its place, and that a fleet takes to come around. */
-const CLOSE_IN = 2.5;
-const COME_AROUND = 1.5;
-/** Radians a second that an undisciplined escort's wandering place goes around at, slowest and fastest. */
-const WANDER_SPEED: [number, number] = [0.12, 0.35];
 /** How many places a patrol goes by, and how far from the middle of the system those are. */
 const PATROL_STOPS: [number, number] = [2, 5];
 const PATROL_REACH: [number, number] = [250, 1300];
@@ -119,10 +122,10 @@ export interface Trader {
 	first?: { x: number; y: number };
 	/** For an escort: who it flies with, and its place to the right of them and behind. */
 	leader?: Trader;
-	place?: { right: number; behind: number };
+	place?: FormationPlace;
 	/** For an escort: how strictly it keeps its place (`Fleet.discipline`), and how it wanders off it. */
 	discipline?: number;
-	wander?: { speeds: [number, number]; phases: [number, number] };
+	wander?: Wander;
 	/** For a leader: which way the formation points, which changes slower than the ship turns. */
 	heading: number;
 	/** The port where someone asked it to come for a game, and until when it stays there. */
@@ -513,17 +516,11 @@ export class Traffic {
 		const escorts = fleet.escorts.flatMap(({ ship, count }) =>
 			Array.from({ length: whole(count) }, () => ship)
 		);
-		// Pairs on both sides, each further out and back than the one before it.
-		const out = [length / 2, length / 2];
+		const lengths = escorts.map((id) => SHIPS[id].stats.length);
+		const places = layOut(fleet.formation ?? 'vee', length, lengths);
 		escorts.forEach((escort, i) => {
 			const stats = SHIPS[escort].stats;
-			const side = i % 2;
-			const right = out[side] * 0.7 + stats.length / 2 + FLEET_ROOM;
-			out[side] = right / 0.7 + stats.length / 2;
-			const place = {
-				right: side ? right : -right,
-				behind: length * 0.15 + (Math.floor(i / 2) + 1) * (stats.length * 0.5 + FLEET_ROOM)
-			};
+			const place = places[i];
 			lead.cruise = Math.min(lead.cruise, stats.maxSpeed * ESCORT_PACE);
 			this.enter(
 				from,
@@ -538,12 +535,9 @@ export class Traffic {
 					leader: lead,
 					place,
 					discipline: fleet.discipline ?? 1,
-					wander: {
-						speeds: [between(WANDER_SPEED), between(WANDER_SPEED)],
-						phases: [between([0, Math.PI * 2]), between([0, Math.PI * 2])]
-					}
+					wander: newWander()
 				},
-				this.formation(lead.ship.angle, place)
+				placeAt(lead.ship.angle, place)
 			);
 		});
 		return true;
@@ -594,12 +588,6 @@ export class Traffic {
 		};
 		this.traders.push(trader);
 		return trader;
-	}
-
-	/** From the leader of a fleet to a place in it. */
-	private formation(heading: number, { right, behind }: { right: number; behind: number }) {
-		const [c, s] = [Math.cos(heading), Math.sin(heading)];
-		return { x: right * c - behind * s, y: right * s + behind * c };
 	}
 
 	/** Moves one on, and returns false once it has left the system. */
@@ -664,11 +652,7 @@ export class Traffic {
 			hasRetroThrusters
 		);
 		fly(ship, stats.acceleration, stats.maxSpeed, dt);
-		const speed = Math.hypot(ship.vx, ship.vy);
-		if (speed > 20) {
-			const turn = shortestTurn(trader.heading, Math.atan2(ship.vx, -ship.vy));
-			trader.heading += turn * (1 - Math.exp(-dt / COME_AROUND));
-		}
+		trader.heading = comeAround(trader.heading, ship, dt);
 		if (plan.kind === 'leave') {
 			if (!arrived) return true;
 			this.jumpTo(trader, plan.to);
@@ -747,53 +731,34 @@ export class Traffic {
 		trader.plan = { kind: 'jump', jump };
 	}
 
-	/** Where an escort heads for now: its place, or somewhere around it the less disciplined it is. */
-	private spotFor(trader: Trader, leader: Trader, now: number): { x: number; y: number } {
-		const { place, wander, discipline = 1 } = trader;
-		const spot = this.formation(leader.heading, place!);
-		const loose = 1 - Math.min(1, Math.max(0, discipline));
-		if (!loose || !wander) return spot;
-		const own = SHIPS[trader.ship.shipClass].stats.length;
-		const lead = SHIPS[leader.ship.shipClass].stats.length;
-		const reach = loose * (FLEET_ROOM * 2 + own * 1.5 + Math.hypot(spot.x, spot.y) * 0.6);
-		const t = now / 1000;
-		const x = spot.x + Math.sin(t * wander.speeds[0] + wander.phases[0]) * reach;
-		const y = spot.y + Math.sin(t * wander.speeds[1] + wander.phases[1]) * reach;
-		// Wanders around the leader, never into it.
-		const clear = lead / 2 + own / 2 + FLEET_ROOM;
-		const out = Math.hypot(x, y);
-		return out >= clear ? { x, y } : { x: (x / (out || 1)) * clear, y: (y / (out || 1)) * clear };
-	}
-
 	/** Keeps an escort in its place, and jumps after its leader. */
 	private follow(trader: Trader, now: number, dt: number): boolean {
-		const { ship, leader, place } = trader;
-		if (!leader || !place || !this.traders.includes(leader)) return this.leave(trader);
+		const { ship, leader, place, wander, discipline = 1 } = trader;
+		if (!leader || !place || !wander || !this.traders.includes(leader)) return this.leave(trader);
 		if (leader.plan.kind === 'jump' && leader.plan.jump.to !== this.system) {
 			this.jumpTo(trader, leader.plan.jump.to);
 			return true;
 		}
-		const { acceleration, turnRate, maxSpeed } = SHIPS[ship.shipClass].stats;
-		const spot = this.spotFor(trader, leader, now);
-		const loose = 1 - (trader.discipline ?? 1);
-		const [dx, dy] = [leader.ship.x + spot.x - ship.x, leader.ship.y + spot.y - ship.y];
-		// Closes in slowly enough to still turn around and stop.
-		const distance = Math.hypot(dx, dy);
-		const half = Math.PI / turnRate;
-		const most = acceleration * (Math.sqrt(half ** 2 + (2 * distance) / acceleration) - half);
-		const pace =
-			Math.min(distance / (CLOSE_IN * (1 + 2 * loose)), most, maxSpeed) / Math.max(1, distance);
-		const [ax, ay] = [leader.ship.vx + dx * pace - ship.vx, leader.ship.vy + dy * pace - ship.vy];
-		const off = Math.hypot(ax, ay);
-		// Small differences are left until they add up, so it isn't always turning.
-		const correcting = off > (ship.thrust ? 4 : 18) * (1 + 3 * loose);
-		// A loose escort looks where it's going rather than lining up with its leader.
-		const drifting = loose > 0.3 && Math.hypot(ship.vx, ship.vy) > 20;
-		const facing = drifting ? Math.atan2(ship.vx, -ship.vy) : leader.heading;
-		const turn = shortestTurn(ship.angle, correcting ? Math.atan2(ax, -ay) : facing);
-		ship.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
-		ship.thrust = correcting && Math.abs(turn) < 0.3;
-		fly(ship, acceleration, maxSpeed, dt);
+		const { stats } = SHIPS[ship.shipClass];
+		const [lead, own] = [leader.ship, ship].map((one) => SHIPS[one.shipClass].stats.length);
+		const spot = wanderFrom(
+			placeAt(leader.heading, place),
+			wander,
+			discipline,
+			now / 1000,
+			lead,
+			own
+		);
+		const { x, y, vx, vy } = leader.ship;
+		keepPlace(
+			ship,
+			stats,
+			{ x: x + spot.x, y: y + spot.y, vx, vy },
+			leader.heading,
+			discipline,
+			dt
+		);
+		fly(ship, stats.acceleration, stats.maxSpeed, dt);
 		return true;
 	}
 

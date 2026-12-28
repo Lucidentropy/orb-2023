@@ -31,7 +31,7 @@ import { readArtifacts } from './artifacts';
 import { readCountry } from './flags';
 import { readDeeds } from './deeds';
 import { HELMETS, readEarned, readHelmet } from './helmets';
-import { readEscorts } from './hiredEscorts';
+import { readEscorts, readMissionEscorts } from './hiredEscorts';
 import { FACTIONS, STARTING_STANDING } from './factions';
 import { GOOD_IDS, GOODS, isGood, MARKET } from './goods';
 import { RECORD_IDS, STANDING_LIMIT } from './record';
@@ -269,13 +269,16 @@ function readLoad(value: unknown): MissionCargo | null {
 function readSquad(value: unknown): MissionHunter | null {
 	if (!isObject(value) || !isMissionSquad(value.squad)) return null;
 	const name = text(value.name);
-	return name ? { squad: value.squad, name } : null;
+	return name
+		? { squad: value.squad, name, ...(value.returns === true ? { returns: true } : {}) }
+		: null;
 }
 
 function readShips(value: unknown): MissionShips | null {
-	const squad = readSquad(value);
-	if (!squad || !isObject(value) || typeof value.system !== 'string') return null;
-	return { ...squad, system: value.system, goal: value.goal === 'board' ? 'board' : 'destroy' };
+	const led = readSquad(value);
+	if (!led || !isObject(value) || typeof value.system !== 'string') return null;
+	const { squad, name } = led;
+	return { squad, name, system: value.system, goal: value.goal === 'board' ? 'board' : 'destroy' };
 }
 
 const readScan = (value: unknown): Mission['scan'] =>
@@ -349,6 +352,7 @@ export function readMissionParts(value: unknown): Mission[] {
 			: null;
 	const events = readMissionEvents(value.events);
 	const lends = readLent(value.lends);
+	const escorts = readMissionEscorts(value.escorts);
 	const patrol = readPatrol(value.patrol);
 	const search = readSearch(value.search);
 	const tour = readTour(value.tour);
@@ -369,6 +373,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		...(isProject(value.project) ? { project: value.project } : {}),
 		...(isLetter(value.letter) ? { letter: value.letter } : {}),
 		...(lends ? { lends } : {}),
+		...(escorts.length ? { escorts } : {}),
 		...(events ? { events } : {}),
 		from,
 		to: readPlace(value.to),

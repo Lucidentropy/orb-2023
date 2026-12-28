@@ -7,7 +7,7 @@ const { dayAboard } = await data('cargoAging');
 const { mixedAge, tonsNextDay, turnsText } = await data('cargoTraits');
 const { CARGO_GROUPS } = await data('cargoGroups');
 const { GOODS, MARKET, marketOf, onlyBought } = await data('goods');
-const { ESCORTS, feesFor } = await data('hiredEscorts');
+const { ESCORTS, feesFor, readEscorts, reviveFee } = await data('hiredEscorts');
 const { CLASS_WORK } = await data('missionClasses');
 const {
 	boardAt,
@@ -368,11 +368,36 @@ describe('In a game', () => {
 		assert.equal(last('escorts').spilled, extra);
 		assert.deepEqual(last('pilot').cargo, { medical: own + extra });
 		assert.deepEqual(
-			last('pilot').escorts.map(({ id }) => id),
-			['b']
+			last('pilot').escorts.map(({ id, disabled }) => [id, disabled]),
+			[
+				['a', true],
+				['b', undefined]
+			]
 		);
 		const adrift = last('crates').crates;
 		assert.ok(adrift.length && adrift.every(({ good }) => good === 'medical'));
+	});
+	test('a lost escort can be paid for in port, unless it was on a contract', async () => {
+		const escorts = [escort('a', 'handcart'), escort('b', 'handcart', 5)];
+		const fee = reviveFee('handcart');
+		const { game, last, player, update } = await join({ missions: [], escorts, credits: fee });
+		const tell = (more) => game.message(player, { type: 'escort', ...more });
+		const roster = () => last('escorts').escorts.map(({ id, disabled }) => [id, !!disabled]);
+		tell({ revive: 'a' });
+		assert.equal(last('pilot').credits, fee);
+		for (const id of ['a', 'a', 'b']) tell({ release: id, lost: true });
+		assert.deepEqual(roster(), [['a', true]]);
+		assert.equal(last('pilot').record.escortsLost, 2);
+		assert.deepEqual(readEscorts(last('escorts').escorts), last('escorts').escorts);
+		assert.equal(cargoSpaceOf({ ship: hauler, escorts: last('escorts').escorts }), own);
+		tell({ revive: 'a' });
+		assert.match(last('refused').text, /at a port/);
+		update('home', { landed: start.id });
+		const before = last('pilot').credits;
+		tell({ revive: 'a' });
+		tell({ revive: 'a' });
+		assert.deepEqual(roster(), [['a', false]]);
+		assert.equal(last('pilot').credits, before - fee);
 	});
 	test('a contract that runs out leaves what doesn’t fit adrift where the pilot arrives', async () => {
 		const escorts = [escort('a', 'handcart', 1)];

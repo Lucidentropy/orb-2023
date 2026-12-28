@@ -220,9 +220,18 @@
 						<div class="min-w-0">
 							<div class="game-text text-white">{escort.name}</div>
 							<div class="text-sm text-orb-muted">
-								{SHIPS[escort.shipClass].name} · {SHIPS[escort.shipClass].specs.cargo} t hold · {termsOf(
-									escort
-								)}
+								{#if escort.disabled}
+									<span class="text-(--orb-danger)">Ship disabled.</span> Bring them back from the Escorts
+									tab of your status.
+								{:else}
+									{[
+										SHIPS[escort.shipClass].name,
+										`${SHIPS[escort.shipClass].specs.cargo} t hold`,
+										termsOf(escort)
+									]
+										.filter(Boolean)
+										.join(' · ')}
+								{/if}
 							</div>
 						</div>
 					</div>

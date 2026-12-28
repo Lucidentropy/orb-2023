@@ -7,6 +7,7 @@ import type {
 	StoryEvent,
 	StoryEventId
 } from '$lib/types/orbitalVelocity';
+import { joined } from './allies';
 import { formatCredits } from './goods';
 import { isObject } from './lookTuning';
 import { cargoText } from './missions';
@@ -147,6 +148,52 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 		kicker: 'Flight recorder',
 		text: ['{words}', 'Someone who collects these paid {pay} for it.'],
 		choices: [{ label: 'OK' }]
+	},
+	'allies-pair': {
+		title: 'Going the same way',
+		kicker: 'On the radio',
+		text: [
+			'“{who} here, with {other}. We’re headed for {to}, and nobody likes this stretch alone. Mind if we tag along?”',
+			'They have a Fighter each, and they’ll fight for you on the way.'
+		],
+		choices: [
+			{
+				label: 'Fly together',
+				note: 'They follow you until you land there',
+				does: (save, words) => joined(save, 'allies-pair', words)
+			},
+			{ label: 'Not today' }
+		]
+	},
+	'allies-hauler': {
+		title: 'A hauler on its own',
+		kicker: 'On the radio',
+		text: [
+			'“This is {who}. I’ve got a hold full of pumps for {to}, and an escort that never turned up. Let me follow you there and I’ll pay {pay}.”'
+		],
+		choices: [
+			{
+				label: 'Stay close to me',
+				note: '{pay} when you land there',
+				does: (save, words) => joined(save, 'allies-hauler', words)
+			},
+			{ label: 'I’m going another way' }
+		]
+	},
+	'allies-patrol': {
+		title: 'A patrol with time to spare',
+		kicker: '{navy}',
+		text: [
+			'“{who}, {navy} patrol. I’ve been posted to {to}, and nobody’s meant to fly alone this week, me included. Want some company?”'
+		],
+		choices: [
+			{
+				label: 'Glad to have you',
+				note: 'A Corvette, until you land there',
+				does: (save, words) => joined(save, 'allies-patrol', words)
+			},
+			{ label: 'I’d rather fly alone' }
+		]
 	}
 };
 
@@ -205,7 +252,7 @@ export function answered(save: PilotSave, id: unknown, choice: unknown): PilotSa
 	const picked = STORY_EVENTS[asked.id].choices[choice];
 	if (!picked) return null;
 	const after = { ...save, events };
-	return picked.does?.(after) ?? after;
+	return picked.does?.(after, asked.words ?? {}) ?? after;
 }
 
 export const readEvents = (value: unknown): PendingEvent[] =>

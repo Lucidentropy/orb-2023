@@ -3,6 +3,8 @@ import type {
 	EscortOffer,
 	EscortOrder,
 	FactionId,
+	Mission,
+	MissionEscort,
 	OutfitId,
 	SavedEscort,
 	ShipClassId,
@@ -17,6 +19,10 @@ import { crewOf, isShipClass, SHIPS } from './ships';
 export const ESCORTS = {
 	/** How many can fly with one pilot. */
 	most: 6,
+	/** How many more can fly along for missions, whatever the wing. */
+	forMissions: 3,
+	/** The share of its hull that a broken one still has. */
+	brokenHull: 0.35,
 	/** The crowd in every bar changes this often, at the same moment for everyone. */
 	crowdMs: 20 * 60_000,
 	/** How many pilots are looking for work in a bar. */
@@ -29,6 +35,8 @@ export const ESCORTS = {
 	leastPerTon: { contract: 50, keep: 200 },
 	/** Taking a pilot on for good costs this share of their ship's price. */
 	keepShare: 0.25,
+	/** Bringing back one that was lost costs this share of its ship's price, at least `least`, and this much a ton. */
+	revive: { share: 0.1, least: 800, perTon: 80 },
 	/** Nobody with a ship above this tier is looking for work in a bar. */
 	highestTier: 5,
 	/**
@@ -43,10 +51,25 @@ export const ESCORTS = {
 	restartSeconds: 30
 };
 
-export const ESCORT_ORDERS: { id: EscortOrder; label: string; does: string }[] = [
-	{ id: 'engage', label: 'Engage', does: 'Escorts fight whoever is fighting you' },
-	{ id: 'form', label: 'Formation', does: 'Escorts stay with you and hold their fire' },
-	{ id: 'hold', label: 'Hold here', does: 'Escorts wait where they are and hold their fire' }
+export const ESCORT_ORDERS: { id: EscortOrder; label: string; does: string; short: string }[] = [
+	{
+		id: 'engage',
+		label: 'Engage',
+		does: 'Escorts fight whoever is fighting you',
+		short: 'Fight whoever fights you'
+	},
+	{
+		id: 'form',
+		label: 'Form up',
+		does: 'Escorts stay with you and hold their fire',
+		short: 'Come back and hold fire'
+	},
+	{
+		id: 'hold',
+		label: 'Hold here',
+		does: 'Escorts wait where they are and hold their fire',
+		short: 'Wait there and hold fire'
+	}
 ];
 
 const FIRST = [
@@ -121,6 +144,12 @@ const RESISTED = [
 	'No. And take your boots off next time.'
 ];
 
+const HAILED_MISSION = [
+	'Following you. We’re not much good at the other way around.',
+	'Still behind you. Let’s get this over with.',
+	'All here. Tell us when you’re about to jump.'
+];
+
 const pick = <T>(random: Random, list: T[]): T => list[Math.floor(random() * list.length)];
 
 /** What a derelict's crew says after fighting off whoever tried to take their ship. */
@@ -128,7 +157,12 @@ export const resistedLine = () => pick(Math.random, RESISTED);
 
 /** What an escort says when its own pilot hails it. */
 export const escortGreeting = ({ kind }: Pick<SavedEscort, 'kind'>) =>
-	pick(Math.random, kind === 'captured' ? HAILED_CAPTURED : HAILED);
+	pick(
+		Math.random,
+		kind === 'captured' ? HAILED_CAPTURED : kind === 'mission' ? HAILED_MISSION : HAILED
+	);
+
+export const pilotName = (random: Random) => `${pick(random, FIRST)} ${pick(random, LAST)}`;
 
 /** Whether a ship can fly with a pilot at all. */
 export function canEscort(shipClass: ShipClassId): boolean {
@@ -162,6 +196,60 @@ export function feesFor(shipClass: ShipClassId): { fee: number; keep: number } {
 	};
 }
 
+/** What it costs to have a disabled escort flying again. */
+export function reviveFee(shipClass: ShipClassId): number {
+	const { price, cargo } = SHIPS[shipClass].specs;
+	const { share, least, perTon } = ESCORTS.revive;
+	return Math.max(least, cargo * perTon, roundTo(price * share, 50));
+}
+
+/** The escorts that are up and flying. */
+export const flyingOf = (escorts: SavedEscort[]): SavedEscort[] =>
+	escorts.filter(({ disabled }) => !disabled);
+
+/** The ships that fly with a pilot for their missions. They aren't part of the wing, and are gone with the mission. */
+export const missionEscorts = (missions: Pick<Mission, 'id' | 'escorts'>[]): SavedEscort[] =>
+	missions
+		.flatMap(({ id, escorts }) =>
+			(escorts ?? []).map((ship, i) => {
+				const hash = hashText(`${id}:${i}`);
+				return {
+					...ship,
+					id: `mission${`${hash}`.replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)])}`,
+					look: `mission-${hash % 1_000_000}`,
+					kind: 'mission' as const,
+					jumps: null
+				};
+			})
+		)
+		.slice(0, ESCORTS.forMissions);
+
+/** Reads the ships that come with a saved mission, leaving out any that are no longer in the game. */
+export function readMissionEscorts(value: unknown): MissionEscort[] {
+	if (!Array.isArray(value)) return [];
+	return value
+		.flatMap((saved): MissionEscort[] => {
+			if (!isObject(saved) || !isShipClass(saved.shipClass) || !canEscort(saved.shipClass))
+				return [];
+			return [
+				{
+					shipClass: saved.shipClass,
+					name: cleanName(saved.name) || SHIPS[saved.shipClass].name,
+					...(isFaction(saved.faction) ? { faction: saved.faction } : {}),
+					...(saved.broken === true ? { broken: true } : {})
+				}
+			];
+		})
+		.slice(0, ESCORTS.forMissions);
+}
+
+/** A pilot's escorts once one is lost. Those on a contract are gone, and the rest can be brought back. */
+export const withLost = (escorts: SavedEscort[], id: string): SavedEscort[] =>
+	escorts.flatMap((escort) => {
+		if (escort.id !== id) return [escort];
+		return escort.kind === 'contract' ? [] : [{ ...escort, disabled: true as const }];
+	});
+
 export const crowdTime = (now: number) => Math.floor(now / ESCORTS.crowdMs);
 
 /** The pilots for hire in a port's bar. Everyone who lands there between two changes sees the same ones. */
@@ -179,7 +267,7 @@ export function hiresAt(port: SystemObject, now: number): EscortOffer[] {
 		const who = seededRandom(hashText(`${id}:name`));
 		offers.push({
 			id,
-			name: `${pick(who, FIRST)} ${pick(who, LAST)}`,
+			name: pilotName(who),
 			shipClass: ship.id,
 			look: `hire-${hashText(id) % 1_000_000}`,
 			about: pick(random, ABOUT),
@@ -305,14 +393,16 @@ export function readEscorts(value: unknown): SavedEscort[] {
 			jumps: kind === 'contract' ? left : null
 		};
 		if (isFaction(saved.faction)) escort.faction = saved.faction;
+		if (saved.disabled === true && kind !== 'contract') escort.disabled = true;
 		escorts.push(escort);
 	}
 	return escorts;
 }
 
-/** How an escort came to be with a pilot, and for how long, in a few words. */
-export function termsOf({ kind, jumps }: Pick<SavedEscort, 'kind' | 'jumps'>): string {
+/** That an escort was captured, or how long their contract has left. Null for those taken on for good. */
+export function termsOf({ kind, jumps }: Pick<SavedEscort, 'kind' | 'jumps'>): string | null {
 	if (kind === 'captured') return 'Captured';
-	if (kind === 'permanent') return 'With you for good';
+	if (kind === 'permanent') return null;
+	if (kind === 'mission') return 'For a mission';
 	return jumps === 1 ? 'Contract, 1 jump left' : `Contract, ${jumps} jumps left`;
 }

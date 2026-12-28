@@ -23,6 +23,7 @@ import { CARGO_TRAITS, clockText } from './cargoTraits';
 import { FACTIONS } from './factions';
 import { fishTons } from './fishing';
 import { formatCredits, GOOD_IDS, GOODS, TRADE_GOODS } from './goods';
+import { ESCORTS, missionEscorts } from './hiredEscorts';
 import {
 	CLASS_WORK,
 	REGION_WORK,
@@ -92,6 +93,7 @@ export const MISSION_KINDS: Record<MissionKind, string> = {
 	patrol: 'Patrol',
 	search: 'Search',
 	tour: 'Sightseeing',
+	escort: 'Escort',
 	story: 'Story',
 	project: 'Community goal'
 };
@@ -674,8 +676,11 @@ type Load = Pick<PilotSave, 'ship' | 'cargo' | 'missions' | 'spares' | 'escorts'
 	Partial<Pick<PilotSave, 'fish' | 'quest'>>;
 
 /** Tons the ships flying with a pilot hold for them. */
-export const escortSpaceOf = (escorts: Pick<SavedEscort, 'shipClass'>[]): number =>
-	escorts.reduce((sum, { shipClass }) => sum + SHIPS[shipClass].specs.cargo, 0);
+export const escortSpaceOf = (escorts: Pick<SavedEscort, 'shipClass' | 'disabled'>[]): number =>
+	escorts.reduce(
+		(sum, { shipClass, disabled }) => sum + (disabled ? 0 : SHIPS[shipClass].specs.cargo),
+		0
+	);
 
 /** Tons of space a pilot has: their ship's hold, with any extensions, and their escorts'. */
 export const cargoSpaceOf = ({ ship, escorts }: Pick<Load, 'ship' | 'escorts'>): number =>
@@ -820,6 +825,9 @@ export function cantTake(
 	if (offer.project && save.missions.some(({ project }) => project))
 		return 'You can only carry one community goal delivery at a time';
 	if (save.missions.length >= MISSIONS.most) return `You can only take ${MISSIONS.most} at a time`;
+	const along = missionEscorts(save.missions).length;
+	if (offer.escorts && along + offer.escorts.length > ESCORTS.forMissions)
+		return `No more than ${ESCORTS.forMissions} ships can follow you for missions, and you have ${along}`;
 	const ship = SHIPS[save.ship.shipClass];
 	if (offer.sizeClass && !bigEnough(ship, offer.sizeClass))
 		return `Needs a class ${sizeClassById(offer.sizeClass).letter} ship or bigger, and yours is class ${sizeClassOf(ship).letter}`;
@@ -856,7 +864,7 @@ function asPaid(mission: Mission): { mission: Mission; notes: string[] } {
 			mission: { ...mission, pay: mission.pay + mission.calm },
 			notes: [`Nobody got shot at, so they paid ${formatCredits(mission.calm)} more.`]
 		};
-	if (mission.tour) {
+	if (mission.tour?.tip) {
 		const tip = tipOf(mission);
 		const about = new Intl.ListFormat('en-GB').format(
 			(mission.complaints ?? []).map((what) => COMPLAINTS[what].name)
@@ -974,9 +982,13 @@ export const sightSeen = (mission: Mission, object: string): Mission => ({
 	seen: [...(mission.seen ?? []), object]
 });
 
+/** The names of the ships that fly with the pilot for a mission. */
+export const namesOf = (escorts: { name: string }[]): string =>
+	new Intl.ListFormat('en-GB').format(escorts.map(({ name }) => name));
+
 /** What a mission wants done next, and where. */
 export function nextStep(mission: Mission): { text: string; system: string | null; port: string | null } {
-	const { ships, cargo } = mission;
+	const { ships, cargo, escorts } = mission;
 	if (ships && !mission.shipsDone) {
 		const system = findSystem(ships.system);
 		const where = system ? `the ${system.name} system` : 'a system that is gone';
@@ -1012,7 +1024,7 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 	const [sight] = sightsLeft(mission);
 	if (sight)
 		return {
-			text: `Show your passengers ${sightAt(sight)?.name ?? 'the sights'} in the ${findSystem(sight.system)?.name ?? 'lost'} system`,
+			text: `${escorts ? `Take ${namesOf(escorts)} to` : 'Show your passengers'} ${sightAt(sight)?.name ?? 'the sights'} in the ${findSystem(sight.system)?.name ?? 'lost'} system`,
 			system: sight.system,
 			port: null
 		};
@@ -1021,6 +1033,7 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 	const there = portAt(place);
 	if (!place || !there) return { text: 'Nothing left to do', system: null, port: null };
 	const where = `${there.port.name}, ${there.system.name} system`;
+	if (escorts) return { text: `Take ${namesOf(escorts)} to ${where}`, ...place };
 	const text = !going
 		? mission.back
 			? cargo && mission.loaded
@@ -1058,7 +1071,8 @@ const whereOf = (place: MissionPlace | null) => {
 
 /** A mission's details as rows of a label and a value, for the windows that show one. */
 export function factsOf(mission: MissionOffer | Mission, day: number): [string, string][] {
-	const { to, back, cargo, ships, hunter, favor, project, patrol, search, tour, lends } = mission;
+	const { to, back, cargo, ships, hunter, favor, project, patrol, search, tour, lends, escorts } =
+		mission;
 	const facts: [string, string][] = [];
 	if (ships)
 		facts.push([
@@ -1074,8 +1088,17 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 	}
 	if (tour)
 		facts.push(['Sights', tour.stops.map((stop) => sightAt(stop)?.name ?? 'Unknown').join(', ')]);
+	for (const { name, shipClass, broken } of escorts ?? [])
+		facts.push([
+			'Follows you',
+			`${name}, ${SHIPS[shipClass].name}${broken ? ', badly damaged' : ''}`
+		]);
 	if (lends) facts.push(['You fly', `${SHIPS[lends.shipClass].name}, only for this`]);
-	if (to) facts.push([cargo?.pickup === 'travel' ? 'Pick up at' : 'Goes to', whereOf(to)]);
+	if (to)
+		facts.push([
+			cargo?.pickup === 'travel' ? 'Pick up at' : escorts && back ? 'Stops at' : 'Goes to',
+			whereOf(to)
+		]);
 	if (back) facts.push(['Paid at', whereOf(back)]);
 	if (cargo)
 		facts.push(
@@ -1095,7 +1118,7 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 				? 'There was a fight, so no extra'
 				: `+${formatCredits(mission.calm)}`
 		]);
-	if (tour) {
+	if (tour?.tip) {
 		const taken = 'loaded' in mission ? mission : null;
 		const about = (taken?.complaints ?? []).map((what) => COMPLAINTS[what].name);
 		facts.push(['Tip', `${taken ? '' : 'Up to '}${formatCredits(tipOf(taken ?? { tour }))}`]);
