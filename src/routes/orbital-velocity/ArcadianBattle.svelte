@@ -776,7 +776,11 @@
 		for (let row = 0; row < BATTLE.rows; row++) {
 			const until = busyUntil(view, row);
 			const firing = view.flying.find(
-				(shot) => shot.side === 'me' && shot.row === row && CARDS[shot.card].kind === 'repeater'
+				(shot) =>
+					shot.side === 'me' &&
+					!shot.again &&
+					shot.row === row &&
+					CARDS[shot.card].kind === 'repeater'
 			);
 			if (firing) rows[row].push({ id: firing.card, from: -1, to: until, steady: true, old: true });
 		}

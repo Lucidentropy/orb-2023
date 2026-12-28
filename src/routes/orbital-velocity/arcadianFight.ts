@@ -24,7 +24,8 @@ const ARMS: Partial<Record<CardKind, WeaponId>> = {
 	cannon: 'heavy-laser',
 	repeater: 'autocannon',
 	torpedo: 'torpedo',
-	heavy: 'naval-gun'
+	heavy: 'naval-gun',
+	crew: 'heavy-torpedo'
 };
 const BURSTS: Partial<Record<WeaponId, [count: number, gap: number]>> = {
 	'pulse-laser': [3, 0.11],

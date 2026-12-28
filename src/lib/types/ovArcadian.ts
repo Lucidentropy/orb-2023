@@ -29,6 +29,10 @@ export type TwistId =
 	| 'toll'
 	| 'certain'
 	| 'opposite'
+	| 'again'
+	| 'leech'
+	| 'once'
+	| 'parcel'
 	| 'underdog'
 	| 'squawk';
 export type LastingKind = HelpKind | HurtKind;
@@ -40,7 +44,7 @@ export type Training = Record<'power' | 'aim' | 'care' | 'thrift', number>;
 
 /** What a card does besides firing. Shares are 0 to 1. */
 export type CardEffect =
-	| { kind: 'repair' | 'charge' | 'drain' | 'steal' | 'absorb' | 'strain'; by: number }
+	| { kind: 'repair' | 'charge' | 'drain' | 'steal' | 'absorb' | 'strain' | 'ram'; by: number }
 	| { kind: Exclude<LastingKind, 'jam' | 'calm' | 'twist'>; by: number; rounds: number }
 	/** Their orders do nothing for that many rounds, from the next one. */
 	| { kind: 'jam'; rounds: number }
@@ -56,8 +60,8 @@ export type CardEffect =
 	| { kind: 'deal' | 'snatch'; by: number }
 	/** Makes whoever plays it better for the rest of the battle. */
 	| { kind: 'train'; skill: keyof Training; by: number }
-	/** `swap` is for what's on the ships, `trade` for charge and `now` for every shot on its way. */
-	| { kind: 'swap' | 'trade' | 'now' };
+	/** `swap` is for what's on the ships, `trade` for charge, `now` for every shot on its way and `echo` for their last card. */
+	| { kind: 'swap' | 'trade' | 'now' | 'echo' };
 
 export interface ArcadianCard {
 	name: string;
@@ -141,6 +145,8 @@ export interface Shot {
 	fired: number;
 	/** How much more or less it does, for one that was made to land early. */
 	force?: number;
+	/** It missed, and has another go. */
+	again?: boolean;
 }
 
 export interface BattleEvent {

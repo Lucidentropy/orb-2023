@@ -1225,12 +1225,82 @@ describe('Arcadian Stars', () => {
 		}
 	});
 
+	test('Mudlark Pell’s misses try again, and Thirsty Nadim drinks what the shots take', () => {
+		const rolls = [0.99, 0];
+		const missed = under('player-pell', null, {
+			me: [['railgun', 0]],
+			random: () => rolls.shift() ?? 0.5
+		});
+		assert.deepEqual(
+			missed.events
+				.filter(({ side, what }) => side === 'me' && ['miss', 'hit'].includes(what))
+				.map(({ what, round }) => [what, round]),
+			[
+				['miss', 0],
+				['hit', 1]
+			]
+		);
+		const drunk = under('player-nadim', ({ me }) => (me.hull = 5000), {
+			me: [['heavy-laser', 1]]
+		});
+		const [taken] = amounts(drunk.events, 'me');
+		assert.equal(drunk.battle.me.hull, 5000 + Math.round(taken / 2));
+	});
+
+	test('Big Odile takes a quarter of both hulls, and Registrar Wick lets one hit a round through', () => {
+		const rammed = under('player-odile', ({ me }) => (me.hull = 1000));
+		assert.deepEqual([rammed.battle.me.hull, rammed.battle.foe.hull], [750, 6750]);
+		const foe = [1, 1, 1, 2].map((round) => ['heavy-laser', round]);
+		const queued = under('player-wick', null, { foe });
+		assert.deepEqual(
+			hits(queued.events, 'foe').map(({ round }) => round),
+			[1, 2]
+		);
+	});
+
+	test('Countdown Ines’s parcel goes off on whoever has it, and hits hand it over', () => {
+		const ticking = ({ me, foe }) =>
+			[me, foe].map(({ lasting }) => lasting.some(({ twist }) => twist === 'parcel'));
+		const kept = under('player-ines');
+		assert.deepEqual(ticking(kept.battle), [false, true]);
+		const back = under('player-ines', null, { foe: [['heavy-laser', 1]] });
+		assert.deepEqual(ticking(back.battle), [true, false]);
+		const { me, foe } = back.battle;
+		back.battle.plans = [];
+		foe.shots = [];
+		const before = [me.hull, foe.hull];
+		const { events } = playTurn(back.battle, [], sure);
+		assert.deepEqual([me.hull, foe.hull], [before[0] - BATTLE.twist.parcel, before[1]]);
+		assert.deepEqual(
+			hits(events, 'foe').map(({ card, round }) => [card, round]),
+			[['player-ines', 1]]
+		);
+		assert.deepEqual(ticking(back.battle), [false, false]);
+	});
+
+	test('Echo Parrish does the last card of the other captain over again, and never another echo', () => {
+		const said = (card, rounds = 1) =>
+			under('player-parrish', ({ foe }) => (foe.last = card && { card, rounds }));
+		assert.deepEqual(
+			hits(said('rotary-cannon', 3).events).map(({ card, round }) => [card, round]),
+			[0, 1, 2].map((round) => ['rotary-cannon', round])
+		);
+		assert.deepEqual(
+			hits(said('cruise-missile').events).map(({ round }) => round),
+			[CARDS['cruise-missile'].reach[0]]
+		);
+		assert.equal(said('spare-shield').battle.me.shield, 160);
+		const silent = said(null).battle;
+		assert.equal(silent.me.last, null);
+		assert.equal(silent.foe.hull, 9000);
+	});
+
 	test('a deck can have many captains, but never the same one twice', () => {
-		assert.ok(CAPTAIN_CARD_IDS.length >= 10 && CAPTAIN_CARD_IDS.length <= 20);
+		assert.ok(CAPTAIN_CARD_IDS.length >= 10);
 		for (const id of CAPTAIN_CARD_IDS) assert.equal(mostOf(id), 1, id);
 		const owned = Object.fromEntries(CARD_IDS.map((id) => [id, mostOf(id)]));
 		const deck = (captains) => [...captains, ...STARTER_DECK.slice(captains.length)];
-		assert.equal(deckProblem(deck(CAPTAIN_CARD_IDS), owned), null);
+		assert.equal(deckProblem(deck(CAPTAIN_CARD_IDS.slice(0, DECK_SIZE)), owned), null);
 		const [one] = CAPTAIN_CARD_IDS;
 		assert.match(deckProblem(deck([one, one]), owned), /don’t own/);
 	});
@@ -1255,8 +1325,10 @@ describe('Arcadian Stars', () => {
 		}
 	});
 
-	test('a few card sharks are always at their own bar, and their card can only be won', () => {
-		assert.ok(SHARKS.length >= 5 && SHARKS.length <= 10);
+	test('card sharks are always at their own bar, and their card can only be won', () => {
+		assert.ok(SHARKS.length >= 5);
+		const bars = SHARKS.flatMap(({ port }) => port ?? []);
+		assert.equal(new Set(bars).size, bars.length);
 		for (const shark of SHARKS) {
 			const { id, port, prize, level } = shark;
 			assert.ok(level >= 4, id);

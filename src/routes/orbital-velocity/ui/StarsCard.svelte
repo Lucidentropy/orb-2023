@@ -95,6 +95,10 @@
 				return 'For good';
 			case 'swap':
 				return 'Swap statuses';
+			case 'echo':
+				return 'Copies a card';
+			case 'ram':
+				return `−${share(effect.by)} hull each`;
 			case 'trade':
 				return 'Swap charge';
 			case 'snatch':

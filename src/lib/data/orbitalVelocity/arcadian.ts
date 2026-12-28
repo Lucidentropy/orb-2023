@@ -577,6 +577,182 @@ const NAMED: Player[] = [
 		prize: 'player-jim'
 	},
 	{
+		id: 'pell',
+		name: 'Mudlark Pell',
+		about: 'Came by to fix a landing leg. The swamp still has the ship.',
+		helmet: {
+			id: 'frog',
+			colors: { shell: '#5f7d3a', trim: '#c8c27a', visor: '#f2c14e', suit: '#4a4433' }
+		},
+		shipClass: 'moth',
+		level: 5,
+		shark: true,
+		ace: 'fixer',
+		port: 'edge131-outpost',
+		hull: 3600,
+		reactor: 14,
+		deck: {
+			'heavy-laser': 3,
+			'plasma-cannon': 2,
+			'heavy-torpedo': 2,
+			railgun: 2,
+			'particle-beam': 1,
+			'acid-spray': 1,
+			'spare-cells': 2,
+			reboot: 1
+		},
+		opener: 'Boots off. No, keep them on. You’ll want them on.',
+		wins: 'Sank without a sound. They all do.',
+		loses: 'Well, drain my boots. Here, it’s only a little damp.',
+		prize: 'player-pell'
+	},
+	{
+		id: 'odile',
+		name: 'Big Odile',
+		about: 'Broke the last table. This one is bolted down.',
+		helmet: {
+			id: 'drill',
+			colors: { shell: '#c98a2b', trim: '#3a3d45', visor: '#7fd4ff', suit: '#5b4636' }
+		},
+		shipClass: 'grizzly',
+		level: 4,
+		shark: true,
+		ace: 'plates',
+		port: 'edge33-mine',
+		hull: 4100,
+		reactor: 13,
+		deck: {
+			'mass-driver': 3,
+			'heavy-laser': 3,
+			'plasma-cannon': 2,
+			'hull-breaker': 2,
+			'bolted-plates': 2,
+			'spare-cells': 2,
+			'lance-battery': 1
+		},
+		opener: 'Sit. Hold on to something.',
+		wins: 'And that’s how you open a mountain.',
+		loses: 'Ha! Nobody’s cracked me in years. Take it.',
+		prize: 'player-odile'
+	},
+	{
+		id: 'ines',
+		name: 'Countdown Ines',
+		about: 'Sits by the window with a stopwatch. The star outside is due any day now.',
+		helmet: {
+			id: 'clock',
+			colors: { shell: '#8e2f2a', trim: '#e7c65a', visor: '#f0efe9', suit: '#2f2a33' }
+		},
+		shipClass: 'mortar',
+		level: 4,
+		shark: true,
+		ace: 'warheads',
+		port: 'betelgeuse-depot',
+		hull: 4400,
+		reactor: 14,
+		deck: {
+			torpedo: 3,
+			'heavy-torpedo': 2,
+			'missile-swarm': 2,
+			'plasma-fire': 1,
+			'heavy-laser': 3,
+			'spare-cells': 2,
+			'decoy-flares': 1
+		},
+		opener: 'We have time for one game. Probably.',
+		wins: 'And that’s time.',
+		loses: 'Early. I didn’t think you’d be early.',
+		prize: 'player-ines'
+	},
+	{
+		id: 'parrish',
+		name: 'Echo Parrish',
+		about: 'Orders whatever you order. Laughs a second after you do.',
+		helmet: {
+			id: 'gramophone',
+			colors: { shell: '#7a4a8c', trim: '#e7c65a', visor: '#ff8fc7', suit: '#322b40' }
+		},
+		shipClass: 'switchback',
+		level: 5,
+		shark: true,
+		ace: 'thief',
+		port: 'secondchance-ring',
+		hull: 3900,
+		reactor: 15,
+		deck: {
+			'particle-beam': 2,
+			'rotary-cannon': 3,
+			'plasma-cannon': 2,
+			'heavy-laser': 3,
+			'power-siphon': 1,
+			'mirror-plating': 1,
+			'spare-cells': 2
+		},
+		opener: 'Shall we play? Shall we play.',
+		wins: 'Good game. Good game.',
+		loses: 'You win. No, that’s just you this time.',
+		prize: 'player-parrish'
+	},
+	{
+		id: 'nadim',
+		name: 'Thirsty Nadim',
+		about: 'Has been on the same glass of water all day, and keeps looking at yours.',
+		helmet: {
+			id: 'can',
+			colors: { shell: '#c9a45c', trim: '#7a3b2a', visor: '#59d0c4', suit: '#6b5a45' }
+		},
+		shipClass: 'caravan',
+		level: 4,
+		shark: true,
+		ace: 'shields',
+		port: 'canopus-refinery',
+		hull: 4200,
+		reactor: 14,
+		deck: {
+			'heavy-laser': 3,
+			'plasma-cannon': 2,
+			'mass-driver': 2,
+			'fire-bomb': 2,
+			'coolant-leak': 1,
+			firewall: 1,
+			'spare-cells': 2
+		},
+		opener: 'You’re going to finish that, are you?',
+		wins: 'Not a drop wasted.',
+		loses: 'Beaten, and still thirsty. Take it.',
+		prize: 'player-nadim'
+	},
+	{
+		id: 'wick',
+		name: 'Registrar Wick',
+		about: 'Stamps every card before it’s played. Has another stamp for yours.',
+		helmet: {
+			id: 'cabinet',
+			colors: { shell: '#6f7f86', trim: '#c9b98f', visor: '#b8e0d2', suit: '#3a4650' }
+		},
+		shipClass: 'sextant',
+		level: 4,
+		shark: true,
+		ace: 'chaff',
+		port: 'carrier-observatory',
+		hull: 3100,
+		reactor: 13,
+		deck: {
+			railgun: 1,
+			'particle-beam': 2,
+			'heavy-laser': 3,
+			'ion-beam': 1,
+			'emp-torpedo': 1,
+			'targeting-computer': 1,
+			dazzler: 1,
+			'spare-cells': 2
+		},
+		opener: 'Name, ship and reason for losing.',
+		wins: 'Filed under L.',
+		loses: 'This is highly irregular. Sign for it, please.',
+		prize: 'player-wick'
+	},
+	{
 		id: 'admiral-merrow',
 		name: 'Admiral Merrow',
 		about: 'The room went quiet when they sat down. It’s still quiet.',

@@ -799,6 +799,66 @@ export const CARDS: Record<CardId, ArcadianCard> = {
 		player: 'jim',
 		text: 'Sharp-eyed Jim. Pick one of the next 7 rounds. All you land in it and the round after hits, for half as much again.'
 	},
+	'player-pell': {
+		name: 'Mudlark Pell',
+		kind: 'crew',
+		rarity: 'legendary',
+		cost: 2,
+		effects: [{ kind: 'twist', twist: 'again', rounds: 5 }],
+		captain: true,
+		player: 'pell',
+		text: 'Never throws anything away. For 5 rounds, every shot of yours that misses turns around and tries again a round later.'
+	},
+	'player-odile': {
+		name: 'Big Odile',
+		kind: 'crew',
+		rarity: 'legendary',
+		cost: 3,
+		effects: [{ kind: 'ram', by: 0.25 }],
+		captain: true,
+		player: 'odile',
+		text: 'Doesn’t steer around things. Rams them, and both ships lose a quarter of the hull they have left.'
+	},
+	'player-ines': {
+		name: 'Countdown Ines',
+		kind: 'crew',
+		rarity: 'legendary',
+		cost: 3,
+		effects: [{ kind: 'twist', twist: 'parcel', rounds: 6 }],
+		captain: true,
+		player: 'ines',
+		text: 'Leaves something ticking on their ship. Whoever has it hands it over by landing a hit. In the 6th round it goes off for 500.'
+	},
+	'player-parrish': {
+		name: 'Echo Parrish',
+		kind: 'crew',
+		rarity: 'legendary',
+		cost: 2,
+		effects: [{ kind: 'echo' }],
+		captain: true,
+		player: 'parrish',
+		text: 'Says it right back. The last card they played happens again, this time for you, and for free.'
+	},
+	'player-nadim': {
+		name: 'Thirsty Nadim',
+		kind: 'crew',
+		rarity: 'legendary',
+		cost: 3,
+		effects: [{ kind: 'twist', twist: 'leech', rounds: 5 }],
+		captain: true,
+		player: 'nadim',
+		text: 'Doesn’t waste a drop. For 5 rounds, you get back half of what your shots take off their hull.'
+	},
+	'player-wick': {
+		name: 'Registrar Wick',
+		kind: 'crew',
+		rarity: 'legendary',
+		cost: 2,
+		effects: [{ kind: 'twist', twist: 'once', rounds: 6 }],
+		captain: true,
+		player: 'wick',
+		text: 'One at a time, please. For 6 rounds, only the first hit on you in each round counts.'
+	},
 	'pilot-capn-hector': {
 		name: 'Cap’n Hector',
 		kind: 'crew',

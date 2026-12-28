@@ -47,6 +47,8 @@ export const BATTLE = {
 		toll: 4,
 		scrap: 20,
 		lives: 300,
+		leech: 0.5,
+		parcel: 500,
 		now: { own: 1.5, theirs: 0.5 }
 	},
 	/** Shots of less than this count as small. */
@@ -80,6 +82,8 @@ interface Fighter {
 	/** Crews that are still firing from an earlier turn, by row, and until which round. */
 	busy: Record<number, number>;
 	trained: Training[];
+	/** The last card they played, for how many rounds. */
+	last: { card: CardId; rounds: number } | null;
 }
 
 /** An order with its card taken out of the hand, and its rounds from the start of the battle. */
@@ -147,7 +151,8 @@ const fighterOf = (deck: CardId[], hull: number, random: Random): Fighter => ({
 	lasting: [],
 	shots: [],
 	busy: {},
-	trained: Array.from({ length: BATTLE.rows }, () => ({ power: 0, aim: 0, care: 0, thrift: 0 }))
+	trained: Array.from({ length: BATTLE.rows }, () => ({ power: 0, aim: 0, care: 0, thrift: 0 })),
+	last: null
 });
 
 /** These add up when there are several. Of the rest, only the strongest counts. */
@@ -565,6 +570,8 @@ export function playTurn(
 	const sides = { me, foe };
 	/** The share of a hit that a brace stops, or 0 without one. */
 	const bracing: Record<BattleSide, number> = { me: 0, foe: 0 };
+	/** Who has been hit in the round that's on. */
+	const struck: Record<BattleSide, boolean> = { me: false, foe: false };
 	const careBy = (side: BattleSide, row: number) =>
 		side === 'me' ? careOf(me.trained, row) : 1 + foe.trained[row].care;
 	battle.said = null;
@@ -691,7 +698,8 @@ export function playTurn(
 				case 'twist': {
 					const from = round + (effect.twist === 'twice' ? 1 : 0);
 					const { kind, twist, rounds } = effect;
-					own.lasting.push({ kind, twist, card: id, by: 1, from, until: from + rounds - 1 });
+					const holder = twist === 'parcel' ? rival : own;
+					holder.lasting.push({ kind, twist, card: id, by: 1, from, until: from + rounds - 1 });
 					break;
 				}
 				case 'train':
@@ -738,6 +746,22 @@ export function playTurn(
 					own.busy = {};
 					rival.busy = {};
 					break;
+				case 'ram':
+					for (const one of [side, other(side)]) {
+						const target = sides[other(one)];
+						const amount = Math.round(target.hull * effect.by);
+						target.hull -= amount;
+						note(round, one, 'hit', { card: id, row, amount });
+					}
+					break;
+				case 'echo': {
+					if (!rival.last) break;
+					const { card, rounds } = rival.last;
+					const later = round + (CARDS[card].reach?.[0] ?? 0);
+					if (CARDS[card].power) shoot(side, card, row, round, later, rounds);
+					else apply(side, card, round, later, row);
+					break;
+				}
 				case 'burn':
 				case 'leak':
 				case 'blind':
@@ -754,6 +778,22 @@ export function playTurn(
 					});
 			}
 		}
+	}
+
+	/** Sends off a shot, or one a round for as many rounds. */
+	function shoot(
+		side: BattleSide,
+		id: CardId,
+		row: number,
+		round: number,
+		lands: number,
+		rounds: number,
+		times = 1
+	) {
+		for (let at = 0; at < rounds * times; at++)
+			sides[side].shots.push({ card: id, row, fired: round, lands: lands + (at % rounds) });
+		if (rounds > 1) sides[side].busy[row] = round + rounds - 1;
+		note(round, side, CARDS[id].kind === 'torpedo' ? 'launch' : 'fire', { card: id, row });
 	}
 
 	/** Puts a card back in the pilot's hand, for an order that came to nothing. */
@@ -787,6 +827,7 @@ export function playTurn(
 			return note(round, side, 'spent', { card: id, row });
 		}
 		fighter.charge -= cost;
+		if (!does(id, 'echo')) fighter.last = { card: id, rounds };
 		const times = twisted(fighter.lasting, 'twice', round) ? 2 : 1;
 		if (!card.power) {
 			note(round, side, 'play', { card: id, row });
@@ -797,10 +838,7 @@ export function playTurn(
 			played.lasting = lastingIn(round);
 			return;
 		}
-		for (let at = 0; at < rounds * times; at++)
-			fighter.shots.push({ card: id, row, fired: round, lands: lands + (at % rounds) });
-		if (rounds > 1) fighter.busy[row] = round + rounds - 1;
-		note(round, side, card.kind === 'torpedo' ? 'launch' : 'fire', { card: id, row });
+		shoot(side, id, row, round, lands, rounds, times);
 	}
 
 	/** Returns whether it brought the other ship down. */
@@ -832,10 +870,13 @@ export function playTurn(
 			hit = true;
 			amount += card.power! * (1 + (random() * 2 - 1) * BATTLE.spread);
 		}
-		if (!hit) {
+		if (!hit || (struck[other(side)] && twisted(rival.lasting, 'once', round))) {
+			if (twisted(own.lasting, 'again', round))
+				own.shots.push({ ...shot, lands: round + 1, again: true });
 			note(round, side, 'miss', { card: shot.card, row });
 			return false;
 		}
+		struck[other(side)] = true;
 		amount *= 1 + holds(own.lasting, 'boost', round);
 		amount *=
 			1 + own.trained[row].power + (side === 'me' && shootsWell(row) ? BATTLE.posts.power : 0);
@@ -878,7 +919,12 @@ export function playTurn(
 			if (effect.kind === 'burn' || effect.kind === 'crack')
 				afflict(other(side), effect.kind, effect.by, round + 1, effect.rounds);
 		}
+		const handed = own.lasting.filter(({ twist }) => twist === 'parcel');
+		own.lasting = own.lasting.filter((one) => !handed.includes(one));
+		rival.lasting.push(...handed);
 		note(round, side, 'hit', { card: shot.card, row, amount, opening, braced });
+		if (twisted(own.lasting, 'leech', round))
+			mended(round, side, Math.round((amount - soaked) * BATTLE.twist.leech));
 		if (rival.hull && calm.some(({ left }) => left! < 0)) note(round, other(side), 'undone');
 		const back =
 			card.kind === 'cannon' ? Math.round(amount * holds(rival.lasting, 'mirror', round)) : 0;
@@ -896,6 +942,7 @@ export function playTurn(
 
 	for (let round = first; round < first + BATTLE.rounds; round++) {
 		bracing.me = bracing.foe = 0;
+		struck.me = struck.foe = false;
 		const jammed = {
 			me: !!holds(me.lasting, 'jam', round),
 			foe: !!holds(foe.lasting, 'jam', round)
@@ -936,6 +983,16 @@ export function playTurn(
 		for (const side of ['me', 'foe'] as const)
 			for (const { kind, by, until } of sides[side].lasting)
 				if (kind === 'calm' && until === round) mended(round, side, by);
+		for (const side of ['foe', 'me'] as const) {
+			const fighter = sides[side];
+			for (const { twist, until, card } of fighter.lasting) {
+				if (twist !== 'parcel' || until !== round) continue;
+				const amount = Math.min(fighter.hull, BATTLE.twist.parcel);
+				fighter.hull -= amount;
+				note(round, other(side), 'hit', { card, row: 0, amount });
+				if (isDown(side, round)) return { events, won: side === 'foe' };
+			}
+		}
 		for (const side of ['foe', 'me'] as const) {
 			const fighter = sides[side];
 			const amount = Math.min(fighter.hull, holds(fighter.lasting, 'burn', round));
@@ -1080,7 +1137,7 @@ export function forecastWith(view: BattleView, orders: BattleOrder[]): ForecastR
 export const busyUntil = ({ flying }: BattleView, row: number): number =>
 	flying.reduce(
 		(last, shot) =>
-			shot.side === 'me' && shot.row === row && CARDS[shot.card].kind === 'repeater'
+			shot.side === 'me' && !shot.again && shot.row === row && CARDS[shot.card].kind === 'repeater'
 				? Math.max(last, shot.lands)
 				: last,
 		-1
