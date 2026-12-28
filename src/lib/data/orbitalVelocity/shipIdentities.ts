@@ -66,7 +66,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	waybill:
 		'A container train: four tractor pods at the front pulling a long row of sealed cassettes that unload sideways, practical and railway-like.',
 	overburden:
-		'A whole mine in one hull: two long booms that hold a rock against a turning drum of picks, twenty open bins under a travelling crane, tanks, lit stacks and a furnace at the back, and an off-center tower of bunks with a glazed bridge on top.',
+		'A whole mine in one hull: a wide open mouth that looks as if it could fly over rocks and eat them, with a row of upright spiked crushers down each arm turning inward, a toothed ramp and a glowing grate between them, twenty-eight open bins under a travelling crane, tanks, lit stacks and a furnace at the back, and an off-center tower of bunks with a glazed bridge on top.',
 	mantle:
 		'A broadside warship in heavy armor: flat, sharp-edged plating, an armor belt along its decks, stepped plates down its spine and open gun wells down both sides.',
 	caliper:

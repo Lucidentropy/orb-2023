@@ -36,7 +36,8 @@ export const CHANGELOG: Release[] = [
 			'You ask before you land now. The first L asks the planet or station for clearance, and the next one lands you. It tells you beforehand if you’re not welcome, if warships there are after you, or if you’d be arrested for what’s in your hold. Land in the right-click and Q menus asks and lands in one go, unless there’s a warning.',
 			'Right-click the target box to hail, land, follow and so on, the same as right-clicking the target itself.',
 			'Radar pings and the ripples of jumping ships shouldn’t slow the game to a crawl in Firefox and Waterfox on Linux anymore.',
-			'The Clipper, the Transit and the Liner have new looks, after three ships from the first Escape Velocity. The Clipper is a silver jet with sickle wings, the Transit has big windows and wings that bend down, and the Liner has a smooth round nose, a big bridge, gold trim, four large pods and one enormous engine. The town under its glass roof is still there. They fly the same as before.'
+			'The Clipper, the Transit and the Liner have new looks, after three ships from the first Escape Velocity. The Clipper is a silver jet with sickle wings, the Transit has big windows and wings that bend down, and the Liner has a smooth round nose, a big bridge, gold trim, four large pods and one enormous engine. The town under its glass roof is still there. They fly the same as before.',
+			'The Overburden has a new front that looks like it eats rocks. Each arm is a row of tall spiked crushers that turn inward, with a ramp and a glowing grate between them where the drill used to be. The hold is longer too, but it carries the same as before and flies the same.'
 		]
 	},
 	{
