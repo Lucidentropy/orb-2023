@@ -3498,7 +3498,7 @@ export interface ShipClass {
 	skillVaries?: number;
 	/**
 	 * The ship it escorts. An escort only ever flies beside that ship, in its fleet, and is never
-	 * sold or flown alone, so it’s `special` too. The Ships screen shows it under the ship it escorts.
+	 * sold or flown alone, so it’s `special` too. The Ship catalog shows it under the ship it escorts.
 	 */
 	escortOf?: ShipClassId;
 	/** The ship whose fighter it is. The Ship catalog shows it under that ship, and nothing else changes. */

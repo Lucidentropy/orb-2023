@@ -1,9 +1,10 @@
-/** Title screen panels that have their own address, such as /orbital-velocity/ships. */
+/** Title screen panels that have their own address, such as /orbital-velocity/ship-catalog. */
 export const SCREENS = [
 	'options',
 	'controls',
 	'how-to-play',
-	'ships',
+	'ship-catalog',
+	'special-ships',
 	'objects',
 	'outfitting',
 	'helmets',

@@ -3,7 +3,7 @@ import type { Pose } from './shipReach';
 /** The heading of ships that point right. */
 const RIGHT = Math.PI / 2;
 
-/** Three-quarter views: of a ship on the Ships screen, and of anything on a tile. */
+/** Three-quarter views: of a ship in the Ship catalog, and of anything on a tile. */
 export const SHEET_POSE: Pose = {
 	angle: RIGHT + (35 * Math.PI) / 180,
 	tilt: (55 * Math.PI) / 180

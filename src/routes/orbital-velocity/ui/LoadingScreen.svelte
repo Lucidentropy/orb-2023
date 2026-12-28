@@ -1,9 +1,18 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import { isCalm } from '../graphics';
 	import { CLEAR_MS, DARKEN_MS, loadingScreen } from '../loadingScreen.svelte';
 	import LoadingOrbit from './LoadingOrbit.svelte';
 
-	const { phase, label, progress } = $derived(loadingScreen);
+	interface Props {
+		/** What the page opens straight into, if anything, so the server's page is black already. */
+		opening?: string | null;
+	}
+
+	let { opening = null }: Props = $props();
+
+	const { phase, progress } = $derived(loadingScreen);
+	const label = $derived(browser ? loadingScreen.label : (opening ?? ''));
 
 	let screen = $state<HTMLElement>();
 
@@ -23,16 +32,19 @@
 	});
 </script>
 
-{#if phase !== 'off'}
+{#if phase !== 'off' || (!browser && opening)}
 	<!-- A popover, so it lies over the site's header and works in full screen too. -->
 	<div
 		bind:this={screen}
 		class={[
-			'screen fixed inset-0 z-50 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden border-0 bg-black p-6 text-sm opacity-0',
+			'screen fixed inset-0 z-50 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden border-0 bg-black p-6 text-sm',
+			phase === 'darkening' && 'opacity-0',
 			phase === 'clearing' && 'pointer-events-none'
 		]}
-		popover="manual"
-		{@attach (node) => node.showPopover()}
+		{@attach (node) => {
+			node.popover = 'manual';
+			node.showPopover();
+		}}
 	>
 		<div class={['inside flex h-full items-center justify-center', isCalm() && 'calm']}>
 			<LoadingOrbit {label} {progress} />

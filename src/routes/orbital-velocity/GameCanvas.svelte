@@ -871,8 +871,6 @@
 	let leavingArena = false;
 	/** False when there's no connection to send it on. */
 	let sendToServer: (message: OrbitalVelocityClientMessage) => boolean = () => false;
-	/** Whether the ships screen shows the special ships in place of the regular ones. */
-	let specialShips = $state(false);
 	let panel = $state<
 		| 'controls'
 		| 'how-to-play'
@@ -883,7 +881,8 @@
 		| 'issues'
 		| 'users'
 		| 'codex'
-		| 'ships'
+		| 'ship-catalog'
+		| 'special-ships'
 		| 'objects'
 		| 'outfitting'
 		| 'helmets'
@@ -899,6 +898,15 @@
 		| 'shipyard'
 		| null
 	>(null);
+	/** Whether the ship catalog shows the special ships in place of the regular ones. */
+	const specialShips = $derived(panel === 'special-ships');
+	/** Screens that fill the view, and what the loading screen says while they load. */
+	const COVERS: Partial<Record<Screen, string>> = {
+		'ship-catalog': 'Loading the ship catalog',
+		'special-ships': 'Loading the ship catalog',
+		objects: 'Loading the space objects',
+		outfitting: 'Loading the outfitting'
+	};
 	/** The tab the status window is on. */
 	let statusTab = $state<StatusTab>('ship');
 	/** The ship that last answered a hail. */
@@ -7761,7 +7769,7 @@
 	const screenItem = (screen: Screen) =>
 		started ? { action: () => showPanel(screen) } : titleLink(screen);
 
-	/** A screen of its own, such as Ships, which opens in front of the menu and goes back to it. */
+	/** A screen of its own, such as Ship catalog, which opens in front of the menu and goes back to it. */
 	const pageItem = (screen: Screen) =>
 		started ? { action: () => (panel = screen) } : titleLink(screen);
 
@@ -7853,7 +7861,7 @@
 			items: [
 				{ label: 'How to Play', ...pageItem('how-to-play') },
 				{ label: 'Controls', key: 'H', ...screenItem('controls') },
-				{ label: 'Ships', ...pageItem('ships') },
+				{ label: 'Ship catalog', ...pageItem('ship-catalog') },
 				{ label: 'Outfitting', ...pageItem('outfitting') },
 				{ label: 'Space objects', ...pageItem('objects') },
 				{ label: 'Helmets', ...pageItem('helmets') },
@@ -7886,13 +7894,18 @@
 
 	/** Whether this visitor may open a screen. The Codex would spoil the game for those who can't play yet. */
 	function mayOpen(screen: Screen): boolean {
-		if (screen === 'server' || screen === 'issues') return rights.admin;
+		if (['server', 'issues', 'special-ships'].includes(screen)) return rights.admin;
 		if (screen === 'users') return rights.accounts;
 		return rights.play || screen !== 'codex';
 	}
 
 	/** The screen the address names. Panels change the address without SvelteKit loading a page. */
 	let named = $state.raw(screenAt(browser ? location.pathname : page.url.pathname) ?? null);
+
+	/** What to load right away for an address that names one of `COVERS`, so the title screen isn't seen first. */
+	const opening = untrack(() => (named && mayOpen(named) && COVERS[named]) || null);
+	const arriving = browser && opening ? loadingScreen.cover(opening, true) : null;
+	onDestroy(() => arriving?.lift());
 
 	function readAddress() {
 		const screen = screenAt(location.pathname);
@@ -7984,7 +7997,7 @@
 		settleSoon();
 	});
 
-	/** Opens the panel the address names, as on a link to /orbital-velocity/ships or going back. */
+	/** Opens the panel the address names, as on a link to /orbital-velocity/ship-catalog or going back. */
 	$effect(() => {
 		const wanted = named;
 		untrack(() => {
@@ -7993,6 +8006,7 @@
 			if (screen === 'codex' && account) loadWanted = true;
 			if (screen) panel = screen;
 			else if (screenOf(panel)) panel = null;
+			void tick().then(() => arriving?.lift());
 		});
 	});
 
@@ -8000,7 +8014,7 @@
 	async function showSpecial(on: boolean) {
 		const change = loadingScreen.cover('Loading the ships');
 		await change.black;
-		specialShips = on;
+		panel = on ? 'special-ships' : 'ship-catalog';
 		await tick();
 		change.lift();
 	}
@@ -10236,12 +10250,12 @@
 					</Late>
 				{/if}
 			{/key}
-		{:else if panel === 'ships'}
+		{:else if panel === 'ship-catalog' || panel === 'special-ships'}
 			{#key specialShips}
 				<Late
 					load={SCREENS.ships}
-					cover="Loading the ships"
-					onclose={() => press(() => togglePanel('ships'))}
+					cover={COVERS['ship-catalog']}
+					onclose={() => press(() => (panel = null))}
 				>
 					{#snippet children(ShipLineup, cover)}
 						<ShipLineup
@@ -10249,7 +10263,7 @@
 							admin={rights.admin}
 							special={rights.admin && specialShips}
 							onspecial={rights.admin ? showSpecial : undefined}
-							onclose={() => press(() => togglePanel('ships'))}
+							onclose={() => press(() => (panel = null))}
 						/>
 					{/snippet}
 				</Late>
@@ -10257,7 +10271,7 @@
 		{:else if panel === 'objects'}
 			<Late
 				load={SCREENS.objects}
-				cover="Loading the space objects"
+				cover={COVERS.objects}
 				onclose={() => press(() => togglePanel('objects'))}
 			>
 				{#snippet children(ObjectLineup, cover)}
@@ -10267,7 +10281,7 @@
 		{:else if panel === 'outfitting'}
 			<Late
 				load={SCREENS.outfitting}
-				cover="Loading the outfitting"
+				cover={COVERS.outfitting}
 				onclose={() => press(() => togglePanel('outfitting'))}
 			>
 				{#snippet children(OutfitGuide, cover)}
@@ -10900,5 +10914,5 @@
 			}}
 		/>
 	{/if}
-	<LoadingScreen />
+	<LoadingScreen {opening} />
 </div>

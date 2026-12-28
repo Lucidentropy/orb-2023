@@ -58,10 +58,15 @@ class LoadingScreen {
 		return this.phase === 'darkening' || this.phase === 'black';
 	}
 
-	/** Goes black, or stays it, until the cover is lifted. */
-	cover(label: string): Cover {
+	/** Goes black, or stays it, until the cover is lifted. `atOnce` skips the fade. */
+	cover(label: string, atOnce = false): Cover {
 		return untrack(() => {
-			if (this.phase === 'off' || this.phase === 'clearing') this.#black = this.#darken();
+			if (atOnce && this.phase === 'off') {
+				this.#turn++;
+				this.phase = 'black';
+				this.progress = 0;
+				this.#black = Promise.resolve();
+			} else if (this.phase === 'off' || this.phase === 'clearing') this.#black = this.#darken();
 			else if (this.phase === 'black') this.#turn++;
 			this.label = label;
 			const cover: Cover = {

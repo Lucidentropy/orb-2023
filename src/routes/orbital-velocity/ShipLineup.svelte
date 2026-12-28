@@ -15,12 +15,16 @@
 	import { PICTURES, SHEET_SCALES, shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
 	import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import { classRange, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import {
+		classLabel,
+		classRange,
+		SIZE_CLASSES,
+		sizeClassOf
+	} from '$lib/data/orbitalVelocity/sizeClasses';
 	import type { ShipClass, ShipClassId, ShipState } from '$lib/types/orbitalVelocity';
 	import { isCalm } from './graphics';
 	import type { Cover } from './loadingScreen.svelte';
 	import { Pinch } from './pinch';
-	import PrevNext from './ui/PrevNext.svelte';
 	import { saveCodexEdit } from './saveTuning';
 	import { SHEET_POSE } from './shipPoses';
 	import { drawPoster, POSTER_WIDER, posterRoom } from './shipPoster';
@@ -50,7 +54,7 @@
 	/** Names are left out when the sheet is smaller than this, as they'd run into each other. */
 	const NAMED = 0.42;
 	/** Pixels a heading needs to fit beside the sheet. */
-	const HEADING_WIDTH = 210;
+	const HEADING_WIDTH = 410;
 	/** How much further than it opened the sheet is enlarged by the time its edges can reach the middle. */
 	const LOOSENS = 0.2;
 	/** The most the sheet is enlarged. */
@@ -171,6 +175,8 @@
 		height: number;
 		places: Place[];
 		groups: Group[];
+		/** Every ship from left to right, row by row. */
+		order: number[];
 	}
 
 	/**
@@ -179,6 +185,7 @@
 	function layOut(reaches: Reach[], wider = 1): Sheet {
 		const places: Place[] = [];
 		const groups: Group[] = [];
+		const order: number[] = [];
 		const alone = slots.flatMap((_, i) => (escorting.has(i) ? [] : [i]));
 		const shown = alone;
 		const narrowest = NARROWEST;
@@ -223,6 +230,7 @@
 				y += under;
 				// Escorts go in a row of their own, right under the ship they fly with.
 				const flying = row.flatMap((i) => escorts.get(i) ?? []);
+				order.push(...row, ...flying);
 				if (!flying.length) continue;
 				y += Math.max(...flying.map((i) => reaches[i].top + reaches[i].bottom));
 				row.forEach((lead, n) => {
@@ -247,13 +255,20 @@
 		const most = Math.max(SHEET * wider - GAP * 2, ...shown.map(roomFor));
 		let y = 0;
 		SIZE_CLASSES.forEach((sizeClass) => {
-			const { id, name } = sizeClass;
+			const { id } = sizeClass;
 			const members = shown.filter((i) => sizeClassOf(slots[i].ship).id === id);
 			if (!members.length) return;
-			groups.push({ id, name, lengths: classRange(sizeClass), x: GAP, y, width: most });
+			groups.push({
+				id,
+				name: classLabel(sizeClass),
+				lengths: classRange(sizeClass),
+				x: GAP,
+				y,
+				width: most
+			});
 			y = fill(members, GAP, most, y + HEADING) + BETWEEN;
 		});
-		return { width: most + GAP * 2, height: y - BETWEEN, places, groups };
+		return { width: most + GAP * 2, height: y - BETWEEN, places, groups, order };
 	}
 
 	let root: HTMLElement;
@@ -379,6 +394,13 @@
 		void build(index);
 	}
 
+	/** Picks the ship `by` places further along the rows, going around at the ends. */
+	function step(by: number) {
+		if (!sheet || picked === null) return;
+		const { order } = sheet;
+		pick(order[(order.indexOf(picked) + by + order.length) % order.length]);
+	}
+
 	/** Builds the picked ship in 3D. Its picture stays up until that's done. */
 	async function build(index: number) {
 		if (!drawable) return;
@@ -431,7 +453,7 @@
 				if (measuring) measuring = false;
 				else close();
 			} else if (key === 'ArrowRight' || key === 'ArrowLeft')
-				pick((picked + ARROWS[key][0] + slots.length) % slots.length);
+				step(ARROWS[key][0]);
 			else return;
 		} else if (key in ARROWS) {
 			speed = [0, 0];
@@ -770,7 +792,7 @@
 		}
 		trouble = '';
 		printing = true;
-		opened.document.title = 'Ships poster';
+		opened.document.title = 'Ship catalog poster';
 		opened.document.body.style.cssText = 'background:#000;color:#efe2c0;font:1.25rem sans-serif';
 		opened.document.body.textContent = 'Drawing the poster…';
 		try {
@@ -793,7 +815,7 @@
 					y: laid.places[i].y
 				})),
 				print: (canvas, i, scale) => {
-					if (gone || !stage || stage.lost) throw new Error('The Ships screen was closed');
+					if (gone || !stage || stage.lost) throw new Error('The Ship catalog was closed');
 					ships!.finest = true;
 					print(canvas, i, reaches[i], scale, SHEET_POSE);
 					ships!.finest = false;
@@ -864,7 +886,7 @@
 	bind:clientWidth={width}
 	bind:clientHeight={height}
 	class="lineup absolute inset-0 z-30 m-0 overflow-hidden rounded-none border-0 p-0 outline-none"
-	aria-label="Ships"
+	aria-label="Ship catalog"
 	tabindex="-1"
 	{onkeydown}
 	{@attach follow}
@@ -982,7 +1004,7 @@
 	</div>
 
 	<ScreenHeader
-		title="Ships"
+		title="Ship catalog"
 		hint={trouble ||
 			(!opened
 				? 'Loading…'
@@ -1015,7 +1037,29 @@
 		{/snippet}
 	</ScreenHeader>
 
-	{#if slot && picked !== null}
+	{#if sheet && picked !== null}
+		<div
+			class="pointer-events-none absolute left-4 z-10 flex -translate-y-1/2 justify-between"
+			style:right={wide ? `calc(${DETAILS}px + 1.5rem)` : '1rem'}
+			style:top={wide ? '50%' : 'calc(30% + 20px)'}
+			transition:fade={{ duration: isCalm() ? 0 : 100 }}
+		>
+			<button
+				class="game-btn-secondary game-btn-icon pointer-events-auto"
+				aria-label="Previous ship"
+				title="Previous ship (←)"
+				onclick={() => step(-1)}>◀</button
+			>
+			<button
+				class="game-btn-secondary game-btn-icon pointer-events-auto"
+				aria-label="Next ship"
+				title="Next ship (→)"
+				onclick={() => step(1)}>▶</button
+			>
+		</div>
+	{/if}
+
+	{#if slot && sheet && picked !== null}
 		<aside
 			class={[
 				'z-10',
@@ -1027,7 +1071,9 @@
 			transition:fly={{ x: wide ? 40 : 0, y: wide ? 0 : 40, duration: isCalm() ? 0 : 200 }}
 		>
 			<div class="flex min-h-0 flex-col gap-3 overflow-x-hidden overflow-y-auto pr-2">
-				<PrevNext index={picked} count={slots.length} noun="ship" onpick={pick} />
+				<p class="m-0 text-orb-muted tabular-nums">
+					{sheet.order.indexOf(picked) + 1} of {slots.length}
+				</p>
 				<EntryDetails
 					name={slot.entry.name}
 					tags={[

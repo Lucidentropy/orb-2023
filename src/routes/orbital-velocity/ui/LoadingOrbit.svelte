@@ -180,6 +180,7 @@
 	<div class={['plane', kind]}>
 		<svg
 			data-part={kind === 'fill' && side.name === 'front' ? 'light' : undefined}
+			style:opacity={kind === 'fill' && side.name === 'front' ? 0 : undefined}
 			viewBox={VIEW_BOX}
 		>
 			<defs>
@@ -236,7 +237,7 @@
 		<svg viewBox={VIEW_BOX}><path class="track" d={side.track} /></svg>
 		{@render lit('fill', side)}
 		{@render lit('tail', side)}
-		<div class="at" data-part="head"><div class={['head', calm && 'calm']}></div></div>
+		<div class="at" data-part="head" style:opacity="0"><div class={['head', calm && 'calm']}></div></div>
 	</div>
 {/snippet}
 

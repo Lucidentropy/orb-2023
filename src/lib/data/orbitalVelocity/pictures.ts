@@ -9,7 +9,7 @@ export type PictureKind = (typeof PICTURE_KINDS)[number];
 
 /**
  * A `tile` is a small square that its subject fills. Ships also have a `sheet` and a `large` one
- * for the Ships screen, where they're all at the same scale.
+ * for the Ship catalog, where they're all at the same scale.
  */
 export const PICTURE_SIZES = ['tile', 'sheet', 'large'] as const;
 export type PictureSize = (typeof PICTURE_SIZES)[number];
