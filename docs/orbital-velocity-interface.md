@@ -172,15 +172,16 @@ Tools that tune the game are a `game-sidebar` down the left (`TunePanel`), so th
                                               ├ target     ┤
                                               ├ your ship  ┤
                                               ├ music      ┤
+                                              ├ FPS, ms    ┤
                                               └ credits    ┘
 [radio]       hint lines, centered
               [1][2][3][4][5]
  pilot · system status                    [commands] [Menu]
 ```
 
-- **The instrument column** is hidden while landed. Otherwise it's top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and rounds if fitted, afterburner if fitted), hyperspace, target, your ship, music, credits. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
+- **The instrument column** is hidden while landed. Otherwise it's top right, 150px wide and shown at 1.5 times that where there's room, each instrument in the same box (`drawBox`) with 4px between them: the system's name, radar, then bars (shield, hull, fuel, weapon power and rounds if fitted, afterburner if fitted), hyperspace, target, your ship, music, FPS and latency, credits. The order is fixed, and a new instrument joins the column rather than floating somewhere else.
 - **Music** is the same height as Credits. It shows the player's state or the time elapsed, with progress along the bottom. Click it or press Shift+M to open `MusicPlayer`. The time, track and credits sit above the seek bar. Previous, Play or Pause, Next and volume go together just below it. The playlist scrolls separately. On short screens the controls scroll too if pinning them would cover the list.
-- **Every instrument can be clicked** (`HudButtons`, a see-through `game-instrument` button over each one): the system's name opens the Codex, the radar a map of the system (or with the right button a menu for that spot), hyperspace the map, target the list of targets, credits the Pilot tab, and the bars and your ship the status window. A new instrument needs something to open too, and its button's title says what, with the key.
+- **Every instrument can be clicked** (`HudButtons`, a see-through `game-instrument` button over each one): the system's name opens the Codex, the radar a map of the system (or with the right button a menu for that spot), hyperspace the map, target the list of targets, FPS and latency the performance window (or with the right button a menu with Options), credits the Pilot tab, and the bars and your ship the status window. A new instrument needs something to open too, and its button's title says what, with the key.
 - Each instrument has a caption in small capitals at its top left and its main number at the top right. Bars are cut into 20 blocks, so a glance gives a rough count. Beside a picture of a ship, the same bars stand upright: shield on the left, hull on the right.
 - **Your ship** is seen from above, nose up unless the pilot flips it with a right-click, with the eight zones of its shield around it: blue is fine, amber and orange are heating up, and red and broken is burned out.
 - The target box is always there on a wide view, at the same height, and says how to pick a target when there is none, so the column doesn't jump.
@@ -199,7 +200,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 
 | Component | For |
 | --- | --- |
-| `GameWindow` | Every window: header, ✕, body, status and actions |
+| `GameWindow` | Every window: header, ✕, body, status and actions. `beside` puts something 20rem wide to its right where both fit |
 | `ScreenHeader` | The title, hint and ✕ of a full-screen viewer |
 | `TunePanel` | A tool's sidebar with a picker, Save, Reset and Randomize |
 | `LikePlanet` | Like for a planet's seed, with a tooltip that says where it goes |
@@ -209,6 +210,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `HoverTip` | Shows its `tip` next to it while the pointer is on it, in front of everything |
 | `CardPicture` | The picture on a card: a weapon, a helmet or an icon |
 | `TargetList` | Everything in the system that can be targeted, with outlines and distances, beside the target box |
+| `PerformanceWindow` | FPS, what's in the scene and the connection, with graphs, beside the FPS and latency box. It stays open while flying. Without `at` it goes where it's put, as beside the options, and `brief` is only the FPS |
 | `LocalMap` | The square map of the system beside the instruments. Flying goes on while it's open, so it isn't a `GameWindow` |
 | `RadialMenu` | The ring of less common actions, opened with Q around the pointer |
 | `Segmented` | Two to four choices where one is always on (quality, view angle) |

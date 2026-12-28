@@ -1,8 +1,9 @@
-import { FrameGraph, GRAPH_HEIGHT, GRAPH_WIDTH } from './frameGraph';
+import type { ConnectionReport } from '$lib/client/connectionMeter';
+import { FrameGraph } from './frameGraph';
 import { beginGpuFrame, endGpuFrame, gpuReport } from './gpuMeter';
+import { LatencyGraph } from './latencyGraph';
 
 const REPORT_MS = 500;
-const LINE = 16;
 /** Frames kept for the slowest 1%, about 10 seconds' worth at 144 a second. */
 const KEPT = 1440;
 
@@ -25,9 +26,38 @@ export interface FrameSummary {
 	triangles: number;
 }
 
+/** What was in view in the last frame. */
+export interface SceneCounts {
+	/** The view, in real pixels. */
+	columns: number;
+	rows: number;
+	asteroids: number;
+	particles: number;
+	zoom: number;
+	/** The own ship's length on screen, in pixels. */
+	shipLength: number;
+}
+
+/** Everything the performance window shows. */
+export interface PerformanceReport {
+	frames: FrameSummary;
+	/** The renderers that use the most GPU time, and how much. */
+	slowest: [string, number][];
+	canvases: number;
+	megabytes: number;
+	/** Null where the browser doesn't tell. */
+	scriptMegabytes: number | null;
+	scene: SceneCounts;
+	/** Null while there's no connection. */
+	connection: ConnectionReport | null;
+	/** How long the connection has been open, in milliseconds. */
+	connectedFor: number;
+}
+
 /** Counts frames and sums them up twice a second, so the numbers hold still long enough to read. */
 export class FrameStats {
-	private graph = new FrameGraph();
+	readonly frameGraph = new FrameGraph();
+	readonly latencyGraph = new LatencyGraph();
 	summary: FrameSummary = {
 		fps: 0,
 		low: 0,
@@ -37,8 +67,8 @@ export class FrameStats {
 		draws: 0,
 		triangles: 0
 	};
-	private headline = '';
-	private lines: string[] = [];
+	/** Null until the first half second is over. */
+	report: PerformanceReport | null = null;
 	private started = performance.now();
 	private since = this.started;
 	private previous = this.started;
@@ -55,72 +85,46 @@ export class FrameStats {
 		beginGpuFrame(this.started);
 	}
 
-	/** Call once the frame's work is done. `detail` is only asked for when the numbers change. */
-	end(detail: () => string): void {
+	/** Call once the frame's work is done. `scene` is only asked for when the numbers change. */
+	end(scene: () => SceneCounts, connection: ConnectionReport | null): void {
 		endGpuFrame();
 		const { started } = this;
 		const gap = started - this.previous;
 		this.previous = started;
 		// The last frame's work is what held this one up.
-		this.graph.record(started, gap, this.lastWork);
+		this.frameGraph.record(started, gap, this.lastWork);
+		this.latencyGraph.record(started, connection);
 		this.gaps[this.kept++ % KEPT] = gap;
 		this.frames++;
 		this.worst = Math.max(this.worst, gap);
 		this.lastWork = performance.now() - started;
 		this.work += this.lastWork;
 		const elapsed = started - this.since;
-		if (elapsed >= REPORT_MS) this.report(elapsed, detail());
+		if (elapsed >= REPORT_MS) this.sumUp(elapsed, scene(), connection);
 	}
 
-	private report(elapsed: number, detail: string): void {
+	private sumUp(elapsed: number, scene: SceneCounts, connection: ConnectionReport | null): void {
 		const gaps = this.gaps.slice(0, Math.min(this.kept, KEPT)).sort();
 		const slow = gaps.subarray(Math.floor(gaps.length * 0.99));
 		const low = (slow.length * 1000) / slow.reduce((sum, gap) => sum + gap, 0);
 		const fps = Math.round((this.frames * 1000) / elapsed);
-		this.headline = `${fps} FPS · 1% low ${Math.round(low)} · worst ${this.worst.toFixed(0)} ms`;
 
 		const { times, draws, triangles, canvases, megabytes } = gpuReport();
-		const script = `script ${(this.work / this.frames).toFixed(1)} ms`;
 		const total = times?.reduce((sum, [, ms]) => sum + ms, 0) ?? null;
 		const { worst } = this;
 		const work = this.work / this.frames;
 		this.summary = { fps, low, worst, script: work, gpu: total, draws, triangles };
-		const parts = times
-			?.filter(([, ms]) => ms >= 0.05)
-			.slice(0, 3)
-			.map(([label, ms]) => `${label} ${ms.toFixed(1)}`);
-		const heap = scriptMemory();
-		this.lines = [
-			total === null ? script : `GPU ${total.toFixed(2)} ms · ${script}`,
-			...(parts?.length ? [parts.join(' · ')] : []),
-			`${draws} draws · ${triangles.toLocaleString()} triangles`,
-			`~${megabytes.toFixed(0)} MB in ${canvases} WebGL ${canvases === 1 ? 'canvas' : 'canvases'}`,
-			...(heap === null ? [] : [`${heap.toFixed(0)} MB script memory`]),
-			...detail.split('\n')
-		];
+		this.report = {
+			frames: this.summary,
+			slowest: times?.filter(([, ms]) => ms >= 0.05).slice(0, 3) ?? [],
+			canvases,
+			megabytes,
+			scriptMegabytes: scriptMemory(),
+			scene,
+			connection,
+			connectedFor: connection ? this.started - connection.openedAt : 0
+		};
 		this.since = this.started;
 		this.frames = this.worst = this.work = 0;
-	}
-
-	/** Draws the plate with its top right corner at (`right`, `top`). */
-	draw(
-		ctx: CanvasRenderingContext2D,
-		right: number,
-		top: number,
-		{ highlight, letters, panel }: { highlight: string; letters: string; panel: string }
-	): void {
-		const x = right - GRAPH_WIDTH - 6;
-		const graphTop = top + 22;
-		const linesTop = graphTop + GRAPH_HEIGHT;
-		ctx.save();
-		ctx.fillStyle = panel;
-		ctx.fillRect(x - 6, top, GRAPH_WIDTH + 12, linesTop - top + this.lines.length * LINE + 8);
-		ctx.font = `13px ${letters}`;
-		ctx.textAlign = 'left';
-		ctx.fillStyle = highlight;
-		ctx.fillText(this.headline, x, top + 15);
-		this.lines.forEach((line, i) => ctx.fillText(line, x, linesTop + (i + 1) * LINE));
-		this.graph.draw(ctx, x, graphTop, performance.now());
-		ctx.restore();
 	}
 }

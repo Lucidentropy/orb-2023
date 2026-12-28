@@ -23,6 +23,8 @@ const MAX_PAYLOAD_BYTES = 16 * 1024;
 const MAX_BUFFERED_BYTES = 256 * 1024;
 const AUTH_TIMEOUT_MS = 10_000;
 const HEARTBEAT_MS = 30_000;
+/** Pings this far apart don't count toward the limit on messages. */
+const FREE_PING_MS = 250;
 const LOBBY_GRACE_MS = 60_000;
 const DEFAULT_MESSAGES_PER_SECOND = 20;
 const DEFAULT_MAX_ROOMS = 100;
@@ -37,6 +39,7 @@ interface Connection {
 	alive: boolean;
 	windowStart: number;
 	windowCount: number;
+	pingedAt: number;
 	authTimer: NodeJS.Timeout | null;
 }
 
@@ -381,6 +384,7 @@ function parse(raw: RawData): HubClientMessage | null {
 			return typeof m.token === 'string' ? { type: 'auth', token: m.token } : null;
 		case 'rooms':
 		case 'leave':
+		case 'ping':
 			return { type: m.type };
 		case 'create':
 			return { type: 'create', public: m.public === true };
@@ -401,14 +405,20 @@ function onMessage(conn: Connection, raw: RawData): void {
 		conn.windowCount = 0;
 	}
 	const limit = conn.game.maxMessagesPerSecond ?? DEFAULT_MESSAGES_PER_SECOND;
-	if (++conn.windowCount > limit) {
-		if (conn.windowCount > limit * 3)
-			conn.ws.close(GameCloseCode.TooManyMessages, 'Too many messages.');
+	if (++conn.windowCount > limit * 3) {
+		conn.ws.close(GameCloseCode.TooManyMessages, 'Too many messages.');
 		return;
 	}
 
 	const msg = parse(raw);
-	if (!msg) return;
+	if (msg?.type === 'ping') {
+		if (now - conn.pingedAt >= FREE_PING_MS) {
+			conn.pingedAt = now;
+			conn.windowCount--;
+		}
+		return send(conn, { type: 'pong' });
+	}
+	if (!msg || conn.windowCount > limit) return;
 	const { player, game } = conn;
 	if (!player) {
 		if (msg.type === 'auth') onAuth(conn, msg.token);
@@ -460,6 +470,7 @@ function accept(ws: WebSocket, game: GameDefinition): void {
 		alive: true,
 		windowStart: 0,
 		windowCount: 0,
+		pingedAt: 0,
 		authTimer: null
 	};
 	connections.add(conn);

@@ -1,3 +1,11 @@
+import { dev } from '$app/environment';
+import {
+	ConnectionMeter,
+	METER_TICK_MS,
+	TrafficMeter,
+	type ConnectionReport
+} from '$lib/client/connectionMeter';
+import { fakeLag } from '$lib/client/fakeLag';
 import {
 	GameCloseCode,
 	type GameRoomInfo,
@@ -19,6 +27,8 @@ export interface GameSocketHandlers<S> {
 	status?(status: GameSocketStatus, reason?: string): void;
 	/** An attempt to connect failed or the connection dropped, and it will try again. */
 	failed?(): void;
+	/** How the connection is doing, about twice a second. It's only measured when this is set. */
+	latency?(report: ConnectionReport): void;
 }
 
 export interface GameSocket<C> {
@@ -33,6 +43,9 @@ export interface GameSocket<C> {
 }
 
 const TOKEN_TIMEOUT_MS = 10_000;
+
+/** How often a connection has dropped since the page loaded. */
+let drops = 0;
 
 const FINAL_CODES = new Set<number>([
 	GameCloseCode.AuthFailed,
@@ -55,6 +68,8 @@ export function connectGame<C = unknown, S = unknown>(
 	let retry: ReturnType<typeof setTimeout> | null = null;
 	/** Goes up with each attempt, so one that was overtaken stops. */
 	let latest = 0;
+	let sent: TrafficMeter | null = null;
+	const sendLate = dev ? fakeLag(location.search) : null;
 
 	const stop = (reason: string) => {
 		stopped = true;
@@ -94,9 +109,30 @@ export function connectGame<C = unknown, S = unknown>(
 		const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
 		const socket = new WebSocket(`${protocol}://${location.host}/ws/games/${game}`);
 		ws = socket;
+		let ticker: ReturnType<typeof setInterval> | undefined;
+		let meter: ConnectionMeter | null = null;
+		let heardTraffic: TrafficMeter | null = null;
+		const measure = (tell: (report: ConnectionReport) => void) => {
+			const openedAt = performance.now();
+			const incoming = (heardTraffic = new TrafficMeter(openedAt));
+			const outgoing = (sent = new TrafficMeter(openedAt));
+			meter = new ConnectionMeter(
+				openedAt,
+				() => sendHub({ type: 'ping' }),
+				(report) => {
+					const now = performance.now();
+					tell({ ...report, heard: incoming.rate(now), sent: outgoing.rate(now), openedAt, drops });
+				}
+			);
+			ticker = setInterval(() => {
+				if (ws === socket) meter?.tick(performance.now());
+			}, METER_TICK_MS);
+		};
 		socket.onopen = () =>
 			socket.send(JSON.stringify({ type: 'auth', token } satisfies HubClientMessage));
-		socket.onmessage = (event) => {
+		const heard = (event: MessageEvent) => {
+			if (ws !== socket) return;
+			heardTraffic?.count(event.data);
 			let msg: HubServerMessage;
 			try {
 				msg = JSON.parse(event.data);
@@ -107,17 +143,23 @@ export function connectGame<C = unknown, S = unknown>(
 				attempt = 0;
 				handlers.status?.('open');
 				handlers.welcome?.(msg.you);
+				if (handlers.latency) measure(handlers.latency);
 			} else if (msg.type === 'room') handlers.room?.(msg.room);
 			else if (msg.type === 'left') handlers.room?.(null, msg.reason);
 			else if (msg.type === 'rooms') handlers.rooms?.(msg.rooms);
 			else if (msg.type === 'game') handlers.game?.(msg.data as S);
 			else if (msg.type === 'error') handlers.error?.(msg.message);
+			else if (msg.type === 'pong') meter?.answered(performance.now());
 		};
+		const hearLate = dev ? fakeLag(location.search) : null;
+		socket.onmessage = hearLate ? (event) => hearLate(() => heard(event)) : heard;
 		socket.onclose = (event) => {
+			clearInterval(ticker);
 			if (ws !== socket) return;
 			ws = null;
 			if (FINAL_CODES.has(event.code)) stop(event.reason || 'Disconnected.');
 			else if (!stopped) {
+				if (meter) drops++;
 				handlers.status?.('connecting');
 				reconnect();
 			}
@@ -125,7 +167,15 @@ export function connectGame<C = unknown, S = unknown>(
 	}
 
 	const sendHub = (msg: HubClientMessage) => {
-		if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+		const socket = ws;
+		const text = JSON.stringify(msg);
+		const send = () => {
+			if (socket?.readyState !== WebSocket.OPEN) return;
+			socket.send(text);
+			if (ws === socket) sent?.count(text);
+		};
+		if (sendLate) sendLate(send);
+		else send();
 	};
 
 	void open();

@@ -1,13 +1,13 @@
-export const GRAPH_WIDTH = 250;
+export const GRAPH_WIDTH = 286;
 export const GRAPH_HEIGHT = 40;
 const SECONDS = 10;
 const SLICE_MS = (SECONDS * 1000) / GRAPH_WIDTH;
 /** Frames this much longer than usual count as a stutter. */
 const LATE = 1.6;
 
-const STEADY = 'rgba(91, 192, 255, 0.55)';
-const SCRIPT = '#ffb84d';
-const OTHER = '#ff5c5c';
+export const STEADY = 'rgba(91, 192, 255, 0.55)';
+export const SCRIPT = '#ffb84d';
+export const OTHER = '#ff5c5c';
 
 interface Slice {
 	at: number;
@@ -16,7 +16,7 @@ interface Slice {
 }
 
 /**
- * Graphs the last 10 seconds of FPS, one pixel per 40 ms, each showing its slowest frame. Stutters
+ * Graphs the last 10 seconds of FPS, one pixel per 35 ms, each showing its slowest frame. Stutters
  * are orange when the game's own script took most of the frame, and red when the GPU or browser did.
  */
 export class FrameGraph {

@@ -13,6 +13,8 @@
 	import type { GameOptions } from '$lib/types/orbitalVelocity';
 	import Blocks from './ui/Blocks.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
+	import PerformanceWindow from './PerformanceWindow.svelte';
+	import type { FrameStats } from './frameStats';
 	import Segmented from './ui/Segmented.svelte';
 	import { deviceWantsCalm } from './graphics';
 	import { startingOptions, type PlayerOptions } from './playerOptions.svelte';
@@ -20,11 +22,13 @@
 
 	interface Props {
 		options: PlayerOptions;
+		/** How the game is running, or null while it isn't. */
+		stats: FrameStats | null;
 		onrelease: () => void;
 		onclose: () => void;
 	}
 
-	let { options, onrelease, onclose }: Props = $props();
+	let { options, stats, onrelease, onclose }: Props = $props();
 
 	let current = $derived(options.current);
 
@@ -107,7 +111,14 @@
 	</label>
 {/snippet}
 
-<GameWindow title="Options" {onclose}>
+{#snippet performance()}
+	{#if stats}<PerformanceWindow {stats} />{/if}
+{/snippet}
+
+<GameWindow title="Options" beside={stats ? performance : undefined} {onclose}>
+	{#if stats}
+		<div class="@6xl:hidden"><PerformanceWindow {stats} brief /></div>
+	{/if}
 	<div>
 		<h3 class="game-heading">
 			Graphics quality

@@ -144,6 +144,7 @@ export type HudPart =
 	| 'target'
 	| 'own'
 	| 'music'
+	| 'performance'
 	| 'credits';
 
 /** Where an instrument was drawn. */
@@ -260,6 +261,27 @@ export function drawMusic(
 		ctx.fillStyle = palette.highlight;
 		ctx.fillRect(x + 1, y + SHORT_HEIGHT - 3, (width - 2) * (elapsed / duration), 2);
 	}
+	ctx.restore();
+	return SHORT_HEIGHT;
+}
+
+/** How the game and the connection are running. Returns how tall it is. */
+export function drawPerformance(
+	ctx: CanvasRenderingContext2D,
+	{ fps, latency }: { fps: number; latency: number | null },
+	place: Place,
+	palette: HudPalette
+): number {
+	const { x, y, width } = place;
+	const most = width / 2 - PAD;
+	ctx.save();
+	drawBox(ctx, place, SHORT_HEIGHT, palette);
+	ctx.font = `12px ${palette.letters}`;
+	ctx.fillStyle = palette.ink;
+	ctx.textAlign = 'left';
+	ctx.fillText(`${fps || '–'} FPS`, x + PAD, y + 17, most);
+	ctx.textAlign = 'right';
+	ctx.fillText(latency === null ? '–' : `${latency} ms`, x + width - PAD, y + 17, most);
 	ctx.restore();
 	return SHORT_HEIGHT;
 }
@@ -423,8 +445,8 @@ export function layoutHud(
 	{ gap, seam, own }: { gap: number; seam: number; own: boolean }
 ): HudLayout {
 	const instruments =
-		HUD_NAME_HEIGHT + radar + bars * ROW + 9 + SHORT_HEIGHT * 2 + COURSE_ROW * 4 + 12;
-	const above = gap * 2 + instruments + seam * 6;
+		HUD_NAME_HEIGHT + radar + bars * ROW + 9 + SHORT_HEIGHT * 3 + COURSE_ROW * 4 + 12;
+	const above = gap * 2 + instruments + seam * 7;
 	const boxes = own ? 2 : 1;
 	const fixed = above + boxes * SUBJECT_HEIGHT + OWNER_ROW + (boxes - 1) * seam;
 	const scale = Math.max(1, Math.min(wanted, room / (fixed + boxes * LEAST_PICTURE)));

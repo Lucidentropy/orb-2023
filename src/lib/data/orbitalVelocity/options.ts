@@ -61,7 +61,7 @@ export const DEFAULT_OPTIONS: GameOptions = {
 	pixelated: false,
 	frameLimit: 0,
 	pauseUnfocused: false,
-	metrics: true,
+	metrics: false,
 	hudSize: 1,
 	ownRing: false,
 	shipFlipped: false,

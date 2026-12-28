@@ -6,6 +6,8 @@
 	export type SandboxCounts = Census &
 		FrameSummary & {
 			particles: number;
+			/** Null while there's no connection. */
+			latency: number | null;
 			ship: Record<'shield' | 'hull' | 'fuel' | 'heat', number>;
 		};
 
@@ -234,7 +236,9 @@
 			{/if}
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-white tabular-nums"
-					>{ships} ships · {now.fps} FPS · worst {ms(now.worst)}</span
+					>{ships} ships · {now.fps} FPS · {now.latency ?? '–'} ms latency · worst {ms(
+						now.worst
+					)}</span
 				>
 				<button
 					class="game-btn-secondary game-btn-small"

@@ -28,7 +28,7 @@
 				onclick={(event) => onpress(part, event)}
 				oncontextmenu={(event) => {
 					event.preventDefault();
-					if (part === 'radar' || part === 'own') onpress(part, event);
+					if (part === 'radar' || part === 'own' || part === 'performance') onpress(part, event);
 				}}
 			></button>
 		{/if}

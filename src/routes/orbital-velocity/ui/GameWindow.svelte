@@ -19,6 +19,8 @@
 		/** Adds the cross in the corner. Esc is the caller's to handle. */
 		onclose?: () => void;
 		children: Snippet;
+		/** Something 20rem wide to the right of the window, where there's room for both. */
+		beside?: Snippet;
 		/** Controls beside the cross. */
 		tools?: Snippet;
 		/** A line at the bottom left: what's picked, or whether it saved. */
@@ -36,6 +38,7 @@
 		flush = false,
 		onclose,
 		children,
+		beside,
 		tools,
 		status,
 		actions
@@ -47,7 +50,8 @@
 <div
 	class={[
 		'game-window-layer pointer-events-none! absolute inset-0 z-30 flex items-center justify-center p-2 sm:p-6',
-		aside === 'narrow' ? 'sm:pl-82' : aside && 'sm:pl-126'
+		aside === 'narrow' ? 'sm:pl-82' : aside && 'sm:pl-126',
+		beside && '@container'
 	]}
 >
 	<div class="game-window-back scrim" aria-hidden="true"></div>
@@ -108,6 +112,11 @@
 			</footer>
 		{/if}
 	</section>
+	{#if beside}
+		<div class="relative ml-2 hidden h-[min(100%,53rem)] w-80 shrink-0 @6xl:block">
+			{@render beside()}
+		</div>
+	{/if}
 </div>
 
 <style>

@@ -31,6 +31,7 @@ export type HubClientMessage =
 	| { type: 'create'; public?: boolean }
 	| { type: 'join'; code: string }
 	| { type: 'leave' }
+	| { type: 'ping' }
 	| { type: 'game'; data: unknown };
 
 export type HubServerMessage =
@@ -39,7 +40,8 @@ export type HubServerMessage =
 	| { type: 'room'; room: GameRoomInfo }
 	| { type: 'left'; reason: string }
 	| { type: 'game'; data: unknown }
-	| { type: 'error'; message: string };
+	| { type: 'error'; message: string }
+	| { type: 'pong' };
 
 /** WebSocket close codes the hub uses. A client shouldn't reconnect after the 4xxx ones. */
 export const GameCloseCode = {

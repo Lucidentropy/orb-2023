@@ -12,6 +12,7 @@
 	} from '$lib/data/orbitalVelocity/screens';
 	import type { PublicUser } from '$lib/types/auth';
 	import { afterPaint } from '$lib/client/afterPaint';
+	import type { ConnectionReport } from '$lib/client/connectionMeter';
 	import { connectGame, type GameSocket, type GameSocketStatus } from '$lib/client/gameSocket';
 	import { ROCK_BREAKUP, ROCK_HITS, ROCK_KINDS } from '$lib/data/orbitalVelocity/asteroids';
 	import { ROCK_DUST } from '$lib/data/orbitalVelocity/effects';
@@ -261,6 +262,7 @@
 		drawCourse,
 		drawCredits,
 		drawMusic,
+		drawPerformance,
 		drawOwnShip,
 		drawSystemName,
 		drawTarget,
@@ -337,7 +339,7 @@
 		TRIAL_DAYS
 	} from '$lib/data/orbitalVelocity/hector';
 	import { EventLog, Radio, type EventWeight, type RadioCall } from './messages';
-	import { GRAPH_WIDTH } from './frameGraph';
+	import PerformanceWindow from './PerformanceWindow.svelte';
 	import { HUNTER_DISTANCE, HUNTER_RAID } from '$lib/data/orbitalVelocity/hunters';
 	import { beaconSpot } from '$lib/data/orbitalVelocity/beacons';
 	import {
@@ -470,7 +472,7 @@
 	const HUD_GAP = 10;
 	/** Between one instrument and the next. */
 	const HUD_SEAM = 4;
-	/** How often messages and the metrics are drawn behind a landing screen, which hides the rest. */
+	/** How often messages are drawn behind a landing screen, which hides the rest. */
 	const LANDED_HUD_MS = 100;
 	/** How long after the map last moved the game behind it holds still, in milliseconds. */
 	const MAP_REST_MS = 250;
@@ -1045,8 +1047,10 @@
 			if (untrack(() => panel) === 'sandbox') panel = null;
 		} else if (!panel && !sandboxOff && loading === null && !menuOpen) panel = 'sandbox';
 	});
-	let frameStats: FrameStats | null = null;
+	let frameStats = $state.raw<FrameStats | null>(null);
 	let fps = $state(0);
+	let connection = $state.raw<ConnectionReport | null>(null);
+	let latency = $derived(connection && Math.min(999, Math.round(connection.latency)));
 	/** What's going on in the Sandbox, for its window while it's open. */
 	let sandboxCounts = $state.raw<SandboxCounts | null>(null);
 	$effect(() => {
@@ -1059,6 +1063,7 @@
 				...frameStats.summary,
 				shots: census.shots + shots.inFlight,
 				particles: effects.count,
+				latency: untrack(() => latency),
 				ship: {
 					shield: condition.shield / (toughnessOf(ownShip).shield || 1),
 					hull: condition.health / (condition.hull || 1),
@@ -1286,6 +1291,9 @@
 		return {
 			bars: 'How your ship is doing (C)',
 			music: `Flight music · ${music.track.title} by ${music.track.artist} (Shift+M)`,
+			performance: options.current.metrics
+				? 'Hide the performance numbers'
+				: 'Show the performance numbers',
 			credits: 'Your pilot',
 			own: 'How your ship is doing (C), or right-click to flip it',
 			...(sandbox
@@ -4038,29 +4046,36 @@
 		};
 	}
 
-	function offerFlip({ clientX, clientY }: MouseEvent) {
+	/** Opens a menu with one thing in it where an instrument was right-clicked. */
+	function offerOne(
+		{ clientX, clientY }: MouseEvent,
+		title: string,
+		label: string,
+		action: () => void
+	) {
 		const edge = canvas.getBoundingClientRect();
 		spaceMenu = {
 			x: clientX - edge.left,
 			y: clientY - edge.top,
-			title: 'Your ship',
-			items: [
-				{
-					label: 'Flip Direction',
-					action: () => options.change({ shipFlipped: !options.current.shipFlipped }, false)
-				}
-			]
+			title,
+			items: [{ label, action }]
 		};
 	}
 
 	function pressInstrument(part: HudPart, event: MouseEvent & { currentTarget: HTMLElement }) {
 		if (part === 'radar') return pressRadar(event);
 		if (part === 'target') return openTargets();
-		if (part === 'own' && event.type === 'contextmenu') return offerFlip(event);
+		if (part === 'own' && event.type === 'contextmenu')
+			return offerOne(event, 'Your ship', 'Flip Direction', () =>
+				options.change({ shipFlipped: !options.current.shipFlipped }, false)
+			);
+		if (part === 'performance' && event.type === 'contextmenu')
+			return offerOne(event, 'Performance', 'Options', () => togglePanel('options'));
 		press(() => {
 			if (part === 'system' && !inArena) openCodex({ tab: 'systems', id: system.id });
 			else if (part === 'course') toggleMap();
 			else if (part === 'music') togglePanel('music');
+			else if (part === 'performance') options.change({ metrics: !options.current.metrics });
 			else toggleStatus(part === 'credits' ? 'pilot' : 'ship');
 		});
 	}
@@ -7700,6 +7715,7 @@
 		if (aimed || w >= 640) add('target', drawTarget(ctx, aimed, place, palette, seconds, picture));
 		if (own) add('own', drawOwnShip(ctx, describeOwnShip(), place, palette, ownPicture));
 		add('music', drawMusic(ctx, music, place, palette));
+		add('performance', drawPerformance(ctx, { fps, latency }, place, palette));
 		add('credits', drawCredits(ctx, counter, place, palette));
 		place.y += HUD_GAP - HUD_SEAM;
 		return { left: place.x, bottom: place.y, boxes };
@@ -8107,6 +8123,7 @@
 					status = s;
 					statusReason = reason ?? '';
 					if (s !== 'open') ready = astray = false;
+					if (s !== 'open') connection = null;
 					if (s !== 'open' && bout) {
 						bout = null;
 						notify('The connection dropped, so the bout is over', 'alert');
@@ -8114,6 +8131,7 @@
 					}
 					if (s === 'closed') refuseStart(`The server ended the connection: ${reason}`);
 				},
+				latency: (report) => (connection = report),
 				failed: () => refuseStart('The multiplayer server is offline. Try again in a moment.'),
 				welcome: (you) => {
 					myId = you.id;
@@ -8840,11 +8858,16 @@
 			flags.step(dt);
 			if (!covered && !inHyperspace && !port && !held)
 				flags.draw(marks, (id) => cockpitAt(id, onScreen), isCalm());
-			const detail = () =>
-				`${columns} × ${rows} · ${rocks} asteroids · ${effects.count} particles\n` +
-				`zoom ${markZoom.toFixed(2)}× · ship ${Math.round(statsOf(ownShip).length * markZoom)} px at full length`;
+			const inView = () => ({
+				columns,
+				rows,
+				asteroids: rocks,
+				particles: effects.count,
+				zoom: markZoom,
+				shipLength: statsOf(ownShip).length * markZoom
+			});
 			if (resting) {
-				stats.end(detail);
+				stats.end(inView, connection);
 				fps = stats.summary.fps;
 				frame = requestAnimationFrame(loop);
 				return;
@@ -8882,10 +8905,7 @@
 			if (distorted) distort(marks, column, malfunctions.distortion, now / 1000, palette.muted);
 			// After the interference, as these have to stay readable.
 			const icons = Math.min(effectsNow.length, w < 640 ? 2 : 6) * EFFECT_ICON;
-			const besides = Math.max(
-				buttonsWidth + 4,
-				w < 640 ? icons : graphics.metrics ? GRAPH_WIDTH + 12 + (icons && icons + 24) : icons + 12
-			);
+			const besides = Math.max(buttonsWidth + 4, w < 640 ? icons : icons + 12);
 			if (!inHyperspace) announceArrivals();
 			if (!inHyperspace) passBeacons();
 			if (radio.caller && callerGone(radio.caller)) radio.endHail();
@@ -8933,20 +8953,13 @@
 				(speakerAt(pointer.x, pointer.y) !== null ||
 					onBobber(pointer.x, pointer.y) ||
 					(panel !== 'system' && beaconAt(pointer.x, pointer.y) !== null));
-			if (graphics.metrics && !menuOpen)
-				stats.draw(
-					marks,
-					w < 640 ? w - HUD_GAP : w - (w - hud.left) * hudSize - HUD_GAP,
-					w < 640 ? hud.bottom * hudSize : HUD_GAP + 48,
-					palette
-				);
 			if (showroom.now) {
 				// The readouts are under the window as well, and would show through where a showroom is.
 				const { shown } = showroom.now;
 				const edge = overlay.getBoundingClientRect();
 				marks.clearRect(shown.left - edge.left, shown.top - edge.top, shown.width, shown.height);
 			}
-			stats.end(detail);
+			stats.end(inView, connection);
 			fps = stats.summary.fps;
 			if (snapWanted) {
 				snapWanted = false;
@@ -9096,20 +9109,6 @@
 						/>
 					</svg>
 				</button>
-				<button
-					class="game-btn-secondary hidden px-2.5! sm:inline-flex"
-					aria-expanded={options.current.metrics}
-					title={options.current.metrics
-						? 'Hide the performance numbers'
-						: 'Show the performance numbers'}
-					onclick={() => press(() => options.change({ metrics: !options.current.metrics }))}
-					><span
-						><span class="inline-block w-[3ch] text-right tracking-normal tabular-nums"
-							>{fps || ''}</span
-						> FPS</span
-					>
-					<span aria-hidden="true">{options.current.metrics ? '▴' : '▾'}</span></button
-				>
 				{#if header && !full}
 					{@const label = header.hidden ? 'Show header' : 'Hide header'}
 					<button
@@ -9126,11 +9125,7 @@
 			</div>
 		{/if}
 		{#if effectsNow.length && hudRight}
-			<div
-				class="absolute top-14 right-(--beside) sm:right-(--clear)"
-				style:--beside="{hudRight + HUD_GAP}px"
-				style:--clear="{hudRight + HUD_GAP + (options.current.metrics ? GRAPH_WIDTH + 24 : 0)}px"
-			>
+			<div class="absolute top-14" style:right="{hudRight + HUD_GAP}px">
 				<EffectIcons effects={effectsNow} />
 			</div>
 		{/if}
@@ -9193,6 +9188,16 @@
 				onpick={offerSpot}
 				onclose={toggleLocalMap}
 			/>
+		{/if}
+		{#if options.current.metrics && frameStats && !menuOpen && !localMapOpen && !targetsOpen && panel !== 'options'}
+			{@const row = hudBoxes.find(({ part }) => part === 'performance')}
+			{#if row}
+				<PerformanceWindow
+					stats={frameStats}
+					at={{ right: hudRight + HUD_GAP, top: row.y, bottom: floorOf() + 8 }}
+					onoptions={() => togglePanel('options')}
+				/>
+			{/if}
 		{/if}
 		{#if targetsOpen}
 			<TargetList
@@ -9452,6 +9457,7 @@
 		{:else if panel === 'options'}
 			<OptionsPanel
 				{options}
+				stats={loading === null ? frameStats : null}
 				onrelease={focusGame}
 				onclose={() => press(() => togglePanel('options'))}
 			/>

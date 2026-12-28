@@ -57,7 +57,8 @@ export const CHANGELOG: Release[] = [
 			'The right-click menu on the map closes when you click somewhere else or drag the map.',
 			'You can’t drag the map off into empty space anymore. It stops at the outermost systems you can see.',
 			'Testers get a letter about the tools they have. Any Port authority that takes mail has it.',
-			'Missiles and torpedoes each turn at their own speed now, and the harder one hits, the wider it turns. Fighters get away from the hard-hitting ones more often, and big ships are hit about as often as before. Stilettos turn as hard as ever, snares a little harder, and hornets and swarms are still good against small ships.'
+			'Missiles and torpedoes each turn at their own speed now, and the harder one hits, the wider it turns. Fighters get away from the hard-hitting ones more often, and big ships are hit about as often as before. Stilettos turn as hard as ever, snares a little harder, and hornets and swarms are still good against small ships.',
+			'FPS and latency are in a row above your credits now, instead of a button at the top. Click it for more numbers, on your connection too. They’re also next to the Options window (O), so you can see what a setting does.'
 		]
 	},
 	{
