@@ -9,6 +9,8 @@ export interface ShipArms {
 	turret?: OutfitId[];
 	/** One for each secondary, in order. Any left over start empty. */
 	secondary?: OutfitId[];
+	/** The turret that keeps rocks off it, on one hardpoint whatever else the ship carries. */
+	clearing?: { outfit: OutfitId; turret: number };
 }
 
 /**
@@ -85,11 +87,13 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	liner: { turret: ['point-defense'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
 	tanker: {
 		turret: ['point-defense', 'laser-turret'],
-		secondary: ['mine-layer', 'repair-bot-bay']
+		secondary: ['mine-layer', 'repair-bot-bay'],
+		clearing: { outfit: 'mining-turret', turret: 2 }
 	},
 	'heavy-freighter': {
 		turret: ['autocannon-turret', 'point-defense'],
-		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay'],
+		clearing: { outfit: 'mining-turret', turret: 2 }
 	},
 	pathfinder: {
 		gun: ['pulse-laser'],
@@ -103,12 +107,14 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	},
 	'bulk-hauler': {
 		turret: ['autocannon-turret', 'point-defense', 'flak-turret'],
-		secondary: ['mine-layer', 'emp-mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+		secondary: ['mine-layer', 'emp-mine-layer', 'interceptor-launcher', 'repair-bot-bay'],
+		clearing: { outfit: 'heavy-mining-turret', turret: 4 }
 	},
 	longhaul: {
 		gun: ['heavy-laser'],
 		turret: ['beam-turret', 'point-defense', 'autocannon-turret', 'flak-turret', 'missile-turret'],
-		secondary: ['missile-launcher', 'mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+		secondary: ['missile-launcher', 'mine-layer', 'interceptor-launcher', 'repair-bot-bay'],
+		clearing: { outfit: 'heavy-mining-turret', turret: 16 }
 	},
 	battlecruiser: {
 		gun: ['lance', 'phase-cannon'],
@@ -127,7 +133,8 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	},
 	waybill: {
 		turret: ['laser-turret', 'point-defense', 'tractor-turret'],
-		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay'],
+		clearing: { outfit: 'heavy-mining-turret', turret: 4 }
 	},
 	mantle: {
 		gun: ['mass-driver', 'furnace-cannon'],
@@ -223,7 +230,8 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	chandler: {
 		gun: ['mass-driver'],
 		turret: ['autocannon-turret', 'flak-turret'],
-		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay'],
+		clearing: { outfit: 'mining-turret', turret: 3 }
 	},
 	warden: {
 		gun: ['heavy-laser'],
@@ -232,7 +240,8 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	},
 	drover: {
 		turret: ['laser-turret', 'point-defense'],
-		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay']
+		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay'],
+		clearing: { outfit: 'mining-turret', turret: 3 }
 	},
 	mortar: {
 		gun: ['longbow', 'mass-driver'],
@@ -241,7 +250,8 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	},
 	caravan: {
 		turret: ['autocannon-turret', 'point-defense', 'flak-turret'],
-		secondary: ['interceptor-launcher', 'mine-layer', 'repair-bot-bay']
+		secondary: ['interceptor-launcher', 'mine-layer', 'repair-bot-bay'],
+		clearing: { outfit: 'heavy-mining-turret', turret: 5 }
 	},
 	crucible: {
 		gun: ['plasma-cannon', 'furnace-cannon'],

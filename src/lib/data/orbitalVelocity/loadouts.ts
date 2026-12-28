@@ -8,7 +8,14 @@ import type {
 	ShipFit,
 	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
-import { hardpointsOf, OUTFITS, partnersOf, stockFit, type MountedWeapon } from './outfits';
+import {
+	clearingTurret,
+	hardpointsOf,
+	OUTFITS,
+	partnersOf,
+	stockFit,
+	type MountedWeapon
+} from './outfits';
 import { SHIPS } from './ships';
 import { temperamentOf, type TemperamentId } from './temperaments';
 import { SHIP_ARMS } from './shipArms';
@@ -363,6 +370,11 @@ export function npcFit(
 			editions[at] = (mount !== 'heavy' && edition) || null;
 		}
 	});
+	const clearing = known && clearingTurret(id);
+	if (clearing) {
+		mounts[clearing.index] = clearing.outfit;
+		editions[clearing.index] = null;
+	}
 	const cooled = ship.tier >= SINKS_FROM && armed.gun + armed.turret > 0 && random() < SINKS;
 	return {
 		mounts,

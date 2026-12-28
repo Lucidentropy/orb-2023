@@ -6,7 +6,12 @@ import type { HunterSquad } from '$lib/data/orbitalVelocity/hunters';
 import { fitRandom, npcBays, npcFit, type KitId } from '$lib/data/orbitalVelocity/loadouts';
 import { atOdds } from '$lib/data/orbitalVelocity/law';
 import { ELITE, eliteOf } from '$lib/data/orbitalVelocity/elites';
-import { heatSpecsOf, weaponsOn, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
+import {
+	clearingTurret,
+	heatSpecsOf,
+	weaponsOn,
+	type MountedWeapon
+} from '$lib/data/orbitalVelocity/outfits';
 import { SHIP_KINDS } from '$lib/data/orbitalVelocity/shipKinds';
 import { SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
@@ -154,6 +159,11 @@ const SPAWN_ROOM = 40;
 /** Seconds until ships that jump into the Sandbox are there. */
 const JUMP_IN = 2;
 
+/** How often, in seconds, a ship minding its own business looks for rocks to clear, how far around it, and how close to the player it has to be, in pixels. */
+const LOOK_EVERY = 0.5;
+const CLEARS_WITHIN = 700;
+const CLEARS_NEAR = 2500;
+
 /** How ships of factions that are at odds take each other on by themselves. */
 const FEUD = {
 	/** How close they have to be to each other, and to the player for it to be worth flying here, in pixels. */
@@ -297,6 +307,9 @@ interface Fighter extends Toughness {
 	feuded: number;
 	/** What it's going for. */
 	target: string | null;
+	/** The turret that's keeping rocks off it and the rocks close by, while there are any, and when it looks again, in seconds. */
+	clearing: { turret: MountedWeapon; rocks: AsteroidRenderer } | null;
+	looksAt: number;
 	/** Whether the player's own shots have hit it, so that its end counts for them too. */
 	credited: boolean;
 	/** Who has been aboard since it lost its power. */
@@ -519,6 +532,26 @@ function stationOf(carrier: ShipState, [right, ahead]: [number, number]): { x: n
 	return bayPlace(carrier, [right * 2.6, ahead * 1.4]);
 }
 
+/**
+ * The rocks with only those around a ship to pick from, from `smallest` in radius, or null when none is close. Going through the
+ * whole field for every ship and frame adds up.
+ */
+function rocksAround(
+	rocks: AsteroidRenderer,
+	{ x, y }: ShipState,
+	smallest: number
+): AsteroidRenderer | null {
+	const near = rocks.within(x, y, CLEARS_WITHIN).filter(({ radius }) => radius >= smallest);
+	if (!near.length) return null;
+	return Object.create(rocks, {
+		within: {
+			value: (x: number, y: number, range: number) =>
+				near.filter((rock) => Math.hypot(rock.x - x, rock.y - y) - rock.radius < range)
+		},
+		damage: { value: rocks.damage.bind(rocks) }
+	}) as AsteroidRenderer;
+}
+
 /** Where a carrier's bay is, at `bay` from its middle. */
 function bayPlace(carrier: ShipState, [right, ahead]: [number, number]): { x: number; y: number } {
 	const [fx, fy] = [Math.sin(carrier.angle), -Math.cos(carrier.angle)];
@@ -683,6 +716,8 @@ export class NpcCombat {
 			feuding: false,
 			feuded: -Infinity,
 			target: null,
+			clearing: null,
+			looksAt: this.time + Math.random() * LOOK_EVERY,
 			credited: false,
 			boarded: null,
 			taken: -Infinity,
@@ -2321,8 +2356,12 @@ export class NpcCombat {
 			const angry = isAngry(fighter);
 			if (!angry)
 				fighter.grudge = Math.max(0, fighter.grudge - (fighter.grudge / FORGIVEN) * dt - dt);
-			if (!angry && !shots.busy) continue;
 			const state = fighter.flown ?? here.get(id);
+			if (state && this.clears(fighter, state, rocks)) {
+				hits.push(...this.clearRocks(fighter, state, dt, renderer));
+				continue;
+			}
+			if (!angry && !shots.busy) continue;
 			// The others nearby can't be aimed at, but a blast still catches them.
 			const around = ships.filter(([other]) => other !== id).map(([, ship]) => ship);
 			const side = fighter.medic ? this.sideOf(fighter) : '';
@@ -2393,6 +2432,47 @@ export class NpcCombat {
 			if (ship === player?.id) shooter.hitPlayer = this.time;
 			else if (struck && shooter.wingmate) struck.hitBy = { id: shooter.id, at: this.time };
 		}
+		return hits;
+	}
+
+	/** Whether a ship that isn't fighting has its turret on the rocks around it, where the player can see. */
+	private clears(fighter: Fighter, ship: ShipState, rocks: AsteroidRenderer): boolean {
+		if (fighter.mood !== 'calm' || fighter.shots.inFlight) return false;
+		if (this.time >= fighter.looksAt) {
+			fighter.looksAt = this.time + LOOK_EVERY;
+			const clearing = clearingTurret(fighter.shipClass);
+			const turret = fighter.weapons.find(({ index }) => index === clearing?.index);
+			const leader = this.leader?.ship;
+			const near =
+				clearing &&
+				leader &&
+				!leader.landed &&
+				turret?.weapon.turret?.targets === 'rocks' &&
+				Math.hypot(ship.x - leader.x, ship.y - leader.y) < CLEARS_NEAR &&
+				rocksAround(rocks, ship, clearing.smallest);
+			fighter.shots.clearing = clearing;
+			fighter.clearing = turret && near ? { turret, rocks: near } : null;
+		}
+		return !!fighter.clearing;
+	}
+
+	/** Has a ship break up the rocks around it. Every browser does this to its own rocks, so none is told. */
+	private clearRocks(
+		fighter: Fighter,
+		ship: ShipState,
+		dt: number,
+		renderer: ShipRenderer
+	): ShotHit[] {
+		const { id, shots } = fighter;
+		const { turret, rocks } = fighter.clearing!;
+		Object.assign(shots, { ships: [], locked: null, threats: [], ignoreRocks: false });
+		shots.fire(ship, [turret], true, dt, rocks, (weapon, shot) =>
+			renderer.muzzle(id, ship, weapon, shot)
+		);
+		shots.ignoreRocks = true;
+		shots.takeFired();
+		const hits = shots.step(dt, rocks, () => null);
+		if (hits.some(({ broke }) => broke)) fighter.looksAt = this.time;
 		return hits;
 	}
 

@@ -69,6 +69,7 @@
 	import { motionOf, moveObjects, orbitThrough, setOrbit } from '$lib/data/orbitalVelocity/orbits';
 	import {
 		AFTERBURNER,
+		clearingTurret,
 		effectsOf,
 		hardpointsOf,
 		fuelCapacityOf,
@@ -2034,6 +2035,9 @@
 			notify('The jump drive is being held. Jump called off', 'alert');
 		}
 		shots.modes = cycler ? [] : fireModes;
+		const clearing = clearingTurret(ownShip.shipClass);
+		const clears = !!clearing && !keys.fire && shots.modes[clearing.index] === 'auto';
+		shots.clearing = clears ? clearing : null;
 		const around = inReach();
 		shots.ships = around.map(([id, ship]) => ({
 			id,

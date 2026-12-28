@@ -19,6 +19,7 @@ import type {
 	Weapon,
 	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
+import { ROCK_HITS } from './asteroids';
 import { jamTogether } from './jamming';
 import { isObject } from './lookTuning';
 import { SHIPS } from './ships';
@@ -1857,6 +1858,23 @@ export function spaceOf(id: ShipClassId, fit: ShipFit): number {
 	return upgradeSpace + (space && Math.max(LEAST_EXTRA_SPACE, Math.round(upgradeSpace * space)));
 }
 
+/** The lightest rock that a ship clears out of its way, as a share of its own weight. */
+const CLEARS_SHARE = 0.02;
+
+/**
+ * The hardpoint of the turret that keeps rocks off a ship of a class, what's on it, and the radius
+ * of the smallest rock it's for. The ship just pushes through smaller ones.
+ */
+export function clearingTurret(
+	id: ShipClassId
+): { index: number; outfit: OutfitId; smallest: number } | null {
+	const clearing = SHIP_ARMS[id]?.clearing;
+	if (!clearing) return null;
+	const index = hardpointsOf(id).findIndex(({ mount }) => mount === 'turret') + clearing.turret;
+	const smallest = Math.cbrt((CLEARS_SHARE * SHIPS[id].specs.mass) / ROCK_HITS.density);
+	return { index, outfit: clearing.outfit, smallest };
+}
+
 /** The share of its upgrade space a ship's own weapons (`SHIP_ARMS`) may fill past what its tier arms. */
 const OWN_ARMS_SPACE = 0.8;
 
@@ -1904,6 +1922,8 @@ export function stockFit(id: ShipClassId): ShipFit {
 		mounts[i] = outfit;
 		if (partner !== null) mounts[partner] = hardpoints[partner].outfit ?? outfit;
 	});
+	const clearing = clearingTurret(id);
+	if (clearing) mounts[clearing.index] = clearing.outfit;
 	return { mounts, outfits: [] };
 }
 

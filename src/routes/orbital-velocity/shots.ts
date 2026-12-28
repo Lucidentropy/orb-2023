@@ -31,6 +31,8 @@ import type { ShownWeapon } from './shipRenderer';
 const PLAIN_TURRET: TurretHandling = { turn: 7, aim: 0.12 };
 /** The largest rock that counts as small to a turret, by its radius in pixels. */
 const SMALL_ROCK = 22;
+/** Pixels per second below which a ship is going nowhere, so what's in front of its nose counts as its way. */
+const UNDER_WAY = 10;
 /** How far off its nose a fixed gun can be and still be worth firing, for ships that fly themselves. */
 const GUN_AIM = 0.05;
 /** How far off its nose a fixed tractor beam still gets hold of a crate, in radians. */
@@ -293,6 +295,8 @@ export class Shots {
 	ignoreRocks = false;
 	/** Aims at rocks with every weapon that can, as station defenses do. Without it only mining turrets do. */
 	clearsRocks = false;
+	/** The hardpoint that keeps the ship's way clear, and the smallest rock it bothers with. */
+	clearing: { index: number; smallest: number } | null = null;
 	/** Only fires fixed guns when something is in front of them, as a ship that flies itself has to. */
 	careful = false;
 	/** How much longer than usual every weapon takes to reload, as when they're damaged. */
@@ -432,12 +436,37 @@ export class Shots {
 		const rim = (rock: Asteroid) => away(from, rock) - rock.radius;
 		const seen = rocks.within(from.x, from.y, range).filter(sees);
 		const held = this.held[index];
+		if (this.clearing?.index === index) return still(this.inTheWay(seen, held));
 		// A slow turret would never get anywhere if it kept changing its mind.
 		if (prefers === 'large' && held && seen.includes(held)) return still(held);
 		const rank = ({ radius }: Asteroid) =>
 			prefers === 'large' ? -radius : prefers === 'small' && radius > SMALL_ROCK ? 1 : 0;
 		seen.sort((a, b) => rank(a) - rank(b) || rim(a) - rim(b));
 		return still(seen[0] ?? null);
+	}
+
+	/** The rock to clear first: the closest one the ship would run into, or else one near and ahead. */
+	private inTheWay(rocks: Asteroid[], held: Asteroid | null | undefined): Asteroid | null {
+		const { home, clearing } = this;
+		if (!home || !clearing) return null;
+		const { x, y, vx, vy, angle, shipClass } = home;
+		const speed = Math.hypot(vx, vy);
+		const [dx, dy] =
+			speed > UNDER_WAY ? [vx / speed, vy / speed] : [Math.sin(angle), -Math.cos(angle)];
+		const wide = SHIPS[shipClass].stats.length / 2;
+		const blocks = (rock: Asteroid) =>
+			(rock.x - x) * dx + (rock.y - y) * dy > 0 &&
+			Math.abs((rock.x - x) * dy - (rock.y - y) * dx) < wide + rock.radius;
+		const cost = (rock: Asteroid) =>
+			2 * away(home, rock) - ((rock.x - x) * dx + (rock.y - y) * dy) - rock.radius;
+		const worth = rocks.filter(({ radius }) => radius >= clearing.smallest);
+		const blocking = worth.filter(blocks);
+		const first = blocking.length ? blocking : worth;
+		if (held && first.includes(held)) return held;
+		return first.reduce<Asteroid | null>(
+			(best, rock) => (best && cost(best) <= cost(rock) ? best : rock),
+			null
+		);
 	}
 
 	/** Turns a turret toward `wanted`, within its arc. Returns how far off it was. */

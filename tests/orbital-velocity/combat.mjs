@@ -10,7 +10,9 @@ const { weaponSettings, readWeaponSettings, tuneWeapon } = await data('weaponTun
 const { newTurret, turretWeapon, readDefenses } = await data('defenses');
 const { DefenseTurrets } = await page('defenseTurrets.ts');
 const { Shots } = await page('shots.ts');
+const { NpcCombat } = await page('npcCombat.ts');
 const { NpcPilot } = await page('npcPilot.ts');
+const { SHIP_ARMS } = await data('shipArms');
 const { SHIPS } = await data('ships');
 const { shortestTurn } = await logic('flight');
 
@@ -283,6 +285,100 @@ describe('Turret handling', () => {
 			assert.ok(readFit('breakwater', fit));
 		}
 		assert.ok(stockFit('evensong').mounts.includes('naval-battery'));
+	});
+});
+
+describe('Big cargo ships', () => {
+	const cargo = Object.keys(SHIP_ARMS).filter((id) => SHIP_ARMS[id].clearing);
+	const near = (x, y, radius = 60) => ({ x, y, radius });
+	/** A trader minding its own business next to `rocks`, with the player `away` pixels from it. */
+	function beside(shipClass, rocks, away = 600, moving = {}) {
+		const seen = [...rocks];
+		const field = {
+			broken: [],
+			within: (x, y, range) =>
+				seen.filter((rock) => Math.hypot(rock.x - x, rock.y - y) - rock.radius < range),
+			strike(x0, y0, x1, y1) {
+				const angle = Math.atan2(y1 - y0, x1 - x0);
+				const off = (rock) => Math.abs(shortestTurn(angle, Math.atan2(rock.y - y0, rock.x - x0)));
+				const [rock] = [...seen].sort((a, b) => off(a) - off(b));
+				return rock && { rock, at: rock };
+			},
+			damage(rock) {
+				this.broken.push(rock);
+				seen.splice(seen.indexOf(rock), 1);
+				return true;
+			}
+		};
+		const combat = new NpcCombat();
+		combat.leader = { ship: ship({ x: away }), target: null };
+		const state = ship({ shipClass, ...moving });
+		combat.shown('trader-1', shipClass);
+		const foe = { ...combat.leader.ship, id: 'me', size: 50, shield: 1, covers: () => true };
+		const hits = [];
+		for (let i = 0; i < 300; i++)
+			hits.push(
+				...combat.step(1 / 60, [['trader-1', state]], foe, [], field, { muzzle: () => [0, 0] })
+			);
+		return { combat, field, hits };
+	}
+
+	test('have a turret for rocks and keep something to fight with', async () => {
+		const { clearingTurret, hardpointsOf, OUTFITS, readFit, stockFit } = await data('outfits');
+		const { fitRandom, npcFit } = await data('loadouts');
+		assert.equal(cargo.length, 8);
+		for (const id of cargo) {
+			const { index } = clearingTurret(id);
+			assert.equal(hardpointsOf(id)[index].mount, 'turret', id);
+			const flown = Array.from({ length: 20 }, (_, i) => npcFit(id, fitRandom(`trader-${i}`)));
+			for (const fit of [stockFit(id), ...flown]) {
+				assert.ok(readFit(id, fit), id);
+				const weapons = fit.mounts.map((outfit) => outfit && WEAPONS[OUTFITS[outfit].weapon]);
+				assert.equal(weapons[index].turret.targets, 'rocks', id);
+				assert.equal(weapons.filter((weapon) => weapon?.turret?.targets === 'rocks').length, 1);
+				assert.ok(weapons.some((weapon) => weapon?.turret && weapon.turret.targets !== 'rocks'));
+			}
+		}
+	});
+	test('clear the rocks around them, and nobody else gets hit or angry', () => {
+		for (const id of cargo) {
+			const { combat, field, hits } = beside(id, [near(150, -100), near(-200, 80)]);
+			assert.equal(field.broken.length, 2, id);
+			assert.ok(hits.every(({ ship: struck }) => !struck));
+			assert.equal(combat.isHostile('trader-1'), false);
+		}
+	});
+	test('leave rocks alone that are out of sight or too small to matter', () => {
+		assert.equal(beside('tanker', [near(150, -100)], 4000).field.broken.length, 0);
+		for (const [id, radius, count] of [
+			['tanker', 20, 0],
+			['tanker', 40, 1],
+			['longhaul', 40, 0],
+			['longhaul', 60, 1]
+		])
+			assert.equal(beside(id, [near(150, -100, radius)]).field.broken.length, count, id);
+	});
+	test('clear what is in the way first, by where the ship moves or else where it points', () => {
+		const [behind, side, ahead] = [near(0, 200, 90), near(-220, 0, 90), near(300, 0)];
+		const first = (moving) => beside('tanker', [behind, side, ahead], 600, moving).field.broken[0];
+		assert.equal(first({ vx: 80, vy: 0 }), ahead);
+		assert.equal(first({ vx: 0, vy: 80 }), behind);
+		assert.equal(first({ angle: -Math.PI / 2 }), side);
+	});
+	test('a mining turret that is not clearing the way still takes the largest rock', () => {
+		const shots = new Shots();
+		const [small, large] = [near(0, -150, 10), near(200, 100, 60)];
+		const rocks = { within: () => [small, large], strike: () => null };
+		const mounted = { index: 0, mount: 'turret', weapon: WEAPONS['mining-turret'] };
+		const aims = (clearing) => {
+			shots.clear();
+			Object.assign(shots, { clearing });
+			for (let i = 0; i < 120; i++)
+				shots.fire(ship({ shipClass: 'tanker' }), [mounted], true, 1 / 60, rocks, () => [0, 0]);
+			return shots.aimOf(0);
+		};
+		close(aims(null), Math.atan2(200, -100), 0.1);
+		close(aims({ index: 0, smallest: 5 }), 0, 0.1);
 	});
 });
 
