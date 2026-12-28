@@ -19,7 +19,7 @@ const home = SYSTEMS.find(({ id }) => id === 'home');
 /** Brings one ship of a class into an otherwise empty system and flies it until it leaves. */
 function visit(t, id, players = () => []) {
 	let now = START;
-	t.mock.method(Date, 'now', () => now);
+	const clock = t.mock.method(Date, 'now', () => now);
 	const system = { ...home, traffic: { ...home.traffic, most: 0, fleets: 0, pilots: 0 } };
 	const traffic = new Traffic(system, now);
 	traffic.traders = [];
@@ -32,6 +32,7 @@ function visit(t, id, players = () => []) {
 		traffic.step(now, 0.1, players());
 		seen.push({ plan: { ...trader.plan }, ...trader.ship });
 	}
+	clock.mock.restore();
 	assert.ok(!traffic.traders.includes(trader), `${id} never left`);
 	return seen;
 }

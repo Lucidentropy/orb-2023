@@ -9,7 +9,7 @@ export interface Release {
 export const CHANGELOG: Release[] = [
 	{
 		version: 'v0.004.74',
-		date: '2026-12-27',
+		date: '2026-12-28',
 		changes: [
 			'The music player is a radio now, with eight stations. Each plays its own kind of music, has its own host, and broadcasts from a place you can visit. Scan plays all of them in random order. The radio remembers which station you had on, except one you picked in a bar.',
 			'The radio is in the Q menu too, and in bars there’s a button for it beside the music controls.',
