@@ -83,7 +83,7 @@ export function newObjectEntry(choice: NewObject, name: string, x: number, y: nu
 		shipyard: false,
 		outfitter: false,
 		postOffice: false,
-		radius: star ? 400 : choice.style.endsWith('Giant') ? 220 : 120,
+		radius: star ? 290 : choice.style.endsWith('Giant') ? 660 : 560,
 		spin: 0.02,
 		axis: [0.2, 0.9, 0.35],
 		look: structuredClone(EVERY_LOOK[choice.style]),

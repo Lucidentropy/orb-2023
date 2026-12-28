@@ -75,6 +75,9 @@ export const readAsteroidLayers = (value: unknown): AsteroidField['layers'] | nu
 		? (readNumbers(ASTEROID_LAYER_AMOUNTS, value) as AsteroidField['layers'] | null)
 		: null;
 
+/** How far past the farthest thing in a system its asteroids go, if that's more than `WORLDS_RADIUS`. */
+export const ASTEROIDS_PAST = 1200;
+
 /** Gap kept between the edge of any object in the system and the asteroids. */
 export const ASTEROID_CLEARANCE = 220;
 

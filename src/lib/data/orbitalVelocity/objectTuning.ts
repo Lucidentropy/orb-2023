@@ -1,6 +1,6 @@
 import type { ObjectProps, SystemObject } from '$lib/types/orbitalVelocity';
 import { restingPlace } from './orbits';
-import { landableLook, sizeOf } from './planets';
+import { landableLook, ownRadius } from './planets';
 import { SYSTEM_EDGE } from './space';
 import { STATIONS } from './stations';
 import { isAllowed, type NumberControl } from './tuning';
@@ -61,15 +61,14 @@ export function objectProps(object: SystemObject): ObjectProps {
 /**
  * What to keep in the file. A station leaves out whatever matches its class, so it follows changes
  * there, and a planet leaves out whether it can be landed on when its look already says so, and
- * keeps its radius as it is before `PLANET_SIZE`.
+ * keeps its radius as it is before `PLANET_SIZE`, as phenomena do.
  */
 export function savedProps(object: SystemObject): Partial<ObjectProps> {
 	const props: Partial<ObjectProps> = objectProps(object);
 	for (const [key, field] of OBJECT_FIELDS)
 		if ('optional' in field && field.optional && !props[key]) delete props[key];
 	if (object.kind === 'planet' && props.landable === landableLook(object)) delete props.landable;
-	if (object.kind === 'planet' && props.radius !== undefined)
-		props.radius = Number((props.radius / sizeOf(object)).toFixed(2));
+	if (object.kind !== 'station') props.radius = Number(ownRadius(object).toFixed(2));
 	if (object.kind !== 'station') return props;
 	const defaults: Partial<ObjectProps> = STATIONS[object.stationClass];
 	return Object.fromEntries(

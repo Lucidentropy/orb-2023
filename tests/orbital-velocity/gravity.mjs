@@ -103,14 +103,14 @@ describe('Distortion', () => {
 	const place = (phenomenon, radius) => [{ kind: 'phenomenon', phenomenon, radius, x: 0, y: 0 }];
 
 	test('grows toward the middle of a black hole or neutron star, and nothing else has any', () => {
-		for (const objects of [place('black-hole', 400), place('neutron-star', 25)]) {
+		for (const objects of [place('black-hole', 575), place('neutron-star', 125)]) {
 			const at = (x) => distortionNear({ x, y: 0 }, objects);
 			assert.equal(at(1200), 0);
 			assert.ok(at(800) > 0 && at(400) > at(800) && at(0) > at(400) && at(0) <= 1);
 		}
 		const hole = (radius, x) => distortionNear({ x, y: 0 }, place('black-hole', radius));
-		close(hole(1200, 1200), hole(110, 110));
-		assert.equal(hole(110, 330), 0);
+		close(hole(1200, 1200), hole(550, 550));
+		assert.equal(hole(550, 770), 0);
 		assert.equal(distortionNear({ x: 0, y: 0 }, [planet(400), star, ...place('comet', 14)]), 0);
 	});
 

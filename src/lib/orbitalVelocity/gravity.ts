@@ -1,4 +1,5 @@
 import { isBlackHole, isSun } from '$lib/data/orbitalVelocity/phenomena';
+import { ownRadius } from '$lib/data/orbitalVelocity/planets';
 import type { NumberControl } from '$lib/data/orbitalVelocity/tuning';
 import type { ShipState, SystemObject } from '$lib/types/orbitalVelocity';
 
@@ -31,7 +32,7 @@ function gravityOf(object: SystemObject): { strength: number; reach: number } | 
 	const { radius } = object;
 	if (object.kind === 'phenomenon') {
 		if (!isBlackHole(object) && object.phenomenon !== 'neutron-star') return null;
-		return { strength: DENSE.strength, reach: Math.max(DENSE.reach, radius * REACH) };
+		return { strength: DENSE.strength, reach: Math.max(DENSE.reach, ownRadius(object) * REACH) };
 	}
 	if (object.kind !== 'planet' || (radius < LARGE && !isSun(object))) return null;
 	const size = Math.sqrt(Math.min(1, radius / FULL_SIZE));

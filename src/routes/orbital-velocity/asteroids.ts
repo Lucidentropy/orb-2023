@@ -4,6 +4,7 @@ import {
 	ASTEROID_LAYERS,
 	ASTEROID_MATERIALS,
 	ASTEROID_THINNING,
+	ASTEROIDS_PAST,
 	MIXED_SHARE,
 	ROCK_KINDS,
 	VEINS
@@ -295,7 +296,8 @@ function shaded(material: AsteroidMaterial, shade: number, gray: number): Linear
 export function scatterAsteroids(field: AsteroidField, obstacles: SweptArea[]): Asteroid[] {
 	if (field.placed) return field.placed;
 	const random = seededRandom(field.seed);
-	const [inner, outer] = field.belt ?? [0, WORLDS_RADIUS];
+	const farthest = Math.max(0, ...obstacles.map(({ x, y, radius }) => Math.hypot(x, y) + radius));
+	const [inner, outer] = field.belt ?? [0, Math.max(WORLDS_RADIUS, farthest + ASTEROIDS_PAST)];
 	const asteroids: Asteroid[] = [];
 	const layers = layersOf(field);
 	const total = totalOf(layers);

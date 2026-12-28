@@ -188,7 +188,8 @@ describe('Flight and docking', () => {
 });
 
 describe('Ports behind something', () => {
-	const planet = { id: 'planet', kind: 'planet', x: 100, y: 0, radius: 600 };
+	const surface = { type: 'star' };
+	const planet = { id: 'planet', kind: 'planet', surface, x: 100, y: 0, radius: 600 };
 	const station = (changes = {}) => ({
 		id: 'station',
 		kind: 'station',
@@ -313,8 +314,8 @@ describe('Autopilot', () => {
 	});
 });
 
-const west = { map: { x: 0, y: 0 } };
-const east = { map: { x: 10, y: 0 } };
+const west = { map: { x: 0, y: 0 }, objects: [] };
+const east = { map: { x: 10, y: 0 }, objects: [] };
 
 function advance(jump, phase) {
 	for (let i = 0; i < 1200 && jump.phase !== phase; i++) jump.step(1 / 60, stats);
@@ -323,7 +324,7 @@ function advance(jump, phase) {
 
 describe('Hyperspace', () => {
 	const hole = (x, y) =>
-		placePhenomenon(`hole-${x}`, { x, y, radius: 100, look: { phenomenon: 'black-hole' } });
+		placePhenomenon(`hole-${x}`, { x, y, radius: 20, look: { phenomenon: 'black-hole' } });
 
 	test('distance remaining is radial and never negative', () => {
 		const middle = { objects: [hole(0, 0)] };
@@ -558,6 +559,16 @@ describe('Following another ship', () => {
 			assert.equal(wayOutOf(from, { ...charging, enginesLit: false }), null);
 			assert.equal(wayOutOf(from, { ...charging, jumping: false }), null);
 		}
+	});
+
+	test('ships come out of a jump clear of planets and stars', () => {
+		const [from, to] = links[0];
+		const [middle] = findSystem('ashfall').objects;
+		const star = { ...middle, radius: 1300 };
+		const late = ship();
+		const arrival = Jump.arriving(from, { ...to, objects: [star] }, late, 900);
+		while (arrival.phase !== 'done') arrival.step(1 / 60, own);
+		assert.ok(Math.hypot(late.x, late.y) > star.radius + 100);
 	});
 
 	test('a real jump is noticed before the ship is gone, and a ship arriving is not', () => {

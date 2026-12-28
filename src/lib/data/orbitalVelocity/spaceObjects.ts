@@ -265,7 +265,7 @@ export const PHENOMENON_SIZES: Record<
 	{ radius: number; width: number; height: number; settings?: PhenomenonLook['settings'] }
 > = {
 	comet: { radius: 14, width: 300, height: 560, settings: { tail: 20 } },
-	'neutron-star': { radius: 9, width: 340, height: 600, settings: { jets: 60 } },
+	'neutron-star': { radius: 20, width: 340, height: 600, settings: { jets: 15 } },
 	wormhole: { radius: 95, width: 300, height: 300 },
 	remnant: { radius: 190, width: 460, height: 460 },
 	'black-hole': { radius: 75, width: 680, height: 480 },
@@ -408,12 +408,15 @@ function phenomena(): SpaceObject[] {
 			name,
 			description,
 			facts: [holds((object) => object.kind === 'phenomenon' && object.phenomenon === id)],
-			shown: placePhenomenon(`shown-${id}`, {
-				x: 0,
-				y: 0,
-				radius,
-				look: { phenomenon: id, settings: { ...start.settings, ...settings } }
-			}),
+			shown: {
+				...placePhenomenon(`shown-${id}`, {
+					x: 0,
+					y: 0,
+					radius,
+					look: { phenomenon: id, settings: { ...start.settings, ...settings } }
+				}),
+				radius
+			},
 			width,
 			height
 		};

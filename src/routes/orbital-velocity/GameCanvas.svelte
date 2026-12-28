@@ -67,7 +67,13 @@
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
 	import { crewOf, SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { matchingPreset, PRESETS } from '$lib/data/orbitalVelocity/options';
-	import { motionOf, moveObjects, orbitThrough, setOrbit } from '$lib/data/orbitalVelocity/orbits';
+	import {
+		motionOf,
+		moveObjects,
+		orbitDistance,
+		orbitThrough,
+		setOrbit
+	} from '$lib/data/orbitalVelocity/orbits';
 	import {
 		AFTERBURNER,
 		clearingTurret,
@@ -126,6 +132,7 @@
 		PHENOMENA,
 		shiningRadius
 	} from '$lib/data/orbitalVelocity/phenomena';
+	import { growthOf } from '$lib/data/orbitalVelocity/planets';
 	import {
 		alignMomentum,
 		INERTIA_DAMPENING,
@@ -6173,6 +6180,7 @@
 		if (jump.phase === 'launch' || jump.phase === 'enter') combat.jumpOut();
 		if (jump.phase === 'tunnel') {
 			leaveSystem();
+			moveObjects(jump.to.objects, time.date());
 		} else if (jump.phase === 'arrive') {
 			enterSystem(jump.to);
 		} else if (jump.phase === 'done') {
@@ -6651,11 +6659,12 @@
 	/** What the system itself does to the ship: stars heat it, and ion storms scramble it now and then. */
 	function stepHazards(dt: number) {
 		if (condition.derelict) return;
-		const over = system.objects.some(
+		const over = system.objects.find(
 			(object) =>
 				isSun(object) && Math.hypot(object.x - me.x, object.y - me.y) < shiningRadius(object)
 		);
-		if (over) warm(condition.heat, condition.heat.base * HAZARDS.star.heat * dt);
+		if (over)
+			warm(condition.heat, (condition.heat.base * HAZARDS.star.heat * dt) / growthOf(over));
 		if (!effectsIn(system.id, Date.now()).interference) {
 			nextGust = null;
 			return;
@@ -7682,8 +7691,10 @@
 
 	/** The path of the object being edited. The middle of the system is at (`cx`, `cy`). */
 	function drawOrbit(ctx: CanvasRenderingContext2D, orbit: ObjectOrbit, cx: number, cy: number) {
-		const { x, y } = system.objects.find(({ id }) => id === orbit.parent) ?? { x: 0, y: 0 };
-		const { distance, tilt, angle } = orbit;
+		const parent = system.objects.find(({ id }) => id === orbit.parent);
+		const { x, y } = parent ?? { x: 0, y: 0 };
+		const { tilt, angle } = orbit;
+		const distance = orbitDistance(orbit, parent);
 		ctx.save();
 		ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
 		ctx.setLineDash([6, 8]);

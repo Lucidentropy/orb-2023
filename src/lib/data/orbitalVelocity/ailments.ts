@@ -137,6 +137,9 @@ export const HAZARDS = {
 		every: [20, 45] as [number, number],
 		effect: { kind: 'scramble', seconds: 5, strength: 0.55 } as const
 	},
-	/** Flying right over a star heats the ship by this share of what its class holds, each second. */
+	/**
+	 * Flying right over a star heats the ship by this share of what its class holds, each second,
+	 * divided by its `growthOf`, as bigger ones take longer to cross.
+	 */
 	star: { heat: 0.3 }
 };

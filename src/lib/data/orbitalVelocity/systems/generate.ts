@@ -19,9 +19,10 @@ import { rocksFrom, savedRocks } from '../asteroidSetups';
 import { savedLight } from '../lighting';
 import { STARTING_CITIES, STARTING_MOONLETS } from '../lookTuning';
 import { isSun, placePhenomenon } from '../phenomena';
-import { NO_FEATURES, PLANET_LOOKS, RARE_LOOKS, placePlanet } from '../planets';
+import { NO_FEATURES, PLANET_LOOKS, RARE_LOOKS, ownRadius, placePlanet } from '../planets';
 import { WORLDS_RADIUS } from '../space';
 import { placeStation, STATIONS, type StationPlace } from '../stations';
+import { spaceOut } from './spacing';
 import { withAdded } from '../addedObjects';
 import { offering, type PortOffer } from './galaxy';
 import { skyAt } from '../regions';
@@ -417,7 +418,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 	const paceAt = (distance: number) => PACE.speed * (PACE.distance / distance) ** 1.5;
 
 	const count = whole(random, recipe.planets);
-	const reach = center.kind === 'phenomenon' ? CLEAR_OF_MIDDLE + 350 : center.radius * 1.4;
+	const reach = center.kind === 'phenomenon' ? CLEAR_OF_MIDDLE + 350 : ownRadius(center) * 1.4;
 	const step = (WORLDS_RADIUS - 500 - reach) / Math.max(count, 1);
 	for (let i = 0; i < count; i++) {
 		const zone = ZONES[Math.min(ZONES.length - 1, Math.floor((i / count) * ZONES.length))];
@@ -464,7 +465,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		objects.push(placed);
 		if (radius < 70 || random() > 0.45) continue;
 		const moonId = `${planetId}-moon`;
-		const outside = placed.radius * (look.rings ? look.rings.outer : 1);
+		const outside = radius * (look.rings ? look.rings.outer : 1);
 		const moon = {
 			name: `${planet.name} a`,
 			description: 'A small moon. It follows the big one around.',
@@ -480,7 +481,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		objects.push(placePlanet(moonId, moon));
 	}
 
-	const hosts = objects.filter(({ kind, radius }) => kind === 'planet' && radius >= 60);
+	const hosts = objects.filter((object) => object.kind === 'planet' && ownRadius(object) >= 60);
 	const taken = new Set<StationClassId>();
 	for (let i = 0; i < whole(random, recipe.stations); i++) {
 		const kind = pick(
@@ -492,11 +493,12 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		const stationId = `${id}-station-${i + 1}`;
 		const rings = host.kind === 'planet' && host.rings ? host.rings.outer : 1.1;
 		// Out of reach of whatever is in the middle, jets included.
-		const near = host === center ? Math.max(host.radius * 3, CLEAR_OF_MIDDLE) : host.radius * rings;
+		const near =
+			host === center ? Math.max(ownRadius(host) * 3, CLEAR_OF_MIDDLE) : ownRadius(host) * rings;
 		// Smaller where a full-size one would swing over whatever its planet circles.
 		const flat = Math.cos(tilt);
 		const room = host.orbit
-			? (host.orbit.distance - near - STATION_GAP) * flat - center.radius - STATION_GAP
+			? (host.orbit.distance - near - STATION_GAP) * flat - ownRadius(center) - STATION_GAP
 			: Infinity;
 		const radius = Math.round(Math.min(STATIONS[kind].radius, room / (1 + flat)));
 		const orbit = orbitAt(host.id, near + radius + STATION_GAP + i * 40, 0.012);
@@ -526,7 +528,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 	if (worlds.length && !anywhere && !recipe.noLanding) {
 		const host = worlds[worlds.length - 1];
 		const own = seededRandom(hashText(`${id}-landing`));
-		const far = host.radius * (host.kind === 'planet' && host.rings ? host.rings.outer : 1);
+		const far = ownRadius(host) * (host.kind === 'planet' && host.rings ? host.rings.outer : 1);
 		const moon = {
 			name: `${host.name} a`,
 			description: 'A small moon. It follows the big one around.',
@@ -548,6 +550,7 @@ export function generateSystem(recipe: SystemRecipe, saved: object): StarSystem 
 		};
 		objects.push(placePlanet(`${host.id}-moon`, moon));
 	}
+	spaceOut(objects, reread(center, entries[center.id]), paceAt, extras);
 	return {
 		id,
 		name,

@@ -28,11 +28,27 @@ export const STAR_COLORS = [
 	'#ffab85'
 ];
 
-/**
- * Every planet and moon is this many times the radius its system's file gives it. Stars keep theirs,
- * and nothing moves, so a planet that outgrows its place needs its orbit or its moons' set further out.
- */
+/** Every planet and moon is this many times the radius its system's file gives it. */
 export const PLANET_SIZE = 1;
+
+/** The same for stars. Planets are placed around them at the size this makes them. */
+export const STAR_SIZE = 3;
+
+/** The same for neutron stars, black holes, microquasars and wormholes. */
+export const PHENOMENON_SIZE = 5;
+const GROWS: PhenomenonId[] = ['neutron-star', 'black-hole', 'microquasar', 'wormhole'];
+/** From this radius on, one is in its system's file as it is in the game. */
+const FULL_SIZE = 1000;
+
+/** How many times the radius in its system's file a phenomenon with this radius in the game is. */
+export const phenomenonGrowth = (phenomenon: PhenomenonId, radius: number): number =>
+	GROWS.includes(phenomenon) && radius < FULL_SIZE ? PHENOMENON_SIZE : 1;
+
+/**
+ * How much of planets' growth goes into the distance of what orbits a planet, on top of what the file
+ * says: at 0 nothing moves, and at 1 orbits grow as much as the planet. Planets themselves stay put.
+ */
+export const ORBIT_GROWTH = 1;
 
 /** Ships stay within this distance of the middle of a system with a usual star. `systemRadius` has each one's own. */
 export const SYSTEM_RADIUS = 7500;

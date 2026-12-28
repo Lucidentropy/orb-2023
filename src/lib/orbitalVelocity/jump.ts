@@ -1,6 +1,7 @@
 import { isBlackHole, isSun, shiningRadius } from '$lib/data/orbitalVelocity/phenomena';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+import { reachWithCompanion } from '$lib/data/orbitalVelocity/planets';
 import { bearingTo } from '$lib/data/orbitalVelocity/systems';
 import type { ShipState, ShipStats, StarSystem } from '$lib/types/orbitalVelocity';
 import { shortestTurn } from './flight';
@@ -24,6 +25,8 @@ const RUN = 3600;
 /** How far from the middle ships arrive at least, and how far outside their own jump distance. */
 const ARRIVAL_DISTANCE = 1250;
 const ARRIVAL_ROOM = 250;
+/** The least room they have from a planet or star that's where they'd arrive. */
+const ARRIVAL_CLEAR = 150;
 /** Speed on arrival, as a share of the ship's top speed. */
 const ARRIVAL_SPEED = 0.2;
 
@@ -69,7 +72,9 @@ export function jumpBlockers(
 		const radius = shiningRadius(object);
 		const star = isSun(object) || isBlackHole(object);
 		if (!star && object.kind !== 'planet') return [];
-		return [{ x, y, radius, star, reach: star ? jumpDistance : near(radius) }];
+		return [
+			{ x, y, radius, star, reach: star ? Math.max(jumpDistance, near(radius)) : near(radius) }
+		];
 	});
 	const heavy = ships
 		.filter(({ shipClass }) => sizeClassOf(SHIPS[shipClass]).jump.blocksOthers)
@@ -342,9 +347,20 @@ export class Jump {
 		return this.phase === 'tunnel';
 	}
 
+	/** Has it arrive further out if there's a planet or star in the way. */
+	private keepClear(): void {
+		const [dx, dy] = this.direction;
+		const middle = this.to.objects.filter(({ x, y }) => !x && !y).map(reachWithCompanion);
+		const least = Math.max(this.arrival, ...middle.map((reach) => reach + ARRIVAL_CLEAR));
+		const usual = { x: -dx * least, y: -dy * least };
+		const { x, y } = clearPlace(this.to, usual, Math.atan2(-dx, dy), 0, ARRIVAL_CLEAR);
+		this.arrival = Math.hypot(x, y);
+	}
+
 	private next(phase: JumpPhase): void {
 		this.phase = phase;
 		this.elapsed = 0;
+		if (phase === 'arrive' && !this.gates && !this.returns) this.keepClear();
 	}
 
 	private get direction(): [number, number] {

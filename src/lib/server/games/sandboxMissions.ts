@@ -16,6 +16,7 @@ import { specialOffersAt } from '$lib/data/orbitalVelocity/specialMissions';
 import { objectProps } from '$lib/data/orbitalVelocity/objectTuning';
 import { phenomenonLook } from '$lib/data/orbitalVelocity/phenomena';
 import { NEW_PILOT, newShip } from '$lib/data/orbitalVelocity/pilotSave';
+import { ownRadius } from '$lib/data/orbitalVelocity/planets';
 import { regionOf } from '$lib/data/orbitalVelocity/regions';
 import type { RandomMission } from '$lib/data/orbitalVelocity/sandboxMissions';
 import { stationLook } from '$lib/data/orbitalVelocity/stationTuning';
@@ -166,6 +167,7 @@ export function copyOf(object: SystemObject, x: number, y: number): object {
 				: phenomenonLook(object);
 	return structuredClone({
 		...objectProps(object),
+		radius: ownRadius(object),
 		x,
 		y,
 		look,

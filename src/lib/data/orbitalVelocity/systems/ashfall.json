@@ -6,7 +6,7 @@
 		"shipyard": false,
 		"x": 1600,
 		"y": 900,
-		"radius": 230,
+		"radius": 520,
 		"spin": 0.016,
 		"axis": [-0.28, 0.9, 0.33],
 		"outfitter": false,

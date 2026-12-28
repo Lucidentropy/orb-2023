@@ -4,9 +4,22 @@ import { close, data, logic, page } from './game.mjs';
 
 const { SYSTEMS, findSystem, pathBetween } = await data('systems/index');
 const { generateSystem } = await data('systems/generate');
-const { moveObjects, motionOf, readOrbit, setOrbit, withSpeed, letGo, restingPlace, sweptAreas } =
-	await data('orbits');
-const { SYSTEM_EDGE, SYSTEM_RADIUS } = await data('space');
+const {
+	moveObjects,
+	motionOf,
+	readOrbit,
+	setOrbit,
+	withSpeed,
+	letGo,
+	restingPlace,
+	orbitDistance,
+	orbitThrough,
+	placeAt,
+	sweptAreas
+} = await data('orbits');
+const { isCloud } = await data('phenomena');
+const { savedProps } = await data('objectTuning');
+const { ORBIT_GROWTH, PLANET_SIZE, STAR_SIZE, SYSTEM_EDGE, SYSTEM_RADIUS } = await data('space');
 const { systemRadius } = await data('systemEdge');
 const { newObjectEntry, withAdded, takenFrom, putBack, takeOut, newObjectId } =
 	await data('addedObjects');
@@ -86,11 +99,23 @@ describe('System map and generation', () => {
 		);
 		assert.equal(pathBetween({ links: [] }, sol), null);
 	});
+	test('what orbits a planet is further out when planets are bigger, and files keep their own numbers', () => {
+		const { objects } = structuredClone(findSystem('home'));
+		const [planet, port] = ['orb-prime', 'orb-station'].map((id) =>
+			objects.find((o) => o.id === id)
+		);
+		const growth = 1 + (PLANET_SIZE - 1) * ORBIT_GROWTH;
+		assert.equal(savedProps(planet).radius * PLANET_SIZE, planet.radius);
+		assert.equal(orbitDistance(port.orbit, planet), port.orbit.distance * growth);
+		moveObjects(objects, 1700000000000);
+		const again = orbitThrough(port.orbit, objects, port, 1700000000000);
+		assert.ok(Math.abs(again.distance - port.orbit.distance) <= 1);
+	});
 	test('systems reach farther around bigger stars, farthest without one, and always past what is in them', () => {
 		const around = (radius) => {
 			const system = structuredClone(findSystem('ashfall'));
 			system.objects = system.objects.filter(({ id }) => id === 'ashfall-star');
-			system.objects[0].radius = radius;
+			system.objects[0].radius = radius * STAR_SIZE;
 			system.objects[0].surface.companion = 0;
 			return systemRadius(system);
 		};
@@ -104,6 +129,22 @@ describe('System map and generation', () => {
 		for (const system of SYSTEMS)
 			for (const { x, y, radius } of sweptAreas(system.objects))
 				assert.ok(Math.hypot(x, y) + radius < systemRadius(system), system.id);
+	});
+	test('planets, moons and stations never pass over what they don’t go around', () => {
+		for (const system of SYSTEMS) {
+			const solid = system.objects.filter((o) => !isCloud(o) && o.phenomenon !== 'comet');
+			for (let turn = 0; turn < 40; turn++) {
+				const at = solid.map((o) => placeAt(o, system.objects, turn * 7919_000_003));
+				solid.forEach((one, i) =>
+					solid.slice(i + 1).forEach((other, j) => {
+						if (one.orbit?.parent === other.id || other.orbit?.parent === one.id) return;
+						const [a, b] = [at[i], at[i + 1 + j]];
+						const between = Math.hypot(a.x - b.x, a.y - b.y);
+						assert.ok(between > one.radius + other.radius, `${one.id} and ${other.id}`);
+					})
+				);
+			}
+		}
 	});
 	test('seeded systems reproduce object layouts and apply saved changes without rerolling neighbors', () => {
 		const recipe = {

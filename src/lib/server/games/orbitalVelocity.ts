@@ -1781,7 +1781,7 @@ export const orbitalVelocity = {
 			if (!system || !ship) return;
 			const side = Math.random() * Math.PI * 2;
 			const [x, y] = [ship.x + Math.cos(side) * 2500, ship.y + Math.sin(side) * 2500];
-			const inside = Math.min(1, SIGNALS.out[1] / Math.hypot(x, y));
+			const inside = Math.min(1, (systemRadius(system) - SIGNALS.inside) / Math.hypot(x, y));
 			const signal = { id: `called:${Date.now()}`, kind, x: x * inside, y: y * inside };
 			account.signals = [...account.signals, signal];
 			room.send(id, { type: 'signals', system: system.id, signals: account.signals });

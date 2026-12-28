@@ -1,13 +1,14 @@
 import type { StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
-import { restingPlace } from './orbits';
+import { orbitDistance, restingPlace } from './orbits';
 import { isBlackHole, isSun } from './phenomena';
+import { ownRadius } from './planets';
 import { SYSTEM_EDGE, SYSTEM_RADIUS } from './space';
 
 /** How big a star counts as, in pixels. What's small but heavy, or a cloud, has a size of its own. */
 function starSize(object: SystemObject): number {
 	if (object.kind === 'phenomenon') return SYSTEM_EDGE.heavy[object.phenomenon] ?? object.radius;
 	if (object.kind !== 'planet' || object.surface.type !== 'star') return object.radius;
-	return object.radius * (1 + object.surface.companion);
+	return ownRadius(object) * (1 + object.surface.companion);
 }
 
 /** How far from the middle of the system an object's own middle can get. */
@@ -18,7 +19,7 @@ function farthest(object: SystemObject, objects: SystemObject[]): number {
 		return Math.hypot(x, y);
 	}
 	const parent = objects.find(({ id }) => id === orbit.parent);
-	return orbit.distance + (parent ? farthest(parent, objects) : 0);
+	return orbitDistance(orbit, parent) + (parent ? farthest(parent, objects) : 0);
 }
 
 /**

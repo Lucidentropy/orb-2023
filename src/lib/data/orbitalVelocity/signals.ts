@@ -3,8 +3,10 @@ import type { PilotSave, Signal, SignalKind, StarSystem } from '$lib/types/orbit
 import { ARTIFACT_MAKERS, ARTIFACTS, artifactsLeft, madeBy } from './artifacts';
 import { formatCredits } from './goods';
 import { regionOf } from './regions';
+import { sweptAreas } from './orbits';
 import { WORLDS_RADIUS } from './space';
 import { withEvent } from './storyEvents';
+import { systemRadius } from './systemEdge';
 import { SYSTEMS } from './systems';
 
 /** Things adrift that don't show up on anything until the pilot has tracked them down with pings. */
@@ -14,8 +16,9 @@ export const SIGNALS = {
 	/** Systems with something old that never leaves, however often it's found. */
 	sites: ['edge57', 'edge84', 'edge124', 'edge127'],
 	lasts: 4 * 3600_000,
-	/** How far from the middle of a system they are, and the least they keep from anything in it, in pixels. */
-	out: [1200, WORLDS_RADIUS - 700] as [number, number],
+	/** The closest to the middle of a system they are, and the least they keep from its edge and from anywhere something in it goes, in pixels. */
+	from: 1200,
+	inside: 700,
 	clear: 400,
 	/** How far off a ping gets an echo from one, in times the ping's own reach, and the least that is. */
 	hears: 3,
@@ -88,12 +91,14 @@ function drawUp(id: string, system: StarSystem): Signal | null {
 	if (random() >= SIGNALS.share && !site) return null;
 	let roll = random();
 	const [kind] = site ? KINDS[0] : (KINDS.find(([, share]) => (roll -= share) < 0) ?? KINDS[0]);
-	for (let tries = 0; tries < 12; tries++) {
-		const away = between(random, SIGNALS.out);
+	const taken = sweptAreas(system.objects);
+	const most = Math.max(WORLDS_RADIUS, systemRadius(system)) - SIGNALS.inside;
+	for (let tries = 0; tries < 60; tries++) {
+		const away = between(random, [SIGNALS.from, most]);
 		const side = random() * Math.PI * 2;
 		const [x, y] = [Math.round(Math.cos(side) * away), Math.round(Math.sin(side) * away)];
-		const free = system.objects.every(
-			(object) => Math.hypot(object.x - x, object.y - y) > object.radius + SIGNALS.clear
+		const free = taken.every(
+			(area) => Math.hypot(area.x - x, area.y - y) > area.radius + SIGNALS.clear
 		);
 		if (free) return { id, kind, x, y };
 	}

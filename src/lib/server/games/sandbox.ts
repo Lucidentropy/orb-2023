@@ -51,7 +51,7 @@ import { NEW_PILOT, readMissionParts, readPilotSave } from '$lib/data/orbitalVel
 import { ANOMALIES } from '$lib/data/orbitalVelocity/anomalies';
 import { SANDBOX_RULES } from '$lib/data/orbitalVelocity/gameRules';
 import { STANDING_LIMIT } from '$lib/data/orbitalVelocity/record';
-import { NO_FEATURES, PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
+import { NO_FEATURES, ownRadius, PLANET_LOOKS } from '$lib/data/orbitalVelocity/planets';
 import {
 	changedPilot,
 	emptySandbox,
@@ -239,7 +239,11 @@ function changedEntry(scene: SandboxScene, id: string, entry: object, change: Va
 	onlyKeys(change, [...PROPS, 'look', 'orbit', 'defenses']);
 	const object = placeAdded(id, entry)!;
 	const { look, orbit, defenses, ...props } = change;
-	const read = readObjectProps({ ...objectProps(object), ...props });
+	const read = readObjectProps({
+		...objectProps(object),
+		radius: ownRadius(object),
+		...props
+	});
 	if (!read) return refuse(`Not allowed for ${id}: ${JSON.stringify(props)}`);
 
 	const others = objectsIn(scene).filter((other) => other.id !== id);

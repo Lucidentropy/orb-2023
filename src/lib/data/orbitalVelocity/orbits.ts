@@ -1,5 +1,6 @@
 import type { ObjectOrbit, SystemObject } from '$lib/types/orbitalVelocity';
-import { SYSTEM_EDGE } from './space';
+import { reachWithCompanion } from './planets';
+import { ORBIT_GROWTH, PLANET_SIZE, SYSTEM_EDGE } from './space';
 import { isAllowed, type NumberControl } from './tuning';
 
 const FULL_TURN = Math.PI * 2;
@@ -63,8 +64,20 @@ export function possibleParents(object: SystemObject, objects: SystemObject[]): 
 	return objects.filter((other) => !follows(other, object, objects));
 }
 
+/** How many times further out than its file says anything around `parent` is. */
+const growthAround = (parent: SystemObject | undefined): number =>
+	parent?.kind === 'planet' && parent.surface.type !== 'star'
+		? 1 + (PLANET_SIZE - 1) * ORBIT_GROWTH
+		: 1;
+
+/** How far out an orbit is in the game. The orbit itself keeps the distance from its file. */
+export const orbitDistance = (orbit: ObjectOrbit, parent: SystemObject | undefined): number =>
+	orbit.distance * growthAround(parent);
+
 /** A point on an orbit, from the middle of it. The near half is the lower one until it's turned. */
-function pointOn({ distance, tilt, angle }: ObjectOrbit, turned: number) {
+function pointOn(orbit: ObjectOrbit, parent: SystemObject | undefined, turned: number) {
+	const { tilt, angle } = orbit;
+	const distance = orbitDistance(orbit, parent);
 	const across = Math.cos(turned) * distance;
 	const down = Math.sin(turned) * distance * Math.cos(tilt);
 	return {
@@ -90,8 +103,8 @@ export function moveObjects(objects: SystemObject[], time: number): void {
 		const { x, y } = parent ?? { x: 0, y: 0 };
 		const around = parent ? motionOf(parent) : STILL;
 		const turned = (orbit.start + (orbit.speed * time) / 1000) % FULL_TURN;
-		const place = pointOn(orbit, turned);
-		const ahead = pointOn(orbit, turned + Math.PI / 2);
+		const place = pointOn(orbit, parent, turned);
+		const ahead = pointOn(orbit, parent, turned + Math.PI / 2);
 		object.x = x + place.x;
 		object.y = y + place.y;
 		motions.set(object, {
@@ -116,7 +129,7 @@ export function placeAt(object: SystemObject, objects: SystemObject[], time: num
 	if (!orbit) return { x: object.x, y: object.y, depth: 0 };
 	const parent = parentOf(object, objects);
 	const around = parent ? placeAt(parent, objects, time) : { x: 0, y: 0, depth: 0 };
-	const place = pointOn(orbit, (orbit.start + (orbit.speed * time) / 1000) % FULL_TURN);
+	const place = pointOn(orbit, parent, (orbit.start + (orbit.speed * time) / 1000) % FULL_TURN);
 	return {
 		x: around.x + place.x,
 		y: around.y + place.y,
@@ -131,15 +144,17 @@ export function orbitThrough(
 	point: { x: number; y: number },
 	time: number
 ): ObjectOrbit {
-	const { x, y } = objects.find(({ id }) => id === orbit.parent) ?? { x: 0, y: 0 };
+	const parent = objects.find(({ id }) => id === orbit.parent);
+	const { x, y } = parent ?? { x: 0, y: 0 };
 	const [dx, dy] = [point.x - x, point.y - y];
 	const [c, s] = [Math.cos(orbit.angle), Math.sin(orbit.angle)];
 	const across = dx * c + dy * s;
 	const down = (dy * c - dx * s) / Math.max(MIN_SQUASH, Math.cos(orbit.tilt));
 	const { min, max } = ORBIT_CONTROLS.distance;
+	const distance = Math.hypot(across, down) / growthAround(parent);
 	return {
 		...orbit,
-		distance: Math.round(Math.min(max, Math.max(min, Math.hypot(across, down)))),
+		distance: Math.round(Math.min(max, Math.max(min, distance))),
 		start: startFor(Math.atan2(down, across), orbit.speed, time)
 	};
 }
@@ -179,7 +194,9 @@ export function withSpeed(orbit: ObjectOrbit, speed: number, time: number): Obje
 /** How far anything that moves along with an object can get from its middle. */
 function reachOf(object: SystemObject, objects: SystemObject[]): number {
 	const orbiting = objects.filter((other) => parentOf(other, objects) === object);
-	const reaches = orbiting.map((other) => other.orbit!.distance + reachOf(other, objects));
+	const reaches = orbiting.map(
+		(other) => orbitDistance(other.orbit!, object) + reachOf(other, objects)
+	);
 	return Math.max(object.radius, ...reaches);
 }
 
@@ -196,15 +213,15 @@ export function sweptAreas(objects: SystemObject[]): SweptArea[] {
 	return objects.flatMap((object) => {
 		const { orbit } = object;
 		const world = object.kind === 'planet';
-		if (!orbit) return [{ x: object.x, y: object.y, radius: object.radius, world }];
+		if (!orbit) return [{ x: object.x, y: object.y, radius: reachWithCompanion(object), world }];
 		const parent = parentOf(object, objects);
 		// Covered by the parent, which counts everything around it.
 		if (parent?.orbit) return [];
 		const { x, y } = parent ?? { x: 0, y: 0 };
 		const radius = reachOf(object, objects);
-		const steps = Math.ceil((FULL_TURN * orbit.distance) / radius) + 1;
+		const steps = Math.ceil((FULL_TURN * orbitDistance(orbit, parent)) / radius) + 1;
 		return Array.from({ length: steps }, (_, i) => {
-			const place = pointOn(orbit, (i / steps) * FULL_TURN);
+			const place = pointOn(orbit, parent, (i / steps) * FULL_TURN);
 			return { x: x + place.x, y: y + place.y, radius, world };
 		});
 	});

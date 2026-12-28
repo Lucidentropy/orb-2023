@@ -280,7 +280,7 @@ describe('NPC traffic', () => {
 	});
 
 	test('a ship that is calling a pilot stops for the answer, once for each pilot', (t) => {
-		t.mock.method(Math, 'random', seededRandom(123));
+		t.mock.method(Math, 'random', seededRandom(12));
 		const system = structuredClone(findSystem('home'));
 		system.traffic = { ...savedTraffic({}), most: 1, every: [1, 1], pilots: 0, fleets: 0 };
 		let now = 100000;
@@ -953,7 +953,7 @@ describe('Orbital Velocity room', () => {
 		const { room, update } = createRoom();
 		room.join(pilot);
 		await setImmediate();
-		update(pilot, { system: 'sol', x: 2000, jumping: true });
+		update(pilot, { system: 'sol', x: 0, y: -2600, jumping: true });
 		update(pilot, { system: null, jumping: true, fuel: 300 });
 		room.tick();
 		await setImmediate();

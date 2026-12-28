@@ -18,7 +18,7 @@ import { rocksFrom, savedRocks } from '../asteroidSetups';
 import { DEFAULT_LIGHT, savedLight } from '../lighting';
 import { STARTING_CITIES } from '../lookTuning';
 import { placePhenomenon, shiningRadius } from '../phenomena';
-import { EVERY_LOOK, NO_FEATURES, placePlanet, RARE_LOOKS } from '../planets';
+import { EVERY_LOOK, NO_FEATURES, ownRadius, placePlanet, RARE_LOOKS, sizeOf } from '../planets';
 import { rocksAt, skyAt } from '../regions';
 import { fillRings, RING_STYLES } from '../ringLooks';
 import { WORLDS_RADIUS } from '../space';
@@ -42,6 +42,7 @@ import {
 	STATION_GAP,
 	suit
 } from './generate';
+import { spaceOut } from './spacing';
 
 type WorldLook = ChartedWorld['look'];
 type Range = [number, number];
@@ -294,7 +295,7 @@ function middleOf(
 		return {
 			...placed,
 			description: about ?? grand.about ?? placed.description,
-			radius: whole(random, grand.radius),
+			radius: whole(random, grand.radius) * sizeOf(placed),
 			surface: { ...look, seed } as typeof surface
 		};
 	}
@@ -414,12 +415,12 @@ export function chartedSystem(
 		angle: Number(angle.toFixed(4))
 	});
 
-	const shines = center ? shiningRadius(center) : 0;
+	const shines = center?.kind === 'planet' ? ownRadius(center) : center ? shiningRadius(center) : 0;
 	const reach =
 		center?.kind === 'phenomenon'
 			? Math.max(CLEAR_OF_MIDDLE + 350, shines * 1.4)
 			: center
-				? center.radius *
+				? shines *
 					(center.kind === 'planet' && center.surface.type === 'star' && center.surface.dust
 						? 8
 						: 1.4)
@@ -475,7 +476,7 @@ export function chartedSystem(
 		});
 		objects.push(offering(placed, placed.landable ? world.offers : []));
 		if (alone || radius < 70 || world.broken || own() > 0.4) return;
-		const outside = placed.radius * (look.rings ? look.rings.outer : 1);
+		const outside = radius * (look.rings ? look.rings.outer : 1);
 		const moonLook = randomLook(
 			structuredClone<PlanetLook>(EVERY_LOOK[pick(own, ['crateredRock', 'ice'] as const)]),
 			own,
@@ -501,7 +502,7 @@ export function chartedSystem(
 	});
 
 	const hosts = objects.filter(
-		(object) => object.kind === 'planet' && object !== center && object.radius >= 60
+		(object) => object.kind === 'planet' && object !== center && ownRadius(object) >= 60
 	);
 	const kinds: Partial<Record<StationClassId, number>> = {};
 	posts.forEach((post, i) => {
@@ -544,7 +545,7 @@ export function chartedSystem(
 			? 0
 			: host === center
 				? Math.max(shines * 3, CLEAR_OF_MIDDLE)
-				: host.radius * rings;
+				: ownRadius(host) * rings;
 		if (!host) return { x: 700, y: 300, radius: STATIONS[kind].radius };
 		const flat = Math.cos(tilt);
 		const room =
@@ -619,6 +620,8 @@ export function chartedSystem(
 			)
 		);
 	}
+
+	spaceOut(objects, center, (distance) => PACE.speed * (PACE.distance / distance) ** 1.5, extras);
 
 	const drawn = skyOf(recipe, seededRandom(hashText(`${id}-sky`)));
 	return {

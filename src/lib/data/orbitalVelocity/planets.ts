@@ -4,10 +4,11 @@ import type {
 	Planet,
 	PlanetFeatures,
 	PlanetLook,
-	PlanetSurface
+	PlanetSurface,
+	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { fillRings, RING_STYLES, type SavedRings } from './ringLooks';
-import { PLANET_SIZE } from './space';
+import { phenomenonGrowth, PLANET_SIZE, STAR_SIZE } from './space';
 
 /** Every special feature switched off, with the colors each starts in. */
 export const NO_FEATURES: PlanetFeatures = {
@@ -87,9 +88,29 @@ export function landableLook({ surface, atmosphere }: Pick<PlanetLook, 'surface'
 	return (atmosphere?.veil ?? 0) < 0.5;
 }
 
-/** How much bigger than its file says a planet with this look is: `PLANET_SIZE`, or 1 for a star. */
+/** How much bigger than its file says a planet or star with this look is. */
 export const sizeOf = ({ surface }: Pick<PlanetLook, 'surface'>) =>
-	surface.type === 'star' ? 1 : PLANET_SIZE;
+	surface.type === 'star' ? STAR_SIZE : PLANET_SIZE;
+
+/** How many times the radius in its system's file an object is. */
+export function growthOf(object: SystemObject): number {
+	if (object.kind === 'planet') return sizeOf(object);
+	return object.kind === 'phenomenon' ? phenomenonGrowth(object.phenomenon, object.radius) : 1;
+}
+
+/** An object's radius as its file has it, before `PLANET_SIZE` and the like. */
+export const ownRadius = (object: SystemObject): number => object.radius / growthOf(object);
+
+/** An object's radius, or how far out its companion star goes if it has one. */
+export function reachWithCompanion(object: SystemObject): number {
+	if (object.kind === 'phenomenon' && object.phenomenon === 'microquasar') {
+		const { donor, donorFar } = object.settings;
+		return object.radius * (donor ? donorFar + donor : 1);
+	}
+	if (object.kind !== 'planet' || object.surface.type !== 'star') return object.radius;
+	const { companion, companionFar } = object.surface;
+	return object.radius * (companion ? companionFar + companion : 1);
+}
 
 /**
  * Puts a planet in a system from its entry in the system's data file. An entry only says whether

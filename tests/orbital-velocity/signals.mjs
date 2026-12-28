@@ -13,6 +13,8 @@ const {
 	readArtifacts
 } = await data('artifacts');
 const { SIGNALS, signalIn, signalsFor, withSignal } = await data('signals');
+const { sweptAreas } = await data('orbits');
+const { systemRadius } = await data('systemEdge');
 const { NEW_PILOT, readPilotSave } = await data('pilotSave');
 const { REGIONS } = await data('regions');
 const { SYSTEMS, STARTING_SYSTEM } = await data('systems/index');
@@ -44,9 +46,9 @@ describe('Hidden signals', () => {
 				if (!found) continue;
 				count++;
 				const out = Math.hypot(found.x, found.y);
-				assert.ok(out >= SIGNALS.out[0] - 1 && out <= SIGNALS.out[1] + 1);
-				for (const object of system.objects)
-					assert.ok(Math.hypot(object.x - found.x, object.y - found.y) > object.radius);
+				assert.ok(out >= SIGNALS.from - 1 && out < systemRadius(system));
+				for (const { x, y, radius } of sweptAreas(system.objects))
+					assert.ok(Math.hypot(x - found.x, y - found.y) > radius);
 			}
 		const share = count / (100 * SYSTEMS.length);
 		assert.ok(share > SIGNALS.share * 0.75 && share < SIGNALS.share * 1.1, `${share}`);

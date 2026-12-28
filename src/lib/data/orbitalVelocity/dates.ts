@@ -1,5 +1,6 @@
 import { hashText } from '$lib/orbitalVelocity/random';
 import type { ShipClass, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import { ownRadius } from './planets';
 import { projectAt } from './projects';
 import { SHIPS } from './ships';
 import { SYSTEMS } from './systems';
@@ -55,8 +56,10 @@ function shipPrint({ model, ...ship }: ShipClass): string {
 const systemPrint = ({ objects, ...system }: StarSystem) =>
 	printOf({ ...system, objects: objects.map(({ id }) => id) });
 
-/** Orbits move places around, and players rebuild stations, so how either is right now doesn't count. */
-function placePrint({ orbit, x, y, ...place }: SystemObject): string {
+/** Orbits move places around, players rebuild stations and `PLANET_SIZE` and `STAR_SIZE` grow them all, so none of that counts. */
+function placePrint(object: SystemObject): string {
+	const { orbit, x, y, ...place } = object;
+	const radius = ownRadius(object);
 	const rebuilt = projectAt(place) && {
 		description: '',
 		outfitter: false,
@@ -65,7 +68,7 @@ function placePrint({ orbit, x, y, ...place }: SystemObject): string {
 		damage: 0,
 		wear: 0
 	};
-	return printOf({ ...place, ...rebuilt, orbit, ...(!orbit && { x, y }) });
+	return printOf({ ...place, radius, ...rebuilt, orbit, ...(!orbit && { x, y }) });
 }
 
 type Dated = Record<DatedKind, Map<string, { name: string; print: string }>>;

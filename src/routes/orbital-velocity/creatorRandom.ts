@@ -58,13 +58,11 @@ export const withSeed = (look: PhenomenonLook, seed: number): PhenomenonLook => 
 	settings: { ...look.settings, seed }
 });
 
-export const phenomenonFor = (look: PhenomenonLook): Phenomenon =>
-	placePhenomenon('creator', {
-		x: 0,
-		y: 0,
-		radius: PHENOMENON_SIZES[look.phenomenon].radius,
-		look: structuredClone(look)
-	});
+export function phenomenonFor(look: PhenomenonLook): Phenomenon {
+	const { radius } = PHENOMENON_SIZES[look.phenomenon];
+	const placed = placePhenomenon('creator', { x: 0, y: 0, radius, look: structuredClone(look) });
+	return { ...placed, radius };
+}
 
 export function creationOf({
 	phenomenon,

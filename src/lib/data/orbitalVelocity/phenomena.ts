@@ -11,6 +11,7 @@ import type {
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { isColor, isObject, readNumbers, SEED } from './lookTuning';
+import { PHENOMENON_SIZE, phenomenonGrowth } from './space';
 import type { NumberControl } from './tuning';
 
 interface PhenomenonKind {
@@ -78,14 +79,14 @@ export const PHENOMENA: Record<PhenomenonId, PhenomenonKind> = {
 		start: {
 			settings: {
 				seed: 1,
-				jets: 100,
+				jets: 20,
 				width: 3.2,
 				wobble: 0.31416,
 				turn: 0.7,
 				swing: 0.55,
 				orb: 1,
 				style: 1,
-				shine: 1.2,
+				shine: 0.4,
 				cooling: 0.55,
 				light: 1.3,
 				lightReach: 70
@@ -150,7 +151,7 @@ export const PHENOMENA: Record<PhenomenonId, PhenomenonKind> = {
 				heat: 0.75,
 				turn: 0.8,
 				bend: 1.7,
-				jets: 32,
+				jets: 14,
 				jetWidth: 1.1,
 				corkscrew: 0.13963,
 				donor: 2,
@@ -393,6 +394,7 @@ export function placePhenomenon(id: string, entry: unknown): Phenomenon {
 		axis: [0.2, 0.9, 0.38],
 		spin: 0,
 		...props,
+		radius: props.radius * phenomenonGrowth(look.phenomenon, props.radius * PHENOMENON_SIZE),
 		orbit,
 		phenomenon: look.phenomenon,
 		settings: { ...start.settings, ...look.settings },
@@ -433,7 +435,8 @@ export function lightSourceOf(object: SystemObject): LightSource | null {
 	}
 	if (object.kind !== 'phenomenon' || !object.settings.light) return null;
 	const { light, lightReach } = object.settings;
-	return { light, lightReach, color: object.colors.light };
+	const growth = phenomenonGrowth(object.phenomenon, object.radius);
+	return { light, lightReach: lightReach / growth, color: object.colors.light };
 }
 
 /** Whether a system's light can come from an object. Wormholes only light what's next to them. */
