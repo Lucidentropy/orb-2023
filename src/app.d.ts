@@ -23,6 +23,8 @@ declare global {
 		}
 		interface PageState {
 			viewer?: import('$lib/types/steam').ViewerData;
+			/** The extra entry that makes Back work inside Orbital Velocity. */
+			gameBack?: boolean;
 		}
 		// interface Platform {}
 	}

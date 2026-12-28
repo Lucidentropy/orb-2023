@@ -168,6 +168,17 @@
 		void tick().then(() => focusItem(label === null ? Math.max(from, 0) : 0));
 	}
 
+	/** Whether a group is open. */
+	export const inGroup = () => group !== null;
+
+	/** Takes back a question or leaves the open group. Returns false on the menu itself. */
+	export function goBack(): boolean {
+		if (confirming !== null) confirming = null;
+		else if (group !== null) openGroup(null);
+		else return false;
+		return true;
+	}
+
 	/** Items as shown, with Yes and No in place of the settings of the one being confirmed. */
 	let shown: Item[] = $derived(
 		listed.map((item, i) =>
@@ -226,7 +237,8 @@
 
 	/** Works wherever the focus is, apart from what uses the arrows itself. */
 	function onkeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape' && group !== null && !behind) return openGroup(null);
+		if (event.key === 'Escape' && group !== null && !behind && !event.defaultPrevented)
+			return openGroup(null);
 		const steps = { ArrowDown: 1, ArrowUp: -1 }[event.key];
 		const across = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
 		if (!(steps || across) || behind || event.defaultPrevented) return;

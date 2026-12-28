@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { goto, invalidate, replaceState } from '$app/navigation';
+	import { afterNavigate, goto, invalidate, pushState, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import GameFrame from '$lib/components/GameFrame.svelte';
 	import PageMeta from '$lib/components/PageMeta.svelte';
 	import { HEADER_COOKIE, HIDDEN_HEADER } from '$lib/data/orbitalVelocity/viewSize';
+	import { BACK_ENTRY, onBackEntry } from '../backEntry';
 	import PlanetCreator from '../PlanetCreator.svelte';
 
 	let { data } = $props();
@@ -21,9 +22,35 @@
 	};
 
 	function keepSeed(seed: string, system: string) {
-		replaceState(`?seed=${seed}${system && `&system=${system}`}`, page.state);
+		replaceState(`?seed=${seed}${system && `&system=${system}`}`, onBackEntry() ? BACK_ENTRY : {});
+	}
+
+	const HOME = '/orbital-velocity';
+	/** Opened from the title screen, which is where Back goes by itself. */
+	let fromTitle = false;
+
+	afterNavigate(
+		({ from }) => (fromTitle = from?.route.id === '/orbital-velocity/[[screen=ovScreen]]')
+	);
+
+	function close() {
+		if (fromTitle || onBackEntry()) history.back();
+		else void goto(HOME, { replaceState: true });
+	}
+
+	/** Browsers skip history entries that were left without a click or key press on them. */
+	function onTouched() {
+		if (!fromTitle && !onBackEntry()) pushState(location.href, BACK_ENTRY);
+	}
+
+	/** Back goes to the title screen, also for someone who came straight here. */
+	function onHistory() {
+		if (fromTitle || onBackEntry() || location.pathname !== page.url.pathname) return;
+		setTimeout(() => void goto(HOME, { replaceState: true }));
 	}
 </script>
+
+<svelte:window onpopstate={onHistory} onpointerup={onTouched} onkeyup={onTouched} />
 
 <PageMeta
 	title="Planet Creator"
@@ -35,6 +62,6 @@
 		header={{ hidden: data.hideHeader, toggle: toggleHeader }}
 		{opened}
 		onseed={keepSeed}
-		onclose={() => void goto('/orbital-velocity')}
+		onclose={close}
 	/>
 </GameFrame>

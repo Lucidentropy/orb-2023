@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { browser, dev } from '$app/environment';
 	import { afterNavigate, goto, pushState, replaceState } from '$app/navigation';
-	import { page, updated } from '$app/state';
+	import { navigating, page, updated } from '$app/state';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import {
 		isScreen,
@@ -10,6 +10,7 @@
 		screenPath,
 		type Screen
 	} from '$lib/data/orbitalVelocity/screens';
+	import { discord } from '$lib/stores/discord.svelte';
 	import type { PublicUser } from '$lib/types/auth';
 	import { afterPaint } from '$lib/client/afterPaint';
 	import type { ConnectionReport } from '$lib/client/connectionMeter';
@@ -322,6 +323,7 @@
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
 	import { Shots, type ShotHit } from './shots';
 	import { Fishing } from './fishing';
+	import { BACK_ENTRY, onBackEntry } from './backEntry';
 	import { BeaconField } from './beacons';
 	import { SignalTracker } from './signals';
 	import { Flags } from './flags';
@@ -7393,7 +7395,7 @@
 		else if (!menuOpen && intro) openMenu();
 		else if (!menuOpen && locked) openMenu();
 		else if (!menuOpen && port && portView !== 'port') portView = 'port';
-		else if (!menuOpen && port) press(land);
+		else if (!menuOpen && port && !goingBack) press(land);
 		else if (!menuOpen) openMenu();
 		else if (started) closeMenu();
 	}
@@ -7424,7 +7426,7 @@
 			if (!event || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 			event.preventDefault();
 			if (await updated.check()) location.href = screenPath(screen);
-			else setAddress(screen);
+			else named = screen;
 		}
 	});
 
@@ -7565,17 +7567,95 @@
 	/** The screen the address names. Panels change the address without SvelteKit loading a page. */
 	let named = $state.raw(screenAt(browser ? location.pathname : page.url.pathname) ?? null);
 
-	function setAddress(screen: Screen | null) {
-		named = screen;
-		(started ? replaceState : pushState)(screenPath(screen), page.state);
-	}
-
 	function readAddress() {
 		const screen = screenAt(location.pathname);
 		if (screen !== undefined) named = screen;
 	}
 
-	afterNavigate(readAddress);
+	let mainMenu = $state.raw<MainMenu>();
+	/** There's something to go back from. Without it, Back leaves the page as usual. */
+	let inside = $derived(
+		started || sandbox || loadHidden || !!panel || discord.modalOpen || !!mainMenu?.inGroup()
+	);
+	/** The game is handling the browser's Back button. */
+	let goingBack = false;
+
+	/** Closes what's in front like Esc, but opens the menu rather than taking off. */
+	function goBack() {
+		if (loadHidden || blackout) return;
+		if (discord.modalOpen) {
+			discord.modalOpen = false;
+			return;
+		}
+		if (menuOpen && !panel && mainMenu?.goBack()) return;
+		const focused = document.activeElement;
+		goingBack = true;
+		(focused && view.contains(focused) ? focused : document.body).dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+		);
+		goingBack = false;
+	}
+
+	/** Browsers skip history entries that were left without a click or key press on them. */
+	let touched = false;
+	/** Where the game itself is moving in the history. */
+	let moving: 'up' | 'down' | null = null;
+	/** Back was pressed, so the extra entry is the next one. */
+	let below = false;
+	let settling: ReturnType<typeof setTimeout> | undefined;
+
+	/** Keeps an extra history entry on top while there's something to go back from, and the address on the open panel. */
+	function settle() {
+		const at = screenAt(location.pathname);
+		if (moving || navigating.to || (!sandbox && at === undefined)) return;
+		const above = onBackEntry();
+		const screen = screenOf(panel);
+		const address = sandbox ? location.href : screenPath(screen);
+		if (inside && !above && below) {
+			moving = 'up';
+			history.forward();
+		} else if (inside && !above && touched) pushState(address, BACK_ENTRY);
+		else if (!inside && above) {
+			moving = 'down';
+			history.back();
+		} else if (!sandbox && at !== screen) replaceState(address, above ? BACK_ENTRY : {});
+		below = false;
+	}
+
+	/** Waits for SvelteKit, which hears of a change in the history after the game does. */
+	function settleSoon() {
+		clearTimeout(settling);
+		settling = setTimeout(settle);
+	}
+
+	function onHistory() {
+		const above = onBackEntry();
+		const own = moving === (above ? 'up' : 'down');
+		moving = null;
+		if (!own && inside) {
+			below = !above;
+			goBack();
+		}
+		settleSoon();
+	}
+
+	function onTouched() {
+		if (touched) return;
+		touched = true;
+		settleSoon();
+	}
+
+	$effect(() => {
+		void [inside, screenOf(panel)];
+		settleSoon();
+	});
+
+	onDestroy(() => clearTimeout(settling));
+
+	afterNavigate(({ type, from, to }) => {
+		if (type !== 'popstate' || from?.route.id !== to?.route.id) readAddress();
+		settleSoon();
+	});
 
 	/** Opens the panel the address names, as on a link to /orbital-velocity/ships or going back. */
 	$effect(() => {
@@ -7608,7 +7688,7 @@
 				void goto(screenPath(screen), { noScroll: true, keepFocus: true, replaceState: true });
 				return;
 			}
-			setAddress(screen);
+			named = screen;
 		});
 	});
 
@@ -9402,7 +9482,13 @@
 	});
 </script>
 
-<svelte:window onpagehide={() => options.flush()} onkeydown={onWindowKey} onpopstate={readAddress} />
+<svelte:window
+	onpagehide={() => options.flush()}
+	onkeydown={onWindowKey}
+	onpopstate={onHistory}
+	onpointerup={onTouched}
+	onkeyup={onTouched}
+/>
 
 <div
 	bind:this={view}
@@ -10299,6 +10385,7 @@
 		</div>
 	{:else if menuOpen}
 		<MainMenu
+			bind:this={mainMenu}
 			items={menuItems}
 			view={viewChoices}
 			graphics={graphicsChoices}
