@@ -60,7 +60,7 @@ describe('The editors’ addresses', () => {
 	};
 
 	test('the ones that change the game’s files don’t exist on the live site', async () => {
-		const open = ['online', 'options', 'reports', 'server-status'];
+		const open = ['discord', 'online', 'options', 'reports', 'server-status'];
 		const names = (await readdir(new URL('../../src/routes/api/orbital-velocity', import.meta.url)))
 			.filter((name) => !open.includes(name))
 			.sort();

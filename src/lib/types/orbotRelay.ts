@@ -53,3 +53,24 @@ export interface RelayPosted {
 }
 
 export type RelayRefusal = { refused: string; status: number };
+
+/** An issue report whose sender was asked something. */
+export interface Ticket {
+	id: number;
+	summary: string;
+	reporter: string;
+	status: string;
+	/** When the last question went out. */
+	askedAt: string;
+}
+
+/** What Orbot asked about a report and what its sender answered. */
+export interface TicketConversation extends Omit<Ticket, 'askedAt'> {
+	/** Oldest first. Orbot's are the questions. */
+	messages: RelayMessage[];
+}
+
+export interface NewsSummary {
+	readers: number;
+	last: { at: string; finished: boolean } | null;
+}

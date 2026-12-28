@@ -26,6 +26,7 @@
 				<li><span class="text-white">Email address.</span> Used to sign in, confirm your address and reset your password. It isn't shown to anyone else.</li>
 				<li><span class="text-white">Password.</span> Stored only as an Argon2 hash, so nobody can read it, including us.</li>
 				<li><span class="text-white">Discord.</span> If you sign in with Discord, the site keeps your Discord ID, username and avatar, and your email if Discord shares a confirmed one.</li>
+				<li><span class="text-white">Messages from Orbot.</span> Orbital Velocity can have Orbot, our Discord bot, send you news or questions about an issue you reported, if you say so in the game. The site keeps that choice and which questions it sent. Your answers stay on Discord, where whoever works on the game reads them, with help from Claude, an AI made by Anthropic.</li>
 				<li><span class="text-white">Profile.</span> The games you list, your Tribes name, GTA Online crew and who can see your profile.</li>
 				<li><span class="text-white">Battle.net.</span> If you sign in with it or link it, the site keeps your Battle.net ID and BattleTag and a list of your WoW characters (name, realm, level, race, class and faction), shown on your profile.</li>
 				<li><span class="text-white">Two-step authentication.</span> If you turn it on, the key your authenticator app uses and hashed copies of your recovery codes.</li>

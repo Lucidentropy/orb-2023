@@ -69,7 +69,8 @@ export const CHANGELOG: Release[] = [
 			'The first time you open the map after taking on a mission, a yellow ring closes in on the system it sends you to. Its name stays yellow, with the arrow above it, until you’re done there. The map stays open for a second so you can see where it is.',
 			'Missiles and torpedoes each turn at their own speed now, and the harder one hits, the wider it turns. Fighters get away from the hard-hitting ones more often, and big ships are hit about as often as before. Stilettos turn as hard as ever, snares a little harder, and hornets and swarms are still good against small ships.',
 			'FPS and latency are in a row above your credits now, instead of a button at the top. Click it for more numbers, on your connection too. They’re also next to the Options window (O), so you can see what a setting does.',
-			'If the game runs slowly the first time you play and Medium graphics don’t help, it tries Low as well before it goes back to High.'
+			'If the game runs slowly the first time you play and Medium graphics don’t help, it tries Low as well before it goes back to High.',
+			'If you’d like news about the game on Discord, switch it on under Discord in the options, and Orbot sends you a direct message now and then. You need Discord linked to your Orb account, and a button under each message stops them.'
 		]
 	},
 	{

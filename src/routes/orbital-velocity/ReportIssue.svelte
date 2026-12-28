@@ -14,8 +14,10 @@
 		IssueSeverity
 	} from '$lib/types/orbitalVelocity';
 	import { untrack } from 'svelte';
+	import { loadDiscordChoice } from './discordNews';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Segmented from './ui/Segmented.svelte';
+	import Toggle from './ui/Toggle.svelte';
 
 	interface Props {
 		/** What the game knows just now, sent along with the report. */
@@ -34,9 +36,17 @@
 	let areas = $state<IssueArea[]>([]);
 	let summary = $state('');
 	let details = $state('');
+	let mayMessage = $state(false);
+	/** Null until it's known. */
+	let linked = $state<boolean | null>(null);
 	let sending = $state(false);
 	let error = $state('');
 	let sent = $state<number | null>(null);
+
+	loadDiscordChoice().then(
+		(choice) => (linked = choice.linked),
+		() => {}
+	);
 
 	function toggleArea(area: IssueArea) {
 		areas = areas.includes(area) ? areas.filter((one) => one !== area) : [...areas, area];
@@ -50,7 +60,16 @@
 			const res = await fetch('/api/orbital-velocity/reports', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ kind, severity, happens, areas, summary, details, context: at }),
+				body: JSON.stringify({
+					kind,
+					severity,
+					happens,
+					areas,
+					summary,
+					details,
+					mayMessage,
+					context: at
+				}),
 				signal: AbortSignal.timeout(10_000)
 			});
 			const body = await res.json().catch(() => ({}));
@@ -129,6 +148,22 @@
 					bind:value={details}
 				></textarea>
 			</label>
+			<div>
+				<Toggle
+					label="Orbot may message me on Discord with questions about this"
+					checked={mayMessage}
+					disabled={!linked}
+					onchange={(on) => (mayMessage = on)}
+				/>
+				<p class="m-0 text-sm text-orb-subtle">
+					{#if linked === false}
+						You need Discord linked to your Orb account for that.
+					{:else}
+						What you answer is read by whoever works on the game, and by Claude, the AI that helps
+						with it. You have to be in Orb’s Discord server to get messages.
+					{/if}
+				</p>
+			</div>
 			<p class="m-0 text-sm text-orb-subtle">
 				Your ship, system, place, standing, escorts and any ships you’re fighting are sent with it,
 				as they were when this opened. So are your browser, graphics card, screen, options, how fast

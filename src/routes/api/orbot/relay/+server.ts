@@ -1,38 +1,15 @@
-import { json, type RequestEvent } from '@sveltejs/kit';
 import { jsonObject } from '$lib/server/inputs';
 import { notFound } from '$lib/server/notFound';
 import { orbotContext } from '$lib/server/orbot/client';
-import {
-	liveVersion,
-	relayHistory,
-	relayKeyValid,
-	relayNotes,
-	relayPost
-} from '$lib/server/orbot/relay';
+import { liveVersion, relayHistory, relayNotes, relayPost } from '$lib/server/orbot/relay';
+import { allowed, answer, OFFLINE, refuse } from '$lib/server/orbot/relayApi';
 import { rateLimiter } from '$lib/server/rateLimit';
-import type { RelayRefusal } from '$lib/types/orbotRelay';
 
 const SNOWFLAKE = /^\d{17,20}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_MESSAGES = 500;
 const canRead = rateLimiter(60, 10 * 60 * 1000);
 const canPost = rateLimiter(20, 10 * 60 * 1000);
-
-const NO_STORE = { 'cache-control': 'no-store' };
-const refuse = (message: string, status: number) =>
-	json({ message }, { status, headers: NO_STORE });
-
-const isRefusal = (result: object): result is RelayRefusal => 'refused' in result;
-
-function answer(result: object) {
-	return isRefusal(result)
-		? refuse(result.refused, result.status)
-		: json(result, { headers: NO_STORE });
-}
-
-function allowed(event: RequestEvent): Promise<boolean> {
-	return relayKeyValid(event.request.headers.get('authorization'));
-}
 
 /** An optional message or thread ID: null when absent, undefined when it isn't one. */
 function snowflake(value: unknown): string | null | undefined {
@@ -47,7 +24,7 @@ export const GET = async (event) => {
 	const params = event.url.searchParams;
 	if (params.has('status')) return answer({ version: liveVersion, online: !!ctx });
 	if (!canRead('relay')) return refuse('Too many reads for now.', 429);
-	if (!ctx) return refuse("Orbot isn't online on this copy of the site.", 503);
+	if (!ctx) return refuse(OFFLINE, 503);
 	const before = snowflake(params.get('before'));
 	const thread = snowflake(params.get('thread'));
 	const since = params.has('since') ? Date.parse(params.get('since')!) : Date.now() - DAY_MS;
@@ -69,7 +46,7 @@ export const POST = async (event) => {
 		return refuse('Needs text, and replyTo and thread must be IDs.', 400);
 	if (!canPost('relay')) return refuse('Too many posts for now.', 429);
 	const ctx = orbotContext();
-	if (!ctx) return refuse("Orbot isn't online on this copy of the site.", 503);
+	if (!ctx) return refuse(OFFLINE, 503);
 	return answer(
 		body.version === undefined
 			? await relayPost(ctx, { text: body.text, replyTo, thread })

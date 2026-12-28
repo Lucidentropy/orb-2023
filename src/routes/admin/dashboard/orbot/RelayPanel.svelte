@@ -31,7 +31,7 @@
 		<AdminSectionTitle
 			icon={hashtag}
 			title="Channel"
-			about="Claude Code can read this channel and its threads, pictures included, and post in it as Orbot. It can't reach any other channel, and nothing it posts pings anyone."
+			about="Claude Code can read this channel and its threads, pictures included, and post in it as Orbot. It can't reach any other channel, and nothing it posts pings anyone. It can also message testers who said so when they sent an issue report, read what they answer, and send game news to players who asked for it in the game's options."
 		/>
 		<div class="flex flex-col gap-5">
 			{#if relay.canReadText === false}

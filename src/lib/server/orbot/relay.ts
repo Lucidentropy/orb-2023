@@ -194,7 +194,7 @@ function readable(text: string, message: Pick<APIMessage, 'mentions'>, guild: Gu
 		.replace(/<a?:(\w+):\d+>/g, ':$1:');
 }
 
-function toRelayMessage(raw: APIMessage, guild: Guild): RelayMessage {
+export function toRelayMessage(raw: APIMessage, guild: Guild): RelayMessage {
 	// A forwarded message has no text of its own; what was forwarded is in its snapshots.
 	const forwarded = (raw.message_snapshots ?? []).map((snapshot) => snapshot.message);
 	const parts = [raw, ...forwarded];
@@ -322,7 +322,8 @@ async function sendParts(
 	return { ...first, parts: parts.length };
 }
 
-function toParts(text: string): string[] | RelayRefusal {
+/** Splits text into messages, unless it would take too many. */
+export function toParts(text: string): string[] | RelayRefusal {
 	const parts = splitMessage(text.replace(/\r\n?/g, '\n'), MESSAGE_LIMIT);
 	if (!parts.length) return { refused: 'The message is empty.', status: 400 };
 	return parts.length > MAX_PARTS

@@ -28,12 +28,14 @@ export const POST = async (event) => {
 	const { user } = event.locals;
 	const key = user?.id ?? event.getClientAddress();
 	if (!withinLimit(key)) return json({ message: 'Too many reports for now.' }, { status: 429 });
-	const report = readIssueReport(await jsonObject(event.request));
+	const body = await jsonObject(event.request);
+	const report = readIssueReport(body);
 	if (!report) return json({ message: 'That report is missing something.' }, { status: 400 });
 	const id = await addReport(
 		GAME,
 		{ id: user?.id ?? null, name: user?.displayName ?? 'Guest' },
-		report
+		report,
+		body.mayMessage === true
 	);
 	return json({ id });
 };

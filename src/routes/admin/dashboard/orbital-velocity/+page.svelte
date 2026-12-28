@@ -1,9 +1,3 @@
-<PageMeta
-	title="Orbital Velocity"
-	description="Manage Orbital Velocity access and review issue reports from the game."
-	noindex
-/>
-
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import Icon from 'svelte-awesome';
@@ -87,6 +81,12 @@
 	}
 </script>
 
+<PageMeta
+	title="Orbital Velocity"
+	description="Manage Orbital Velocity access and review issue reports from the game."
+	noindex
+/>
+
 {#snippet statusButton(id: number, status: 'open' | 'fixed', label: string)}
 	<div class="flex shrink-0 items-center gap-3">
 		<button
@@ -113,7 +113,9 @@
 		<p class="m-0 max-w-4xl text-sm break-words whitespace-pre-wrap">{report.details}</p>
 	{/if}
 	<p class="m-0 text-xs break-words text-orb-subtle">
-		#{report.id} · {report.reporter} · {when(report.createdAt)}
+		#{report.id} · {report.reporter} · {when(report.createdAt)}{report.mayMessage
+			? ' · Orbot may message them'
+			: ''}
 	</p>
 	<p class="m-0 text-xs break-words text-orb-subtle">{contextOf(report)}</p>
 	<details class="text-xs text-orb-subtle">

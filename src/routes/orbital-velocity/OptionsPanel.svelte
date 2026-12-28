@@ -14,6 +14,7 @@
 	import Blocks from './ui/Blocks.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import PerformanceWindow from './PerformanceWindow.svelte';
+	import { chooseDiscordNews, loadDiscordChoice, type DiscordChoice } from './discordNews';
 	import type { FrameStats } from './frameStats';
 	import Segmented from './ui/Segmented.svelte';
 	import { deviceWantsCalm } from './graphics';
@@ -45,6 +46,32 @@
 	};
 
 	let preset = $derived(matchingPreset(current)?.name ?? null);
+
+	/** Null until it's known, and for good without an account. */
+	let discord = $state.raw<DiscordChoice | null>(null);
+	let newsSaving = $state(false);
+	let newsFailed = $state(false);
+
+	$effect(() => {
+		if (options.signedIn)
+			loadDiscordChoice().then(
+				(choice) => (discord = choice),
+				() => {}
+			);
+	});
+
+	async function setNews(input: HTMLInputElement) {
+		newsSaving = true;
+		newsFailed = false;
+		try {
+			discord = await chooseDiscordNews(input.checked);
+		} catch {
+			newsFailed = true;
+			input.checked = !!discord?.news;
+		} finally {
+			newsSaving = false;
+		}
+	}
 </script>
 
 {#snippet level(key: LevelKey)}
@@ -199,6 +226,35 @@
 				<h3 class="game-heading">Starting up</h3>
 				{@render flag('autoLoad', 'Load the game when the page opens')}
 			</section>
+			{#if discord}
+				<section class="group">
+					<h3 class="game-heading">Discord</h3>
+					<label class="setting cursor-pointer">
+						<span>
+							Get news about the game from Orbot
+							<span id="option-news-note" class="block text-sm text-orb-subtle">
+								{#if newsFailed}
+									<span class="text-danger" role="alert">That didn’t save. Try again</span>
+								{:else if discord.linked}
+									Now and then, as a direct message. You have to be in Orb’s Discord server
+								{:else}
+									You need Discord linked to your Orb account for this
+								{/if}
+							</span>
+						</span>
+						<input
+							type="checkbox"
+							role="switch"
+							class="game-switch"
+							aria-label="Get news about the game from Orbot"
+							aria-describedby="option-news-note"
+							checked={discord.news}
+							disabled={newsSaving || (!discord.linked && !discord.news)}
+							onchange={(e) => void setNews(e.currentTarget)}
+						/>
+					</label>
+				</section>
+			{/if}
 		</div>
 	</div>
 	{#snippet status()}

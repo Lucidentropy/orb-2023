@@ -79,7 +79,7 @@ async function issueReports({ status = 'open', id: asked }: Record<string, unkno
 	const reports = await listReports('orbital-velocity', known ?? null, MOST_REPORTS);
 	return {
 		reports: reports.map(
-			({ id, reporter, kind, severity, summary, details, status, createdAt }) => ({
+			({ id, reporter, kind, severity, summary, details, status, mayMessage, createdAt }) => ({
 				id,
 				reporter,
 				kind,
@@ -87,6 +87,7 @@ async function issueReports({ status = 'open', id: asked }: Record<string, unkno
 				summary,
 				details,
 				status,
+				mayMessage,
 				createdAt
 			})
 		)

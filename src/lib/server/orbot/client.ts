@@ -38,6 +38,7 @@ import {
 	lfgVoiceUpdate,
 	syncLfg
 } from '$lib/server/orbot/lfg';
+import { newsInteraction, syncNews } from '$lib/server/orbot/news';
 import { reactivateReaction, syncReactivate } from '$lib/server/orbot/reactivate';
 import { roomDeleted, roomsVoiceUpdate, syncRooms } from '$lib/server/orbot/rooms';
 import type { OrbotLogEntry, OrbotState, OrbotStatus } from '$lib/types/orbot';
@@ -368,6 +369,7 @@ function syncFeatures(ctx: OrbotContext) {
 	void syncRooms(ctx);
 	void syncReactivate(ctx);
 	void syncLfg(ctx);
+	syncNews(ctx);
 }
 
 function wire(client: Client, generation: number) {
@@ -497,8 +499,14 @@ function wire(client: Client, generation: number) {
 		void lfgMemberLeft(member.id, context(member.guild));
 	});
 	client.on(Events.InteractionCreate, (interaction) => {
-		if (live() && interaction.guild && isOrb(interaction.guild))
-			void lfgInteraction(interaction, context(interaction.guild));
+		if (!live()) return;
+		if (interaction.guildId) {
+			if (interaction.guild && isOrb(interaction.guild))
+				void lfgInteraction(interaction, context(interaction.guild));
+			return;
+		}
+		const guild = client.guilds.cache.get(orbotGuildId());
+		if (guild) void newsInteraction(interaction, context(guild));
 	});
 }
 
