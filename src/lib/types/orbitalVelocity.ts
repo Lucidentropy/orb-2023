@@ -3378,6 +3378,8 @@ export interface GameOptions {
 	hudSize: number;
 	/** Draws a ring around the pilot's own ship. */
 	ownRing: boolean;
+	/** Shows the pilot's own ship among the instruments with its nose down. */
+	shipFlipped: boolean;
 	/** Loads the game as soon as the page opens, rather than when it's started. */
 	autoLoad: boolean;
 	/** Null follows the device. */
@@ -3405,6 +3407,7 @@ export type GraphicsQuality = Omit<
 	| 'metrics'
 	| 'hudSize'
 	| 'ownRing'
+	| 'shipFlipped'
 	| 'autoLoad'
 	| 'reducedMotion'
 	| 'flightMusic'

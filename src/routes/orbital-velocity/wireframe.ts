@@ -197,30 +197,27 @@ export function drawWire(
 	ctx.restore();
 }
 
-/** Radians a ship seen from its side is tipped toward the viewer, so its top shows a little. */
-const SIDE_PITCH = 0.42;
-
-/** A ship's lines from its side, nose to the right, sorted into its three sections. */
-interface SideView {
+/** A ship's lines from above, nose up, sorted into its three sections. */
+interface TopView {
 	/** Stern, middle and bow: the ends of each line, as four numbers around the middle. */
 	sections: [number[], number[], number[]];
 	width: number;
 	height: number;
 }
 
-const sideViews = new WeakMap<Wire, SideView>();
+const topViews = new WeakMap<Wire, TopView>();
+const topPictures = new WeakMap<Wire, { key: string; canvas: HTMLCanvasElement }>();
 
-function sideViewOf(wire: Wire): SideView {
-	const known = sideViews.get(wire);
+function topViewOf(wire: Wire): TopView {
+	const known = topViews.get(wire);
 	if (known) return known;
-	const [cp, sp] = [Math.cos(SIDE_PITCH), Math.sin(SIDE_PITCH)];
 	const [low, high] = [
 		[Infinity, Infinity],
 		[-Infinity, -Infinity]
 	];
 	const flat: number[] = [];
 	for (let i = 0; i < wire.length; i += 3) {
-		const point = [wire[i + 2], -(wire[i + 1] * cp + wire[i] * sp)];
+		const point = [wire[i], -wire[i + 2]];
 		point.forEach((part, axis) => {
 			low[axis] = Math.min(low[axis], part);
 			high[axis] = Math.max(high[axis], part);
@@ -228,42 +225,64 @@ function sideViewOf(wire: Wire): SideView {
 		flat.push(...point);
 	}
 	const [width, height] = low.map((least, axis) => high[axis] - least);
-	const view: SideView = { sections: [[], [], []], width, height };
+	const view: TopView = { sections: [[], [], []], width, height };
 	for (let i = 0; i < flat.length; i += 4) {
 		const line = flat.slice(i, i + 4).map((part, k) => part - (low[k % 2] + high[k % 2]) / 2);
-		const along = (line[0] + line[2]) / 2 / (width || 1) + 0.5;
+		const along = 0.5 - (line[1] + line[3]) / 2 / (height || 1);
 		view.sections[Math.max(0, Math.min(2, Math.floor(along * 3)))].push(...line);
 	}
-	sideViews.set(wire, view);
+	topViews.set(wire, view);
 	return view;
 }
 
 /**
- * Draws a ship from its side around (`x`, `y`), nose to the right, as big as fits in `width` by
- * `height`. `colors` are for its stern, middle and bow.
+ * Draws a ship from above around (`x`, `y`), nose up or down, as big as fits in `width` by `height`.
+ * `colors` are for its stern, middle and bow. The picture is kept until one of those changes.
  */
-export function drawSideWire(
+export function drawTopWire(
 	ctx: CanvasRenderingContext2D,
 	wire: Wire,
 	x: number,
 	y: number,
 	width: number,
 	height: number,
-	colors: [string, string, string]
+	colors: [string, string, string],
+	noseDown: boolean
 ): void {
-	const view = sideViewOf(wire);
-	const scale = Math.min(width / (view.width || 1), height / (view.height || 1));
-	ctx.save();
-	ctx.lineWidth = 0.8;
-	ctx.globalAlpha *= 0.7;
-	view.sections.forEach((lines, section) => {
-		ctx.strokeStyle = colors[section];
-		ctx.beginPath();
-		for (let i = 0; i < lines.length; i += 4) {
-			ctx.moveTo(x + lines[i] * scale, y + lines[i + 1] * scale);
-			ctx.lineTo(x + lines[i + 2] * scale, y + lines[i + 3] * scale);
-		}
-		ctx.stroke();
-	});
-	ctx.restore();
+	const view = topViewOf(wire);
+	const size = Math.min(width / (view.width || 1), height / (view.height || 1));
+	const { a: zoom, e, f } = ctx.getTransform();
+	const key = [size, zoom, noseDown, ...colors].join();
+	let picture = topPictures.get(wire);
+	if (picture?.key !== key) {
+		const canvas = picture?.canvas ?? document.createElement('canvas');
+		canvas.width = Math.ceil((view.width * size + 2) * zoom);
+		canvas.height = Math.ceil((view.height * size + 2) * zoom);
+		const pen = canvas.getContext('2d');
+		if (!pen) return;
+		pen.translate(canvas.width / 2, canvas.height / 2);
+		pen.scale(zoom, zoom);
+		if (noseDown) pen.rotate(Math.PI);
+		pen.lineWidth = 0.8;
+		pen.globalAlpha = 0.7;
+		view.sections.forEach((lines, section) => {
+			pen.strokeStyle = colors[section];
+			pen.beginPath();
+			for (let i = 0; i < lines.length; i += 4) {
+				pen.moveTo(lines[i] * size, lines[i + 1] * size);
+				pen.lineTo(lines[i + 2] * size, lines[i + 3] * size);
+			}
+			pen.stroke();
+		});
+		picture = { key, canvas };
+		topPictures.set(wire, picture);
+	}
+	const { canvas } = picture;
+	ctx.drawImage(
+		canvas,
+		(Math.round(x * zoom + e - canvas.width / 2) - e) / zoom,
+		(Math.round(y * zoom + f - canvas.height / 2) - f) / zoom,
+		canvas.width / zoom,
+		canvas.height / zoom
+	);
 }

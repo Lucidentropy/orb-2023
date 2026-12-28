@@ -1283,7 +1283,7 @@
 			bars: 'How your ship is doing (C)',
 			music: `Flight music · ${music.track.title} by ${music.track.artist} (Shift+M)`,
 			credits: 'Your pilot',
-			own: 'How your ship is doing (C)',
+			own: 'How your ship is doing (C), or right-click to flip it',
 			...(sandbox
 				? {}
 				: { system: 'Look this system up in the Codex', course: 'Open the map (M)' }),
@@ -3917,9 +3917,25 @@
 		};
 	}
 
+	function offerFlip({ clientX, clientY }: MouseEvent) {
+		const edge = canvas.getBoundingClientRect();
+		spaceMenu = {
+			x: clientX - edge.left,
+			y: clientY - edge.top,
+			title: 'Your ship',
+			items: [
+				{
+					label: 'Flip Direction',
+					action: () => options.change({ shipFlipped: !options.current.shipFlipped }, false)
+				}
+			]
+		};
+	}
+
 	function pressInstrument(part: HudPart, event: MouseEvent & { currentTarget: HTMLElement }) {
 		if (part === 'radar') return pressRadar(event);
 		if (part === 'target') return openTargets();
+		if (part === 'own' && event.type === 'contextmenu') return offerFlip(event);
 		press(() => {
 			if (part === 'system' && !inArena) openCodex({ tab: 'systems', id: system.id });
 			else if (part === 'course') toggleMap();
@@ -7565,7 +7581,9 @@
 		const end = route.at(-1);
 		if (!course || !end) return null;
 		const away = distanceToJumpRange(system, me, jumpDistanceOf(ownShip), heavyAround());
+		const waiting = !jump && !port && !away;
 		return {
+			mood: waiting ? (condition.canJump ? 'ready' : 'stuck') : undefined,
 			destination: end.name,
 			jumps: route.length,
 			next: end === course ? null : course.name,
@@ -7595,6 +7613,8 @@
 					: (trouble ?? (ownShip.name ? shipClass.name : sizeClassOf(shipClass).name))),
 			trouble: !!trouble,
 			parts: condition.parts,
+			strain: condition.strain,
+			flipped: options.current.shipFlipped,
 			speed: port ? 0 : Math.hypot(me.vx, me.vy),
 			wire: wires.ship(ownShip.shipClass, ships.lookOf(myId, ownShip.shipClass)),
 			condition: {
