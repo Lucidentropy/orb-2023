@@ -19,10 +19,12 @@ export const SCREENS = {
 
 /** Only for those with the rights to use them. */
 export const TOOLS = {
+	issues: () => import('./AdminIssues.svelte'),
 	server: () => import('./ServerStatus.svelte'),
 	sandbox: () => import('./SandboxPanel.svelte'),
 	system: () => import('./EditSystem.svelte'),
-	tuner: () => import('./ShipTuner.svelte')
+	tuner: () => import('./ShipTuner.svelte'),
+	users: () => import('./AdminUsers.svelte')
 };
 
 /**

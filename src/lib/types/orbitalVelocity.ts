@@ -2389,6 +2389,8 @@ export interface OvRights {
 	admin: boolean;
 	/** The editors, which write the game's source files, so only on the dev machine. */
 	edit: boolean;
+	/** Everyone's accounts and what they may do in the game, for the site's owner. */
+	accounts: boolean;
 }
 
 /** Who or what did damage to the own ship, as it was when it did. */

@@ -1,9 +1,9 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { isLocalhostRequest } from '$lib/server/adminAccess';
+import { isLocalhostRequest, isOwner } from '$lib/server/adminAccess';
 import { can } from '$lib/types/auth';
 import type { OvRights } from '$lib/types/orbitalVelocity';
 
-/** What this visitor may do in Orbital Velocity. The dev machine may do everything. */
+/** What this visitor may do in Orbital Velocity. The dev machine may do everything but see accounts. */
 export function ovRights(event: Pick<RequestEvent, 'locals' | 'request' | 'getClientAddress'>): OvRights {
 	const local = isLocalhostRequest(event);
 	const { user } = event.locals;
@@ -12,6 +12,7 @@ export function ovRights(event: Pick<RequestEvent, 'locals' | 'request' | 'getCl
 		test: local || can(user, 'ov.test'),
 		create: local || can(user, 'ov.create'),
 		admin: local || can(user, 'ov.admin'),
-		edit: local
+		edit: local,
+		accounts: isOwner(event)
 	};
 }

@@ -79,6 +79,8 @@ export const FLAGS = {
 } as const satisfies Record<string, FlagInfo>;
 export type Flag = keyof typeof FLAGS;
 export const FLAG_NAMES = Object.keys(FLAGS) as Flag[];
+/** The flags that are about Orbital Velocity. */
+export const OV_FLAGS = FLAG_NAMES.filter((flag) => flag.startsWith('OV_'));
 
 /** A missing flag is unset. Only flags with `states` use false. */
 export type Flags = Partial<Record<Flag, boolean>>;

@@ -830,6 +830,8 @@
 		| 'music'
 		| 'changes'
 		| 'server'
+		| 'issues'
+		| 'users'
 		| 'codex'
 		| 'ships'
 		| 'objects'
@@ -7461,7 +7463,13 @@
 
 	let adminMenu = $derived(
 		[
-			...(rights.admin ? [{ label: 'Server', ...pageItem('server') }] : []),
+			...(rights.admin
+				? [
+						{ label: 'Server', ...pageItem('server') },
+						{ label: 'Issues', ...pageItem('issues') }
+					]
+				: []),
+			...(rights.accounts ? [{ label: 'Users', ...pageItem('users') }] : []),
 			...(rights.admin && account && !started
 				? [{ label: 'New player start', action: ontrial }]
 				: []),
@@ -7549,7 +7557,8 @@
 
 	/** Whether this visitor may open a screen. The Codex would spoil the game for those who can't play yet. */
 	function mayOpen(screen: Screen): boolean {
-		if (screen === 'server') return rights.admin;
+		if (screen === 'server' || screen === 'issues') return rights.admin;
+		if (screen === 'users') return rights.accounts;
 		return rights.play || screen !== 'codex';
 	}
 
@@ -9745,6 +9754,18 @@
 			<Late load={TOOLS.server} onclose={() => press(() => togglePanel('server'))}>
 				{#snippet children(ServerStatus)}
 					<ServerStatus onclose={() => press(() => togglePanel('server'))} />
+				{/snippet}
+			</Late>
+		{:else if panel === 'issues'}
+			<Late load={TOOLS.issues} onclose={() => press(() => togglePanel('issues'))}>
+				{#snippet children(AdminIssues)}
+					<AdminIssues onclose={() => press(() => togglePanel('issues'))} />
+				{/snippet}
+			</Late>
+		{:else if panel === 'users'}
+			<Late load={TOOLS.users} onclose={() => press(() => togglePanel('users'))}>
+				{#snippet children(AdminUsers)}
+					<AdminUsers onclose={() => press(() => togglePanel('users'))} />
 				{/snippet}
 			</Late>
 		{:else if panel === 'status' && shipNow}

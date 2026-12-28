@@ -14,7 +14,14 @@ const { findSystem } = await data('systems/index');
 const { hardpointsOf, OUTFITS, spaceOf } = await data('outfits');
 const { SHIPS } = await data('ships');
 
-const NO_RIGHTS = { play: false, test: false, create: false, admin: false, edit: false };
+const NO_RIGHTS = {
+	play: false,
+	test: false,
+	create: false,
+	admin: false,
+	edit: false,
+	accounts: false
+};
 
 function visit(user, view) {
 	return load({
