@@ -1,6 +1,7 @@
 import { RADAR_REACH } from '$lib/data/orbitalVelocity/space';
 import { starColor } from '$lib/data/orbitalVelocity/stars';
 import { toHex } from '$lib/orbitalVelocity/colors';
+import { garbleText, writeApart, type Garbling } from './garble';
 import type { HudPalette } from './hud';
 import { distort } from './hudDistortion';
 import {
@@ -37,6 +38,8 @@ export interface LocalMapView extends Omit<RadarView, 'ships'> {
 	systemRadius: number;
 	/** The next system on the course. */
 	next?: string;
+	/** The next system's name can't be made out just now. */
+	garbling?: Garbling | null;
 	/** How badly something nearby bends the picture, 0 to 1. */
 	distortion?: number;
 }
@@ -289,7 +292,11 @@ export function drawLocalMap(
 		const out = radius - 16;
 		const [x, y] = [Math.sin(course.bearing) * out, -Math.cos(course.bearing) * out];
 		const left = Math.max(-size / 2 + 8, Math.min(size / 2 - 8 - width, x - width / 2));
-		drawName(ctx, view.next, nameArea('right', left, y, 0, width), palette.course, outline);
+		const area = nameArea('right', left, y, 0, width);
+		if (view.garbling) {
+			const shown = garbleText(view.next, view.garbling);
+			writeApart(ctx, shown, area.left, area.top + LINE_HEIGHT / 2, 1.5, palette.course);
+		} else drawName(ctx, view.next, area, palette.course, outline);
 	}
 	drawSelf(ctx, me.x * scale, me.y * scale, me.angle, palette);
 	ctx.restore();

@@ -1,6 +1,8 @@
 import type { Gateway, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import { hiddenLanes } from '../dissonant';
 import { ASHFALL_SYSTEM } from './ashfall';
 import { CHARTED_SYSTEMS } from './newSystems';
+import { dissonantSystem } from './dissonant';
 import { HOME_SYSTEM } from './home';
 import { laidOut } from './layout';
 import { OUTER_SYSTEMS } from './outer';
@@ -48,8 +50,11 @@ export const apartWith = (port: SystemObject): StarSystem | null =>
 	apart?.objects.some(({ id }) => id === port.id) ? apart : null;
 
 export function findSystem(id: unknown): StarSystem | null {
-	return byId.get(id as string) ?? (apart?.id === id ? apart : null);
+	return byId.get(id as string) ?? (apart?.id === id ? apart : dissonantSystem(id));
 }
+
+/** The IDs of all the systems a jump away, those that aren't on the map included. */
+export const lanesOf = ({ id, links }: StarSystem): string[] => [...links, ...hiddenLanes(id)];
 
 /** The systems to jump through to get from one to another, with the fewest jumps. Null if there's no way. */
 export function pathBetween(from: StarSystem, to: StarSystem): StarSystem[] | null {

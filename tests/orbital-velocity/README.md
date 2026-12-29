@@ -79,6 +79,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `stamps.mjs`      | Stamps for kinds of star and faraway stations: that each can be had, when they’re given, and in saves              |
 | `captainsLog.mjs` | The captain’s log: what gets written and when, adding up, firsts, saves, and what the server sends            |
 | `fishing.mjs`     | When a fishing line bites, clicks in time, early and late, how far it reaches, and space fish and who buys them   |
+| `dissonant.mjs`   | Dissonant space: every system can be reached, nothing else picks one, lanes and wormholes, what saves keep, and its dangers |
 
 Node's built-in test runner reports results. The project's existing Vite and Svelte dependencies load the source files in memory, including JSON and Svelte components. `game.mjs` supplies the loader and shared fixtures. `storage.mjs` stands in for reading and writing pilots, and `database.mjs` for the rest of the database, so a run opens no connections to one. The tests use production game rules with developer overrides disabled. They require no running site, database, account, browser, GPU or extra test framework.
 

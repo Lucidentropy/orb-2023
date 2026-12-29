@@ -50,7 +50,8 @@ export const TITLES: Record<DeedId, string> = {
 	'both-sides': '<Pilot> the Diplomat',
 	'card-streak': '<Pilot> the Undefeated',
 	'card-sharks': '<Pilot> the Shark Hunter',
-	'captain-cards': '<Pilot> the Collector'
+	'captain-cards': '<Pilot> the Collector',
+	'porch-light': '<Pilot> the Expected'
 };
 
 /** A pilot's name with the title they go by, if they have one. */

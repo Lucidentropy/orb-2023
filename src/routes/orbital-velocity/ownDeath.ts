@@ -1,3 +1,4 @@
+import { isDissonant, wayOut } from '$lib/data/orbitalVelocity/dissonant';
 import { isFriendlyPort, portFaction } from '$lib/data/orbitalVelocity/law';
 import { motionOf } from '$lib/data/orbitalVelocity/orbits';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
@@ -86,7 +87,7 @@ export interface FriendlyPlace extends ReturnPlace {
 /**
  * The friendly port the fewest jumps from a system, that system included, or null if there's none.
  * Gates don't count, as some take a license. No port with an owner takes anyone in while its system
- * is `closed`.
+ * is `closed`. From dissonant space it's counted from the closest way out.
  */
 export function nearestFriendly(
 	from: StarSystem,
@@ -94,7 +95,8 @@ export function nearestFriendly(
 	pilot: Pick<PilotSave, 'standing' | 'dominated' | 'licenses'>,
 	closed: (system: StarSystem) => boolean
 ): FriendlyPlace | null {
-	const jumpsTo = new Map([[from, 0]]);
+	const outside = isDissonant(from.id) && findSystem(wayOut(from.id));
+	const jumpsTo = new Map([[outside || from, 0]]);
 	for (const [system, jumps] of jumpsTo) {
 		const port = portToReturnTo(
 			system.objects,

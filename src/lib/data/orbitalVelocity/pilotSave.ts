@@ -32,6 +32,8 @@ import { readLog } from './captainsLog';
 import { NO_COSMETICS, readCosmetics } from './cosmetics';
 import { readCountry } from './flags';
 import { readDeeds } from './deeds';
+import { isDissonant } from './dissonant';
+import { NOTHING_FOUND, readDissonant } from './dissonantSave';
 import { HELMETS, readEarned, readHelmet } from './helmets';
 import { readEscorts, readMissionEscorts, readTow } from './hiredEscorts';
 import { FACTIONS, STARTING_STANDING } from './factions';
@@ -109,6 +111,7 @@ export const NEW_PILOT: PilotSave = {
 	deeds: [],
 	runs: {},
 	visited: [STARTING_SYSTEM.id],
+	dissonant: NOTHING_FOUND,
 	country: null,
 	crew: NEW_CREW,
 	cards: NEW_CARDS,
@@ -135,7 +138,10 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 	const save = readDeeds(value, {
 		system: system.id,
 		landed: port?.id ?? null,
-		lastPort: port ? { system: system.id, port: port.id } : readLastPort(value.lastPort),
+		lastPort:
+			port && !isDissonant(system.id)
+				? { system: system.id, port: port.id }
+				: readLastPort(value.lastPort),
 		loss: port ? null : readShipLoss(value.loss),
 		internals: port ? 1 : readInternals(value.internals),
 		// What no longer fits a quest ship was never the pilot's.
@@ -182,6 +188,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		deeds: [],
 		runs: {},
 		visited: [],
+		dissonant: readDissonant(value.dissonant),
 		country: readCountry(value.country),
 		crew: readCrew(value.crew),
 		cards: readCards(value.cards),
@@ -200,7 +207,9 @@ function readLastPort(value: unknown): PilotSave['lastPort'] {
 	const port = system?.objects.find(
 		({ id, landable }) => landable && isObject(value) && id === value.port
 	);
-	return system && port ? { system: system.id, port: port.id } : HOME_PORT;
+	return system && port && !isDissonant(system.id)
+		? { system: system.id, port: port.id }
+		: HOME_PORT;
 }
 
 function readStanding(value: unknown): PilotSave['standing'] {

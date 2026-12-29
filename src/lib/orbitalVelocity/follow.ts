@@ -1,5 +1,5 @@
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
-import { bearingTo, exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
+import { bearingTo, exitsOf, findSystem, lanesOf } from '$lib/data/orbitalVelocity/systems';
 import type { ShipState, ShipStats, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { steerClear, type FindObstacle } from './autopilot';
 import { distanceTo, LANDING_REACH, shortestTurn } from './flight';
@@ -31,7 +31,7 @@ export function wayOutOf(system: StarSystem, ship: ShipState): WayOut | null {
 	const speed = Math.hypot(ship.vx, ship.vy);
 	if (ship.enginesLit || speed > SHIPS[ship.shipClass].stats.maxSpeed * RUSHING) {
 		const off = (to: StarSystem) => Math.abs(shortestTurn(ship.angle, bearingTo(system, to)));
-		const [to] = system.links
+		const [to] = lanesOf(system)
 			.flatMap((id) => findSystem(id) ?? [])
 			.toSorted((one, other) => off(one) - off(other));
 		return to && off(to) < AIM ? { to } : null;

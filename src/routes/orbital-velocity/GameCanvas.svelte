@@ -7636,7 +7636,6 @@
 			.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
 		const around = {
 			me,
-			body: lengthOf(me) * HULL,
 			length: lengthOf(me),
 			handling,
 			overheated: condition.heat.over,
@@ -7681,7 +7680,7 @@
 
 	/** Has the sector of dissonant space the pilot is in do what it does. */
 	function stepDissonance() {
-		if (condition.derelict || boardedShip()) perils.wait();
+		if (condition.derelict || boardedShip() || chase) perils.wait();
 		if (jump || inHyperspace || port || death) {
 			dissonance.wait(time.now() / 1000);
 			perils.wait();
@@ -10082,17 +10081,26 @@
 			const { copy, lamp, crackNow } = dissonance;
 			const lost = !inHyperspace && !inPort && !jump && !death;
 			const peril = lost ? perils.shown : null;
-			if (peril?.kind === 'whirlpool' && !anomaly && !camera) {
-				const { warning, lasts } = PERILS.whirlpool;
-				const age = peril.age / (warning + lasts);
-				const place = { id: 'whirlpool', pilot: '', seconds: 0, ...peril } as const;
-				zoomed(() => anomalies?.draw('whirlpool', place, age, cx, cy, wide, tall));
-			}
-			if (peril)
+			const drawPeril = () => {
+				if (!peril) return;
+				if (peril.kind === 'rocks' && !camera)
+					zoomed(() =>
+						perilLooks?.drawRocks(peril.rocks, me, lengthOf(me), [viewX, viewY, wide, tall])
+					);
+				if (peril.kind === 'whirlpool' && !anomaly && !camera) {
+					const { warning, lasts } = PERILS.whirlpool;
+					const age = peril.age / (warning + lasts);
+					const place = { id: 'whirlpool', pilot: '', seconds: 0, ...peril } as const;
+					zoomed(() => anomalies?.draw('whirlpool', place, age, cx, cy, wide, tall));
+				}
 				projectEffects(() => {
 					stage.translate(cx, cy);
 					perilLooks?.drawUnder(peril, me, copy?.ship ?? null, isCalm());
 				});
+			};
+			// A ship that fills the view would hide them.
+			const perilOver = lengthOf(me) > PERILS.longest;
+			if (!perilOver) drawPeril();
 			if (lost && copy)
 				zoomed(() => {
 					const { ship, alpha } = copy;
@@ -10107,10 +10115,6 @@
 					stage.lights.glow(cx + me.x, cy + me.y, reach, lamp.color, lamp.strength);
 					stage.lights.draw();
 				});
-			if (peril?.kind === 'rocks' && !camera)
-				zoomed(() =>
-					perilLooks?.drawRocks(peril.rocks, me, lengthOf(me), [viewX, viewY, wide, tall])
-				);
 			marks.fillStyle = palette.highlight;
 			marks.font = `16px ${palette.letters}`;
 			marks.textAlign = 'center';
@@ -10487,6 +10491,7 @@
 				const { anomaly: crack, age } = crackNow;
 				zoomed(() => anomalies?.draw(crack.id, crack, age, cx, cy, wide, tall));
 			}
+			if (perilOver) drawPeril();
 			if (lost && (peril || perils.burning))
 				projectEffects(() => {
 					stage.translate(cx, cy);

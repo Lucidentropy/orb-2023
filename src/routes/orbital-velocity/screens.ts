@@ -6,6 +6,7 @@ export const SCREENS = {
 	helmets: () => import('./HelmetGuide.svelte'),
 	intro: () => import('./Intro.svelte'),
 	map: () => import('./SystemMap.svelte'),
+	dissonantMap: () => import('./DissonantMap.svelte'),
 	merchant: () => import('./MerchantWindow.svelte'),
 	music: () => import('./MusicPlayer.svelte'),
 	objects: () => import('./ObjectLineup.svelte'),

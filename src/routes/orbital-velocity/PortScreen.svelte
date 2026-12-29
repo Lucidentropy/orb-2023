@@ -254,6 +254,7 @@
 	/** Somewhere to land, and nothing else. */
 	let bare = $derived(
 		!rebuilding &&
+			!port.waystation &&
 			!!port.quiet &&
 			!port.shipyard &&
 			!port.outfitter &&
@@ -540,7 +541,7 @@
 <GameWindow
 	title={view === 'port' ? port.name : view === 'bar' ? bar.name : TITLES[view]}
 	kicker={view === 'port'
-		? `${system} system · ${rebuilding ? 'Derelict' : bare ? 'No port' : `Tech ${techOf(port)}`}`
+		? `${system} system · ${rebuilding ? 'Derelict' : bare ? 'No port' : port.waystation ? 'Small port' : `Tech ${techOf(port)}`}`
 		: port.name}
 	prominent={outside || view === 'bar'}
 	size={showroom ? 'full' : 'medium'}
@@ -640,6 +641,10 @@
 			{#if bare}
 				<p class="about m-0 max-w-md text-orb-muted">
 					There’s no port here, only somewhere flat enough to set down.
+				</p>
+			{:else if port.waystation}
+				<p class="about m-0 max-w-md text-orb-muted">
+					Your tank is full and your ship is repaired. There’s nothing for sale.
 				</p>
 			{/if}
 			<div class="relative min-h-28 flex-1">

@@ -11,6 +11,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { CAPTAIN_CARD_IDS, cardsOf, SHARKS } from './arcadian';
 import { CARD_GAME } from './arcadianCards';
+import { isDissonant, LIVABLE } from './dissonant';
 import { GOOD_IDS, GOODS } from './goods';
 import { EARNED_HELMETS, HELMETS } from './helmets';
 import { RATINGS } from './law';
@@ -353,6 +354,13 @@ export const ACHIEVEMENTS = (
 					return CAPTAIN_CARD_IDS.filter((id) => owned[id]).length;
 				}
 			}
+		},
+		{
+			id: 'porch-light',
+			name: 'Porch Light',
+			how: 'Somebody left one on',
+			count: 1,
+			by: { run: 'porch-light' }
 		}
 	] satisfies (Omit<Deed, 'kind' | 'helmet'> & { id: AchievementId })[]
 ).map((deed): Deed => ({ ...deed, ...given(deed.id), kind: 'achievement' }));
@@ -464,7 +472,8 @@ const RUNS: Record<
 	'card-streak': {
 		adds: ({ grew }) => grew('duelsWon'),
 		ends: ({ grew }) => grew('duelsLost') > 0
-	}
+	},
+	'porch-light': { adds: ({ next }) => (next.system === LIVABLE ? 1 : 0) }
 };
 
 const RUN_IDS = Object.keys(RUNS) as RunId[];
@@ -518,7 +527,7 @@ export function readDeeds(value: Record<string, unknown>, save: PilotSave): Pilo
 	const { deeds, runs, visited } = value;
 	const been = [
 		...(Array.isArray(visited) ? visited.filter(isSystem) : []),
-		save.system,
+		...(isDissonant(save.system) ? [] : [save.system]),
 		save.lastPort.system,
 		...SYSTEMS.filter(({ objects }) =>
 			objects.some(({ id }) => save.surveys.includes(id) && surveyedPlanet(id))

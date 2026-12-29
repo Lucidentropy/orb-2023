@@ -59,6 +59,8 @@ export class Condition implements Toughness {
 	heat: Heat;
 	/** Seconds until a coolant flush is ready. */
 	flushRest = 0;
+	/** The most shield it can have while it drains. */
+	private ebb = Infinity;
 	mass = 1;
 	/** What the crew adds, as shares. */
 	crew = { shields: 0, hull: 0, armor: 0, cooling: 0, fuel: 0, afterburner: 0 };
@@ -79,6 +81,7 @@ export class Condition implements Toughness {
 		this.rest = sharesEnergy(SHIPS[ship.shipClass]) ? 0 : undefined;
 		this.heat = coldHeat(heatSpecsOf(ship));
 		this.flushRest = 0;
+		this.ebb = Infinity;
 	}
 
 	/** The hull is gone and the ship has no power. */
@@ -90,8 +93,16 @@ export class Condition implements Toughness {
 		return isBreaking(this);
 	}
 
-	/** Moves it on by `dt` seconds, with this much `sunshine` for a scoop to work with. */
-	step(dt: number, ship: SavedShip, sunshine = 0): void {
+	/**
+	 * Moves it on by `dt` seconds, with this much `sunshine` for a scoop to work with. In dissonant
+	 * space the shield loses a share of what's full each second, its `drain`, and nothing brings any back.
+	 */
+	step(
+		dt: number,
+		ship: SavedShip,
+		sunshine = 0,
+		{ drain = 0, gathers = 0 }: { drain?: number; gathers?: number } = {}
+	): void {
 		const { crew } = this;
 		const most = toughnessOf(ship);
 		most.shieldRecharge *= 1 + crew.shields;
@@ -102,9 +113,12 @@ export class Condition implements Toughness {
 		this.heat.cooling *= 1 + crew.cooling;
 		this.flushRest = Math.max(0, this.flushRest - dt);
 		recover(this, most, dt);
+		this.shield = Math.min(this.shield, this.ebb);
+		if (drain) this.shield = Math.max(0, this.shield - most.shield * drain * dt);
+		this.ebb = drain ? this.shield : Infinity;
 		const scooped = effectsOf(ship).fuelRegen * scoopRate(sunshine);
 		const leaked = LEAKS.fuel * ailing(this).leaking;
-		const gathered = scooped + (this.canJump ? 0 : TRICKLE);
+		const gathered = scooped + gathers + (this.canJump ? 0 : TRICKLE);
 		this.fuel = Math.max(0, Math.min(fuelCapacityOf(ship), this.fuel + (gathered - leaked) * dt));
 	}
 
@@ -206,6 +220,15 @@ export class Condition implements Toughness {
 		const past = Math.max(0, damage - this.shield);
 		this.shield = Math.max(0, this.shield - damage);
 		this.health = Math.max(1, this.health - past);
+	}
+
+	/** Takes this much damage off the shield first. The ship breaks up when that's all its hull had left. */
+	strike(damage: number): void {
+		if (this.derelict) return;
+		const past = Math.max(0, damage - this.shield);
+		this.shield = Math.max(0, this.shield - damage);
+		this.health = Math.max(0, this.health - past);
+		if (!this.health) this.destroy();
 	}
 }
 

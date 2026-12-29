@@ -9,11 +9,12 @@
 	import GameWindow from './ui/GameWindow.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import Toggle from './ui/Toggle.svelte';
+	import CourseName from './CourseName.svelte';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { isCalm } from './graphics';
 	import { afterPaint } from '$lib/client/afterPaint';
-	import { exitsOf, pathBetween, SYSTEMS } from '$lib/data/orbitalVelocity/systems';
+	import { exitsOf, findSystem, pathBetween, SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 	import { GALAXY, type NetworkId } from '$lib/data/orbitalVelocity/systems/galaxy';
 	import { factionOf, MAP_NEBULAE, regionOf, REGIONS } from '$lib/data/orbitalVelocity/regions';
 	import { COLONIES } from '$lib/data/orbitalVelocity/prison';
@@ -27,6 +28,16 @@
 		type RoamerPlace,
 		type RoamerStop
 	} from '$lib/data/orbitalVelocity/roamers';
+	import {
+		canPick,
+		DISSONANT_PLACES,
+		ENTRANCES,
+		glimpseAt,
+		isDissonant,
+		sectorOf,
+		visibilityOf
+	} from '$lib/data/orbitalVelocity/dissonant';
+	import { sectorColor } from './dissonance';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS, marketOf } from '$lib/data/orbitalVelocity/goods';
 	import { BAR_LOOKS } from '$lib/data/orbitalVelocity/barRooms';
@@ -77,6 +88,8 @@
 		explored: string[];
 		/** IDs of the systems an area map has filled in. */
 		charted: string[];
+		/** IDs of the first systems past the ways into dissonant space that the pilot has been to. */
+		entrances?: string[];
 		/** Shows what's going on right now: events and where the roaming pilots are. Admins only. */
 		live?: boolean;
 		/** What the server says about the elite ships, which everyone sees on the map. */
@@ -114,6 +127,7 @@
 		route,
 		explored,
 		charted,
+		entrances = [],
 		live = false,
 		elitesAway = {},
 		prices = {},
@@ -180,7 +194,7 @@
 	/** The system that was clicked last, whose details are shown. */
 	let selected = $state.raw<StarSystem | null>(null);
 	let detailsOpen = $state(matchMedia('(min-width: 640px)').matches);
-	let shown = $derived(selected ?? route.at(-1) ?? current);
+	let shown = $derived(selected ?? route.findLast(({ id }) => !isDissonant(id)) ?? current);
 	let menu = $state<{ x: number; y: number; title: string; items: SpaceMenuItem[] } | null>(null);
 	let now = $state(Date.now());
 	let canvas = $state<HTMLCanvasElement>();
@@ -333,6 +347,41 @@
 	let visible = $derived(visibleIds.split(',').map((id) => byId.get(id)!));
 	let visibleSet = $derived(new Set(visible));
 	const onMap = (system: StarSystem) => visibleSet.has(system);
+
+	/** The ways into dissonant space on the map: those the pilot has been through, and the one next door. */
+	let doors = $derived(
+		ENTRANCES.flatMap(({ outside, inside }) => {
+			const [from, place] = [byId.get(outside), DISSONANT_PLACES.get(inside)];
+			const shows = outside === current.id || entrances.includes(inside);
+			return from && place && shows && onMap(from) ? [{ from, place }] : [];
+		})
+	);
+	let door = $state<string | null>(null);
+	let doorShown = $derived(doors.find(({ place }) => place.id === door) ?? null);
+	/** Milliseconds, moving on often enough for a fade. */
+	let clockNow = $state(Date.now());
+	let glimpse = $derived(glimpseAt(clockNow));
+	let locked = $derived(!route.length || canPick(route[0].id, current.id, clockNow, isCalm()));
+
+	onMount(() => {
+		const timer = setInterval(() => {
+			const time = Date.now();
+			if (glimpse || doors.length || glimpseAt(time)) clockNow = time;
+		}, 60);
+		return () => clearInterval(timer);
+	});
+
+	function pickDoor({ from, place }: (typeof doors)[number]) {
+		if (!canPick(place.id, current.id, Date.now(), isCalm())) return;
+		door = place.id;
+		detailsOpen = true;
+		if (from === current && route.length < 2) courseThrough(place.id);
+	}
+
+	function courseThrough(id: string) {
+		const system = findSystem(id);
+		if (system) onroute([system]);
+	}
 
 	let events = $derived(live && showLive ? eventsAt(now) : []);
 	let roamers = $derived(travellersAt(now, elitesAway, live && showLive));
@@ -685,7 +734,8 @@
 	/** Where the middle of the view can be: among the systems, or as far over as the details cover. */
 	let reach = $derived.by(() => {
 		const covered = detailsOpen ? detailsWidth / 2 / zoom : 0;
-		return outlineOf(visible.flatMap(({ map }) => [map, { x: map.x + covered, y: map.y }]));
+		const places = [...visible, ...doors.map(({ place }) => place)];
+		return outlineOf(places.flatMap(({ map }) => [map, { x: map.x + covered, y: map.y }]));
 	});
 
 	function moveBy(x: number, y: number) {
@@ -724,9 +774,12 @@
 		middle = { x: x + covered / 2 / zoom, y };
 	}
 
+	/** The course, unless it goes where nobody can plot one any further. */
+	const plotted = () => (isDissonant(route.at(-1)?.id) ? [] : route);
+
 	function addToCourse(system: StarSystem) {
-		const path = pathBetween(route.at(-1) ?? current, system);
-		if (path) onroute([...route, ...path]);
+		const path = pathBetween(plotted().at(-1) ?? current, system);
+		if (path) onroute([...plotted(), ...path]);
 	}
 
 	function pick(system: StarSystem) {
@@ -739,7 +792,7 @@
 		const at = route.lastIndexOf(system);
 		if (system === current) onroute([]);
 		else if (at >= 0) onroute(route.slice(0, at === route.length - 1 ? at : at + 1));
-		else if (pathBetween(route.at(-1) ?? current, system)) addToCourse(system);
+		else if (pathBetween(plotted().at(-1) ?? current, system)) addToCourse(system);
 		else return showDetails(system);
 		selected = null;
 	}
@@ -835,6 +888,7 @@
 
 	function showDetails(system: StarSystem) {
 		selected = system;
+		door = null;
 		detailsOpen = true;
 		uncover(system);
 	}
@@ -1390,6 +1444,48 @@
 	</div>
 {/snippet}
 
+{#snippet doorDetails({ from, place }: (typeof doors)[number])}
+	{@const sector = sectorOf(place.id)}
+	<div
+		class="map-over game-frame absolute! top-2 right-2 z-10 w-96 max-w-[calc(100%-1rem)] text-sm"
+		role="region"
+		aria-label="{place.name} details"
+		bind:offsetWidth={detailsWidth}
+	>
+		<div class="flex flex-col gap-2 p-3">
+			<div class="flex items-start gap-2">
+				<div class="min-w-0 flex-1">
+					<p class="m-0 text-xl leading-tight text-white">{place.name}</p>
+					<p class="m-0 text-orb-muted">
+						{from === current ? '1 jump away' : `1 jump from ${from.name}`}
+					</p>
+				</div>
+				<button
+					class="game-btn-secondary game-btn-small game-btn-icon"
+					aria-label="Close details"
+					onclick={() => (detailsOpen = false)}>✕</button
+				>
+			</div>
+			{#if sector && entrances.includes(place.id)}
+				<p class="m-0" style:color={sectorColor(sector)}>{sector.name}</p>
+			{/if}
+			{#if from === current}
+				{#if route.at(-1)?.id === place.id}
+					<button class="game-btn-secondary" onclick={() => onroute([])}>Clear course</button>
+				{:else}
+					<button
+						class="game-btn-primary"
+						disabled={!canPick(place.id, current.id, clockNow, isCalm())}
+						onclick={() => courseThrough(place.id)}
+					>
+						Set course here
+					</button>
+				{/if}
+			{/if}
+		</div>
+	</div>
+{/snippet}
+
 {#snippet contents(system: StarSystem, objects: SystemObject[])}
 	<ul class="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-1.5 p-0">
 		{#each objects as object (object.id)}
@@ -1717,6 +1813,54 @@
 				</button>
 			{/each}
 
+			{#each doors as one (one.place.id)}
+				{@const { from, place } = one}
+				{@const seenNow = visibilityOf(place.id, current.id, clockNow, isCalm())}
+				{@const [x, y] = [place.map.x - from.map.x, place.map.y - from.map.y]}
+				{@const onCourse = route[0]?.id === place.id}
+				<div class="contents" inert={!canPick(place.id, current.id, clockNow, isCalm())}>
+					<span
+						class={['map-hidden-lane', onCourse && 'map-hidden-course']}
+						style:left="{from.map.x * zoom}px"
+						style:top="{from.map.y * zoom}px"
+						style:width="{Math.hypot(x, y) * zoom}px"
+						style:transform="translateY(-50%) rotate({Math.atan2(y, x)}rad)"
+						style:opacity={seenNow * 0.8}
+						aria-hidden="true"
+					></span>
+					<button
+						class="map-node absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent p-0 shadow-none"
+						style:left="{place.map.x * zoom}px"
+						style:top="{place.map.y * zoom}px"
+						style:opacity={seenNow}
+						style:pointer-events={canPick(place.id, current.id, clockNow, isCalm())
+							? undefined
+							: 'none'}
+						aria-pressed={door === place.id}
+						aria-label="{place.name}{onCourse ? ', on your course' : ''}"
+						onclick={() => pickDoor(one)}
+					>
+						<span class="map-hidden block h-3 w-3 rounded-full"></span>
+						{#if door === place.id}
+							<span class="map-brackets absolute inset-0" aria-hidden="true"></span>
+						{/if}
+						<span
+							class="map-beside map-hidden-name absolute bottom-full left-1/2 -mb-1.5 -translate-x-1/2 text-sm whitespace-nowrap"
+							>{place.name}</span
+						>
+					</button>
+				</div>
+			{/each}
+			{#if glimpse}
+				<span
+					class="map-hidden pointer-events-none absolute block h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+					style:left="{glimpse.place.map.x * zoom}px"
+					style:top="{glimpse.place.map.y * zoom}px"
+					style:opacity={isCalm() ? 1 : Math.sin(glimpse.along * Math.PI) ** 1.5}
+					aria-hidden="true"
+				></span>
+			{/if}
+
 			{#each flows as { id, from, length, angle } (id)}
 				<span
 					class={['map-flow', isCalm() && 'map-flow-still']}
@@ -1888,7 +2032,9 @@
 			onclick={() => (keyOpen = !keyOpen)}>{keyOpen ? 'Close key' : 'Key'}</button
 		>
 
-		{#if detailsOpen}
+		{#if detailsOpen && doorShown}
+			{@render doorDetails(doorShown)}
+		{:else if detailsOpen}
 			{@render details(shown)}
 		{/if}
 
@@ -1925,8 +2071,10 @@
 	{#snippet status()}
 		<p class="m-0 text-lg text-white">
 			{#if route.length}
-				Course to {route.at(-1)?.name}
-				<span class="text-orb-muted">· {inJumps(route.length)}</span>
+				Course to <CourseName system={route.at(-1)!} from={current.id} now={clockNow} />
+				<span class="text-orb-muted">
+					· {locked ? inJumps(route.length) : 'No lock on destination'}
+				</span>
 			{:else}
 				<span class="text-orb-muted">No course set</span>
 			{/if}
@@ -1940,7 +2088,7 @@
 		{#if route.length}
 			<button class="game-btn-secondary" onclick={() => onroute([])}>Clear course</button>
 		{/if}
-		<button class="game-btn-primary" disabled={!route.length} onclick={onjump}>
+		<button class="game-btn-primary" disabled={!route.length || !locked} onclick={onjump}>
 			Jump <kbd class="game-key">J</kbd>
 		</button>
 	{/snippet}
@@ -1963,6 +2111,27 @@
 	/* The names on the map are too bright to read through. */
 	.map-over {
 		background: rgb(2 7 14 / 0.97);
+	}
+
+	.map-hidden {
+		background: #6d3bc4;
+		box-shadow: 0 0 8px #6d3bc4;
+	}
+
+	.map-hidden-name {
+		color: #b698ee;
+	}
+
+	.map-hidden-lane {
+		position: absolute;
+		height: 1.6px;
+		transform-origin: 0 50%;
+		pointer-events: none;
+		background: repeating-linear-gradient(90deg, #8a63d6 0 4px, transparent 4px 8px);
+	}
+
+	.map-hidden-course {
+		background: var(--game-course);
 	}
 
 	.map-picking {

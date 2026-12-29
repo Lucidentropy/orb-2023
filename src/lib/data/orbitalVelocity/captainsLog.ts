@@ -16,6 +16,7 @@ import { CARD_GAME } from './arcadianCards';
 import { ARTIFACTS } from './artifacts';
 import { CREW } from './crew';
 import { DEEDS } from './deeds';
+import { isDissonant } from './dissonant';
 import { formatCredits, GOOD_IDS, GOODS } from './goods';
 import { ratingOf, RATINGS } from './law';
 import { isObject } from './lookTuning';
@@ -249,13 +250,17 @@ function events(
 /**
  * A pilot's save after a change to it, with what happened written in their log. `destroyed` is the
  * class of a ship they just destroyed. Entries that are in `next` already, such as finished
- * missions, go after getting to where they were finished.
+ * missions, go after getting to where they were finished. Nothing in it says where in dissonant
+ * space a pilot was.
  */
 export function withLog(before: PilotSave, next: PilotSave, destroyed?: ShipClassId): PilotSave {
 	const grew = (id: RecordId) => Math.max(0, (next.record[id] ?? 0) - (before.record[id] ?? 0));
 	const { day } = next;
-	const went = trips(before, next, grew);
-	const rest = events(before, next, grew, destroyed);
+	const lost = isDissonant(next.system);
+	const went = lost ? [] : trips(before, next, grew);
+	const rest = events(before, next, grew, destroyed).map((entry) =>
+		lost ? { ...entry, at: undefined } : entry
+	);
 	if (!went.length && !rest.length) return next;
 	const written = next.log.slice(before.log.length);
 	let log = went.length ? next.log.slice(0, before.log.length) : next.log;

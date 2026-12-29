@@ -6,6 +6,7 @@ import {
 	type ShieldStrain
 } from '$lib/orbitalVelocity/shieldStrain';
 import { distanceText, speedText } from '$lib/orbitalVelocity/units';
+import { garbleText, writeApart, type Garbling } from './garble';
 import { nameColor, type Known } from './names';
 import { drawTopView, drawWire } from './wireframe';
 
@@ -163,6 +164,8 @@ export interface HudCourse {
 	status: string;
 	/** Whether the ship can jump now, or can't without help. */
 	mood?: 'ready' | 'stuck';
+	/** The next system's name can't be made out, as there's no jumping to it just now. */
+	garbling?: Garbling | null;
 }
 
 /** The instruments, from top to bottom. */
@@ -447,15 +450,22 @@ export function drawCourse(
 	caption(ctx, 'Hyperspace', x + PAD, y + COURSE_ROW, palette);
 	ctx.textAlign = 'left';
 	if (course) {
-		const { destination, jumps, next, status, mood } = course;
+		const { destination, jumps, next, status, mood, garbling } = course;
+		const lost = (text: string, baseline: number, size: number) => {
+			ctx.font = `${size}px ${letters}`;
+			const shown = garbleText(text, garbling!);
+			writeApart(ctx, shown, x + PAD, y + baseline, 1.5, ink, width - PAD * 2);
+		};
 		ctx.textAlign = 'right';
 		ctx.fillStyle = ink;
 		ctx.font = `14px ${letters}`;
 		ctx.fillText(`${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`, x + width - PAD, y + COURSE_ROW);
 		ctx.textAlign = 'left';
-		line(destination, 33, ink, 17);
+		if (garbling && !next) lost(destination, 33, 17);
+		else line(destination, 33, ink, 17);
 		drawRoute(ctx, jumps, x + PAD, y + 40, width - PAD * 2, palette);
-		line(next ? `Next: ${next}` : 'Straight there', 54, highlight);
+		if (garbling && next) lost(`Next: ${next}`, 54, 12);
+		else line(next ? `Next: ${next}` : 'Straight there', 54, highlight);
 		line(
 			status,
 			66,
@@ -493,15 +503,24 @@ export function drawSystemName(
 	ctx: CanvasRenderingContext2D,
 	name: string,
 	place: Place,
-	palette: HudPalette
+	palette: HudPalette,
+	/** The sector it's in, beside its name. */
+	sector?: { name: string; color: string }
 ): number {
 	const { x, y, width } = place;
 	ctx.save();
 	drawBox(ctx, place, HUD_NAME_HEIGHT, palette);
-	ctx.textAlign = 'center';
+	ctx.textAlign = sector ? 'left' : 'center';
 	ctx.fillStyle = palette.ink;
 	ctx.font = `17px ${palette.letters}`;
-	ctx.fillText(name, x + width / 2, y + 19, width - PAD * 2);
+	const room = width - PAD * 2;
+	ctx.fillText(name, sector ? x + PAD : x + width / 2, y + 19, sector ? room * 0.45 : room);
+	if (sector) {
+		ctx.textAlign = 'right';
+		ctx.fillStyle = sector.color;
+		ctx.font = `13px ${palette.letters}`;
+		ctx.fillText(sector.name, x + width - PAD, y + 18, room * 0.52);
+	}
 	ctx.restore();
 	return HUD_NAME_HEIGHT;
 }

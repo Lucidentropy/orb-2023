@@ -237,6 +237,18 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 		text: ['{about}', '{count}'],
 		choices: [{ label: 'Keep it' }]
 	},
+	'dissonant-space': {
+		title: 'You have now entered dissonant space.',
+		kicker: 'Ship computer',
+		text: [
+			'Nav computer unable to write to memory. Cause unknown.',
+			'Sensor range is extremely inhibited. Cause unknown.',
+			'Shields are draining. Cause unknown.',
+			'Fuel is rising. Cause unknown.',
+			'No ports or ships in range.'
+		],
+		choices: [{ label: 'Continue' }]
+	},
 	'recorder-found': {
 		title: 'The last thing on the recorder',
 		kicker: 'Flight recorder',

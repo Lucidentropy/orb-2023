@@ -1,6 +1,9 @@
+import { sectorOf } from '$lib/data/orbitalVelocity/dissonant';
 import type { Jump } from '$lib/orbitalVelocity/jump';
 import { distanceText } from '$lib/orbitalVelocity/units';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
+import { SECTOR_SIZE, SECTOR_TOP, sectorColor } from './dissonance';
+import { garbleText, writeApart, type Garbling } from './garble';
 import type { HudBox, HudPalette } from './hud';
 
 const WIDTH = 640;
@@ -34,7 +37,7 @@ const READOUTS = ['FLX', 'TAU', 'PHS', 'KPA', 'LTC', 'SPN', 'MFD', 'DFT', 'QNT',
 
 type GaugeBox = Omit<HudBox, 'part'>;
 
-interface Room {
+export interface Room {
 	left: number;
 	right: number;
 	top: number;
@@ -52,6 +55,8 @@ export interface JumpView {
 	plotted: number;
 	/** How far the ship still has to go before it can jump. */
 	away: () => number;
+	/** The next system's name can't be made out, as there's no jumping to it just now. */
+	garbling: Garbling | null;
 }
 
 interface Face {
@@ -63,10 +68,23 @@ interface Face {
 	plotted: number;
 	sweep: 'inward' | 'across' | null;
 	leaving: boolean;
+	apart?: boolean;
 }
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 const easeOut = (t: number) => 1 - (1 - clamp(t)) ** 3;
+
+/** Where the destination's name goes and how large it is, or null if there's no room. */
+export function placeDestination(room: Room) {
+	const width = Math.min(520, room.right - room.left);
+	if (width < 95 || room.top + 60 > room.tall) return null;
+	return {
+		x: Math.max(room.left + width / 2, Math.min(room.middle, room.right - width / 2)),
+		y: room.top + 16,
+		width,
+		size: Math.max(24, Math.min(46, room.tall * 0.066, width * 0.14))
+	};
+}
 
 /** The destination takes over once the charge gauge has folded away. */
 export function drawJumpDestination(
@@ -79,10 +97,9 @@ export function drawJumpDestination(
 	if (jump.phase === 'launch') shown = easeOut((jump.launchProgress - 0.46) / 0.31);
 	else if (jump.phase === 'tunnel') shown = 1;
 	else if (jump.phase === 'arrive') shown = 1 - easeOut(jump.opening.inner / 0.85);
-	const width = Math.min(520, room.right - room.left);
-	if (shown <= 0 || width < 95 || room.top + 60 > room.tall) return false;
-	const x = Math.max(room.left + width / 2, Math.min(room.middle, room.right - width / 2));
-	const size = Math.max(24, Math.min(46, room.tall * 0.066, width * 0.14));
+	const place = placeDestination(room);
+	if (shown <= 0 || !place) return false;
+	const { x, y, width, size } = place;
 	ctx.save();
 	ctx.globalAlpha = shown;
 	ctx.textAlign = 'center';
@@ -98,8 +115,15 @@ export function drawJumpDestination(
 	ctx.fillText(label, x, room.top, width);
 	ctx.font = `${size}px ${letters}`;
 	ctx.letterSpacing = '0px';
-	ctx.strokeText(jump.to.name, x, room.top + 16, width);
-	ctx.fillText(jump.to.name, x, room.top + 16, width);
+	ctx.strokeText(jump.to.name, x, y, width);
+	ctx.fillText(jump.to.name, x, y, width);
+	const sector = sectorOf(jump.to.id);
+	if (sector) {
+		ctx.font = `${size * SECTOR_SIZE}px ${letters}`;
+		ctx.fillStyle = sectorColor(sector);
+		ctx.strokeText(sector.name, x, y + size * SECTOR_TOP, width);
+		ctx.fillText(sector.name, x, y + size * SECTOR_TOP, width);
+	}
 	ctx.restore();
 	return true;
 }
@@ -335,13 +359,15 @@ export class JumpGauge {
 		return this.face;
 	}
 
-	private range({ course, later, away }: JumpView, now: number): Face | null {
+	private range({ course, later, away, garbling }: JumpView, now: number): Face | null {
 		const { tried } = this;
 		if (!tried) return null;
 		if (tried.course !== course) return (this.tried = null);
 		const left = Math.ceil(away());
+		const name = nameOf(course, later);
 		const face = {
-			name: nameOf(course, later),
+			name: garbling ? garbleText(name, garbling) : name,
+			apart: !!garbling,
 			percent: false,
 			plotted: 0,
 			sweep: null,
@@ -358,6 +384,7 @@ export class JumpGauge {
 				fill: 1 - left / tried.from
 			};
 		}
+		if (garbling) return { ...face, status: 'No lock on destination', fill: 1 };
 		tried.clear ||= now;
 		if (now - tried.clear > READY_SECONDS) return (this.tried = null);
 		return { ...face, status: 'Ready to jump (J)', fill: 1 };
@@ -426,8 +453,11 @@ export class JumpGauge {
 		const share = `${Math.floor(fill * 100)}%`;
 		if (percent) write(share, roomy ? middle : width - PAD, 59, 26, ink, 80);
 		ctx.textAlign = roomy ? 'right' : 'center';
-		if (roomy) write(name, width - PAD, 58, 17, ink, beside);
-		else write(name, middle, 106, 15, ink, width - PAD * 2);
+		const [x, y, tall, most] = roomy
+			? [width - PAD, 58, 17, beside]
+			: [middle, 106, 15, width - PAD * 2];
+		write(name, x, y, tall, ink, most);
+		if (face.apart) writeApart(ctx, name, x, y, 1.5, ink, most);
 	}
 
 	private paintBar(
