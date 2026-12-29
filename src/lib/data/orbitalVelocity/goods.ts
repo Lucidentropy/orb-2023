@@ -437,7 +437,6 @@ export function marketOf(port: SystemObject): Levels {
 	return { ...market, ...mineralsAt(port), ...Object.fromEntries(aging) };
 }
 
-/** Pressure that's had time to ease back toward nothing. */
 const jumpsFromHome = new Map<string, number>();
 
 /** How many jumps a system is from the one a rare good comes from. */
@@ -472,6 +471,7 @@ export function raresAt(port: SystemObject): MarketPrice[] {
 export const homeOf = ({ rare }: Good): SystemObject | undefined =>
 	rare && findSystem(rare.system)?.objects.find(({ id }) => id === rare.port);
 
+/** Pressure that's had time to ease back toward nothing. */
 export function easedPressure(pressure: number, since: number, now: number): number {
 	return pressure * 0.5 ** (Math.max(0, now - since) / MARKET.halfLife);
 }
@@ -495,11 +495,11 @@ export function tradeAt(
 	{ good, level, pressure }: Pick<MarketPrice, 'good' | 'level' | 'pressure'>,
 	tons: number
 ): { credits: number; pressure: number } {
-	const after = clampPressure(pressure + tons * MARKET.impact);
 	if (GOODS[good].rare) {
 		const share = tons < 0 && level === 'low' ? RARE.atHome : pressure;
 		return { credits: Math.abs(tons) * priceOf(good, level, share), pressure };
 	}
+	const after = clampPressure(pressure + tons * MARKET.impact);
 	const average = (pressure + after) / 2;
 	const credits = Math.abs(tons) * GOODS[good].base * MARKET.levels[level] * (1 + average);
 	return { credits: tons > 0 ? Math.ceil(credits) : Math.floor(credits), pressure: after };

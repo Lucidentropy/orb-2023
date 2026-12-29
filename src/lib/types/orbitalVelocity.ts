@@ -3109,7 +3109,6 @@ export type GoodId = TradeGoodId | MineralId | AgingGoodId | RareGoodId;
 /** Goods that turn into something else in the hold after a while, and what they turn into. */
 export type AgingGoodId = 'fruit' | 'compost' | 'wine' | 'vintage' | 'vinegar';
 
-/** The goods that are bought as well as sold, which missions and freighters carry. */
 /** Goods that only one port sells, and never much of. */
 export type RareGoodId =
 	| 'hotsauce'
@@ -3121,6 +3120,7 @@ export type RareGoodId =
 	| 'pickles'
 	| 'trucequilts';
 
+/** The goods that are bought as well as sold, which missions and freighters carry. */
 export type TradeGoodId =
 	| 'food'
 	| 'water'
@@ -3160,9 +3160,9 @@ export interface Good {
 	made?: boolean;
 	/** What it turns into after so many days in the hold, and the word for that: "Spoils". */
 	turns?: { into: GoodId; days: number; label: string };
-}
 	/** The only port that sells it, and the most tons it has. Others pay more the farther away they are. */
 	rare?: { system: string; port: string; stock: number };
+}
 
 /** How a port's price for a good compares to the usual one: low where it's made, high where it's wanted. */
 export type PriceLevel = 'low' | 'medium' | 'high';
@@ -3175,9 +3175,9 @@ export interface MarketPrice {
 	pressure: number;
 	/** Credits per ton right now. */
 	price: number;
-}
 	/** Tons of a rare good left, at the port that sells it. */
 	left?: number;
+}
 
 /** Where a mission starts or ends. */
 export interface MissionPlace {
