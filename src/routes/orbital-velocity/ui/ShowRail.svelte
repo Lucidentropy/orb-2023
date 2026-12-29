@@ -3,7 +3,7 @@
 	import { isCalm } from '../graphics';
 
 	/** Size of the pictures, in CSS pixels. */
-	const PICTURE = 64;
+	const PICTURE = { usual: 64, large: 144 };
 
 	interface Props {
 		items: Item[];
@@ -19,7 +19,7 @@
 		note: Snippet<[Item]>;
 		/** A few words over an item's picture, such as its class. */
 		tag?: (item: Item) => string;
-		/** One or two letters in the card's bottom right corner, such as a size class. */
+		/** One or two letters in the card's bottom right corner, such as a size class. Nothing for an empty one. */
 		corner?: (item: Item) => string;
 		/** Gives the pictures most of the card, and lets the name overlap them a little. */
 		large?: boolean;
@@ -46,11 +46,12 @@
 		const watcher = new IntersectionObserver((entries) => {
 			if (!entries.some(({ isIntersecting }) => isIntersecting)) return;
 			watcher.disconnect();
+			const size = large ? PICTURE.large : PICTURE.usual;
 			const dpr = window.devicePixelRatio || 1;
-			canvas.width = canvas.height = Math.round(PICTURE * dpr);
+			canvas.width = canvas.height = Math.round(size * dpr);
 			const ctx = canvas.getContext('2d')!;
 			ctx.scale(dpr, dpr);
-			picture?.(ctx, item, PICTURE);
+			picture?.(ctx, item, size);
 		});
 		watcher.observe(canvas);
 		return () => watcher.disconnect();
@@ -85,10 +86,12 @@
 	{#each items as item (item.id)}
 		{@const src = image?.(item)}
 		{@const words = tag?.(item)}
+		{@const letter = corner?.(item)}
+		{@const shape = large ? '-mt-2 -mb-10 aspect-square w-full' : 'size-16'}
 		<li class={['m-0 shrink-0', large ? 'large w-40' : 'w-36']}>
 			<button
 				class="game-tile game-card"
-				title={corner ? `Class ${corner(item)}` : undefined}
+				title={letter ? `Class ${letter}` : undefined}
 				aria-pressed={item.id === picked}
 				onclick={() => onpick(item)}
 				oncontextmenu={onmenu && ((event) => onmenu(event, item))}
@@ -100,24 +103,19 @@
 					>
 				{/if}
 				{#if src}
-					<img
-						class={['mx-auto block', large ? '-mt-2 -mb-10 aspect-square w-full' : 'size-16']}
-						{src}
-						alt=""
-						loading="lazy"
-						draggable="false"
-					/>
+					<img class={['mx-auto block', shape]} {src} alt="" loading="lazy" draggable="false" />
 				{:else}
-					<canvas class="mx-auto block size-16" aria-hidden="true" {@attach drawn(item)}></canvas>
+					<canvas class={['mx-auto block', shape]} aria-hidden="true" {@attach drawn(item)}
+					></canvas>
 				{/if}
 				<span class={['min-w-0', large && 'over relative']}>
 					<span class="game-text block truncate leading-tight text-white">{item.name}</span>
-					<span class={['block truncate text-sm text-orb-muted', corner && 'pr-6']}
+					<span class={['block truncate text-sm text-orb-muted', letter && 'pr-6']}
 						>{@render note(item)}</span
 					>
 				</span>
-				{#if corner}
-					<span class="corner" aria-hidden="true">{corner(item)}</span>
+				{#if letter}
+					<span class="corner" aria-hidden="true">{letter}</span>
 				{/if}
 			</button>
 		</li>
@@ -167,7 +165,7 @@
 			width: 8rem;
 		}
 
-		.large img {
+		.large :is(img, canvas) {
 			margin-top: -0.25rem;
 		}
 	}

@@ -210,7 +210,10 @@ describe('Port components', () => {
 		const swapped = outfitter({ ...handcart, mounts: [other.id] });
 		assert.doesNotMatch(button(swapped), / disabled/);
 		assert.match(swapped, /Fit to[^<]*(<!--.*?-->)*\s*gun 1/);
-		assert.match(swapped, /aria-label="Take off the [^"]+ from gun 1"/);
+		const gun = swapped
+			.match(/<li[\s\S]*?<\/li>/g)
+			.find((row) => row.includes(`aria-label="Gun 1: ${other.name}"`));
+		assert.match(gun, /<button(?![^>]* disabled)[^>]*title="Take it off your ship"[^>]*>Take off/);
 
 		const heaviest = Object.values(OUTFITS)
 			.filter(({ mount, group }) => !mount && group !== 'cabins')

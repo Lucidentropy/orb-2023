@@ -4,12 +4,12 @@
 </script>
 
 <script lang="ts">
-	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { cantCarry, FLEET } from '$lib/data/orbitalVelocity/hangar';
 	import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 	import { SHOP, tradeInOf } from '$lib/data/orbitalVelocity/prices';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type { PilotHoldings, SavedShip, ShipClass } from '$lib/types/orbitalVelocity';
+	import Costs from './ui/Costs.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 
 	interface Props {
@@ -39,16 +39,14 @@
 		ways.map((way) => {
 			const keeps = way === 'keep';
 			const cost = keeps ? price : price - tradeIn;
-			const left = holdings.credits - cost;
 			return {
 				way,
 				keeps,
 				cost,
-				left,
 				title: keeps ? `Buy and keep your ${yours}` : `Replace your ${yours}`,
 				button: keeps ? 'Buy' : 'Replace',
 				cant: keeps && full ? `You own ${FLEET.most} ships, and can’t own more` : load,
-				poor: left < 0 && !freeShops
+				poor: cost > holdings.credits && !freeShops
 			};
 		})
 	);
@@ -64,28 +62,18 @@
 >
 	<GameWindow title={ship.name} kicker="Purchase" size="small" {onclose} {actions}>
 		<div class={['grid gap-3', choices.length > 1 && 'sm:grid-cols-2']}>
-			{#each choices as { way, keeps, title, cost, left, button, cant, poor }, at (way)}
+			{#each choices as { way, keeps, title, cost, button, cant, poor }, at (way)}
 				<div class="game-item flex flex-col gap-3">
 					<h3 class="game-text text-lg!">{title}</h3>
-					<dl class="costs m-0 tabular-nums">
-						<dt>{ship.name}</dt>
-						<dd class={{ loss: !keeps }}>{keeps ? '' : '−'}{formatCredits(price)}</dd>
-						{#if !keeps}
-							<dt>Your {yours}</dt>
-							<dd class="gain">+{formatCredits(tradeIn)}</dd>
-						{/if}
-						<dt class="total">{cost < 0 ? 'They pay you' : 'You pay'}</dt>
-						<dd class={['total text-xl leading-tight', cost < 0 ? 'gain' : 'loss']}>
-							{formatCredits(Math.abs(cost))}
-						</dd>
-						{#if poor}
-							<dt class="loss">You’re short</dt>
-							<dd class="loss">{formatCredits(-left)}</dd>
-						{:else}
-							<dt>Left after</dt>
-							<dd>{formatCredits(Math.max(0, left))}</dd>
-						{/if}
-					</dl>
+					<Costs
+						lines={[
+							{ label: ship.name, amount: price },
+							...(keeps ? [] : [{ label: `Your ${yours}`, amount: -tradeIn }])
+						]}
+						{cost}
+						credits={holdings.credits}
+						{freeShops}
+					/>
 					<p class="m-0 text-sm text-orb-muted">
 						{#if keeps}
 							Your {yours} stays at this yard until you come back for it.
@@ -117,39 +105,3 @@
 {#snippet actions()}
 	<button class="game-btn-secondary" onclick={onclose}>Cancel</button>
 {/snippet}
-
-<style>
-	.costs {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		align-items: baseline;
-		gap: 0.25rem 0;
-	}
-
-	.costs dt {
-		color: var(--orb-muted);
-	}
-
-	.costs dd {
-		margin: 0;
-		padding-left: 1rem;
-		color: white;
-		text-align: right;
-	}
-
-	.costs .total {
-		margin-top: 0.25rem;
-		padding-top: 0.375rem;
-		border-top: 1px solid var(--orb-border-faint);
-		align-self: stretch;
-		color: white;
-	}
-
-	.costs .gain {
-		color: var(--orb-success-muted);
-	}
-
-	.costs .loss {
-		color: var(--orb-danger-muted);
-	}
-</style>

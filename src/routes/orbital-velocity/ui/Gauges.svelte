@@ -24,9 +24,11 @@
 
 	interface Props {
 		gauges: Gauge[];
+		/** Says how much more or less it is, in green or red, instead of an arrow. */
+		changes?: boolean;
 	}
 
-	let { gauges }: Props = $props();
+	let { gauges, changes = false }: Props = $props();
 
 	/** How many blocks an amount lights. Anything over nothing lights at least one. */
 	function blocks(amount: number, { most, scale = 'even' }: Gauge) {
@@ -54,8 +56,17 @@
 		<dd class="game-text m-0 text-right text-lg leading-none text-white tabular-nums">
 			{amount(value, unit)}
 		</dd>
-		<dd class="m-0 w-3 text-center text-xs leading-none">
-			{#if was !== undefined && value !== was}
+		<dd
+			class={[
+				'm-0 leading-none',
+				changes ? 'text-right text-sm tabular-nums' : 'w-3 text-center text-xs'
+			]}
+		>
+			{#if changes && was !== undefined && value !== was}
+				<span class={value > was ? 'text-(--orb-success)' : 'text-(--orb-danger)'}>
+					{value > was ? '+' : '−'}{amount(Math.abs(value - was))}
+				</span>
+			{:else if was !== undefined && value !== was}
 				<span
 					class={value > was ? 'text-white' : 'text-orb-subtle'}
 					title="{value > was ? 'Up' : 'Down'} from {amount(was, unit)}"

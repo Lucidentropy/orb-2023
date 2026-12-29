@@ -474,9 +474,10 @@
 	<BarMusic music={radio} {volume} {onvolume} {crowd} {oncrowd} onradio={onmusic} />
 {/snippet}
 
-{#snippet yardTech()}
+{#snippet shopTech()}
 	{@const tech = techOf(port)}
-	{@const builds = classesNamed(systemOf(port), 'ships')}
+	{@const yard = view === 'shipyard'}
+	{@const sizes = classesNamed(systemOf(port), yard ? 'ships' : 'outfits')}
 	<HoverTip
 		class="flex size-14 cursor-help flex-col items-center justify-center gap-0.5 border border-border-strong bg-(--game-well)"
 	>
@@ -484,9 +485,14 @@
 		<span class="game-text text-3xl leading-none text-white">{tech}</span>
 		{#snippet tip()}
 			<span class="block border border-border bg-bg-deep px-3 py-1.5 text-orb-highlight">
-				This is a tech {tech} yard, so it sells ships up to tech {tech}.
+				This is a tech {tech}
+				{yard ? 'yard' : 'outfitter'}, so it sells {yard ? 'ships' : 'things'} up to tech {tech}.
 				{#if tech < SHOP.levels}What’s right at its level is only in stock some days.{/if}
-				{#if builds}Yards in this system only sell class {builds}.{/if}
+				{#if sizes && yard}
+					Yards in this system only sell class {sizes}.
+				{:else if sizes}
+					Outfitters in this system only sell class {sizes}, and equipment for any ship.
+				{/if}
 			</span>
 		{/snippet}
 	</HoverTip>
@@ -534,7 +540,7 @@
 	size={showroom ? 'full' : 'medium'}
 	flush={showroom || outside || view === 'bar'}
 	{aside}
-	tools={view === 'bar' ? music : view === 'shipyard' ? yardTech : undefined}
+	tools={view === 'bar' ? music : showroom ? shopTech : undefined}
 	status={battling ? undefined : status}
 	actions={battling ? undefined : actions}
 >

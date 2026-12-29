@@ -31,7 +31,7 @@
 			from: 'port',
 			heading: 'Stored here',
 			spares: storedAt(holdings.storage, port.id),
-			none: 'Nothing. ⤓ stores what’s on your ship, and any outfitter keeps it for free.'
+			none: 'Nothing. Pick something on your ship and press Store to leave it here, which is free.'
 		},
 		{
 			from: 'hold',
