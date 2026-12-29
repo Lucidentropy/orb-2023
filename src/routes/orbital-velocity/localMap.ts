@@ -142,7 +142,7 @@ export function drawLocalMap(
 		drawJumpEdge(ctx, course.blockers, scale, 3, 5);
 		ctx.save();
 		ctx.rotate(course.bearing);
-		ctx.fillStyle = highlight;
+		ctx.fillStyle = palette.course;
 		ctx.beginPath();
 		ctx.moveTo(0, -radius - 9);
 		ctx.lineTo(8, -radius + 6);
@@ -289,7 +289,7 @@ export function drawLocalMap(
 		const out = radius - 16;
 		const [x, y] = [Math.sin(course.bearing) * out, -Math.cos(course.bearing) * out];
 		const left = Math.max(-size / 2 + 8, Math.min(size / 2 - 8 - width, x - width / 2));
-		drawName(ctx, view.next, nameArea('right', left, y, 0, width), highlight, outline);
+		drawName(ctx, view.next, nameArea('right', left, y, 0, width), palette.course, outline);
 	}
 	drawSelf(ctx, me.x * scale, me.y * scale, me.angle, palette);
 	ctx.restore();

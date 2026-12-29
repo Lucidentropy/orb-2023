@@ -38,6 +38,7 @@ export interface HudPalette {
 	warning: string;
 	/** Where a mission wants the pilot next. */
 	job: string;
+	course: string;
 	/** A ship without power. */
 	disabled: string;
 	radarShip: string;
@@ -67,6 +68,7 @@ const TOKENS: Record<keyof HudPalette, [string, string]> = {
 	gain: ['--orb-success', '#63d363'],
 	warning: ['--orb-warning', '#ffc44d'],
 	job: ['--game-mission', '#ffe14d'],
+	course: ['--game-course', '#34d399'],
 	disabled: ['--game-disabled', '#9b9da1'],
 	radarShip: ['--game-radar-ship', '#a9bccf'],
 	radarObject: ['--game-radar-object', '#6d8fb8'],

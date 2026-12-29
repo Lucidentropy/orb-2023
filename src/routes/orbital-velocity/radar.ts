@@ -350,7 +350,7 @@ export function drawRadar(
 	ctx.fillRect(-2, -2, 4, 4);
 	if (course) {
 		ctx.rotate(course.bearing);
-		ctx.fillStyle = highlight;
+		ctx.fillStyle = palette.course;
 		ctx.beginPath();
 		ctx.moveTo(0, -radius - 4);
 		ctx.lineTo(5, -radius + 6);
