@@ -15,7 +15,8 @@ export const MATERIALS = [
 	'rubber',
 	'metal',
 	'light',
-	'screen'
+	'screen',
+	'flame'
 ] as const;
 export type Material = (typeof MATERIALS)[number];
 

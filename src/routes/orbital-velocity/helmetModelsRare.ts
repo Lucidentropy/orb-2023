@@ -7,6 +7,7 @@ import {
 	joined,
 	line,
 	moved,
+	normalOn,
 	on,
 	outline,
 	plate,
@@ -511,47 +512,65 @@ export function admiral(shape: Shape): void {
 }
 
 export function dingo(shape: Shape): void {
-	const head = block(0.94, 0.98, 1.0, 2.1);
-	/** A snout that points a little down. */
+	const head = block(0.95, 0.96, 1.0, 2.1);
+	/** A slim snout that points a little down. */
 	const snout: Form = ([x, y, z]) => {
-		const [c, s] = [Math.cos(0.22), Math.sin(0.22)];
+		const [c, s] = [Math.cos(0.2), Math.sin(0.2)];
 		const ahead = z * c - y * s;
-		return ahead > 0.05 ? block(0.4, 0.36, 1.62, 2.5)([x, y * c + z * s, ahead]) : 0;
+		return ahead > 0.05 ? block(0.36, 0.33, 1.66, 2.1)([x, y * c + z * s, ahead]) : 0;
 	};
-	const shell = cut(joined(head, snout, 0.3), [0, -1, 0], 0.88);
-	shape.add('shell', whole(shell, 128, 88));
-	const eye = corners(
-		[
-			[0.27, 0.12],
-			[0.42, 0.3],
-			[0.74, 0.44],
-			[0.68, 0.24],
-			[0.48, 0.13]
-		],
-		8
-	);
+	const shell = cut(joined(head, snout, 0.42), [0, -1, 0], 0.88);
+	shape.add('flame', whole(shell, 144, 96));
+	/** A slanted almond, with its point toward the snout. */
+	const eye = Array.from({ length: 48 }, (_, step): Spot => {
+		const angle = (step / 48) * Math.PI * 2;
+		const [along, over] = [Math.cos(angle) * 0.31, Math.sin(angle) ** 3 * 0.09];
+		return [0.54 + along - over * 0.45, 0.25 + along * 0.58 + over];
+	});
 	shape
 		.add('visor', plate(shell, eye, 0.03, 0.05), { lies: true, both: true })
-		.add('rubber', trimOn(shell, eye, 0.035, 0.05), { both: true })
-		.add('rubber', moved([0, -0.21, 1.57], whole(block(0.17, 0.13, 0.13, 2.2), 28, 18)))
+		.add('rubber', trimOn(shell, eye, 0.032, 0.05), { both: true })
+		.add('rubber', moved([0, -0.24, 1.6], whole(block(0.14, 0.11, 0.12, 2.2), 28, 18)));
+	// The teeth hang from the line of the mouth, so both follow the jaw.
+	const mouth = (at: number): Spot => [
+		0.74 - at * 0.64,
+		-0.35 + at * 0.05 - Math.sin(at * Math.PI) * 0.07
+	];
+	const lip = Array.from({ length: 29 }, (_, step) => mouth(step / 28));
+	const gums = lip.map(([around, up], step): Spot => [
+		around,
+		up - 0.13 * Math.sin((step / 28) * Math.PI) ** 0.6
+	]);
+	shape
+		.add('rubber', plate(shell, [...lip, ...gums.reverse()], 0.035), { lies: true, both: true })
 		.add(
-			'trim',
-			trimOn(shell, line([0, -0.02], [0, 1.4], 44), 0.13, 0.025, { closed: false, square: 4 })
+			'rubber',
+			bar(
+				lip.map((spot) => on(shell, spot)),
+				(at) => {
+					const full = Math.sin(at * Math.PI) ** 0.4;
+					return [0.028 * full + 0.003, 0.055 * full + 0.003];
+				},
+				{ square: 3, out: lip.map((spot) => normalOn(shell, spot)) }
+			),
+			{ both: true }
 		);
-	const mouth = (at: number): Point => [0.36 + (1 - at) * 0.12, -0.5 + at * 0.02, 0.72 + at * 0.62];
-	shape.add('rubber', bar(curve(20, mouth), 0.035), { both: true });
-	for (const at of [0.2, 0.42, 0.64, 0.92]) {
-		const [x, y, z] = mouth(at);
-		const long = at > 0.9 ? 0.26 : 0.15;
+	for (const [at, long] of [
+		[0.2, 0.08],
+		[0.34, 0.09],
+		[0.48, 0.1],
+		[0.62, 0.11],
+		[0.8, 0.21]
+	])
 		shape.add(
 			'trim',
 			facing(
-				[x + 0.015, y + 0.02, z],
-				[0.12, -1, 0],
+				on(shell, mouth(at), 0.045),
+				[0, -1, 0],
 				turned(
 					[
-						[0.055, -0.02],
-						[0.04, long * 0.5],
+						[0.042, 0],
+						[0.034, long * 0.5],
 						[0, long]
 					],
 					14
@@ -559,44 +578,54 @@ export function dingo(shape: Shape): void {
 			),
 			{ both: true }
 		);
-	}
-	// Ears, one of them missing a bite.
-	for (const side of [-1, 1]) {
-		const ear = curve(24, (at) => [
-			side * (0.5 + at * 0.24 + at * at * 0.06),
-			0.66 + at * 0.98,
-			-0.02 - at * 0.08
+	// Locks of fur sweep back over the head like flames.
+	for (const [from, to, wide] of [
+		[[0.98, -0.28], [2.0, -0.04], 0.15],
+		[[1.0, -0.06], [2.2, 0.3], 0.19],
+		[[1.12, 0.26], [2.4, 0.66], 0.16]
+	] as [Spot, Spot, number][]) {
+		const path = line(from, to, 24).map(([around, up], step): Spot => [
+			around,
+			up - Math.sin((step / 24) * Math.PI) * 0.14
 		]);
-		const wide = (at: number) => {
-			const bite = side < 0 ? 0.13 * Math.exp(-(((at - 0.62) * 9) ** 2)) : 0;
-			return Math.max(0.012, 0.33 * (1 - at) ** 0.75 - bite);
-		};
-		shape
-			.add(
-				'shell',
-				bar(ear, (at) => [wide(at), 0.09 * (1 - at) + 0.012], {
-					square: 2.4,
-					out: ear.map(() => [0, 0, 1])
-				})
-			)
-			.add(
-				'trim',
-				bar(
-					ear.slice(2, 18).map(([x, y, z]): Point => [x, y, z + 0.075]),
-					(at) => [wide(0.08 + at * 0.66) * 0.62, 0.035],
-					{ square: 2.4, out: ear.slice(2, 18).map(() => [0, 0, 1]) }
-				)
-			);
+		shape.add(
+			'flame',
+			bar(
+				path.map((spot, step) => on(shell, spot, (step / 24) ** 2 * 0.16)),
+				(at) => {
+					const full = Math.sin(Math.PI * at ** 0.8) ** 1.2;
+					return [wide * full + 0.004, 0.06 * full + 0.004];
+				},
+				{ square: 2.4, out: path.map((spot) => normalOn(shell, spot)) }
+			),
+			{ both: true }
+		);
 	}
-	shape
-		.add('metal', facing([0.88, -0.08, -0.1], [1, 0, 0], DISC, 0.9), { both: true })
-		.add('trim', facing([0.93, -0.08, -0.1], [1, 0, 0], HUB), { both: true });
-	rivets(shape, shell, [
-		[0.75, -0.18],
-		[-0.75, -0.18],
-		[0.95, -0.3],
-		[-0.95, -0.3]
+	const ear = curve(28, (at) => [
+		0.43 + at * 0.24 + at * at * 0.08,
+		0.52 + at * 1.14,
+		-0.02 - at * 0.1
 	]);
+	const wide = (at: number) => 0.36 * (1 - at) ** 0.8 * Math.min(1, 0.6 + at * 3) + 0.008;
+	const out = (points: Point[]): Point[] => points.map(() => [0.12, 0, 1]);
+	const deep = (at: number) => 0.13 * (1 - at) + 0.01;
+	const inside = ear
+		.slice(4, 23)
+		.map(([x, y, z], step): Point => [x, y, z + deep((step + 4) / 27) * 0.75]);
+	shape
+		.add(
+			'flame',
+			bar(ear, (at) => [wide(at), deep(at)], { square: 2.4, out: out(ear) }),
+			{ both: true }
+		)
+		.add(
+			'rubber',
+			bar(inside, (at) => [wide(0.15 + at * 0.67) * 0.6 * (1 - at ** 3), 0.05 * (1 - at * 0.8)], {
+				square: 2.4,
+				out: out(inside)
+			}),
+			{ both: true }
+		);
 }
 
 export function coronet(shape: Shape): void {

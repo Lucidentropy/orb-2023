@@ -259,7 +259,7 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 		id: 'lefty-the-dingo',
 		helmet: {
 			id: 'dingo',
-			colors: { shell: '#c98a4a', trim: '#ece0c4', visor: '#e03a2c', suit: '#3a2a22' }
+			colors: { shell: '#e0641c', trim: '#ece0c4', visor: '#e03a2c', suit: '#3a2a22' }
 		},
 		greeting:
 			'Lefty the Dingo. Yes, the one you’ve heard about. Hand over the cargo and we all go home.',

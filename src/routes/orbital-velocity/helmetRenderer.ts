@@ -154,6 +154,13 @@ void main() {
 		base = uVisor * 0.3;
 		rough = 0.1;
 		glow = (uVisor * 1.5 + 0.06) * (0.55 + 0.6 * max(dot(normal, toEye), 0.0));
+	} else if (vKind == 8) {
+		// Paint that runs from embers where a part starts to gold at its tip.
+		float heat = vOver.y + 0.1 * vOwn.z + 0.04 * sin(vOwn.y * 4.0 - vOwn.z * 5.0);
+		base = mix(uShell * vec3(0.7, 0.12, 0.4), uShell, smoothstep(0.12, 0.5, heat));
+		base = mix(base, min(uShell * vec3(1.2, 2.8, 1.4), 1.0), smoothstep(0.6, 1.0, heat));
+		rough = 0.34;
+		coat = 1.0;
 	} else {
 		base = vec3(0.01);
 		rough = 0.08;
