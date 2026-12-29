@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dev } from '$app/environment';
 	import {
 		count,
 		GAMBLING,
@@ -34,6 +35,7 @@
 	const NO_ANSWER = 4000;
 	/** How long the first dice lie there before any more come in, in ms. */
 	const THEN_MORE = 700;
+	const DEALER_DIES_MS = 5000;
 
 	// svelte-ignore state_referenced_locally
 	let settled = $state.raw(dice?.table === table ? dice : null);
@@ -42,6 +44,7 @@
 	let happening = $state('');
 	/** The last throw never got an answer. */
 	let unanswered = $state(false);
+	let dealer = $state<'fine' | 'dying' | 'dead'>('fine');
 	let house = $derived(houseAt(table));
 	/** Where the dice are, once there has been a throw. */
 	let frame = $state.raw<ShownDie[]>([]);
@@ -64,7 +67,17 @@
 		onsettled();
 	}
 
-	function bet(stake: number) {
+	function loseDealer() {
+		dealer = 'dying';
+		happening = 'The dice are out.';
+		unanswered = false;
+		settled = null;
+		frame = [];
+		giveUp = setTimeout(() => (dealer = 'dead'), DEALER_DIES_MS);
+	}
+
+	function bet(stake: number, dies: boolean) {
+		if (dies) return loseDealer();
 		rolling = true;
 		happening = 'The dice are out.';
 		unanswered = false;
@@ -172,11 +185,18 @@
 	<div
 		class={[
 			'play flex min-h-32 shrink-0 grow flex-col justify-center px-4 py-1 sm:min-h-18',
-			(rolling || settled) && 'play-on'
+			(rolling || settled || dealer !== 'fine') && 'play-on'
 		]}
 		role="status"
 	>
-		{#if rolling}
+		{#if dealer === 'dead'}
+			<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+				<p class="game-text m-0 text-2xl leading-tight text-white">
+					Your dealer died. You’ll have to wait a moment for a new one.
+				</p>
+				<button class="game-btn-primary" onclick={() => (dealer = 'fine')}>Okay</button>
+			</div>
+		{:else if rolling || dealer === 'dying'}
 			<p class="game-text m-0 text-2xl leading-none text-white">
 				{happening}
 			</p>
@@ -240,8 +260,9 @@
 			{#each GAMBLING.stakes as stake (stake)}
 				<button
 					class="game-btn-primary"
-					disabled={rolling || stake > credits}
-					onclick={() => bet(stake)}
+					disabled={rolling || dealer !== 'fine' || stake > credits}
+					onclick={({ shiftKey }) =>
+						bet(stake, (dev && shiftKey) || Math.random() < GAMBLING.dealerDies)}
 				>
 					{formatCredits(stake)}
 				</button>

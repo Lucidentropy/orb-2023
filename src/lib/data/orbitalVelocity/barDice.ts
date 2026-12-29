@@ -110,6 +110,7 @@ export const GAMBLING = {
 	explodes: 1 / 15,
 	beamed: 1 / 15,
 	portal: 1 / 15,
+	dealerDies: 1 / 500,
 	/** How long the server makes a pilot wait between two throws, in ms. */
 	gapMs: 700
 };
