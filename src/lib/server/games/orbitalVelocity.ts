@@ -698,11 +698,17 @@ export const orbitalVelocity = {
 		}
 
 		const playing = (): OnlinePilot[] =>
-			[...room.players.values()].map(({ id, name }) => {
+			[...room.players.values()].map(({ id, name, labels }) => {
 				const pilot = pilots.get(id);
 				const { save, spot: told } = accounts.get(id) ?? {};
 				const { helmet, title } = save ?? {};
-				const who = { id, name, ...(helmet ? { helmet } : {}), ...(title ? { title } : {}) };
+				const who = {
+					id,
+					name,
+					...(helmet ? { helmet } : {}),
+					...(title ? { title } : {}),
+					...(labels?.length ? { labels } : {})
+				};
 				if (!pilot) return { ...who, at: null };
 				const { shipClass, landed, jumping } = pilot.ship;
 				const at = { system: pilot.system?.id ?? null, shipClass, landed, jumping };

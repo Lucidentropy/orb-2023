@@ -1,3 +1,4 @@
+import type { Flag } from '$lib/types/auth';
 import { UUID } from '$lib/server/inputs';
 import { readSignedData, signData } from '$lib/server/auth/signing';
 
@@ -12,6 +13,8 @@ export interface GameTokenClaims {
 	guest: boolean;
 	/** What the game lets them do beyond playing, such as 'test'. */
 	rights: string[];
+	/** The labels on their Pilot page, such as 'OV_ALPHA'. */
+	labels?: Flag[];
 	/** Expiry, in ms since the epoch. */
 	exp: number;
 }

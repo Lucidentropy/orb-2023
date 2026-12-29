@@ -25,6 +25,7 @@ const { seededRandom } = await logic('random');
 const { helmetShape, shouldersShape } = await page('helmetModels.ts');
 const { MATERIALS, STRIDE } = await page('helmetForms.ts');
 const { orbitalVelocity } = await server('orbitalVelocity');
+const { labelsOf } = await data('../../types/auth');
 
 const colors = { shell: '#102030', trim: '#aabbcc', visor: '#ffb648', suit: '#000000' };
 
@@ -163,6 +164,31 @@ describe('Helmets', () => {
 		}
 		room.leave(pilot);
 		assert.deepEqual(storage.writes.at(-1).save.helmet, { id: 'heron', colors });
+	});
+	test('the server says which labels an account has', () => {
+		const pilot = {
+			id: 'one',
+			name: 'One',
+			guest: true,
+			connected: true,
+			rights: [],
+			labels: labelsOf({ OV_TESTER: true, OV_ALPHA: true })
+		};
+		const sent = [];
+		const room = orbitalVelocity.createRoom({
+			players: new Map([[pilot.id, pilot]]),
+			send: (id, message) => sent.push(message),
+			sendAll: () => {}
+		});
+		room.join(pilot);
+		const online = () => {
+			room.message(pilot, { type: 'who' });
+			return sent.at(-1).pilots.find(({ id }) => id === pilot.id).labels;
+		};
+		assert.deepEqual(online(), ['OV_ALPHA']);
+		pilot.labels = labelsOf({ OV_TESTER: true, OV_ALPHA: false });
+		assert.equal(online(), undefined);
+		room.leave(pilot);
 	});
 	test('every model is whole and fits in the picture', () => {
 		const shapes = [...HELMET_IDS.map((id) => [HELMETS[id].name, helmetShape(id)])];

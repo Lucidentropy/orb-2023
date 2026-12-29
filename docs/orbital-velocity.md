@@ -821,8 +821,8 @@ Both are a `Deed` in `deeds.ts`, listed on the Achievements tab of the status wi
 
 A label says something about a player for good, such as Alpha tester. It belongs to the account, not the pilot, so starting over keeps it.
 
-- **What it is:** a flag in `FLAGS` (`src/lib/types/auth.ts`) with `shown: true`, whose `label` is what others read. Adding one is an entry there.
-- **Where it shows:** under the name in the list of who's online, and on the player's own Pilot page. `/api/games/token` puts them in the game token (`labelsOf`), the hub keeps them on `GamePlayer`, and others get them as `labels` on `OnlinePilot`. A change shows the next time that player connects.
+- **What it is:** a flag in `FLAGS` (`src/lib/types/auth.ts`) with `shown: true`, whose `label` is what the player reads. Adding one is an entry there.
+- **Where it shows:** only on the player's own Pilot page, not in the list of who's online. `/api/games/token` puts them in the game token (`labelsOf`), the hub keeps them on `GamePlayer`, and the Pilot page reads them from the player's own entry in the `online` message (`labels` on `OnlinePilot`). A change shows the next time that player connects.
 - **Alpha tester** (`OV_ALPHA`): anyone signed in who starts the game while `VERSION` ends in "alpha" gets it by themselves (`markAlphaTester`), outside the Sandbox. Once the word changes nobody new does, and those who have it keep it.
 - **Giving or taking one:** the Users window, or the account's page in the site's admin. Taken away stays that way, while Not yet lets the game give it again. The owner's can't be changed there.
 

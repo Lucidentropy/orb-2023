@@ -22,7 +22,7 @@ export const CHANGELOG: Release[] = [
 			'In 15 systems there’s a small station going around a moon, instead of around the moon’s planet.',
 			'There’s a new outfit, the hyperspace computer, for 30,000 cr. When your course has more than one jump, it makes the next one as soon as you arrive, until you’re there. Fly by hand, click in space or press J to stop it. Your course stays set.',
 			'The Status window’s menu has your ship right under your pilot. Achievements, artifacts, stamps and cards are together at the bottom, under Collections.',
-			'Everyone who plays during the alpha gets an Alpha tester label, and keeps it for good. You can see yours on the Pilot page, and other pilots see it in the list of who’s online.',
+			'Everyone who plays during the alpha gets an Alpha tester label, and keeps it for good. It’s on your Pilot page.',
 			'There’s a travelling merchant out there in a very odd ship. He could be in any system, and nobody knows which one is next. Hail him if you find him. He sells rainbow exhaust, gold plating and other things nobody needs, for a lot of credits, and other players can see them on your ship.'
 		]
 	},

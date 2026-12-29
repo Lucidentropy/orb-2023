@@ -9,6 +9,7 @@
 		PLAYER_HELMETS
 	} from '$lib/data/orbitalVelocity/helmets';
 	import { TITLES } from '$lib/data/orbitalVelocity/titles';
+	import { FLAGS, type Flag } from '$lib/types/auth';
 	import type {
 		CountryId,
 		DeedId,
@@ -24,6 +25,8 @@
 	interface Props {
 		/** The pilot's name. */
 		pilot: string;
+		/** The labels their account has for good. */
+		labels: Flag[];
 		holdings: PilotHoldings;
 		/** Why the last change didn't go through. */
 		refused: string;
@@ -32,7 +35,7 @@
 		oncountry: (country: CountryId | null) => void;
 	}
 
-	let { pilot, holdings, refused, onhelmet, ontitle, oncountry }: Props = $props();
+	let { pilot, labels, holdings, refused, onhelmet, ontitle, oncountry }: Props = $props();
 
 	const TITLE_IDS = Object.keys(TITLES) as DeedId[];
 	let titles = $derived(TITLE_IDS.filter((id) => isDone(DEEDS[id], holdings)));
@@ -219,6 +222,15 @@
 				Achievements page says which.
 			</p>
 		</section>
+		{#if labels.length}
+			<section class="m-0 flex flex-col gap-2">
+				<h3 class="game-heading m-0">Your labels</h3>
+				<div class="flex flex-wrap gap-2">
+					{#each labels as label (label)}<span class="game-tag">{FLAGS[label].label}</span>{/each}
+				</div>
+				<p class="m-0 text-sm text-orb-muted">These stay with you for good.</p>
+			</section>
+		{/if}
 		<section class="m-0 flex flex-col gap-3">
 			<div class="flex items-center gap-3">
 				<h3 class="game-heading m-0 flex-1">

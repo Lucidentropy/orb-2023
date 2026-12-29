@@ -1,3 +1,4 @@
+import { VERSION } from '$lib/data/orbitalVelocity/version';
 import { sessionOf } from '$lib/data/orbitalVelocity/sandbox';
 import { jsonObject } from '$lib/server/inputs';
 import { json } from '@sveltejs/kit';
@@ -5,7 +6,23 @@ import { GAME_SLUG, mintGameToken } from '$lib/server/auth/gameTokens';
 import { isLocalhostRequest } from '$lib/server/adminAccess';
 import { ensureLocalGuest } from '$lib/server/games/localGuest';
 import { ovRights } from '$lib/server/games/ovRights';
+import { markAlphaTester } from '$lib/server/auth/users';
 import { notFound } from '$lib/server/notFound';
+import { labelsOf, type Flag, type User } from '$lib/types/auth';
+
+/** The labels a player goes by. Whoever plays while the game is in alpha is an alpha tester from then on. */
+async function playerLabels({ id, flags, anonymous }: User, inSandbox: boolean): Promise<Flag[]> {
+	if (anonymous) return [];
+	if (inSandbox || flags.OV_ALPHA !== undefined || !VERSION.endsWith('alpha'))
+		return labelsOf(flags);
+	try {
+		await markAlphaTester(id);
+		return labelsOf({ ...flags, OV_ALPHA: true });
+	} catch (err) {
+		console.error('[orbital-velocity] labeling an alpha tester failed:', err);
+		return labelsOf(flags);
+	}
+}
 
 /**
  * Hands a game a short-lived token for the signed-in player. With `guest: true`, someone signed out
@@ -33,7 +50,8 @@ export const POST = async (event) => {
 		game,
 		name: displayName,
 		guest,
-		rights
+		rights,
+		labels: user ? await playerLabels(user, inSandbox) : []
 	});
 	return json({ token, expiresAt, user: { id, displayName, guest } });
 };

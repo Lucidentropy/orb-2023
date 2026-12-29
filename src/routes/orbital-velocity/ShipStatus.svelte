@@ -40,6 +40,7 @@
 	import { toughnessOf } from '$lib/data/orbitalVelocity/outfits';
 	import { STAMP_IDS } from '$lib/data/orbitalVelocity/stamps';
 	import { titled } from '$lib/data/orbitalVelocity/titles';
+	import type { Flag } from '$lib/types/auth';
 	import type {
 		CountryId,
 		CrewId,
@@ -79,6 +80,8 @@
 	interface Props {
 		/** The pilot's name. */
 		pilot: string;
+		/** The labels their account has for good. */
+		labels: Flag[];
 		ship: SavedShip;
 		holdings: PilotHoldings;
 		log: LogEntry[];
@@ -141,6 +144,7 @@
 
 	let {
 		pilot,
+		labels,
 		ship,
 		holdings,
 		log,
@@ -274,7 +278,7 @@
 		{#key tab}
 			<div class="min-h-0 min-w-0 flex-1 overflow-y-auto pb-4" role="tabpanel" aria-label={title}>
 				{#if tab === 'pilot'}
-					<PilotTab {pilot} {holdings} {refused} {onhelmet} {ontitle} {oncountry} />
+					<PilotTab {pilot} {labels} {holdings} {refused} {onhelmet} {ontitle} {oncountry} />
 				{:else if tab === 'career'}
 					<CareerTab {holdings} />
 				{:else if tab === 'skills'}

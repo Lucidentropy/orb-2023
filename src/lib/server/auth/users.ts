@@ -282,6 +282,14 @@ export async function markOvPlayer(userId: string): Promise<void> {
 	`;
 }
 
+/** Labels an account as an alpha tester, unless an admin has taken that away. */
+export async function markAlphaTester(userId: string): Promise<void> {
+	await sql`
+		UPDATE users SET flags = flags || '{"OV_ALPHA": true}'
+		WHERE id = ${userId} AND NOT flags ? 'OV_ALPHA'
+	`;
+}
+
 /** Deletes the account; sessions, linked sign-ins and email tokens go with it. */
 export async function deleteUser(userId: string): Promise<void> {
 	await sql`DELETE FROM users WHERE id = ${userId} AND role <> 'owner'`;

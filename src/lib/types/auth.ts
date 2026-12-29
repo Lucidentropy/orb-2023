@@ -41,6 +41,8 @@ interface FlagInfo {
 	grants: readonly Permission[];
 	/** Set by the site rather than given out, and false means something of its own. */
 	states?: { unset: string; on: string; off: string };
+	/** The player sees its label on their Pilot page. */
+	shown?: true;
 }
 
 /** Flags an account can carry on top of its role. */
@@ -75,6 +77,14 @@ export const FLAGS = {
 		description: 'Orbital Velocity: set when they start a pilot. Banned takes the game away from them.',
 		grants: [],
 		states: { unset: 'Never played', on: 'Has a pilot', off: 'Banned' }
+	},
+	OV_ALPHA: {
+		label: 'Alpha tester',
+		description:
+			'Orbital Velocity: a label on their Pilot page, for good. Everyone who plays during the alpha gets it.',
+		grants: [],
+		states: { unset: 'Not yet', on: 'Has it', off: 'Taken away' },
+		shown: true
 	}
 } as const satisfies Record<string, FlagInfo>;
 export type Flag = keyof typeof FLAGS;
@@ -97,6 +107,10 @@ export function readFlags(value: unknown): Flags {
 		if (isFlag(name) && typeof on === 'boolean') flags[name] = on;
 	return flags;
 }
+
+/** The flags an account carries that its player sees as labels. */
+export const labelsOf = (flags: Flags): Flag[] =>
+	FLAG_NAMES.filter((name) => flags[name] === true && 'shown' in FLAGS[name]);
 
 /** Who a permission check is about: their role and flags. */
 export type Grantee = { role: Role; flags: Flags } | null | undefined;

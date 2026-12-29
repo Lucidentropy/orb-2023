@@ -338,10 +338,12 @@ function onAuth(conn: Connection, token: string): void {
 		name: claims.name,
 		guest: claims.guest,
 		rights: claims.rights,
+		labels: claims.labels,
 		connected: true
 	};
 	player.name = claims.name;
 	player.rights = claims.rights;
+	player.labels = claims.labels;
 	player.connected = true;
 	conn.player = player;
 	send(conn, { type: 'welcome', you: { id: player.id, name: player.name, guest: player.guest } });
