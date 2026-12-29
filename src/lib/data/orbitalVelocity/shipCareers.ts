@@ -126,15 +126,15 @@ export const SHIP_RATINGS: Partial<Record<ShipClassId, number>> = {
 	kestrel: 6,
 
 	doorstop: 1,
-	fighter: 4,
-	'heavy-fighter': 5,
-	zenith: 5,
-	gunboat: 6,
-	sledge: 3,
+	fighter: 2,
+	'heavy-fighter': 3,
+	zenith: 4,
+	gunboat: 5,
+	sledge: 6,
 
-	truncheon: 3,
+	truncheon: 2,
 	corvette: 3,
-	chandler: 2,
+	chandler: 1,
 	warden: 4,
 	destroyer: 5,
 	cruiser: 6,
@@ -147,8 +147,8 @@ export const SHIP_RATINGS: Partial<Record<ShipClassId, number>> = {
 
 	nutcracker: 1,
 	crucible: 2,
-	anvil: 4,
-	dreadnought: 5,
+	anvil: 3,
+	dreadnought: 4,
 	breakwater: 5,
 	spearhead: 6
 };

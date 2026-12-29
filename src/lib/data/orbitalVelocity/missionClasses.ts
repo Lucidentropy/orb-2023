@@ -95,8 +95,9 @@ export const CLASS_WORK: Record<SizeClassId, ClassWork> = {
 		perJump: 5000,
 		tons: [80, 400],
 		parties: [
-			{ share: 0.75, size: [12, 45] },
-			{ share: 0.25, size: [50, 80] }
+			{ share: 0.65, size: [12, 45] },
+			{ share: 0.2, size: [50, 80] },
+			{ share: 0.15, size: [150, 250] }
 		],
 		crew: [10, 25],
 		squads: [

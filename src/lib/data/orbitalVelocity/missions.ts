@@ -72,7 +72,7 @@ export const MISSIONS = {
 	/** Days to spare on top of the jumps a mission with a deadline takes. */
 	slack: [1, 2] as [number, number],
 	/** What a passenger adds to the pay for every jump. Below 1, `groupFare` makes each one in a big group add less. */
-	perPassenger: 140,
+	perPassenger: 400,
 	groupFare: 0.85,
 	/** The lowest standing a faction still gives its own work at. */
 	serviceStanding: -50,
