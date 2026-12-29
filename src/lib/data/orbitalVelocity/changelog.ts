@@ -19,12 +19,13 @@ export const CHANGELOG: Release[] = [
 			'The bartender’s label is always up now, so you can tell there’s someone to talk to.',
 			'There are two new passenger ships: the Excursion, a small cruise ship with 260 seats, two pools and a turning wheel of cabins, and the Belvedere, which has 420 seats in two hulls with a park between them.',
 			'The Jitney, Petrel and Liner are painted like the Transit now, in white with navy glass. The Liner has a longer nose with windows in it, and new engine pods.',
-			'Passenger ships go up in steps from the Jitney to the Liner. The Liner has 5,000 seats instead of 400 and costs 12,000,000 cr, up from 700,000.',
+			'Passenger ships go up in steps from the Jitney to the Liner. The Liner has 5,000 seats instead of 400 and costs 30,000,000 cr, up from 700,000.',
 			'Mission boards have trips and sightseeing tours for thousands of people at once, which only the Liner has room for.',
 			'The Transit is a small passenger ship now. It seats 60 instead of 18 and costs 90,000 cr instead of 600,000, but it has less hull, shield and cargo space.',
 			'The music button at ports is at the end of the bar at the bottom now, next to the button for going back or leaving.',
 			'The arrow on the radar that points to your next system is green now, like your course on the map, so it’s easier to spot.',
-			'Jobs with only one or two passengers no longer talk about them like a crowd when they’re done.'
+			'Jobs with only one or two passengers no longer talk about them like a crowd when they’re done.',
+			'The view starts almost twice as close to every ship. You can still zoom to a bit over twice as close from there, or 1.6 times farther out.'
 		]
 	},
 	{

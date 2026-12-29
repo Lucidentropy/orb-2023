@@ -189,7 +189,8 @@ describe('Flight and docking', () => {
 		const lengths = Object.values(SHIPS)
 			.map(({ stats }) => stats.length)
 			.toSorted((a, b) => a - b);
-		assert.ok(Math.abs(zoomOf(onesie, 0) * onesie - 80) < 1);
+		assert.ok(Math.abs(zoomOf(SHIPS.shuttle.stats.length, 0) - 2.45) < 0.01);
+		assert.ok(Math.abs(zoomOf(onesie, 0) * onesie - 153) < 1);
 		assert.ok(lengths[1] >= 15, 'only the Onesie starts right up close');
 		for (const [i, length] of lengths.entries()) {
 			const start = zoomOf(length, 0);
