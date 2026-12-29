@@ -24,6 +24,8 @@
 	import { NO_FEATURES } from '$lib/data/orbitalVelocity/planets';
 	import type { LinearColor, PlanetLook } from '$lib/types/orbitalVelocity';
 	import TuneColor from './ui/TuneColor.svelte';
+	import TuneChoice from './ui/TuneChoice.svelte';
+	import TuneGroup from './ui/TuneGroup.svelte';
 	import TuneSlider from './ui/TuneSlider.svelte';
 
 	interface Props {
@@ -40,7 +42,15 @@
 
 	const RING_WIDTH = 0.1;
 
+	const earthAir = () => startingLook('terran').atmosphere!;
+	const RING_NAMES = Object.entries(RING_STYLES).map(([id, { name }]): [RingStyleId, string] => [
+		id as RingStyleId,
+		name
+	]);
+
 	let { surface, atmosphere, rings, cities, moonlets, features } = $derived(look);
+	let start = $derived(startingLook(surface.type));
+	let startingAir = $derived(start.atmosphere ?? earthAir());
 
 	function setSurface(changes: object) {
 		onchange({ ...look, surface: { ...surface, ...changes } });
@@ -74,7 +84,6 @@
 		onchange({ ...look, rings: next });
 	}
 
-	const earthAir = () => startingLook('terran').atmosphere!;
 	const copy = <T,>(value: T): T => $state.snapshot(value) as T;
 
 	function toggleAir(on: boolean) {
@@ -126,6 +135,7 @@
 	part: string,
 	controls: LookControls,
 	values: object,
+	starts: object,
 	set: (changes: object) => void
 )}
 	{#each Object.entries(controls.numbers) as [key, control] (key)}
@@ -133,6 +143,7 @@
 			id="look-{part}-{key}"
 			{control}
 			value={(values as Record<string, number>)[key]}
+			start={(starts as Record<string, number>)[key]}
 			onchange={(value) => set({ [key]: value })}
 			{onrelease}
 		/>
@@ -143,6 +154,7 @@
 	part: string,
 	controls: LookControls,
 	values: object,
+	starts: object,
 	set: (changes: object) => void
 )}
 	{#each Object.entries(controls.colors) as [key, label] (key)}
@@ -150,22 +162,11 @@
 			id="look-{part}-{key}"
 			{label}
 			value={(values as Record<string, LinearColor>)[key]}
+			start={(starts as Record<string, LinearColor>)[key]}
 			onchange={(color) => set({ [key]: color })}
 			{onrelease}
 		/>
 	{/each}
-{/snippet}
-
-{#snippet toggle(label: string, checked: boolean, set: (on: boolean) => void)}
-	<label class="game-check mt-2 game-rule text-white">
-		<input
-			type="checkbox"
-			class="game-check-box"
-			{checked}
-			onchange={(e) => set(e.currentTarget.checked)}
-		/>
-		{label}
-	</label>
 {/snippet}
 
 {#if !fixedType}
@@ -188,80 +189,89 @@
 
 {#key surface.type}
 	{@const controls = surfaceControls(surface.type)}
-	{@render colors('surface', controls, surface.colors, (changes) =>
-		setSurface({ colors: { ...surface.colors, ...changes } })
-	)}
-	{@render numbers('surface', controls, surface, setSurface)}
+	<TuneGroup title="Surface">
+		{@render colors('surface', controls, surface.colors, start.surface.colors, (changes) =>
+			setSurface({ colors: { ...surface.colors, ...changes } })
+		)}
+		{@render numbers('surface', controls, surface, start.surface, setSurface)}
+	</TuneGroup>
 {/key}
 
 {#if surface.type !== 'star'}
-	{@render toggle('Atmosphere', !!atmosphere, toggleAir)}
-	{#if atmosphere}
-		{@render colors('air', LOOK_CONTROLS.atmosphere, atmosphere, setAir)}
-		{@render numbers('air', LOOK_CONTROLS.atmosphere, atmosphere, setAir)}
-		{@render toggle('Clouds', !!atmosphere.clouds, toggleClouds)}
-		{#if atmosphere.clouds}
-			{@render colors('clouds', LOOK_CONTROLS.clouds, atmosphere.clouds, setClouds)}
-			{@render numbers('clouds', LOOK_CONTROLS.clouds, atmosphere.clouds, setClouds)}
+	<TuneGroup title="Atmosphere" on={!!atmosphere} ontoggle={toggleAir}>
+		{#if atmosphere}
+			{@render colors('air', LOOK_CONTROLS.atmosphere, atmosphere, startingAir, setAir)}
+			{@render numbers('air', LOOK_CONTROLS.atmosphere, atmosphere, startingAir, setAir)}
+			<TuneGroup title="Clouds" on={!!atmosphere.clouds} ontoggle={toggleClouds}>
+				{#if atmosphere.clouds}
+					{@const { clouds } = atmosphere}
+					{@const starts = startingAir.clouds ?? earthAir().clouds!}
+					{@render colors('clouds', LOOK_CONTROLS.clouds, clouds, starts, setClouds)}
+					{@render numbers('clouds', LOOK_CONTROLS.clouds, clouds, starts, setClouds)}
+				{/if}
+			</TuneGroup>
+			<TuneGroup
+				title="Outer shell, above the clouds"
+				on={!!atmosphere.shell}
+				ontoggle={toggleShell}
+			>
+				{#if atmosphere.shell}
+					{@const { shell } = atmosphere}
+					{@render colors('shell', LOOK_CONTROLS.shell, shell, STARTING_SHELL, setShell)}
+					{@render numbers('shell', LOOK_CONTROLS.shell, shell, STARTING_SHELL, setShell)}
+				{/if}
+			</TuneGroup>
 		{/if}
-		{@render toggle('Outer shell, above the clouds', !!atmosphere.shell, toggleShell)}
-		{#if atmosphere.shell}
-			{@render colors('shell', LOOK_CONTROLS.shell, atmosphere.shell, setShell)}
-			{@render numbers('shell', LOOK_CONTROLS.shell, atmosphere.shell, setShell)}
-		{/if}
-	{/if}
+	</TuneGroup>
 
 	{#if surface.type !== 'gas'}
-		{@render toggle('Cities', !!cities, toggleCities)}
-		{#if cities}
-			{@render colors('cities', LOOK_CONTROLS.cities, cities, setCities)}
-			{@render numbers('cities', LOOK_CONTROLS.cities, cities, setCities)}
-		{/if}
+		<TuneGroup title="Cities" on={!!cities} ontoggle={toggleCities}>
+			{#if cities}
+				{@render colors('cities', LOOK_CONTROLS.cities, cities, STARTING_CITIES, setCities)}
+				{@render numbers('cities', LOOK_CONTROLS.cities, cities, STARTING_CITIES, setCities)}
+			{/if}
+		</TuneGroup>
 	{/if}
 
-	{@render toggle('Rings', !!rings, toggleRings)}
-	{#if rings}
-		{@const ringColors = rings.colors}
-		{@const ringStyle = ringStyleOf(rings)}
-		<label class="game-row">
-			<span class="text-orb-muted">Style</span>
-			<select
-				class="game-field w-40"
-				value={ringStyle ?? ''}
-				onchange={(e) => {
-					onchange({ ...look, rings: restyleRings(rings, e.currentTarget.value as RingStyleId) });
+	<TuneGroup title="Rings" on={!!rings} ontoggle={toggleRings}>
+		{#if rings}
+			{@const ringColors = rings.colors}
+			<TuneChoice
+				id="look-rings-style"
+				label="Style"
+				options={RING_NAMES}
+				value={ringStyleOf(rings)}
+				onchange={(id) => {
+					onchange({ ...look, rings: restyleRings(rings, id) });
 					onrelease();
 				}}
-			>
-				{#if !ringStyle}
-					<option value="" disabled>Custom</option>
-				{/if}
-				{#each Object.entries(RING_STYLES) as [id, { name }] (id)}
-					<option value={id}>{name}</option>
-				{/each}
-			</select>
-		</label>
-		{@render colors('rings', LOOK_CONTROLS.rings, ringColors, (changes) =>
-			setRings({ colors: { ...ringColors, ...changes } })
-		)}
-		{@render numbers('rings', LOOK_CONTROLS.rings, rings, setRings)}
-	{/if}
+			/>
+			{@render colors('rings', LOOK_CONTROLS.rings, ringColors, ringColors, (changes) =>
+				setRings({ colors: { ...ringColors, ...changes } })
+			)}
+			{@render numbers('rings', LOOK_CONTROLS.rings, rings, rings, setRings)}
+		{/if}
+	</TuneGroup>
 
-	{@render toggle('Rocks and wreckage in orbit', !!moonlets, toggleMoonlets)}
-	{#if moonlets}
-		{@const moonletColors = moonlets.colors}
-		{@render colors('moonlets', LOOK_CONTROLS.moonlets, moonletColors, (changes) =>
-			setMoonlets({ colors: { ...moonletColors, ...changes } })
-		)}
-		{@render numbers('moonlets', LOOK_CONTROLS.moonlets, moonlets, setMoonlets)}
-	{/if}
+	<TuneGroup title="Rocks and wreckage in orbit" on={!!moonlets} ontoggle={toggleMoonlets}>
+		{#if moonlets}
+			{@const moonletColors = moonlets.colors}
+			{@const starts = STARTING_MOONLETS}
+			{@render colors('moonlets', LOOK_CONTROLS.moonlets, moonletColors, starts.colors, (changes) =>
+				setMoonlets({ colors: { ...moonletColors, ...changes } })
+			)}
+			{@render numbers('moonlets', LOOK_CONTROLS.moonlets, moonlets, starts, setMoonlets)}
+		{/if}
+	</TuneGroup>
 
-	{@render toggle('Special features', !!features, toggleFeatures)}
-	{#if features}
-		{@const featureColors = features.colors}
-		{@render colors('features', LOOK_CONTROLS.features, featureColors, (changes) =>
-			setFeatures({ colors: { ...featureColors, ...changes } })
-		)}
-		{@render numbers('features', LOOK_CONTROLS.features, features, setFeatures)}
-	{/if}
+	<TuneGroup title="Special features" on={!!features} ontoggle={toggleFeatures}>
+		{#if features}
+			{@const featureColors = features.colors}
+			{@const starts = NO_FEATURES}
+			{@render colors('features', LOOK_CONTROLS.features, featureColors, starts.colors, (changes) =>
+				setFeatures({ colors: { ...featureColors, ...changes } })
+			)}
+			{@render numbers('features', LOOK_CONTROLS.features, features, starts, setFeatures)}
+		{/if}
+	</TuneGroup>
 {/if}

@@ -9,6 +9,7 @@
 	import { STARTING_SKY } from '$lib/data/orbitalVelocity/skyTuning';
 	import { PHENOMENON_SIZES, shownLook } from '$lib/data/orbitalVelocity/spaceObjects';
 	import { randomSky } from '$lib/data/orbitalVelocity/systems/generate';
+	import { toStored } from '$lib/data/orbitalVelocity/tuning';
 	import { readCreationSeed, readSystemSeed } from '$lib/orbitalVelocity/creationSeed';
 	import {
 		FRESH_ORIGIN,
@@ -23,6 +24,7 @@
 		type Roll,
 		type TunedPlanet
 	} from '$lib/orbitalVelocity/lookCode';
+	import { range } from '$lib/orbitalVelocity/randomLook';
 	import { rolledLook, rolledPhenomenon } from '$lib/orbitalVelocity/rollLook';
 	import type {
 		AsteroidField,
@@ -52,6 +54,7 @@
 		tunedPlanet,
 		withSeed
 	} from './creatorRandom';
+	import { groupThrow, oneThrow } from './creatorDice';
 	import { CreatorView, STARTING_LIGHT, type Creation } from './creatorView';
 	import { graphics, isCalm } from './graphics';
 	import LookEditor from './LookEditor.svelte';
@@ -62,8 +65,10 @@
 	import { dragPose, posedAxis, restingPose } from './pose';
 	import SceneryEditor from './SceneryEditor.svelte';
 	import { Stage } from './stage';
+	import { setDice } from './ui/dice';
 	import LikePlanet from './ui/LikePlanet.svelte';
 	import LoadingBar from './ui/LoadingBar.svelte';
+	import TuneGroup from './ui/TuneGroup.svelte';
 	import TuneSlider from './ui/TuneSlider.svelte';
 	import TuneTabs from './ui/TuneTabs.svelte';
 	import { viewScale } from './view';
@@ -234,6 +239,22 @@
 		remember();
 		change();
 	}
+
+	async function throwDice(change: () => void | Promise<void>) {
+		remember();
+		editing = true;
+		await change();
+		editing = false;
+	}
+
+	setDice({
+		one: (roll) => throwDice(() => roll(oneThrow)),
+		group: (roll) => throwDice(() => roll(groupThrow()))
+	});
+
+	/** Slow far more often than not. */
+	const randomSpin = () =>
+		toStored(SPIN_CONTROL, Number((range(-1, 1) ** 5 * SPIN_CONTROL.max).toFixed(1)));
 
 	function undo() {
 		const last = steps.at(-1);
@@ -655,7 +676,7 @@
 
 <div class="game-ui relative flex h-full flex-col-reverse overflow-hidden bg-black md:flex-row">
 	<aside
-		class="game-frame h-3/5 w-full shrink-0 p-4 md:h-full md:w-[26rem]"
+		class="side game-frame h-3/5 w-full shrink-0 p-4 md:h-full"
 		aria-label="Planet Creator controls"
 		inert={!type}
 		oninput={(e) => (typing = (e.target as HTMLElement).matches('.game-field, [type=number]'))}
@@ -751,23 +772,25 @@
 						onchange={(look) => edit(() => tune({ look }))}
 						onrelease={() => {}}
 					/>
-					<h3 class="game-heading mt-2 game-rule">Turning</h3>
-					<TuneSlider
-						id="creator-spin"
-						control={SPIN_CONTROL}
-						value={now.spin}
-						onchange={(spin) => edit(() => tune({ spin }))}
-						onrelease={() => {}}
-					/>
-					{#each AXES as label, i (label)}
+					<TuneGroup title="Turning">
 						<TuneSlider
-							id="creator-axis-{i}"
-							control={{ label, ...AXIS_CONTROL }}
-							value={now.axis[i]}
-							onchange={(value) => edit(() => turnAxis(i, value))}
+							id="creator-spin"
+							control={SPIN_CONTROL}
+							value={now.spin}
+							random={randomSpin}
+							onchange={(spin) => edit(() => tune({ spin }))}
 							onrelease={() => {}}
 						/>
-					{/each}
+						{#each AXES as label, i (label)}
+							<TuneSlider
+								id="creator-axis-{i}"
+								control={{ label, ...AXIS_CONTROL }}
+								value={now.axis[i]}
+								onchange={(value) => edit(() => turnAxis(i, value))}
+								onrelease={() => {}}
+							/>
+						{/each}
+					</TuneGroup>
 				{/if}
 			{/if}
 		</div>
@@ -867,6 +890,12 @@
 </div>
 
 <style>
+	@media (width >= 48rem) {
+		.side {
+			width: 30rem;
+		}
+	}
+
 	.seed {
 		min-height: 3rem;
 		color: white;

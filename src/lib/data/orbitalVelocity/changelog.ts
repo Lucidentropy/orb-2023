@@ -33,7 +33,8 @@ export const CHANGELOG: Release[] = [
 			'Cargo ships carry all kinds of things now: containers, tanks, crates, pipes, machines, rovers and more, so hardly any two look the same.',
 			'The Longhaul has a new look, with seven big cargo bays along its back, a split nose, a taller bridge and two huge engines. Lights on the bay doors and the cargo along its sides show how full it is.',
 			'The corners around your target glow, and flare up when their color changes: red when it turns hostile, gray without power, yellow when a mission is about it. Ships’ names have a new look too.',
-			'The Codex opens with the latest comments from other pilots. Click one to go to its page.'
+			'The Codex opens with the latest comments from other pilots. Click one to go to its page.',
+			'In the Planet Creator, every slider and color has its own button to randomize it, and so does every group, such as the rings or the atmosphere. The panel on the left is a bit wider too.'
 		]
 	},
 	{

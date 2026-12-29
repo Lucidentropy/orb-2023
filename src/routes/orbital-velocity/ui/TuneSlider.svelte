@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { joinDice, type Throw } from './dice';
+	import RandomButton from './RandomButton.svelte';
 	import { toShown, toStored, type NumberControl } from '$lib/data/orbitalVelocity/tuning';
 
 	interface Props {
@@ -9,9 +11,16 @@
 		onrelease: () => void;
 		/** Shown in small letters after the label. */
 		note?: string;
+		/** Where it starts out, which randomizing its group stays near. */
+		start?: number;
+		/** Picks its random values, when the whole range is too much. */
+		random?: () => number;
 	}
 
-	let { id, control, value, onchange, onrelease, note }: Props = $props();
+	let { id, control, value, onchange, onrelease, note, start, random }: Props = $props();
+
+	const roll = (thrown: Throw) => onchange(random?.() ?? thrown.number(control, value, start));
+	const dice = joinDice(roll);
 
 	let shown = $derived(toShown(control, value));
 	/** A unit at the end of the label goes next to the number instead. */
@@ -21,10 +30,15 @@
 	);
 </script>
 
+{#snippet randomButton()}
+	{#if dice}<RandomButton {label} onclick={() => dice.one(roll)} />{/if}
+{/snippet}
+
 {#if control.names}
-	<label class="game-row">
-		<span class="text-orb-muted">{control.label}</span>
+	<div class="game-row">
+		<label class="mr-auto text-orb-muted" for={id}>{control.label}</label>
 		<select
+			{id}
 			class="game-field w-40"
 			{value}
 			onchange={(e) => {
@@ -36,47 +50,53 @@
 				<option {value}>{name}</option>
 			{/each}
 		</select>
-	</label>
+		{@render randomButton()}
+	</div>
 {:else}
-	<div class="tune">
-		<div class="slider">
-			<label for={id}>
-				{label}{#if note}<span class="note">{note}</span>{/if}
-			</label>
-			<input
-				{id}
-				type="range"
-				style:--filled={filled}
-				min={control.min}
-				max={control.max}
-				step={control.step}
-				value={shown}
-				oninput={(e) => onchange(toStored(control, e.currentTarget.valueAsNumber))}
-				onpointerup={onrelease}
-			/>
-			<span class="amount">
+	<div class="flex items-center gap-2">
+		<div class="tune">
+			<div class="slider">
+				<label for={id}>
+					{label}{#if note}<span class="note">{note}</span>{/if}
+				</label>
 				<input
-					type="number"
-					aria-label="{control.label}, exact"
+					{id}
+					type="range"
+					style:--filled={filled}
 					min={control.min}
 					max={control.max}
 					step={control.step}
 					value={shown}
-					onfocus={(e) => e.currentTarget.select()}
-					onchange={(e) => {
-						const { valueAsNumber } = e.currentTarget;
-						if (Number.isFinite(valueAsNumber)) onchange(toStored(control, valueAsNumber));
-						e.currentTarget.value = String(shown);
-					}}
+					oninput={(e) => onchange(toStored(control, e.currentTarget.valueAsNumber))}
+					onpointerup={onrelease}
 				/>
-				<span class="unit">{unit ?? ''}</span>
-			</span>
+				<span class="amount">
+					<input
+						type="number"
+						aria-label="{control.label}, exact"
+						min={control.min}
+						max={control.max}
+						step={control.step}
+						value={shown}
+						onfocus={(e) => e.currentTarget.select()}
+						onchange={(e) => {
+							const { valueAsNumber } = e.currentTarget;
+							if (Number.isFinite(valueAsNumber)) onchange(toStored(control, valueAsNumber));
+							e.currentTarget.value = String(shown);
+						}}
+					/>
+					<span class="unit">{unit ?? ''}</span>
+				</span>
+			</div>
 		</div>
+		{@render randomButton()}
 	</div>
 {/if}
 
 <style>
 	.tune {
+		min-width: 0;
+		flex: 1;
 		container-type: inline-size;
 	}
 

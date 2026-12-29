@@ -245,6 +245,8 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `Toggle` | A switch (applies at once) or a box (saved with the rest), with its label |
 | `TuneSlider` | A number: label, slider, exact value and unit in one row |
 | `TuneColor` | A color with its hex value |
+| `TuneChoice` | A pick from a list, "Custom" when it's none of them |
+| `TuneGroup` | A heading over settings that belong together, with a checkbox if the part can be switched off. In the Planet Creator it and every row in it get a `RandomButton` (`setDice`) |
 | `PrevNext` | Stepping through a list: ◀ 3 of 33 ▶ |
 | `LoadingBar` | How far along loading is, with what's loading under it |
 | `Meter` | One bar, with an optional mark to compare against |

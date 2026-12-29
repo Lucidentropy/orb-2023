@@ -42,7 +42,7 @@ const PHENOMENON_ROLLS: Record<Roll[0], Keep> = {
 	effects: (_, isColor) => !isColor
 };
 
-function rollNumber(slot: Slot, start: number, random: () => number): number {
+export function rollNumber(slot: Slot, start: number, random: () => number): number {
 	const [min, max, step, degrees] = slot.slice(1) as number[];
 	const shown = degrees ? start * DEGREES : start;
 	let next = shown + range(-1, 1, random) * random() * (max - min) * SPREAD;

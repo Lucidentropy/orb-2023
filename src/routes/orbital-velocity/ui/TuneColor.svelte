@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { LinearColor } from '$lib/types/orbitalVelocity';
 	import { fromHex, toHex } from '$lib/orbitalVelocity/colors';
+	import { joinDice, type Throw } from './dice';
+	import RandomButton from './RandomButton.svelte';
 
 	interface Props {
 		id: string;
@@ -8,9 +10,14 @@
 		value: LinearColor;
 		onchange: (value: LinearColor) => void;
 		onrelease: () => void;
+		/** What randomizing its group turns around the color wheel. */
+		start?: LinearColor;
 	}
 
-	let { id, label, value, onchange, onrelease }: Props = $props();
+	let { id, label, value, onchange, onrelease, start }: Props = $props();
+
+	const roll = (thrown: Throw) => onchange(thrown.color(start ?? value));
+	const dice = joinDice(roll);
 </script>
 
 <div class="game-row">
@@ -24,6 +31,7 @@
 		oninput={(e) => onchange(fromHex(e.currentTarget.value))}
 		onchange={onrelease}
 	/>
+	{#if dice}<RandomButton {label} onclick={() => dice.one(roll)} />{/if}
 </div>
 
 <style>
