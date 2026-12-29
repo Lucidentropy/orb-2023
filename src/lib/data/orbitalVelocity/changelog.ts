@@ -26,7 +26,8 @@ export const CHANGELOG: Release[] = [
 			'There’s a travelling merchant out there in a very odd ship. He could be in any system, and nobody knows which one is next. Hail him if you find him. He sells rainbow exhaust, gold plating and other things nobody needs, for a lot of credits, and other players can see them on your ship.',
 			'The window for reporting an issue has N/A under How often, for ideas and anything else where that doesn’t apply.',
 			'Right-click a planet, moon or station and pick Match Speed to stay right where you are next to it while it moves, so you can step away for a bit. It needs a nav computer. Fly by hand to stop.',
-			'The glow behind a ship’s engines stays on the engines while the ship lands or takes off.'
+			'The glow behind a ship’s engines stays on the engines while the ship lands or takes off.',
+			'The corners around your target glow, and flare up when their color changes: red when it turns hostile, gray without power, yellow when a mission is about it. Ships’ names have a new look too.'
 		]
 	},
 	{

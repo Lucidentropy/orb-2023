@@ -505,6 +505,9 @@
 		clicksThrough,
 		closestLandable,
 		drawBrackets,
+		drawShipName,
+		drawTargetBrackets,
+		TargetFlare,
 		drawOwnRing,
 		isOccluded,
 		objectAt,
@@ -9426,6 +9429,7 @@
 		};
 		canvas.addEventListener('webglcontextlost', onLost);
 		const marks = overlay.getContext('2d')!;
+		const targetFlare = new TargetFlare();
 		const palette = readHudPalette(canvas);
 
 		if (!trial && !sandbox)
@@ -9910,10 +9914,10 @@
 			marks.strokeStyle = palette.highlight;
 			if (!inPort) drawDestination(marks, onScreen, now);
 			if (target && !inPort) {
-				marks.lineWidth = 2;
-				if (jobPorts.has(target.id)) marks.strokeStyle = palette.job;
-				drawBrackets(marks, ...onScreen(target), target.radius * 1.1 * scaleAt(target) + 8, 13);
-				marks.lineWidth = 1;
+				const color = jobPorts.has(target.id) ? palette.job : palette.highlight;
+				const half = target.radius * 1.1 * scaleAt(target) + 8;
+				const flare = targetFlare.of(target.id, color, now);
+				drawTargetBrackets(marks, ...onScreen(target), half, color, palette, flare);
 			}
 
 			const late = connection?.overdue ? Math.min(connection.latest, now - heardAt) / 1000 : 0;
@@ -10113,7 +10117,7 @@
 				const job = isMissionShip(id);
 				const state = down ? palette.disabled : hostile ? palette.low : calm;
 				const mood = job ? palette.job : state;
-				marks.fillStyle = mood;
+				const half = (length / 2) * shipZoom + 10;
 				if (
 					player ||
 					id === targetShip ||
@@ -10124,28 +10128,20 @@
 					combat.wingmateOf(id)
 				) {
 					const lift = length * (camera ? 0.3 : 0.6) * shipZoom;
-					const above = Math.max(38, lift) + flags.heightOf(id, shipZoom);
+					const clear = id === targetShip ? Math.max(lift, half + 14) : lift;
+					const above = Math.max(38, clear) + flags.heightOf(id, shipZoom);
 					const name = player ? playerLabel(id) : nameOf(id);
 					const state = down ? DOWN_LABELS[down] : towState(id);
 					const text = state ? `${name} · ${state}` : name;
-					const half = marks.measureText(text).width / 2 + HUD_GAP;
-					const [tx, ty] = player
-						? [Math.max(half, Math.min(w - half, sx)), Math.max(HUD_GAP + 16, sy - above)]
-						: [sx, sy - above];
-					marks.lineJoin = 'round';
-					marks.lineWidth = 3;
-					marks.strokeStyle = palette.outline;
-					marks.strokeText(text, tx, ty);
-					marks.fillText(text, tx, ty);
-					marks.lineWidth = 1;
-					marks.strokeStyle = palette.highlight;
+					const ty = player ? Math.max(HUD_GAP + 16, sy - above) : sy - above;
+					drawShipName(marks, text, sx, ty, mood, palette, {
+						targeted: id === targetShip,
+						within: player ? w : undefined
+					});
 				}
 				if (id !== targetShip) continue;
-				marks.lineWidth = 2;
-				marks.strokeStyle = mood;
-				drawBrackets(marks, sx, sy, (length / 2) * shipZoom + 10, 8);
-				marks.strokeStyle = palette.highlight;
-				marks.lineWidth = 1;
+				const flare = targetFlare.of(id, mood, now);
+				drawTargetBrackets(marks, sx, sy, half, mood, palette, flare);
 			}
 			for (const [id, ship] of inPort ? [] : wrecks.remains()) {
 				const paint = id === myId ? ownPaint() : paintOf(id);

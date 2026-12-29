@@ -86,6 +86,119 @@ export function drawBrackets(
 	ctx.stroke();
 }
 
+/** Seconds the target's brackets flare for when their color changes. */
+const FLARE_SECONDS = 0.7;
+
+/** Notices when the target's color changes, such as when it turns hostile or loses power. */
+export class TargetFlare {
+	private target: unknown = null;
+	private color = '';
+	private since = -Infinity;
+
+	/** How strong the flare is, from 1 down to 0. `now` is in milliseconds. */
+	of(target: unknown, color: string, now: number): number {
+		if (target === this.target && color !== this.color) this.since = now;
+		else if (target !== this.target) this.since = -Infinity;
+		this.target = target;
+		this.color = color;
+		return Math.max(0, 1 - (now - this.since) / 1000 / FLARE_SECONDS);
+	}
+}
+
+/** Brackets that glow in their color, for whatever is targeted. */
+export function drawTargetBrackets(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	half: number,
+	color: string,
+	{ outline }: Pick<HudPalette, 'outline'>,
+	flare: number
+): void {
+	const arm = Math.min(14, half * 0.45);
+	ctx.save();
+	ctx.strokeStyle = color;
+	ctx.lineCap = 'round';
+	ctx.lineJoin = 'round';
+	for (const [width, strength] of [
+		[14, 0.07],
+		[9, 0.12],
+		[5, 0.24]
+	]) {
+		ctx.lineWidth = width * (1 + flare * 0.8);
+		ctx.globalAlpha = strength * (1 + flare * 1.5);
+		drawBrackets(ctx, x, y, half, arm);
+	}
+	ctx.globalAlpha = 1;
+	ctx.lineCap = 'butt';
+	ctx.lineJoin = 'miter';
+	for (const [width, stroke] of [
+		[5, outline],
+		[2, color]
+	] as const) {
+		ctx.strokeStyle = stroke;
+		ctx.lineWidth = width + flare;
+		drawBrackets(ctx, x, y, half, arm);
+	}
+	ctx.restore();
+}
+
+/** How far a ship's name leans, as the tangent of 12 degrees, like the titles of windows. */
+const LEAN = 0.2126;
+const STREAK = 56;
+
+/** A ship's name over it. The target's is larger and glows, between two lines that fade out. */
+export function drawShipName(
+	ctx: CanvasRenderingContext2D,
+	name: string,
+	x: number,
+	y: number,
+	color: string,
+	{ letters, outline }: Pick<HudPalette, 'letters' | 'outline'>,
+	/** `within` keeps the name inside a view of that width. */
+	{ targeted, within }: { targeted: boolean; within?: number }
+): void {
+	const text = name.toUpperCase();
+	const spacing = targeted ? 2 : 1;
+	ctx.save();
+	ctx.font = `600 ${targeted ? 17 : 14}px ${letters}`;
+	ctx.letterSpacing = `${spacing}px`;
+	ctx.textAlign = 'left';
+	const width = ctx.measureText(text).width - spacing;
+	const half = width / 2 + 8;
+	const middle = within ? Math.max(half, Math.min(within - half, x)) : x;
+	ctx.translate(middle, y);
+	ctx.transform(1, 0, -LEAN, 1, 0, 0);
+	ctx.lineJoin = 'round';
+	ctx.strokeStyle = color;
+	if (targeted) {
+		for (const [size, strength] of [
+			[12, 0.08],
+			[7, 0.16]
+		]) {
+			ctx.lineWidth = size;
+			ctx.globalAlpha = strength;
+			ctx.strokeText(text, -width / 2, 0);
+		}
+		ctx.globalAlpha = 1;
+		for (const side of [-1, 1]) {
+			const from = side * (width / 2 + 10);
+			const to = from + side * STREAK;
+			const fade = ctx.createLinearGradient(from, 0, to, 0);
+			fade.addColorStop(0, color);
+			fade.addColorStop(1, 'transparent');
+			ctx.fillStyle = fade;
+			ctx.fillRect(Math.min(from, to), -7, STREAK, 2);
+		}
+	}
+	ctx.lineWidth = 3;
+	ctx.strokeStyle = outline;
+	ctx.strokeText(text, -width / 2, 0);
+	ctx.fillStyle = color;
+	ctx.fillText(text, -width / 2, 0);
+	ctx.restore();
+}
+
 /** A ring around the own ship, `reach` pixels from its middle to its nose, with a notch where it's pointing. */
 export function drawOwnRing(
 	ctx: CanvasRenderingContext2D,
