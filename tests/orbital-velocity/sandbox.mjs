@@ -100,8 +100,8 @@ describe('sandbox', () => {
 	});
 
 	test('fits the ship, from a list or as one of the test ships', () => {
-		const fitted = lastOf(after({ do: 'player', ship: 'fighter', outfits: ['afterburner'] }));
-		assert.deepEqual(fitted.fit.outfits, ['afterburner']);
+		const fitted = lastOf(after({ do: 'player', ship: 'fighter', outfits: ['fuel-tank'] }));
+		assert.deepEqual(fitted.fit.outfits, ['fuel-tank']);
 		assert.ok(fitted.fit.mounts.some(Boolean));
 		assert.equal(lastOf(after({ do: 'player', test: 'fighter' })).ship, 'fighter');
 		assert.throws(() => after({ do: 'player', outfits: ['afterburner'] }), /No ship/);

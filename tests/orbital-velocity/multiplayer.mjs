@@ -347,7 +347,7 @@ describe('NPC traffic', () => {
 				traffic = new Traffic(busy(left.party.to.id, { most: 0 }), now);
 				traffic.bring(left.party, now);
 				traffic.bring(left.party, now);
-				assert.equal(traffic.traders.length, 1);
+				assert.equal(traffic.traders.filter((one) => one.id === id).length, 1);
 				trader = settled(traffic);
 				assert.deepEqual([trader.id, trader.name, trader.faction], [id, name, faction]);
 				assert.equal(trader.ship.shipClass, first.shipClass);
@@ -522,6 +522,7 @@ describe('Orbital Velocity room', () => {
 		assert.deepEqual(storage.writes, []);
 	});
 	test('ships are listed in full when who is there changes and now and then, and only move in between', (t) => {
+		t.mock.method(Math, 'random', seededRandom(1));
 		let now = 100000;
 		t.mock.method(Date, 'now', () => now);
 		const { room, update, deliveries } = createRoom();

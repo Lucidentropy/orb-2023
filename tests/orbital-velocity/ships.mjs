@@ -171,6 +171,7 @@ describe('Saved pilots and options', () => {
 				...NEW_PILOT,
 				landed: null,
 				standing: {},
+				stamps: { 'star:yellow': 0 },
 				introduced: true
 			});
 		}
