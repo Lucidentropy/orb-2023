@@ -11,7 +11,8 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.76',
 		date: '2026-12-28',
 		changes: [
-			'The bartender’s label is always up now, so you can tell there’s someone to talk to.'
+			'The bartender’s label is always up now, so you can tell there’s someone to talk to.',
+			'Jobs with only one or two passengers no longer talk about them like a crowd when they’re done.'
 		]
 	},
 	{

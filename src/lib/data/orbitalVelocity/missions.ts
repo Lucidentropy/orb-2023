@@ -157,6 +157,14 @@ const FARES_DONE = [
 	'They thank you for the ride and pay what they owe.',
 	'One of them leaves a tip. The rest just pay.'
 ];
+const FARES_DONE_ONE = [
+	'Your passenger thanks you for the ride and pays the fare.',
+	'Your passenger steps off, and the fare comes through.'
+];
+const FARES_DONE_TWO = [
+	'They thank you for the ride and pay what they owe.',
+	'One of them leaves a tip. The other just pays.'
+];
 
 const BROKEN = [
 	'water plant',
@@ -390,7 +398,7 @@ function passengers(board: ClassBoard): MissionOffer | null {
 		kind: 'passengers',
 		title: `${count === 1 ? 'A passenger' : `${count} passengers`} to ${to.port.name}`,
 		description: fill(pick(random, rush ? FARES_RUSH : FARES), words),
-		done: pick(random, FARES_DONE),
+		done: pick(random, count === 1 ? FARES_DONE_ONE : count === 2 ? FARES_DONE_TWO : FARES_DONE),
 		failed: 'They found another ship in the end, and they’re not paying for this one.',
 		from: placeAt({ system, port }),
 		to: placeAt(to),

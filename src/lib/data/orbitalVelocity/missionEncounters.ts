@@ -67,8 +67,12 @@ const CHARTER = [
 	'“I need to be on {to} and I’d rather not be on anybody’s passenger list. Cash when we land.”',
 	'“There’s {count} of us for {to}. The liner asks questions. You don’t look like you do.”'
 ];
+const CHARTER_ONE = [
+	CHARTER[0],
+	'“I need to get to {to}. The liner asks questions. You don’t look like you do.”'
+];
 const CHARTER_HUNTED =
-	' “One thing. A man called {hunter} would like us not to arrive, and he has a ship.”';
+	' “One thing. A man called {hunter} would like {us} not to arrive, and he has a ship.”';
 const HOT_CARGO = [
 	'“{Tons} of {good} for {to}, there in {days}. It pays double because {hunter} thinks it belongs to them. It doesn’t. Mostly.”',
 	'“I’ve got {tons} of {good} that has to reach {to} within {days}. {Hunter} will come looking for it. That’s what the money is for.”'
@@ -82,7 +86,7 @@ function charter(random: Random, id: string, giver: MissionGiver, from: Reach, p
 	const to = pick(random, places);
 	const count = 1 + Math.floor(random() * 4);
 	const hunter = random() < ENCOUNTERS.hunted ? pick(random, OUTLAW_NAMES) : null;
-	const words = { to: to.port.name, count: `${count}`, hunter: hunter ?? '' };
+	const words = { to: to.port.name, count: `${count}`, us: count === 1 ? 'me' : 'us', hunter: hunter ?? '' };
 	const pay =
 		(MISSIONS.fee * 2 + Math.max(1, to.jumps) * (MISSIONS.perJump + count * MISSIONS.perPassenger * 2)) *
 		(hunter ? 1.8 : 1.2);
@@ -91,9 +95,14 @@ function charter(random: Random, id: string, giver: MissionGiver, from: Reach, p
 		kind: 'passengers',
 		source: 'bar',
 		title: `Quiet passage to ${to.port.name}`,
-		description: fill(pick(random, CHARTER), words) + (hunter ? fill(CHARTER_HUNTED, words) : ''),
+		description:
+			fill(pick(random, count === 1 ? CHARTER_ONE : CHARTER), words) +
+			(hunter ? fill(CHARTER_HUNTED, words) : ''),
 		done: 'They’re down the ramp and gone before you’ve shut the engines off. The money is on the seat.',
-		failed: 'Your passengers have made other arrangements, and they aren’t happy about it.',
+		failed:
+			count === 1
+				? 'Your passenger has made other arrangements, and they aren’t happy about it.'
+				: 'Your passengers have made other arrangements, and they aren’t happy about it.',
 		giver,
 		from: placeAt(from),
 		to: placeAt(to),
@@ -351,10 +360,19 @@ export function boardingOfferFor(
 				source: 'capture',
 				title: `Hand the ${ship}’s crew over on ${to.port.name}`,
 				description:
-					`The crew of the ${ship} have given up, and there are ${crew === 1 ? 'one of them' : `${crew} of them`} sitting on the deck with their hands on their heads. The harbor office on ${to.port.name} pays for people like these.` +
-					(friends ? ` One of them says ${friends} will come for them. He seems sure.` : ''),
-				done: 'The harbor office takes them off your hands, counts them twice and pays the going rate.',
-				failed: 'Your prisoners are somebody else’s problem now.',
+					crew === 1
+						? `The only one aboard the ${ship} has given up, and is sitting on the deck with their hands on their head. The harbor office on ${to.port.name} pays for people like this.` +
+							(friends ? ` They say ${friends} will come for them, and they seem sure.` : '')
+						: `The crew of the ${ship} have given up, and there are ${crew} of them sitting on the deck with their hands on their heads. The harbor office on ${to.port.name} pays for people like these.` +
+							(friends ? ` One of them says ${friends} will come for them. He seems sure.` : ''),
+				done:
+					crew === 1
+						? 'The harbor office takes your prisoner off your hands and pays the going rate.'
+						: 'The harbor office takes them off your hands, counts them twice and pays the going rate.',
+				failed:
+					crew === 1
+						? 'Your prisoner is somebody else’s problem now.'
+						: 'Your prisoners are somebody else’s problem now.',
 				from,
 				to: placeAt(to),
 				cargo: {
