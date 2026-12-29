@@ -641,6 +641,8 @@
 		header: { hidden: boolean; toggle: () => void } | null;
 		/** Ends the game and goes back to the title screen. */
 		onquit: (pilot: PilotSave) => void;
+		/** Ends the game and goes to the Sandbox. */
+		onsandbox: (pilot: PilotSave) => void;
 	}
 
 	let {
@@ -654,7 +656,8 @@
 		session,
 		onresize,
 		header,
-		onquit
+		onquit,
+		onsandbox
 	}: Props = $props();
 
 	const options = new PlayerOptions();
@@ -8176,7 +8179,7 @@
 	const pageItem = (screen: Screen) =>
 		started ? { action: () => (panel = screen) } : titleLink(screen);
 
-	function quit() {
+	function leaveGame(go: (pilot: PilotSave) => void) {
 		const rounds = magazine.left.some((left) => left !== null) ? magazine.left : undefined;
 		const save: PilotSave = {
 			system: system.id,
@@ -8199,8 +8202,20 @@
 			log: captainsLog,
 			introduced: !intro
 		};
-		onquit(inArena ? backInGame(save, Date.now()).save : save);
+		go(inArena ? backInGame(save, Date.now()).save : save);
 	}
+
+	/** A link to the Sandbox. In the game it takes the pilot as they are now along. */
+	const sandboxItem = () => ({
+		href: SANDBOX_PATH,
+		action: started
+			? (event?: MouseEvent) => {
+					if (event?.ctrlKey || event?.metaKey || event?.shiftKey || event?.altKey) return;
+					event?.preventDefault();
+					leaveGame(onsandbox);
+				}
+			: undefined
+	});
 
 	let adminMenu = $derived(
 		[
@@ -8214,7 +8229,7 @@
 			...(rights.admin && account && !started
 				? [{ label: 'New player start', action: ontrial }]
 				: []),
-			...(rights.edit && !started ? [{ label: 'Sandbox', href: SANDBOX_PATH }] : [])
+			...(rights.edit && !sandbox ? [{ label: 'Sandbox', ...sandboxItem() }] : [])
 		].map((item) => ({ ...item, tone: 'admin' as const }))
 	);
 
@@ -8273,8 +8288,16 @@
 			]
 		},
 		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
-		...(started ? [{ label: 'Return to main menu', confirm: 'Leave?', action: quit }] : []),
-		...(adminMenu.length ? [{ label: 'Admin', tone: 'admin' as const, items: adminMenu }] : [])
+		...(adminMenu.length ? [{ label: 'Admin', tone: 'admin' as const, items: adminMenu }] : []),
+		...(started
+			? [
+					{
+						label: 'Return to main menu',
+						confirm: 'Leave?',
+						action: () => leaveGame(onquit)
+					}
+				]
+			: [])
 	]);
 
 	let viewChoices = $derived(

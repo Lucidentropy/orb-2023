@@ -13,7 +13,7 @@
 	import { setSharedEdits } from '$lib/data/orbitalVelocity/gameEdits';
 	import { NEW_PILOT } from '$lib/data/orbitalVelocity/pilotSave';
 	import { SANDBOX_SYSTEM } from '$lib/data/orbitalVelocity/sandbox';
-	import { SANDBOX_SCREEN } from '$lib/data/orbitalVelocity/screens';
+	import { SANDBOX_PATH, SANDBOX_SCREEN } from '$lib/data/orbitalVelocity/screens';
 	import type { PilotSave } from '$lib/types/orbitalVelocity';
 	import GameCanvas from '../GameCanvas.svelte';
 	import { isCalm } from '../graphics';
@@ -40,7 +40,7 @@
 
 	/** Who's playing: the saved pilot, a new one, or whoever visits the Sandbox. */
 	function pilotNow(own: PilotSave): PilotSave {
-		if (trial) return NEW_PILOT;
+		if (trial && !sandbox) return NEW_PILOT;
 		const pilot = data.session ? NEW_PILOT : (left ?? own);
 		if (!sandbox) return pilot;
 		const ship = { ...pilot.ship };
@@ -129,6 +129,12 @@
 				if (!trial) left = pilot;
 				trial = false;
 				visit++;
+			}}
+			onsandbox={async (pilot) => {
+				returned = true;
+				if (!trial) left = pilot;
+				await goto(SANDBOX_PATH);
+				trial = false;
 			}}
 		/>
 	{/key}
