@@ -76,6 +76,7 @@
 	import StatusRail, { type StatusTab } from './StatusRail.svelte';
 	import Credits from './ui/Credits.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
+	import StatusIcon from './ui/StatusIcon.svelte';
 	import WeaponsTab from './WeaponsTab.svelte';
 
 	interface Props {
@@ -141,6 +142,8 @@
 		/** Draws the ship from above in a square canvas, and returns where its hardpoints are, in the same order. */
 		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
 		ongift: () => void;
+		onoptions: () => void;
+		oncontrols: () => void;
 		onclose: () => void;
 	}
 
@@ -183,6 +186,8 @@
 		preview,
 		diagram,
 		ongift,
+		onoptions,
+		oncontrols,
 		onclose
 	}: Props = $props();
 
@@ -250,6 +255,18 @@
 		<span class="mr-2 text-sm text-orb-muted" title="Every jump takes a day">
 			{dateOf(holdings.day)}, day {holdings.day}
 		</span>
+		<button
+			class="game-btn-secondary game-btn-icon max-sm:hidden!"
+			aria-label="Options"
+			title="Options (O)"
+			onclick={onoptions}><StatusIcon icon="equipment" /></button
+		>
+		<button
+			class="game-btn-secondary game-btn-icon max-sm:hidden!"
+			aria-label="Controls"
+			title="Controls (H)"
+			onclick={oncontrols}><StatusIcon icon="controls" /></button
+		>
 	{/snippet}
 	{#snippet status()}
 		{#if ['missions', 'crew', 'escorts'].includes(tab) && refused}
