@@ -25,6 +25,7 @@ export const CHANGELOG: Release[] = [
 			'The Status window has buttons for Options and Controls at the top right, next to the X.',
 			'Everyone who plays during the alpha gets an Alpha tester label, and keeps it for good. It’s on your Pilot page.',
 			'There’s a travelling merchant out there in a very odd ship. He could be in any system, and nobody knows which one is next. Hail him if you find him. He sells rainbow exhaust, gold plating and other things nobody needs, for a lot of credits, and other players can see them on your ship.',
+			'The merchant also sells a vintage viewscreen. It shows every ship at only 36 angles and runs the game at 30 FPS, so it looks a lot older. Only you see it, and you can turn it on and off on the Ship page of your status.',
 			'The window for reporting an issue has N/A under How often, for ideas and anything else where that doesn’t apply.',
 			'Right-click a planet, moon or station and pick Match Speed to stay right where you are next to it while it moves, so you can step away for a bit. It needs a nav computer. Fly by hand to stop.',
 			'The glow behind a ship’s engines stays on the engines while the ship lands or takes off.',

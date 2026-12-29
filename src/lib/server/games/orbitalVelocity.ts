@@ -39,7 +39,7 @@ import {
 	shipNameOf
 } from '$lib/data/orbitalVelocity/hangar';
 import { fullnessOf } from '$lib/data/orbitalVelocity/capacity';
-import { CONFETTI_GAP, MERCHANT } from '$lib/data/orbitalVelocity/cosmetics';
+import { CONFETTI_GAP, MERCHANT, onlyForYou } from '$lib/data/orbitalVelocity/cosmetics';
 import { FLAG_SECONDS, readCountry } from '$lib/data/orbitalVelocity/flags';
 import {
 	CREW,
@@ -655,13 +655,14 @@ export const orbitalVelocity = {
 			...inSystem(system).map(([id, { ship, at }]) => {
 				const { save } = accounts.get(id) ?? {};
 				const { ship: own, title, cosmetics } = save ?? {};
+				const worn = cosmetics?.worn.filter((id) => !onlyForYou(id)) ?? [];
 				const full = save ? fullnessOf(save) : undefined;
 				const fight = fights.of(id);
 				return {
 					id,
 					...(own?.name ? { shipName: own.name } : {}),
 					...(title ? { title } : {}),
-					...(cosmetics?.worn.length ? { worn: cosmetics.worn } : {}),
+					...(worn.length ? { worn } : {}),
 					...(own && { fit: { mounts: own.mounts, outfits: own.outfits, editions: own.editions } }),
 					...(full === undefined ? {} : { full }),
 					...(fight ? { fight } : {}),

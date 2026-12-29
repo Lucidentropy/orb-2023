@@ -5,6 +5,7 @@
 		COSMETIC_KINDS,
 		COSMETICS,
 		exhaustOf,
+		onlyForYou,
 		withWorn,
 		type FancyExhaust
 	} from '$lib/data/orbitalVelocity/cosmetics';
@@ -274,7 +275,12 @@
 				{#if owned}<span class="game-tag">{on ? 'On' : 'Yours'}</span>{/if}
 			</div>
 			<p class="m-0 text-orb-highlight">{item.about}</p>
-			{#if canWear(picked)}
+			{#if onlyForYou(picked)}
+				<p class="m-0 text-sm text-orb-muted">
+					Works on every ship you fly, and only you see it. You can turn it on or off from the Ship
+					page of your status (C).
+				</p>
+			{:else if canWear(picked)}
 				<p class="m-0 text-sm text-orb-muted">
 					Goes on every ship you fly, and other pilots see it. You can take it off or put it back on
 					from the Ship page of your status (C).
@@ -297,8 +303,8 @@
 				: `Buy · ${formatCredits(item.price)}`}</button
 		>
 	{:else if canWear(picked)}
-		<button class="game-btn-primary" onclick={() => onwear(picked, !on)}
-			>{on ? 'Take it off' : 'Put it on'}</button
-		>
+		<button class="game-btn-primary" onclick={() => onwear(picked, !on)}>
+			{onlyForYou(picked) ? (on ? 'Turn it off' : 'Turn it on') : on ? 'Take it off' : 'Put it on'}
+		</button>
 	{/if}
 {/snippet}

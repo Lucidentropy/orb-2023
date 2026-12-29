@@ -479,7 +479,7 @@
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { encounterLeaves } from '$lib/data/orbitalVelocity/spaceEncounters';
 	import { fullnessOf, mixFor } from '$lib/data/orbitalVelocity/capacity';
-	import { MERCHANT } from '$lib/data/orbitalVelocity/cosmetics';
+	import { isVintage, MERCHANT, VINTAGE_FPS } from '$lib/data/orbitalVelocity/cosmetics';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
 	import { STAMP_IDS, stampName } from '$lib/data/orbitalVelocity/stamps';
 	import { titled, TITLES } from '$lib/data/orbitalVelocity/titles';
@@ -8008,7 +8008,12 @@
 		const ship = SHIPS[shipClass];
 		const { model, look, stats } = ship;
 		ships.wear('fitting', shipClass, worn);
-		if (!drawPreview(ctx, ship, size, angle, 'fitting', tilt)) return [];
+		const { vintage } = ships;
+		ships.vintage = isVintage(worn);
+		if (!drawPreview(ctx, ship, size, angle, 'fitting', tilt)) {
+			ships.vintage = vintage;
+			return [];
+		}
 		fittingEngines =
 			fittingEngines?.model === model
 				? fittingEngines
@@ -8029,6 +8034,7 @@
 			};
 		});
 		ships.viewTilt = VIEW_TILT;
+		ships.vintage = vintage;
 		ships.leaning = true;
 		return shown;
 	}
@@ -9869,12 +9875,17 @@
 				frame = requestAnimationFrame(loop);
 				return;
 			}
-			const gap = graphics.frameLimit && 1000 / graphics.frameLimit;
+			const vintage = isVintage(holdings.cosmetics.worn);
+			const limit = vintage
+				? Math.min(graphics.frameLimit || VINTAGE_FPS, VINTAGE_FPS)
+				: graphics.frameLimit;
+			const gap = limit && 1000 / limit;
 			// Lets a frame through that's only just early, as a limit at the screen's own rate needs.
 			if (gap && now < due - 1) {
 				frame = requestAnimationFrame(loop);
 				return;
 			}
+			ships.vintage = vintage;
 			due = now - due > gap ? now + gap : due + gap;
 			stats.begin();
 			log.mark(now, jump?.phase ?? null, () => ({
@@ -9884,7 +9895,7 @@
 				jump: jump && { to: jump.to.id, phase: jump.phase },
 				performance: performanceNow(stats)
 			}));
-			if (options.untouched && !session && loading === null && document.hasFocus())
+			if (options.untouched && !vintage && !session && loading === null && document.hasFocus())
 				fitGraphics(quality.frame(now, now - last));
 			const real = Math.min(0.05, (now - last) / 1000);
 			const dt = rights.edit && loading === null ? time.frame(real) : real;
@@ -10428,7 +10439,7 @@
 						stage,
 						ship,
 						weaponSize(SHIPS[ship.shipClass].stats.length),
-						(weapon, shot) => ships.muzzle(id, ship, weapon, shot)
+						(weapon, shot) => ships.muzzle(id, ship, weapon, shot, true)
 					);
 					stage.translate(-(cx + ship.x), -(cy + ship.y));
 				}
@@ -10439,7 +10450,7 @@
 						stage,
 						guard.state,
 						weaponSize(SHIPS[guard.state.shipClass].stats.length),
-						(weapon, shot) => ships.muzzle(guard.id, guard.state, weapon, shot)
+						(weapon, shot) => ships.muzzle(guard.id, guard.state, weapon, shot, true)
 					);
 					stage.translate(-(cx + guard.state.x), -(cy + guard.state.y));
 				}
@@ -10451,7 +10462,7 @@
 				if (!inHyperspace) signals.draw(stage, cx, cy, effectZoom, time.now() / 1000, isCalm());
 				stage.translate(cx + me.x, cy + me.y);
 				shots.addFlashes(stage, me, weaponSize(SHIPS[me.shipClass].stats.length), (weapon, shot) =>
-					ships.muzzle(myId, me, weapon, shot)
+					ships.muzzle(myId, me, weapon, shot, true)
 				);
 				const { sun } = shipLightAt(system, viewX, viewY);
 				stage.shotModels.draw(sun.from, colorLeft(sun));

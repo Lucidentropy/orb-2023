@@ -74,6 +74,18 @@ describe('sandbox', () => {
 		assert.deepEqual(changedPilot(scene.pilot, lastOf(reset)).cargo, {});
 	});
 
+	test('gives the pilot what the merchant sells', () => {
+		const owned = ['gold-plating', 'vintage-viewscreen', 'plain-rock'];
+		const worn = ['gold-plating', 'vintage-viewscreen'];
+		const scene = after({ do: 'pilot', cosmetics: { owned, worn } });
+		assert.deepEqual(scene.pilot.cosmetics, { owned, worn });
+		assert.deepEqual(after({ do: 'pilot', cosmetics: { owned } }).pilot.cosmetics.worn, []);
+		const reset = afterCommands(scene, [{ do: 'pilot', reset: true }]);
+		assert.deepEqual(reset.pilot.cosmetics, { owned: [], worn: [] });
+		for (const cosmetics of [{ owned: ['the-moon'] }, { worn }, { owned, worn: ['plain-rock'] }])
+			assert.throws(() => after({ do: 'pilot', cosmetics }), /Not allowed in "cosmetics"/);
+	});
+
 	test('says what a pilot can’t have', () => {
 		assert.throws(() => after({ do: 'pilot', cargo: { cheese: 1 } }), /"cargo": cheese/);
 		assert.throws(() => after({ do: 'pilot', bits: ['nope'] }), /"bits"/);

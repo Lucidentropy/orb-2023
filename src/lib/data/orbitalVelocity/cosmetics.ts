@@ -32,6 +32,7 @@ export interface Cosmetic {
 export const COSMETIC_KINDS: Record<CosmeticKind, string> = {
 	exhaust: 'Exhaust',
 	paint: 'Paint jobs',
+	screen: 'Viewscreens',
 	gadget: 'Gadgets',
 	keepsake: 'Curiosities'
 };
@@ -143,6 +144,13 @@ export const COSMETICS: Record<CosmeticId, Cosmetic> = {
 			}
 		}
 	},
+	'vintage-viewscreen': {
+		name: 'Vintage viewscreen',
+		kind: 'screen',
+		price: 6_000_000,
+		about:
+			'Shows ships the way screens did in the old days: 36 positions each, 30 pictures a second, nothing in between. He swears it was better.'
+	},
 	'confetti-cannon': {
 		name: 'Confetti cannon',
 		kind: 'gadget',
@@ -176,8 +184,15 @@ export const COSMETIC_IDS = Object.keys(COSMETICS) as CosmeticId[];
 export const isCosmetic = (id: unknown): id is CosmeticId =>
 	typeof id === 'string' && Object.hasOwn(COSMETICS, id);
 
-export const canWear = (id: CosmeticId): boolean =>
-	COSMETICS[id].kind === 'exhaust' || COSMETICS[id].kind === 'paint';
+const WEARABLE: CosmeticKind[] = ['exhaust', 'paint', 'screen'];
+
+export const canWear = (id: CosmeticId): boolean => WEARABLE.includes(COSMETICS[id].kind);
+
+export const onlyForYou = (id: CosmeticId): boolean => COSMETICS[id].kind === 'screen';
+
+export const isVintage = (worn: CosmeticId[]): boolean => worn.includes('vintage-viewscreen');
+
+export const VINTAGE_FPS = 30;
 
 export function withWorn(worn: CosmeticId[], id: CosmeticId, on: boolean): CosmeticId[] {
 	const others = worn.filter((one) => one !== id && COSMETICS[one].kind !== COSMETICS[id].kind);

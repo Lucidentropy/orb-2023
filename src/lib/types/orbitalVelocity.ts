@@ -633,11 +633,12 @@ export type CosmeticId =
 	| 'gold-plating'
 	| 'pink-lacquer'
 	| 'confetti-cannon'
+	| 'vintage-viewscreen'
 	| 'plain-rock'
 	| 'star-deed'
 	| 'jar-of-space';
 
-export type CosmeticKind = 'exhaust' | 'paint' | 'gadget' | 'keepsake';
+export type CosmeticKind = 'exhaust' | 'paint' | 'screen' | 'gadget' | 'keepsake';
 
 export interface PilotCosmetics {
 	owned: CosmeticId[];
@@ -4727,6 +4728,7 @@ export type SandboxPilot = Pick<
 	| 'bits'
 	| 'crew'
 	| 'mail'
+	| 'cosmetics'
 >;
 
 export interface SandboxCondition {

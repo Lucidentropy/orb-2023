@@ -73,6 +73,7 @@
 			worn: holdings.cosmetics.worn.find((id) => COSMETICS[id].kind === slot.kind)
 		})).filter(({ owned }) => owned.length)
 	);
+	let screens = $derived(holdings.cosmetics.owned.filter((id) => COSMETICS[id].kind === 'screen'));
 	let equipment = $derived(ship.outfits.map((id) => OUTFITS[id]));
 
 	/** On a phone the flight controls would show through a picture on the game's own canvas. */
@@ -236,6 +237,28 @@
 								<option value={id}>{COSMETICS[id].name}</option>
 							{/each}
 						</select>
+					</label>
+				{/each}
+			</section>
+		{/if}
+		{#if screens.length}
+			<section class="m-0 flex flex-col gap-3">
+				<h3 class="game-heading m-0">Viewscreen</h3>
+				{#each screens as id (id)}
+					<label class="game-readout flex-row! cursor-pointer items-center justify-between gap-3">
+						<span class="text-white">
+							{COSMETICS[id].name}
+							<span id="{id}-note" class="block text-sm text-orb-subtle">Only you see it</span>
+						</span>
+						<input
+							type="checkbox"
+							role="switch"
+							class="game-switch shrink-0"
+							aria-label={COSMETICS[id].name}
+							aria-describedby="{id}-note"
+							checked={holdings.cosmetics.worn.includes(id)}
+							onchange={(e) => onwear(id, e.currentTarget.checked)}
+						/>
 					</label>
 				{/each}
 			</section>

@@ -636,6 +636,8 @@ export const weaponSize = (length: number) =>
 const scaleOf = ({ size }: ShownWeapon, length: number) =>
 	size ?? weaponSize(length) / (length / 2);
 
+const VINTAGE_STEP = Math.PI / 18;
+
 /** How far a model turns to point along a heading on screen, as the lean of the view squashes it top to bottom. */
 const modelHeading = (heading: number) =>
 	Math.atan2(Math.sin(heading) * Math.cos(VIEW_TILT), Math.cos(heading));
@@ -763,6 +765,7 @@ export class ShipRenderer {
 	viewTilt = VIEW_TILT;
 	/** Whether ships roll into turns. Off for pictures that only spin in place. */
 	leaning = true;
+	vintage = false;
 	/** Whether ships get their full detail however small they are, for pictures rather than the game. */
 	finest = false;
 	/** Whether ships that aren't built yet are built in the background, and left out until then. */
@@ -1105,6 +1108,14 @@ export class ShipRenderer {
 		});
 	}
 
+	private drawnHeading(heading: number): number {
+		return this.vintage ? Math.round(heading / VINTAGE_STEP) * VINTAGE_STEP : heading;
+	}
+
+	private get rolls(): boolean {
+		return this.leaning && !this.vintage;
+	}
+
 	/** Pixels on screen from a ship's middle, as a place in its model, level with its middle. */
 	private toModel(heading: number, dx: number, dy: number, half: number): [number, number, number] {
 		const angle = modelHeading(heading);
@@ -1250,7 +1261,7 @@ export class ShipRenderer {
 			motion.retros = (shape.retros ?? []).map(() => new Trail(RETRO_TRAIL));
 			motion.trailsFor = shape;
 		}
-		this.setRotation(ship.angle, this.leaning ? motion.lean * stats.lean : 0);
+		this.setRotation(this.drawnHeading(ship.angle), this.rolls ? motion.lean * stats.lean : 0);
 		const now = performance.now();
 		const scale = stats.length / 2;
 		const boost = ship.boost ? 1.7 : 1;
@@ -1449,15 +1460,12 @@ export class ShipRenderer {
 		id: string,
 		ship: ShipState,
 		[x, y, z]: Hardpoint['at'],
-		view?: ShipCameraView
+		view?: ShipCameraView,
+		heading = this.drawnHeading(ship.angle)
 	): [number, number] {
 		const { stats } = this.ships[ship.shipClass];
 		const { lean } = this.move(id, ship, stats.turnRate);
-		this.setRotation(
-			ship.angle,
-			this.leaning && !this.wrecks.has(id) ? lean * stats.lean : 0,
-			view
-		);
+		this.setRotation(heading, this.rolls && !this.wrecks.has(id) ? lean * stats.lean : 0, view);
 		const [px, py, pz] = this.place([x, y, z]);
 		const half = stats.length / 2;
 		const size = view ? half / Math.max(0.25, 1 - pz * half * view.inverseDepth) : half;
@@ -1475,14 +1483,22 @@ export class ShipRenderer {
 	}
 
 	/** Where the end of a weapon's barrel is, in pixels from the middle of the ship. `shot` picks one if it has several. */
-	muzzle(id: string, ship: ShipState, shown: ShownWeapon, shot: number): [number, number] {
+	muzzle(
+		id: string,
+		ship: ShipState,
+		shown: ShownWeapon,
+		shot: number,
+		drawn = false
+	): [number, number] {
 		const { at, aim, recoil = 0 } = shown;
 		const { length } = this.ships[ship.shipClass].stats;
 		const ends = WEAPON_MODELS[lookOf(shown)].muzzles;
 		const scale = scaleOf(shown, length);
 		const [x, y, z] = ends[shot % ends.length];
 		const end: Hardpoint['at'] = [x, y - recoil * RECOIL, z];
-		return this.spot(id, ship, onWeapon(at, modelAim(ship.angle, aim), end, scale));
+		const heading = drawn ? this.drawnHeading(ship.angle) : ship.angle;
+		const turned = modelAim(heading, drawn ? this.drawnHeading(aim) : aim);
+		return this.spot(id, ship, onWeapon(at, turned, end, scale), undefined, heading);
 	}
 
 	/** Draws a ship centred on (`x`, `y`). */
@@ -1540,7 +1556,8 @@ export class ShipRenderer {
 		const casting = shadows && !pieces && (wreck?.shown ?? 1) > 0.5;
 		if (casting) built.outline ??= bakeOutline(gl, mesh, built.reach, stats.length >= 400);
 		startCrop(stage, crop, true);
-		this.setRotation(ship.angle, this.leaning && !wreck ? motion.lean * stats.lean : 0, view);
+		const heading = this.drawnHeading(ship.angle);
+		this.setRotation(heading, this.rolls && !wreck ? motion.lean * stats.lean : 0, view);
 		const placed = ShipShadows.placed(stage, x, y, half, built.reach);
 		if (casting) this.casts.keep(id, placed, this.rotation, built.outline!);
 		else this.casts.forget(id);
@@ -1603,7 +1620,7 @@ export class ShipRenderer {
 			// A damaged hull needs its far faces visible through the holes.
 			const cull = capital && !damage;
 			if (cull) gl.enable(gl.CULL_FACE);
-			if (pieces) this.drawPieces(pieces, wreck!.loose!, whole, ship.angle, half);
+			if (pieces) this.drawPieces(pieces, wreck!.loose!, whole, heading, half);
 			else gl.drawArrays(gl.TRIANGLES, 0, clearFrom);
 			const spinner = whole && this.spinnerFor(built, level);
 			if (spinner) {
@@ -1643,13 +1660,14 @@ export class ShipRenderer {
 		for (const shown of whole ? (weapons ?? resting()) : []) {
 			if (shown.mount === 'secondary') continue;
 			const scale = weaponsAlone ?? scaleOf(shown, stats.length);
-			const { at, aim: wanted, recoil = 0 } = shown;
+			const { at, recoil = 0 } = shown;
+			const wanted = this.drawnHeading(shown.aim);
 			const fine =
 				weaponsAlone !== undefined ||
 				this.finest ||
 				scale * half * stage.scale * graphics.shipDetail >= FINE_WEAPON_PIXELS;
 			const { base, barrels, spinner, axis } = this.weaponMesh(shown, built, fine);
-			const aim = view ? wanted : modelAim(ship.angle, wanted);
+			const aim = view ? wanted : modelAim(heading, wanted);
 			gl.uniform1f(this.uniforms['hull.uAim'], aim);
 			gl.uniform1f(this.uniforms['hull.uFired'], powered ? recoil : 0);
 			const slid = recoil * RECOIL;
@@ -1739,7 +1757,7 @@ export class ShipRenderer {
 		const tilt = view?.tilt ?? this.viewTilt;
 		const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
 		// The lean squashes the view top to bottom. This keeps the nose on screen pointing exactly where the ship flies.
-		const angle = view?.heading ?? modelHeading(heading);
+		const angle = view ? this.drawnHeading(view.heading) : modelHeading(heading);
 		const [c, s] = [Math.cos(angle), Math.sin(angle)];
 		const [cr, sr] = [Math.cos(roll), Math.sin(roll)];
 		const [right, up] = [

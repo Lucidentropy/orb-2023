@@ -36,6 +36,7 @@
 		SandboxPilot,
 		ShipClassId
 	} from '$lib/types/orbitalVelocity';
+	import SandboxCosmetics from './SandboxCosmetics.svelte';
 	import Toggle from './ui/Toggle.svelte';
 	import TuneSlider from './ui/TuneSlider.svelte';
 
@@ -361,6 +362,8 @@
 		/>
 	{/each}
 </div>
+
+<SandboxCosmetics cosmetics={pilot.cosmetics} onchange={(cosmetics) => onpilot({ cosmetics })} />
 
 <button
 	class="game-btn-secondary game-btn-small self-start"

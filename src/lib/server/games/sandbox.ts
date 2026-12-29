@@ -37,6 +37,7 @@ import {
 	objectProps,
 	readObjectProps
 } from '$lib/data/orbitalVelocity/objectTuning';
+import { readCosmetics } from '$lib/data/orbitalVelocity/cosmetics';
 import { readOrbit } from '$lib/data/orbitalVelocity/orbits';
 import { offerOf } from '$lib/data/orbitalVelocity/missions';
 import { MISSION_SQUADS, OUTLAW_NAMES } from '$lib/data/orbitalVelocity/missionShips';
@@ -100,6 +101,7 @@ import type {
 	SandboxAction,
 	SandboxCondition,
 	SandboxDoing,
+	PilotCosmetics,
 	SandboxPilot,
 	SandboxPlayer,
 	SandboxScene,
@@ -1143,6 +1145,21 @@ function escortsFrom(scene: SandboxScene, given: unknown): SavedEscort[] {
 	}, []);
 }
 
+function cosmeticsFrom(given: unknown): PilotCosmetics {
+	if (!isObject(given)) return refuse('"cosmetics" has to be an object');
+	onlyKeys(given, ['owned', 'worn']);
+	const { owned = [], worn = [] } = given;
+	if (!Array.isArray(owned) || !Array.isArray(worn))
+		return refuse('"owned" and "worn" have to be lists');
+	const read = readCosmetics({ owned, worn });
+	const lost = [
+		...owned.filter((id) => !read.owned.includes(id)),
+		...worn.filter((id) => !read.worn.includes(id))
+	];
+	if (lost.length) refuse(`Not allowed in "cosmetics": ${JSON.stringify(lost)}`);
+	return read;
+}
+
 /** Changes who the pilot is, now and whenever a mission starts over. */
 function pilot(scene: SandboxScene, command: Values): void {
 	onlyKeys(command, ['do', 'reset', ...PILOT_FIELDS]);
@@ -1158,6 +1175,7 @@ function pilot(scene: SandboxScene, command: Values): void {
 			numberOf(oneOf('faction', id, FACTIONS), level, -STANDING_LIMIT, STANDING_LIMIT);
 	}
 	if (asked.escorts !== undefined) asked.escorts = escortsFrom(scene, asked.escorts);
+	if (asked.cosmetics !== undefined) asked.cosmetics = cosmeticsFrom(asked.cosmetics);
 	const read = readPilotSave({ ...NEW_PILOT, ...asked });
 	const next: Partial<SandboxPilot> = {};
 	for (const key of Object.keys(asked) as (keyof SandboxPilot)[]) {

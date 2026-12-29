@@ -134,6 +134,26 @@ describe('The travelling merchant', () => {
 		assert.equal(all('bob', 'confetti').length, 2);
 	});
 
+	test('nobody else is told about a viewscreen', async (t) => {
+		const { say, all, run, saved } = await meeting(t, { owned: ['pink-lacquer'] });
+		say('ann', { type: 'cosmetic', wear: 'pink-lacquer', on: true });
+		say('ann', { type: 'cosmetic', buy: 'vintage-viewscreen' });
+		run(1);
+		const seen = JSON.stringify(all('bob', 'ships'));
+		assert.match(seen, /pink-lacquer/);
+		assert.doesNotMatch(seen, /vintage-viewscreen/);
+		assert.deepEqual(saved('ann').cosmetics.worn, ['pink-lacquer', 'vintage-viewscreen']);
+	});
+
+	test('pilots in the real game can’t give themselves anything', async (t) => {
+		const { say, saved } = await meeting(t);
+		const cosmetics = { owned: ['plain-rock'], worn: [] };
+		say('ann', { type: 'pilot', do: 'pilot', cosmetics, pilot: { cosmetics } });
+		say('ann', { type: 'sandbox', do: 'pilot', cosmetics });
+		say('ann', { type: 'cosmetic', wear: 'gold-plating', on: true });
+		assert.deepEqual(saved('ann').cosmetics, { owned: [], worn: [] });
+	});
+
 	test('confetti takes a cannon', async (t) => {
 		const { say, all } = await meeting(t);
 		say('ann', { type: 'confetti' });
