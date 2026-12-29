@@ -57,9 +57,13 @@
 		"panelLines": 0.58,
 		"wear": 0.12
 	},
+	"parallax": {
+		"panelLines": 0.35,
+		"wear": 0.06
+	},
 	"nacre": {
-		"panelLines": 0.58,
-		"wear": 0.12
+		"panelLines": 0.4,
+		"wear": 0.06
 	},
 	"petrel": {
 		"panelLines": 0.58,
@@ -81,6 +85,10 @@
 	"sounding": {
 		"panelLines": 0.58,
 		"wear": 0.12
+	},
+	"perennial": {
+		"panelLines": 0.4,
+		"wear": 0.05
 	},
 	"waybill": {
 		"panelLines": 0.58,

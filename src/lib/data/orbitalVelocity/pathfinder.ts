@@ -1,6 +1,7 @@
 import type { ModelPart, RingPart } from '$lib/types/orbitalVelocity';
 import { capitalDrive } from './capitalParts';
 import { tower } from './escorts';
+import { EXPLORER_PAINT } from './explorerParts';
 import { blade, drum, form, hose, lamps, near, steps, tailFin } from './hullForms';
 import { engineType, mast, MIRROR, pair, retroDrive, type ShipDesign } from './shipParts';
 import { flightDeck } from './sund';
@@ -14,19 +15,15 @@ export const PATHFINDER: ShipDesign = {
 	maker: 'tessaly',
 	tier: 4,
 	description:
-		'Built to go and look, and to get home from further out than anything else in the shipyards. The ring is an antenna the size of a house, and hums a little.',
+		'Built to go and look, and to get home from further out than anything else its size. The ring is an antenna as tall as a block of flats, and hums a little.',
 	model: {
-		colors: {
-			hull: [0.5, 0.5, 0.48],
-			plating: [0.2, 0.205, 0.215],
-			trim: [0.24, 0.24, 0.24]
-		},
+		colors: EXPLORER_PAINT,
 		finish: 2,
 		details: {
 			engine: engineType('Bells'),
-			ring: { label: 'Ring size', min: 0.7, max: 1.2, step: 0.05, start: 1 },
+			ring: { label: 'Ring size', min: 0.7, max: 1.2, step: 0.05, start: 1.1 },
 			reach: { label: 'How far around it goes', min: 0.5, max: 1, step: 0.05, start: 0.75 },
-			depth: { label: 'Ring depth', min: 0.5, max: 1.5, step: 0.05, start: 1 }
+			depth: { label: 'Ring depth', min: 0.5, max: 1.5, step: 0.05, start: 1.15 }
 		},
 		build: ({ engine, ring, reach, depth }) => {
 			const r = 0.52 * ring;
@@ -175,11 +172,31 @@ export const PATHFINDER: ShipDesign = {
 						mirror: true
 					})
 				),
-				hoop('windows', MID, r + 0.021, [0.005, long * 0.022], {
-					arc: [-half * 0.7, half * 0.7],
-					mirror: true,
-					light: 'steady'
+				...[-0.24, 0, 0.24].map((share) =>
+					hoop('windows', MID + long * share, r + (share ? 0.026 : 0.021), [0.005, long * 0.03], {
+						arc: [-half * 0.84, half * 0.84],
+						mirror: true,
+						light: 'steady'
+					})
+				),
+				// A crown of aerials along its front edge, and gold blocks where the spokes meet it.
+				...Array.from({ length: segments }, (_, i) => {
+					const angle = around(-0.96 + (1.92 * i) / (segments - 1)) * Math.PI * 2;
+					const [c, s] = [Math.cos(angle), Math.sin(angle)];
+					const front = MID + long / 2;
+					const tall = i % 3 ? 0.05 : 0.11;
+					return beam(
+						i % 3 ? 'trim' : 'crates',
+						[c * (r + 0.004), front, s * (r + 0.004)],
+						[c * (r + 0.012), front + tall, s * (r + 0.012)],
+						0.0055,
+						0.002,
+						MIRROR
+					);
 				}),
+				...[-spokeAt, spokeAt].map((turn) =>
+					strut('crates', turn, [r - 0.075, r - 0.03], [0.026, 0.034], [0.05, 0.062])
+				),
 				...[-0.5, 0.5].map((share) =>
 					hoop('trim', MID + long * share, r + 0.004, [0.034, 0.012], {
 						arc: [-half, half],
@@ -192,7 +209,7 @@ export const PATHFINDER: ShipDesign = {
 					const angle = around(-0.92 + (1.84 * (i + 0.5)) / segments) * Math.PI * 2;
 					const [c, s] = [Math.cos(angle), Math.sin(angle)];
 					return beam(
-						'trim',
+						i % 2 ? 'trim' : 'crates',
 						[c * (r - 0.024), MID - long * 0.36, s * (r - 0.024)],
 						[c * (r - 0.024), MID + long * 0.36, s * (r - 0.024)],
 						0.009,
@@ -211,7 +228,7 @@ export const PATHFINDER: ShipDesign = {
 					bow.hoop('faction', [0.76, 0.78], 0.005),
 					bow.hoop('trim', [0.235, 0.265], 0.006),
 					...[-3, 4].flatMap((angle) => bow.windows(24, [0.29, 0.68], [angle, angle + 3], MIRROR)),
-					...flightDeck(bow, 0.72, 220),
+					...flightDeck(bow, 0.72, 235),
 					// Instrument bays along the top, under a raised spine.
 					bow.plate('plating', [0.3, 0.6], [72, 108], 0.008),
 					...bow.louvre(5, [0.5, 0.58], [77, 103]),
@@ -238,7 +255,7 @@ export const PATHFINDER: ShipDesign = {
 					...neck.body('plating'),
 					...steps(4).map((share) => {
 						const y = 0.05 + share * 0.14;
-						return neck.hoop('trim', [y - 0.006, y + 0.006], 0.008);
+						return neck.hoop(share % 0.5 ? 'crates' : 'trim', [y - 0.009, y + 0.009], 0.01);
 					}),
 					...[35, 60, 120, 145].map((angle) =>
 						hose(
@@ -257,6 +274,7 @@ export const PATHFINDER: ShipDesign = {
 					...body.plates(203, [-0.68, -0.02], [0, 56], [7, 2], MIRROR),
 					body.hoop('faction', [-0.035, -0.005], 0.006),
 					body.hoop('trim', [-0.77, -0.735], 0.008),
+					body.hoop('crates', [-0.16, -0.12], 0.007, { surface: 'rough' }),
 					// The bearing the ring turns on.
 					...[MID - 0.075, MID + 0.06].map((y) => body.hoop('trim', [y, y + 0.015], 0.034)),
 					...body.louvre(4, [-0.32, -0.22], [70, 110]),
@@ -270,6 +288,7 @@ export const PATHFINDER: ShipDesign = {
 					...nacelle.body('hull'),
 					nacelle.hoop('faction', [-0.7, -0.675], 0.004),
 					nacelle.hoop('trim', [-0.87, -0.845], 0.007),
+					nacelle.hoop('crates', [-0.8, -0.76], 0.005, { surface: 'rough' }),
 					...nacelle.louvre(4, [-0.81, -0.73], [60, 120]),
 					...nacelle.plates(209, [-0.83, -0.71], [-50, 50], [2, 3]),
 					blade({

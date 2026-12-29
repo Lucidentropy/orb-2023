@@ -24,6 +24,7 @@ import {
 	type Form
 } from './hullForms';
 import { tower } from './escorts';
+import { emitters, EXPLORER_PAINT, sensorBall } from './explorerParts';
 import { capitalDrive } from './capitalParts';
 import { beam, solid, type Point, type Paint } from './solidParts';
 
@@ -360,7 +361,7 @@ export const tender = design(
 	}
 );
 
-export const sound = design(
+const soundDesign = design(
 	'sounding',
 	'Sounding',
 	5,
@@ -382,8 +383,9 @@ export const sound = design(
 			0.42
 		);
 		parts.push(
-			...h.windows(18, [-0.28, 0.48], [6, 11], MIRROR),
-			...h.windows(30, [-0.3, 0.52], [22, 26], MIRROR),
+			...h.windows(40, [-0.28, 0.48], [6, 10], MIRROR),
+			...h.windows(44, [-0.3, 0.52], [15, 19], MIRROR),
+			...h.windows(44, [-0.3, 0.52], [24, 28], MIRROR),
 			...island(-0.45, 0.095, [0.15, 0.27, 0.13]),
 			mast([0, -0.52, 0.215], 0.157),
 			mast([0.05, 0.36, 0.1], 0.09, MIRROR),
@@ -393,7 +395,8 @@ export const sound = design(
 				h.patch('glass', [y - 0.075, y + 0.075], [-11, 1], 0.013, { ...MIRROR, gloss: 1 })
 			]),
 			h.hoop('trim', [0.56, 0.585], 0.012),
-			h.hoop('accent', [0.51, 0.525], 0.01)
+			h.hoop('accent', [0.51, 0.525], 0.01),
+			h.hoop('crates', [-0.4, -0.37], 0.01, { surface: 'rough' })
 		);
 		box('plating', 0, 0.115, 0.098, 0.04, 0.97, 0.02, 0.004);
 		box('trim', 0, 0.12, 0.11, 0.014, 0.93, 0.009);
@@ -415,7 +418,8 @@ export const sound = design(
 			prong.hoop('trim', [0.97, 0.985], 0.008),
 			prong.patch('faction', [0.925, 0.96], [60, 120], 0.006),
 			prong.plate('trim', [0.62, 0.86], [160, 200], 0.01),
-			...prong.windows(6, [0.62, 0.86], [40, 70], MIRROR)
+			...prong.windows(16, [0.62, 0.87], [44, 58], MIRROR),
+			prong.hoop('crates', [0.585, 0.61], 0.008, { surface: 'rough' })
 		);
 		// A brace under the root of the fork.
 		box('plating', 0, 0.64, -0.058, 0.26, 0.05, 0.022, 0.005);
@@ -425,25 +429,12 @@ export const sound = design(
 			block('trim', [0, 0.79, 0], [0.036, 0.42, 0.036], { round: true }),
 			block('nozzles', [0, 0.995, 0], [0.024, 0.03, 0.024], { round: true }),
 			block('windows', [0, 1.014, 0], [0.014, 0.01, 0.014], { round: true, light: 'blink' }),
-			...[0.63, 0.7, 0.77, 0.84, 0.91].flatMap((y, i) => {
-				const r = 0.05 - i * 0.006;
-				return [
-					{ ring: r, tube: [0.03, 0.012], at: [0, y, 0], color: 'plating' } as ModelPart,
-					{
-						ring: r - 0.008,
-						tube: [0.012, 0.016],
-						at: [0, y + 0.002, 0],
-						color: 'trim'
-					} as ModelPart,
-					{
-						ring: r + 0.01,
-						tube: [0.006, 0.016],
-						at: [0, y + 0.004, 0],
-						color: 'windows',
-						light: 'steady'
-					} as ModelPart
-				];
-			})
+			...emitters(
+				[0, 0],
+				[0.62, 0.67, 0.72, 0.77, 0.82, 0.87, 0.92],
+				(i) => 0.068 - i * 0.0055,
+				[0.02, 0.016]
+			)
 		);
 
 		// Drive outriggers on swept pylons.
@@ -486,7 +477,10 @@ export const sound = design(
 		parts.push(
 			pod.hoop('trim', [-0.25, -0.235], 0.01),
 			pod.plate('trim', [-0.58, -0.32], [70, 110], 0.009),
-			...pod.louvre(5, [-0.56, -0.36], [-30, -6])
+			...pod.louvre(5, [-0.56, -0.36], [-30, -6]),
+			pod.hoop('crates', [-0.7, -0.64], 0.007, { surface: 'rough' }),
+			...pod.windows(12, [-0.5, -0.3], [18, 24]),
+			...sensorBall([0.291, -0.33, 0.148], 0.034, 60, 0.1, 2)
 		);
 		link([0.114, -0.46, -0.084], [0.39, -0.76, -0.081], 0.03);
 		parts.push(
@@ -517,151 +511,13 @@ export const sound = design(
 	}
 );
 
-export const pearl = design(
-	'nacre',
-	'Nacre',
-	4,
-	'The Crown Registry’s lookout, built around a row of independent sensor balls. It can track a contact astern while closing on another, and it’s there to watch more than to shoot.',
-	'Drums',
-	({ parts, shell, panel, box, link, battery, station, finish }, e) => {
-		const h = shell(
-			[
-				[0.99, 0.06, 0.07, 0.09],
-				[0.92, 0.1, 0.092, 0.118],
-				[0.78, 0.13, 0.11, 0.128],
-				[0.5, 0.15, 0.122, 0.13],
-				[0.2, 0.172, 0.135, 0.14],
-				[-0.1, 0.205, 0.15, 0.15],
-				[-0.4, 0.22, 0.155, 0.15],
-				[-0.68, 0.2, 0.14, 0.13],
-				[-0.86, 0.15, 0.1, 0.09]
-			],
-			0,
-			0,
-			0.9
-		);
-		const top = (y: number) => h.on(y, 90)[2];
-		parts.push(
-			...flightDeck(h, 0.86, 139),
-			...h.windows(14, [0.22, 0.7], [24, 30], MIRROR),
-			...h.windows(10, [-0.6, -0.18], [20, 25], MIRROR),
-			h.hoop('trim', [0.745, 0.76], 0.009),
-			h.hoop('faction', [-0.05, 0.0], 0.006),
-			h.plate('plating', [0.5, 0.9], [-118, -62], 0.008),
-			h.patch('glass', [0.6, 0.66], [-104, -76], 0.012, { gloss: 1 }),
-			...h.louvre(8, [-0.7, -0.45], [40, 60], MIRROR),
-			mast([0.04, -0.6, top(-0.6)], 0.12),
-			mast([0, -0.66, top(-0.66)], 0.2)
-		);
-		// The sensor spine: a raised keel along the back that carries the row of balls.
-		box('plating', 0, 0.12, top(0.12) + 0.008, 0.07, 0.96, 0.03, 0.006);
-		box('trim', 0, 0.12, top(0.12) + 0.026, 0.03, 0.9, 0.01);
-		for (let i = 0; i < 12; i++) {
-			const y = 0.58 - i * 0.08;
-			box('hull', 0, y, top(y) + 0.008, 0.09, 0.012, 0.028, 0.002, true);
-		}
-
-		// The drive pods along the after flanks.
-		const pod = shell(
-			[
-				[-0.06, 0.05, 0.06],
-				[-0.22, 0.1, 0.1],
-				[-0.6, 0.105, 0.1],
-				[-0.84, 0.09, 0.085]
-			],
-			0.25,
-			0.018,
-			0.95
-		);
-		parts.push(pod.hoop('trim', [-0.8, -0.78], 0.01), ...pod.louvre(4, [-0.5, -0.3], [70, 110]));
-		link([0.12, -0.3, 0.02], [0.2, -0.36, 0.03], 0.03, 'hull');
-		link([0.12, -0.62, 0.02], [0.2, -0.66, 0.03], 0.024, 'hull');
-
-		// Low strakes run from the chin back to the pods.
-		panel(
-			'hull',
-			[
-				[0.09, 0.8],
-				[0.2, 0.36],
-				[0.22, 0.0],
-				[0.12, 0.0]
-			],
-			-0.07,
-			-0.03
-		);
-		panel(
-			'plating',
-			[
-				[0.15, 0.12],
-				[0.33, -0.2],
-				[0.33, -0.48],
-				[0.15, -0.44]
-			],
-			-0.12,
-			-0.08
-		);
-
-		// Four sensor balls in a row, each in its own yoke and looking its own way.
-		const balls: [number, number, number][] = [
-			[0.5, 0.062, 30],
-			[0.26, 0.056, 160],
-			[0.02, 0.06, 80],
-			[-0.22, 0.052, 210]
-		];
-		for (const [y, r, look] of balls) {
-			const z = top(y) + 0.05 + r;
-			const ball = form(
-				[1, 0.92, 0.7, 0.38, 0, -0.38, -0.7, -0.92, -1].map((t) => {
-					const a = r * Math.sqrt(1.002 - t * t);
-					return [y + r * t, a, z + a, z, z - a, 1];
-				})
-			);
-			parts.push(
-				...ball.body('trim'),
-				ball.hoop('nozzles', [y - r * 0.08, y + r * 0.08], 0.003),
-				ball.hoop('plating', [y + r * 0.5, y + r * 0.58], 0.003),
-				ball.hoop('plating', [y - r * 0.58, y - r * 0.5], 0.003),
-				ball.patch('glass', [y - r * 0.32, y + r * 0.32], [look - 28, look + 28], 0.005, {
-					gloss: 1
-				}),
-				ball.patch('windows', [y - r * 0.08, y + r * 0.08], [look - 8, look + 8], 0.008, {
-					light: 'steady'
-				}),
-				{ ring: r * 1.12, tube: [0.005, 0.012], at: [0, y, z], color: 'plating' },
-				block('plating', [0, y, z - r - 0.02], [0.03, 0.03, 0.04], { round: true }),
-				block('hull', [0, y, top(y) + 0.032], [0.07, 0.05, 0.02], { bevel: 0.004 })
-			);
-		}
-
-		parts.push(
-			...tailFin(0.16, {
-				z: top(-0.6),
-				rear: -0.84,
-				front: -0.5,
-				sweep: 0.1,
-				thick: 0.018,
-				seed: 353
-			})
-		);
-
-		battery(0.058, 0.95, -0.04);
-		battery(0.2, 0.42, -0.05);
-		station(0, -0.42, top(-0.42) + 0.02, 0.04);
-		station(0.25, -0.46, 0.118, 0.034);
-		return finish(
-			e,
-			[
-				[0.25, -0.84, 0.018, 0.078],
-				[0, -0.86, 0, 0.08]
-			],
-			[
-				[0.11, 0.76, -0.04, 0.02],
-				[0.2, 0.0, -0.02, 0.016, true]
-			],
-			[0.355, -0.46, 0.018]
-		);
+export const sound: ShipDesign = {
+	...soundDesign,
+	model: {
+		...soundDesign.model,
+		colors: { ...soundDesign.model.colors, ...EXPLORER_PAINT }
 	}
-);
+};
 
 function gardenRoof(hull: Form, [from, to]: Span): ModelPart[] {
 	const random = dice(661);

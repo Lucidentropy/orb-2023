@@ -37,8 +37,10 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 		'A small, scrappy warship with a hammerhead bow and a glass visor across it, a blue and a thin red stripe, armored casemates down both sides, a little bridge and a gun at each end of the hammer.',
 	lancet:
 		'One very long rail gun with a ship built around it: a slender spine, the cockpit perched over the breech and stabilizing fans in the shoulders.',
+	parallax:
+		'A small telescope with a ship attached: a big dish of gold six-sided mirrors on a stack of foil sunshields, a short cabin for three up front, a sensor ball out on a long boom each side, and the engines kept well behind the foil.',
 	nacre:
-		'A sleek patrol ship with a row of independent, pearl-like sensor balls along its back, each free to swivel, pale and watchful.',
+		'An explorer built around five pearl-like sensor balls in hoops: the largest held in an open shell at the bow, the rest in a lit trench along its back, with foil-wrapped drives and radiator wings, pale and watchful.',
 	petrel:
 		'A mid-size passenger ship: a long pale cabin with rows of small windows and a garden under a glass roof along its back, twin intakes on its shoulders, wide wings and a broad tail stabilizer.',
 	liner:
@@ -50,7 +52,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	grizzly:
 		'A quarry machine that happens to fly: a toothed bucket under a gantry of cutting lasers, sloping bars that sort the rock, spiked rollers, and six open bins of ore down the sides of a belt, with the cab stuck on one corner and a crane on the other.',
 	pathfinder:
-		'A long-range explorer built around a giant antenna ring the size of a house, with a compact habitat hull through its middle, green-lit and curious.',
+		'A long-range explorer built around a giant antenna ring the size of a house, lit in ice blue and edged with a crown of aerials, with a compact habitat hull through its middle, precise and curious.',
 	destroyer:
 		'A blunt navy gun platform: four long parallel gun barrels with a reactor and a crew section bolted behind them, all business.',
 	'bulk-hauler':
@@ -62,7 +64,9 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	cruiser:
 		'A long grey wedge of a line warship, covered in turrets, with stepped decks and a bridge tower, the kind of ship others make way for.',
 	sounding:
-		'A science and survey cruiser with a deep scanner running down its axis and two outriggers carrying the drives clear of the instrument bay.',
+		'A science and survey cruiser with a deep scanner of glowing rings running down its axis and two outriggers carrying the drives clear of the instrument bay.',
+	perennial:
+		'An experimental colony ship the size of a town, meant for trips that take lifetimes: a shield of six-sided plates at the bow, six glasshouses full of trees along an open spine, a turning drum with three green valleys behind glass, and a ring of coils around the engines.',
 	waybill:
 		'A container train: four tractor pods at the front pulling a long row of sealed cassettes that unload sideways, practical and railway-like.',
 	overburden:

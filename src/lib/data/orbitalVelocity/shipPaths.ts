@@ -117,12 +117,14 @@ export const SHIP_PATHS: ShipPath[] = [
 		ships: [
 			['shuttle', 'It has room for basic survey probes, so you can start with the planets nearby.'],
 			['scout', 'Cheap and very fast, and most of what it carries is fuel.'],
+			['parallax', 'Still quick, with space for better probes and a turret to cover its back.'],
+			['nacre', 'Room for a fuel scoop next to the probes, and tough enough to be left alone.'],
+			['pathfinder', 'Goes a long way out, with space for the best probes and plenty besides.'],
+			['sounding', 'Goes further still, and is much harder to destroy.'],
 			[
-				'clipper',
-				'Has space for better probes and a fuel scoop, and can carry some cargo on the way.'
-			],
-			['pathfinder', 'Nothing else in the shipyards gets this far without stopping.'],
-			['sounding', 'Not quite the same range, but much harder to destroy.']
+				'perennial',
+				'Nothing else in the shipyards gets this far without stopping. It’s slow, so plan ahead.'
+			]
 		],
 		after: 'A fuel scoop fills your tanks close to a star, which helps where there are no ports.'
 	},

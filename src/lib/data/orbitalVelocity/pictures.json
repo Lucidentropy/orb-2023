@@ -286,18 +286,18 @@
 			}
 		},
 		"nacre": {
-			"key": "hsjmor",
-			"version": "qntex0",
+			"key": "1g8qqkq",
+			"version": "9fdt8o",
 			"reach": {
-				"left": 69.8475,
-				"right": 59.07500000000002,
-				"top": 38.57249999999999,
-				"bottom": 29.537499999999994
+				"left": 76.125,
+				"right": 71.625,
+				"top": 52.125,
+				"bottom": 36.375
 			},
 			"stand": {
-				"around": 73.95272506079307,
-				"above": 24.325000000000003,
-				"below": 11.120000000000005
+				"around": 82.43490570918298,
+				"above": 24,
+				"below": 13.875
 			}
 		},
 		"tanker": {
@@ -346,18 +346,18 @@
 			}
 		},
 		"pathfinder": {
-			"key": "107l5f7",
-			"version": "1o8wo5l",
+			"key": "awr8ge",
+			"version": "1tyfr3f",
 			"reach": {
-				"left": 108.9,
-				"right": 96.25,
-				"top": 77,
-				"bottom": 46.75
+				"left": 116.325,
+				"right": 102.8125,
+				"top": 89.3,
+				"bottom": 59.92500000000001
 			},
 			"stand": {
-				"around": 113.9580795181719,
-				"above": 60.5,
-				"below": 60.5
+				"around": 121.72794857622907,
+				"above": 71.0875,
+				"below": 71.0875
 			}
 		},
 		"destroyer": {
@@ -436,18 +436,18 @@
 			}
 		},
 		"sounding": {
-			"key": "1nfdzpl",
-			"version": "c2c64b",
+			"key": "r3dz7y",
+			"version": "1hd730f",
 			"reach": {
-				"left": 180.79,
-				"right": 167.365,
-				"top": 99.345,
-				"bottom": 84.13
+				"left": 218.225,
+				"right": 201.02499999999998,
+				"top": 119.32499999999999,
+				"bottom": 101.05000000000001
 			},
 			"stand": {
-				"around": 189.11118056107716,
-				"above": 68.01999999999998,
-				"below": 24.16500000000002
+				"around": 226.81476167259504,
+				"above": 81.69999999999999,
+				"below": 29.024999999999977
 			}
 		},
 		"waybill": {
@@ -1903,6 +1903,36 @@
 				"around": 11.34983620952513,
 				"above": 4.235000000000001,
 				"below": 1.9249999999999972
+			}
+		},
+		"parallax": {
+			"key": "rkgr14",
+			"version": "kesnux",
+			"reach": {
+				"left": 45.36,
+				"right": 45.359999999999985,
+				"top": 23.760000000000005,
+				"bottom": 29.279999999999987
+			},
+			"stand": {
+				"around": 50.414352013753,
+				"above": 26.160000000000004,
+				"below": 10.319999999999993
+			}
+		},
+		"perennial": {
+			"key": "u1rrc5",
+			"version": "14b5itv",
+			"reach": {
+				"left": 425.25,
+				"right": 378,
+				"top": 252,
+				"bottom": 261
+			},
+			"stand": {
+				"around": 459.049874124326,
+				"above": 171,
+				"below": 171
 			}
 		}
 	},

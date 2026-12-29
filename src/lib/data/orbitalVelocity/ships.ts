@@ -49,6 +49,9 @@ import { JAWBONE } from './jawbone';
 import { NUTCRACKER } from './nutcracker';
 import { TRUNCHEON } from './truncheon';
 import { BELLWETHER } from './bellwether';
+import { NACRE } from './nacre';
+import { PARALLAX } from './parallax';
+import { PERENNIAL } from './perennial';
 import { HAMBONE, KNUCKLEBONE, WISHBONE } from './jawboneEscorts';
 import { KINGFISHER } from './kingfisher';
 import { LANCET } from './lancet';
@@ -163,7 +166,8 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	'blockade-runner': shipClass(BLOCKADE_RUNNER),
 	corvette: shipClass(CORVETTE),
 	lancet: shipClass({ ...LANCET, npcOnly: true }),
-	nacre: shipClass({ ...sund.pearl, faction: 'white', npcOnly: true }),
+	parallax: shipClass(PARALLAX),
+	nacre: shipClass({ ...NACRE, faction: 'white' }),
 	petrel: shipClass(sund.albatross),
 	liner: shipClass(LINER),
 	tanker: shipClass(TANKER),
@@ -176,6 +180,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	battlecruiser: shipClass(BATTLECRUISER),
 	cruiser: shipClass(CRUISER),
 	sounding: shipClass(sund.sound),
+	perennial: shipClass(PERENNIAL),
 	waybill: shipClass(WAYBILL),
 	overburden: shipClass(OVERBURDEN),
 	mantle: shipClass({ ...sund.mantle, faction: 'white' }),

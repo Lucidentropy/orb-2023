@@ -461,7 +461,7 @@ describe('Big cargo ships', () => {
 	test('have a turret for rocks and keep something to fight with', async () => {
 		const { clearingTurret, hardpointsOf, OUTFITS, readFit, stockFit } = await data('outfits');
 		const { fitRandom, npcFit } = await data('loadouts');
-		assert.equal(cargo.length, 8);
+		assert.equal(cargo.length, 9);
 		for (const id of cargo) {
 			const { index } = clearingTurret(id);
 			assert.equal(hardpointsOf(id)[index].mount, 'turret', id);

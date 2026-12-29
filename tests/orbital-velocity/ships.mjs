@@ -88,7 +88,7 @@ test('Every ship has a place on its model for each gun and turret it can carry',
 test('Sund ships have working drives, weapon seats and finite triangles at every detail level', () => {
 	checkMeshes([
 		'lighter', 'sounding', 'waybill', 'lancet', 'breakwater', 'moth',
-		'nacre', 'petrel', 'mantle', 'caliper', 'puffin'
+		'nacre', 'petrel', 'mantle', 'caliper', 'puffin', 'parallax'
 	], ({ maker, id }) => assert.equal(maker, 'sund', id));
 });
 
@@ -96,7 +96,7 @@ test('Catalog ships are on sale, with drives, weapon seats and three detail leve
 	checkMeshes([
 		'dinghy', 'onesie', 'jitney', 'handcart', 'doorstop', 'azimuth', 'zenith', 'picket', 'sledge', 'bailiff',
 		'transit', 'sextant', 'chandler', 'warden', 'drover', 'mortar', 'caravan', 'crucible', 'nutcracker',
-		'truncheon', 'bellwether', 'anvil', 'grizzly', 'overburden'
+		'truncheon', 'bellwether', 'anvil', 'grizzly', 'overburden', 'perennial'
 	], ({ special, id }) => assert.notEqual(special, true, id));
 });
 

@@ -313,6 +313,32 @@
 		"sparkBrightness": 0.55,
 		"sparkColor": [0.12, 0.82, 1]
 	},
+	"parallax": {
+		"color": [
+			0.12,
+			0.82,
+			1
+		],
+		"length": 2,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.18,
+		"glow": 1.6,
+		"sparks": 26,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [
+			0.12,
+			0.82,
+			1
+		]
+	},
 	"nacre": {
 		"color": [0.12, 0.82, 1],
 		"length": 1.8,
@@ -546,6 +572,32 @@
 		"sparkSpread": 0.1396,
 		"sparkBrightness": 0.55,
 		"sparkColor": [0.12, 0.82, 1]
+	},
+	"perennial": {
+		"color": [
+			0.3,
+			1,
+			0.45
+		],
+		"length": 0.8,
+		"life": 0.4,
+		"width": 1.45,
+		"endWidth": 0.75,
+		"falloff": 2.4,
+		"brightness": 1.5,
+		"heat": 1,
+		"flicker": 0.14,
+		"glow": 1,
+		"sparks": 10,
+		"sparkLife": 0.7,
+		"sparkSize": 1.7,
+		"sparkSpread": 0.1396,
+		"sparkBrightness": 0.55,
+		"sparkColor": [
+			0.3,
+			1,
+			0.45
+		]
 	},
 	"waybill": {
 		"color": [0.12, 0.82, 1],

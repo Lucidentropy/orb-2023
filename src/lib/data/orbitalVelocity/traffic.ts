@@ -91,8 +91,8 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	explorers: {
 		name: 'Explorers',
 		description: 'Scouts and survey ships, mostly out at the edges.',
-		ships: { scout: 3, pathfinder: 2, sounding: 1 },
-		fleets: ['pathfinder', 'sounding']
+		ships: { scout: 3, parallax: 3, pathfinder: 2, sounding: 1, perennial: 0.3 },
+		fleets: ['pathfinder', 'sounding', 'perennial']
 	},
 	smugglers: {
 		name: 'Smugglers',
@@ -332,6 +332,15 @@ export const FLEETS: Fleet[] = [
 		discipline: 0.6
 	},
 	{ lead: 'liner', escorts: [{ ship: 'fighter', count: [2, 2] }], share: 1.5, discipline: 0.45 },
+	{
+		lead: 'perennial',
+		escorts: [
+			{ ship: 'pathfinder', count: [1, 1] },
+			{ ship: 'parallax', count: [1, 2] }
+		],
+		share: 0.4,
+		discipline: 0.6
+	},
 	{
 		lead: 'tanker',
 		escorts: [{ ship: 'light-freighter', count: [1, 2] }],

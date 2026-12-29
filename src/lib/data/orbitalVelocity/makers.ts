@@ -46,7 +46,7 @@ export const SHIP_MAKERS: Record<ShipMakerId, ShipMaker> = {
 		seat: 'Hollow Crown, in the Inner Run',
 		slogan: 'What goes around.',
 		background:
-			'Atmos was three students on an island a long way south of everything, making a refit kit for Cartwright ships. The kit kept growing until there was more of it than ship, so they threw out the ship and called what was left Nova. They had also worked out what goes wrong on long trips. People need weight under their feet and somewhere to go for a walk, so everything Atmos builds turns. A Pathfinder gets home from further away than anything else on sale, and a Hercules has street signs. Atmos thinks flat decks are a fashion that will pass, and says so in the manuals. It will fit guns if you ask, with a sigh.',
+			'Atmos was three students on an island a long way south of everything, making a refit kit for Cartwright ships. The kit kept growing until there was more of it than ship, so they threw out the ship and called what was left Nova. They had also worked out what goes wrong on long trips. People need weight under their feet and somewhere to go for a walk, so everything Atmos builds turns. A Perennial gets home from further away than anything else on sale, and a Hercules has street signs. Atmos thinks flat decks are a fashion that will pass, and says so in the manuals. It will fit guns if you ask, with a sigh.',
 		drive: { name: 'Green', color: [0.3, 1, 0.45] }
 	},
 	nightjar: {

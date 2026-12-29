@@ -11,6 +11,8 @@ export interface ShipArms {
 	secondary?: OutfitId[];
 	/** The turret that keeps rocks off it, on one hardpoint whatever else the ship carries. */
 	clearing?: { outfit: OutfitId; turret: number };
+	/** What ships nobody is playing pick from instead, if the shipyard's are lighter. */
+	traffic?: Pick<ShipArms, 'gun' | 'turret' | 'secondary'>;
 }
 
 /**
@@ -78,10 +80,19 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		turret: ['laser-turret', 'point-defense'],
 		secondary: ['javelin-launcher', 'cruise-launcher', 'interceptor-launcher', 'repair-bot-bay']
 	},
+	parallax: {
+		gun: ['laser'],
+		turret: ['point-defense'],
+		secondary: ['interceptor-launcher', 'repair-bot-bay']
+	},
 	nacre: {
-		gun: ['scrambler'],
-		turret: ['ion-turret', 'laser-turret'],
-		secondary: ['emp-launcher', 'emp-mine-layer', 'stiletto-launcher', 'repair-bot-bay']
+		gun: ['laser'],
+		turret: ['point-defense'],
+		traffic: {
+			gun: ['scrambler'],
+			turret: ['ion-turret', 'laser-turret'],
+			secondary: ['emp-launcher', 'emp-mine-layer', 'stiletto-launcher', 'repair-bot-bay']
+		}
 	},
 	petrel: { turret: ['point-defense'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
 	liner: { turret: ['point-defense'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
@@ -130,6 +141,12 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		gun: ['particle-beam'],
 		turret: ['prism-turret', 'ion-turret', 'repair-turret'],
 		secondary: ['emp-launcher', 'emp-torpedo-tube', 'interceptor-launcher', 'repair-bot-bay']
+	},
+	perennial: {
+		gun: ['particle-beam'],
+		turret: ['point-defense', 'prism-turret', 'laser-turret', 'repair-turret'],
+		secondary: ['interceptor-launcher', 'emp-launcher', 'missile-launcher', 'repair-bot-bay'],
+		clearing: { outfit: 'heavy-mining-turret', turret: 4 }
 	},
 	waybill: {
 		turret: ['laser-turret', 'point-defense', 'tractor-turret'],

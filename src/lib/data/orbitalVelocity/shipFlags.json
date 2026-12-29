@@ -186,6 +186,17 @@
 		"allowRandomPalette": true,
 		"takesLivery": true
 	},
+	"parallax": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": false,
+		"takesLivery": false
+	},
 	"nacre": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,
@@ -328,6 +339,17 @@
 		"untargetable": false,
 		"allowRandomPalette": true,
 		"takesLivery": true
+	},
+	"perennial": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": false,
+		"takesLivery": false
 	},
 	"waybill": {
 		"canHaveHangarBay": false,

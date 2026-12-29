@@ -118,12 +118,19 @@
 		"lean": 0.35,
 		"length": 163
 	},
+	"parallax": {
+		"maxSpeed": 680,
+		"acceleration": 340,
+		"turnRate": 2.4435,
+		"lean": 0.55,
+		"length": 96
+	},
 	"nacre": {
-		"maxSpeed": 430,
-		"acceleration": 200,
-		"turnRate": 1.4835,
-		"lean": 0.35,
-		"length": 139
+		"maxSpeed": 520,
+		"acceleration": 230,
+		"turnRate": 1.5708,
+		"lean": 0.4,
+		"length": 150
 	},
 	"petrel": {
 		"maxSpeed": 370,
@@ -165,7 +172,7 @@
 		"acceleration": 160,
 		"turnRate": 0.9599,
 		"lean": 0.3,
-		"length": 220
+		"length": 235
 	},
 	"destroyer": {
 		"maxSpeed": 380,
@@ -203,11 +210,18 @@
 		"length": 340
 	},
 	"sounding": {
-		"maxSpeed": 270,
-		"acceleration": 90,
-		"turnRate": 0.5585,
+		"maxSpeed": 310,
+		"acceleration": 100,
+		"turnRate": 0.576,
 		"lean": 0.18,
-		"length": 358
+		"length": 430
+	},
+	"perennial": {
+		"maxSpeed": 180,
+		"acceleration": 45,
+		"turnRate": 0.2618,
+		"lean": 0.06,
+		"length": 900
 	},
 	"waybill": {
 		"maxSpeed": 170,

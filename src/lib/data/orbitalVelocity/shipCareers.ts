@@ -9,7 +9,6 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 	onesie: null,
 	dinghy: null,
 	lighter: null,
-	nacre: null,
 	picket: null,
 	bailiff: null,
 	sextant: null,
@@ -38,8 +37,11 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 	liner: 'passengers',
 
 	scout: 'explorer',
+	parallax: 'explorer',
+	nacre: 'explorer',
 	pathfinder: 'explorer',
 	sounding: 'explorer',
+	perennial: 'explorer',
 
 	courier: 'runner',
 	clipper: 'runner',
@@ -102,9 +104,12 @@ export const SHIP_RATINGS: Partial<Record<ShipClassId, number>> = {
 	transit: 1,
 	liner: 6,
 
-	scout: 2,
-	pathfinder: 5,
-	sounding: 6,
+	scout: 1,
+	parallax: 2,
+	nacre: 3,
+	pathfinder: 4,
+	sounding: 5,
+	perennial: 6,
 
 	courier: 2,
 	clipper: 3,

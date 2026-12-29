@@ -307,7 +307,7 @@ export function npcFit(
 	};
 	const arms = tierArms(ship);
 	// A ship flying for nobody in particular carries what its class is known for.
-	const known = kitId || pirate || tries ? undefined : SHIP_ARMS[id];
+	const known = kitId || pirate || tries ? undefined : (SHIP_ARMS[id]?.traffic ?? SHIP_ARMS[id]);
 	const pools = {
 		gun: kit.gun ?? known?.gun ?? poolOf(arms.gun, kit),
 		turret: kit.turret ?? known?.turret ?? poolOf(arms.turret, kit)

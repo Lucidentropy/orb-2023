@@ -116,8 +116,11 @@
 		"lancet": {
 			"purpose": "Long-range sniper"
 		},
+		"parallax": {
+			"purpose": "Small telescope ship"
+		},
 		"nacre": {
-			"purpose": "Sensor patrol ship"
+			"purpose": "Mid-size explorer with sensor balls"
 		},
 		"petrel": {
 			"purpose": "Mid-size passenger ship"
@@ -151,6 +154,9 @@
 		},
 		"sounding": {
 			"purpose": "Survey and science cruiser"
+		},
+		"perennial": {
+			"purpose": "Deep space colony ship"
 		},
 		"waybill": {
 			"purpose": "Container train tractor"
