@@ -389,8 +389,7 @@
 	}
 
 	.thing .tag,
-	.radio .tag,
-	.bartender .tag {
+	.radio .tag {
 		opacity: 0;
 	}
 
