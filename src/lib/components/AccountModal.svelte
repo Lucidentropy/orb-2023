@@ -566,7 +566,7 @@
 								<form class="mt-3" onsubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; if ((await act('displayName', { displayName }))?.ok) closeSection(form); }}>
 									<label for="account-display-name" class="sr-only">Display name</label>
 									<div class="flex gap-2">
-										<input id="account-display-name" class="field-input" required minlength="3" maxlength="24" bind:value={displayName} />
+										<input id="account-display-name" class="field-input" required minlength="3" maxlength="48" bind:value={displayName} />
 										<button class="btn-primary shrink-0" disabled={busy}>Save</button>
 									</div>
 									<p class="field-hint">Shown on your profile and in games.</p>

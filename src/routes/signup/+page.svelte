@@ -31,7 +31,7 @@
 		<fieldset class="border-0 p-0 disabled:opacity-50" disabled={!page.data.emailEnabled}>
 			<div class="mb-4">
 				<label class="field-label" for="displayName">Display name</label>
-				<input id="displayName" name="displayName" class="field-input" autocomplete="nickname" required minlength="3" maxlength="24" value={form?.displayName ?? ''} />
+				<input id="displayName" name="displayName" class="field-input" autocomplete="nickname" required minlength="3" maxlength="48" value={form?.displayName ?? ''} />
 				<p class="field-hint">Shown on your profile and in games. You can change it later.</p>
 			</div>
 			<div class="mb-4">

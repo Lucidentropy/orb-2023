@@ -98,13 +98,13 @@ export async function isDisplayNameTaken(name: string, exceptUserId?: string, db
 
 /** Picks a free display name based on `base`, adding a number when it's taken. */
 export async function availableDisplayName(base: string, db: Query = sql): Promise<string> {
-	let name = (validDisplayName(base) ?? 'Orbling').slice(0, 20);
-	if (name.length < 3) name = `${name}orb`;
+	const name = validDisplayName(base) ?? 'Orbling';
+	const short = [...name].slice(0, 20).join('');
 	for (let i = 0; i < 50; i++) {
-		const candidate = i === 0 ? name : `${name}${Math.floor(Math.random() * 9000) + 1000}`;
+		const candidate = i === 0 ? name : `${short}${Math.floor(Math.random() * 9000) + 1000}`;
 		if (!(await isDisplayNameTaken(candidate, undefined, db))) return candidate;
 	}
-	return `${name}${Date.now().toString(36)}`;
+	return `${short}${Date.now().toString(36)}`;
 }
 
 export async function createUser(input: {

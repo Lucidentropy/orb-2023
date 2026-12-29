@@ -113,7 +113,7 @@
 						<fieldset class="m-0 flex flex-col gap-5 border-0 p-0 disabled:opacity-60" disabled={locked}>
 							<div>
 								{@render fieldLabel('detail-name', 'Display name')}
-								<input id="detail-name" name="displayName" class="field-input" required minlength="3" maxlength="24" value={account.displayName} />
+								<input id="detail-name" name="displayName" class="field-input" required minlength="3" maxlength="48" value={account.displayName} />
 							</div>
 							<div>
 								{@render fieldLabel('detail-email', 'Email')}
