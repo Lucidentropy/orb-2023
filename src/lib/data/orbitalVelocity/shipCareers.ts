@@ -59,10 +59,10 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 	chandler: 'patrol-captain',
 	warden: 'patrol-captain',
 	destroyer: 'patrol-captain',
+	cruiser: 'patrol-captain',
 
 	mortar: 'commander',
 	caliper: 'commander',
-	cruiser: 'commander',
 	bellwether: 'commander',
 	mantle: 'commander',
 	battlecruiser: 'commander',
@@ -119,16 +119,16 @@ export const SHIP_RATINGS: Partial<Record<ShipClassId, number>> = {
 	gunboat: 6,
 	sledge: 3,
 
-	truncheon: 2,
+	truncheon: 3,
 	corvette: 3,
 	chandler: 2,
-	warden: 5,
-	destroyer: 6,
+	warden: 4,
+	destroyer: 5,
+	cruiser: 6,
 
 	mortar: 2,
 	caliper: 3,
 	bellwether: 3,
-	cruiser: 4,
 	mantle: 5,
 	battlecruiser: 6,
 

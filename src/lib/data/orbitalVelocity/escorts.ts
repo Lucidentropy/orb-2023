@@ -1,5 +1,6 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { capitalDrive } from './capitalParts';
+import { lightBar, PATROL_PAINT, wraparound } from './patrolLook';
 import { barrel, dressed, drum, form, hose, lamps, near, steps, tailFin } from './hullForms';
 import {
 	block,
@@ -14,6 +15,17 @@ import {
 import { beam, blend } from './solidParts';
 import { armored, husk, type Section } from './structures';
 
+/** The upper deck of a command tower, which holds its bridge. */
+export function towerDeck(y: number, z: number, [wide, long, high]: [number, number, number]) {
+	const [w, l] = [wide / 2, long / 2];
+	return form([
+		[y + l * 0.72, w * 0.52, z + high * 0.72, z + high * 0.5, z + high * 0.34, 0.75],
+		[y + l * 0.55, w * 0.72, z + high * 0.86, z + high * 0.5, z + high * 0.3, 0.62],
+		[y - l * 0.35, w * 0.78, z + high * 0.9, z + high * 0.5, z + high * 0.3, 0.58],
+		[y - l * 0.75, w * 0.52, z + high * 0.76, z + high * 0.5, z + high * 0.34, 0.7]
+	]);
+}
+
 /** A command tower with a wraparound window, a roof deck and masts. `y` is its middle and `z` its foot. */
 export function tower(
 	y: number,
@@ -27,12 +39,7 @@ export function tower(
 		[y - l * 0.6, w, z + high * 0.56, z, z - 0.03, 0.58],
 		[y - l * 1.1, w * 0.72, z + high * 0.3, z, z - 0.03, 0.7]
 	]);
-	const deck = form([
-		[y + l * 0.72, w * 0.52, z + high * 0.72, z + high * 0.5, z + high * 0.34, 0.75],
-		[y + l * 0.55, w * 0.72, z + high * 0.86, z + high * 0.5, z + high * 0.3, 0.62],
-		[y - l * 0.35, w * 0.78, z + high * 0.9, z + high * 0.5, z + high * 0.3, 0.58],
-		[y - l * 0.75, w * 0.52, z + high * 0.76, z + high * 0.5, z + high * 0.34, 0.7]
-	]);
+	const deck = towerDeck(y, z, [wide, long, high]);
 	const roof = z + high * 0.9;
 	const panes = Math.round(14 + long * 20);
 	return [
@@ -110,8 +117,8 @@ export const DESTROYER: ShipDesign = {
 	description: 'Four long guns with a reactor and a crew attached. Point the front at the problem.',
 	model: {
 		colors: {
+			...PATROL_PAINT,
 			hull: [0.17, 0.168, 0.16],
-			plating: [0.085, 0.087, 0.095],
 			trim: [0.27, 0.265, 0.25]
 		},
 		details: {
@@ -151,6 +158,7 @@ export const DESTROYER: ShipDesign = {
 					...fore.body('hull'),
 					...fore.plates(171, [0.08, 0.54], [18, 72], [5, 3], MIRROR),
 					fore.hoop('accent', [0.5, 0.54], 0.008),
+					fore.hoop('otherCrates', [0.478, 0.488], 0.0095),
 					fore.hoop('trim', [0.07, 0.1], 0.008),
 					fore.patch('faction', [0.3, 0.48], [82, 98], 0.0085),
 					...fore.windows(10, [0.12, 0.44], [22, 28], MIRROR),
@@ -320,10 +328,13 @@ export const DESTROYER: ShipDesign = {
 					...stern.body('hull'),
 					...stern.plates(181, [-0.86, -0.64], [8, 64], [3, 2], MIRROR),
 					stern.hoop('accent', [-0.74, -0.71], 0.009),
+					stern.hoop('otherCrates', [-0.759, -0.75], 0.009),
 					...stern.louvre(4, [-0.86, -0.76], [72, 108]),
 					...stern.works(183, 14, [-0.86, -0.64], [40, 66], 0.026, MIRROR),
 					block('plating', [0.19, -0.79, -0.02], [0.12, 0.12, 0.11], { ...MIRROR, bevel: 0.025 }),
 					...tower(0.14, 0.2, [0.17, 0.2, 0.14]),
+					...wraparound(towerDeck(0.14, 0.2, [0.17, 0.2, 0.14]), [0.18, 0.206], [22, 60], 7, 0.003),
+					...lightBar(0.128, 0.331, 0.085),
 					...tailFin(0.4 * fins, {
 						z: 0.15,
 						rear: -0.9,

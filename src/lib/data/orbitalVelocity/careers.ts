@@ -155,7 +155,7 @@ export const CAREERS: Career[] = [
 		missions: { now: ['Patrols'], ideas: ['Convoy guard', 'Moving seized cargo'] },
 		earn: 'Faction pay, seized goods',
 		spend: 'Scanners, armor',
-		stats: [{ ...speed, atLeast: 360 }, { ...jumps, atLeast: 5 }, turrets, shield, hull, cargo]
+		stats: [{ ...speed, atLeast: 300 }, { ...jumps, atLeast: 5 }, turrets, shield, hull, cargo]
 	},
 	{
 		id: 'commander',

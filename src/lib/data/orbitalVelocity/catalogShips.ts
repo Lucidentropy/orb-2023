@@ -1,10 +1,12 @@
 import { dinghyBoat } from './dinghy';
 import { chandlerDrives } from './hallamRefit';
-import { belly, clutter, funnel, lit, longGun, portholes, ribs } from './kitParts';
+import { belly, clutter, funnel, lit, longGun, portholes, ribs, type Kit } from './kitParts';
 import { blastWall, fieldBays, landingPad } from './landingPads';
 import { blade, form, tailFin } from './hullForms';
+import { lightBar, PATROL_PAINT, patrolHoops, wraparound } from './patrolLook';
+import { towerDeck } from './escorts';
 import { mast, MIRROR, slab, type ShipDesign } from './shipParts';
-import { beam } from './solidParts';
+import { beam, blend, solid, type Paint, type Point } from './solidParts';
 import { flightDeck, island } from './sund';
 
 import { design } from './catalogKit';
@@ -35,6 +37,43 @@ export const dinghy: ShipDesign = {
 	notSold: true
 };
 
+/** The Chandler's stripes: a band around its bow and a leaning one on each side, broad and then thin. */
+function chandlerStripes({ parts }: Kit) {
+	const around = (color: Paint, aft: number, fore: number) => {
+		const ring = (y: number): Point[] => {
+			const share = (y - 0.7) / 0.06;
+			const [w, h] = [
+				Math.min(0.28, blend(0.28, 0.26, share)) + 0.009,
+				Math.min(0.18, blend(0.18, 0.17, share)) + 0.009
+			];
+			return [
+				[-w * 0.64, y, h],
+				[w * 0.64, y, h],
+				[w, y, h * 0.38],
+				[w, y, -h * 0.49],
+				[w * 0.71, y, -h],
+				[-w * 0.71, y, -h],
+				[-w, y, -h * 0.49],
+				[-w, y, h * 0.38]
+			];
+		};
+		parts.push(solid(color, ring(aft), ring(fore)));
+	};
+	around('faction', 0.712, 0.758);
+	around('otherCrates', 0.69, 0.7);
+	const leaning = (color: Paint, aft: number, fore: number) => {
+		const loop = (x: number): Point[] => [
+			[x, fore + 0.03, 0.1],
+			[x, fore - 0.03, -0.06],
+			[x, aft - 0.03, -0.06],
+			[x, aft + 0.03, 0.1]
+		];
+		parts.push(solid(color, loop(0.309), loop(0.313), MIRROR));
+	};
+	leaning('faction', 0.33, 0.4);
+	leaning('otherCrates', 0.295, 0.312);
+}
+
 export const chandler = design(
 	'chandler',
 	'Chandler',
@@ -62,7 +101,7 @@ export const chandler = design(
 		// Four holds under hatch covers, with a rail down each side and a derrick over the second.
 		for (let i = 0; i < 4; i++) {
 			const y = 0.54 - i * 0.25;
-			const color = i % 2 ? 'crates' : 'otherCrates';
+			const color = i % 2 ? 'crates' : 'hull';
 			box('plating', 0, y, 0.185, 0.34, 0.22, 0.02, 0.006);
 			box(color, 0, y, 0.2, 0.3, 0.19, 0.022, 0.008);
 			ribs(k, 'nozzles', 0, [y - 0.08, y + 0.08], 0.213, 0.3, 0.006, 5, 0.008, true);
@@ -79,11 +118,17 @@ export const chandler = design(
 			beam('trim', [0, 0.415, 0.4], [0, 0.62, 0.28], 0.008, 0.005)
 		);
 		funnel(k, 0.1, -0.8, 0.2, 0.08, 0.07, 0.12);
+		chandlerStripes(k);
+		parts.push(
+			...wraparound(towerDeck(-0.62, 0.2, [0.4, 0.24, 0.16]), [-0.575, -0.54], [16, 60], 11),
+			...lightBar(-0.61, 0.352, 0.13)
+		);
 		// Gun tubs on sponsons, braced from below.
 		for (const y of [0.58, -0.3]) {
 			box('plating', 0.31, y, 0.06, 0.14, 0.18, 0.16, 0.025);
 			box('hull', 0.31, y, 0.135, 0.16, 0.2, 0.02, 0.006);
 			link([0.26, y, -0.14], [0.36, y, -0.02], 0.016, 'trim');
+			box('crates', 0.31, y, 0.012, 0.146, 0.186, 0.02);
 			ribs(k, 'nozzles', 0.383, [y - 0.07, y + 0.07], 0.06, 0.006, 0.12, 5, 0.012, true);
 			station(0.32, y, 0.172, 0.045);
 		}
@@ -98,8 +143,8 @@ export const chandler = design(
 			-0.06,
 			0.1
 		);
-		portholes(k, 0.312, [-0.14, 0.42], 0.06, 14, 0.012);
-		portholes(k, 0.312, [-0.14, 0.42], 0.01, 14, 0.012);
+		portholes(k, 0.312, [-0.14, 0.24], 0.06, 10, 0.012);
+		portholes(k, 0.312, [-0.14, 0.24], 0.01, 10, 0.012);
 		belly(k, [-0.74, 0.7], 0.24, -0.16, 0.06, 97);
 		chandlerDrives(k);
 		battery(0.09, 0.98, 0, 0.016);
@@ -118,6 +163,8 @@ export const chandler = design(
 		);
 	}
 );
+
+chandler.model.colors = { ...chandler.model.colors, ...PATROL_PAINT };
 
 export const warden = design(
 	'warden',
@@ -150,8 +197,18 @@ export const warden = design(
 			...island(0.2, 0.105, [0.1, 0.12, 0.06]),
 			mast([0, -0.16, 0.235], 0.18),
 			mast([0.045, -0.04, 0.235], 0.09, MIRROR),
-			h.hoop('faction', [0.74, 0.77], 0.006),
-			h.hoop('plating', [0.6, 0.62], 0.005)
+			...patrolHoops(h, 0.8, 0.06, 0.07, 0.009),
+			h.hoop('plating', [0.6, 0.615], 0.009),
+			h.hoop('plating', [0.93, 0.945], 0.006),
+			...wraparound(
+				towerDeck(-0.1, 0.11, [0.17, 0.26, 0.12]),
+				[-0.052, -0.012],
+				[18, 60],
+				9,
+				0.003
+			),
+			...wraparound(towerDeck(0.2, 0.105, [0.1, 0.12, 0.06]), [0.222, 0.24], [18, 60], 5, 0.002),
+			...lightBar(-0.105, 0.223, 0.085)
 		);
 		// The armor belt, and a weather deck over it for the secondary guns.
 		panel(
@@ -181,6 +238,13 @@ export const warden = design(
 		ribs(k, 'trim', 0.19, [-0.46, 0.26], 0.032, 0.1, 0.004, 16, 0.006, true);
 		ribs(k, 'nozzles', 0.266, [-0.5, 0.3], -0.035, 0.008, 0.04, 12, 0.03, true);
 		pod(0.32, -0.86, 0, 0.08, 0.48, 'hull');
+		for (const [color, y, l] of [
+			['faction', -0.52, 0.045],
+			['otherCrates', -0.558, 0.01]
+		] as const) {
+			box(color, 0.32, y, 0.08, 0.103, l, 0.008);
+			box(color, 0.402, y, -0.004, 0.008, l, 0.07);
+		}
 		for (const y of [-0.46, -0.62]) link([0.16, y + 0.03, 0], [0.32, y, 0], 0.032, 'hull');
 		funnel(k, 0, -0.42, 0.115, 0.09, 0.12, 0.09);
 		grille(0.07, -0.62, 0.11, 0.07, 0.12);
@@ -208,6 +272,8 @@ export const warden = design(
 		);
 	}
 );
+
+warden.model.colors = { ...warden.model.colors, ...PATROL_PAINT };
 
 const droverDesign = design(
 	'drover',
@@ -242,14 +308,12 @@ const droverDesign = design(
 			...h.windows(30, [-0.36, 0.8], [17, 23], MIRROR)
 		);
 		// A dorsal fairing that sweeps up into the fin.
-		const spine = form(
-			[
-				[0.24, 0.01, 0.092, 0.07, 0.07, 1],
-				[0.06, 0.05, 0.118, 0.07, 0.07, 0.9],
-				[-0.5, 0.06, 0.13, 0.07, 0.07, 0.86],
-				[-0.82, 0.04, 0.11, 0.07, 0.07, 0.9]
-			]
-		);
+		const spine = form([
+			[0.24, 0.01, 0.092, 0.07, 0.07, 1],
+			[0.06, 0.05, 0.118, 0.07, 0.07, 0.9],
+			[-0.5, 0.06, 0.13, 0.07, 0.07, 0.86],
+			[-0.82, 0.04, 0.11, 0.07, 0.07, 0.9]
+		]);
 		parts.push(...spine.body('hull'), spine.patch('trim', [-0.7, 0.04], [82, 98], 0.002));
 		parts.push(
 			...tailFin(0.25, { rear: -0.84, front: -0.5, z: 0.12, sweep: 0.14, thick: 0.014, seed: 29 })
@@ -266,7 +330,11 @@ const droverDesign = design(
 			],
 			thick: [0.036, 0.01]
 		});
-		parts.push(wing.body('hull'), wing.body('faction', [0.88, 1], 0.002), wing.body('trim', [0, 0.06], 0.002));
+		parts.push(
+			wing.body('hull'),
+			wing.body('faction', [0.88, 1], 0.002),
+			wing.body('trim', [0, 0.06], 0.002)
+		);
 		// A faired sponson down each side, holding six capsules in a row.
 		const sponson = form(
 			[

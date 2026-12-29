@@ -34,7 +34,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	'blockade-runner':
 		'A rounded, lathe-smooth smuggler in gunmetal grey, sleek and windowless, with four big engines clustered at the back for leaving early.',
 	corvette:
-		'A small, scrappy warship with a hammerhead bow, armored casemates down both sides, a little bridge and a gun at each end of the hammer.',
+		'A small, scrappy warship with a hammerhead bow and a glass visor across it, a blue and a thin red stripe, armored casemates down both sides, a little bridge and a gun at each end of the hammer.',
 	lancet:
 		'One very long rail gun with a ship built around it: a slender spine, the cockpit perched over the breech and stabilizing fans in the shoulders.',
 	nacre:
@@ -104,9 +104,9 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	sextant:
 		'The top of the Burch catalog: the same rounded lines with a long gun boom along each side of the bow, a bounty hunter’s gunship.',
 	chandler:
-		'A sturdy, boxy merchantman with a gun tub on each corner, bolted plates and a hold that looks well used.',
+		'A sturdy, boxy merchantman with a gun tub on each corner, bolted plates, patrol stripes and a light bar on its bridge.',
 	warden:
-		'A navy frigate with clean lines, a bridge, turret mounts and escort lights: the smallest ship that looks like it can hold a system alone.',
+		'A navy frigate with clean lines, a bridge with a light bar, a blue and a red stripe around its bow, turret mounts and escort lights: the smallest ship that looks like it can hold a system alone.',
 	drover:
 		'A sleek private jet of a freighter in glossy pale paint over graphite, with a tinted glass band, slim nacelles and twelve sealed canisters slung along its sides.',
 	mortar:
@@ -118,7 +118,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	nutcracker:
 		'A heavy gray-green warship split at the bow into two tall, arched jaws full of guns, with ribbed galleries on their outer sides, a narrow waist, a blocky drive section and a small sensor tower with two ears.',
 	truncheon:
-		'A hunched olive patrol gunship: a dark bow that hooks down to a low point, a tall sensor block on its back, a stern that thins to a boom and narrow wings that sweep back and droop.',
+		'A hunched gray patrol gunship: a bow of dark framed glass that hooks down to a low point, a blue and a thin red stripe behind it, a tall sensor block with a light bar on its back, a stern that thins to a boom and narrow wings that sweep back and droop.',
 	bellwether:
 		'A fleet command ship like a great pale bird: a smooth curved beak over a dark jaw, two pale capsules along its back, and dark ribbed wings that end in curved blades.'
 };

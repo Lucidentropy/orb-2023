@@ -256,18 +256,18 @@
 			}
 		},
 		"corvette": {
-			"key": "17cfwc8",
-			"version": "ih2m9i",
+			"key": "os6z2s",
+			"version": "s41akl",
 			"reach": {
-				"left": 63.745000000000005,
-				"right": 63.745000000000005,
-				"top": 32.025,
-				"bottom": 32.63499999999999
+				"left": 73.15,
+				"right": 73.15,
+				"top": 36.75,
+				"bottom": 37.44999999999999
 			},
 			"stand": {
-				"around": 68.03972521535759,
-				"above": 24.400000000000006,
-				"below": 9.454999999999998
+				"around": 78.07837319795134,
+				"above": 28,
+				"below": 10.849999999999994
 			}
 		},
 		"lancet": {
@@ -361,18 +361,18 @@
 			}
 		},
 		"destroyer": {
-			"key": "133j6m5",
-			"version": "bnupgh",
+			"key": "1sl49t1",
+			"version": "1wxroxc",
 			"reach": {
-				"left": 125.4,
-				"right": 106.69999999999999,
-				"top": 86.89999999999999,
-				"bottom": 64.35
+				"left": 133.95,
+				"right": 113.97500000000002,
+				"top": 92.825,
+				"bottom": 68.73750000000001
 			},
 			"stand": {
-				"around": 125.45934712822736,
-				"above": 61.05,
-				"below": 37.400000000000006
+				"around": 134.01339352333378,
+				"above": 65.2125,
+				"below": 39.94999999999999
 			}
 		},
 		"bulk-hauler": {
@@ -421,8 +421,8 @@
 			}
 		},
 		"cruiser": {
-			"key": "1cnrxeg",
-			"version": "1s8byqc",
+			"key": "dhm378",
+			"version": "yhdamr",
 			"reach": {
 				"left": 186.15,
 				"right": 142.8,
@@ -430,7 +430,7 @@
 				"bottom": 75.64999999999998
 			},
 			"stand": {
-				"around": 195.95231290274342,
+				"around": 196.18362485757538,
 				"above": 68.85,
 				"below": 42.5
 			}
@@ -736,23 +736,23 @@
 			}
 		},
 		"chandler": {
-			"key": "b4ascy",
-			"version": "1ccve0l",
+			"key": "1ybzo22",
+			"version": "zemdaj",
 			"reach": {
-				"left": 110.1875,
+				"left": 109.1625,
 				"right": 89.17500000000001,
 				"top": 69.1875,
-				"bottom": 49.712500000000006
+				"bottom": 50.73750000000001
 			},
 			"stand": {
-				"around": 116.1241397686669,
+				"around": 116.25696868533288,
 				"above": 55.8625,
 				"below": 24.599999999999994
 			}
 		},
 		"warden": {
-			"key": "6l453s",
-			"version": "1tmvu0q",
+			"key": "h56das",
+			"version": "tc1rrv",
 			"reach": {
 				"left": 135.8125,
 				"right": 109.97499999999997,
@@ -841,16 +841,16 @@
 			}
 		},
 		"truncheon": {
-			"key": "2exycn",
-			"version": "1ymsl54",
+			"key": "4dxrkq",
+			"version": "43lylw",
 			"reach": {
-				"left": 54.86,
+				"left": 54.6,
 				"right": 42.64,
-				"top": 22.880000000000003,
+				"top": 22.620000000000005,
 				"bottom": 29.64
 			},
 			"stand": {
-				"around": 54.614926179694145,
+				"around": 54.749698108908625,
 				"above": 15.86,
 				"below": 15.86
 			}

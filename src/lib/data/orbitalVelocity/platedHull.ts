@@ -34,6 +34,73 @@ export const framesOf = (rows: number[][], x = 0): Section[] =>
 	rows.map(([y, w, h, z = 0]) => [y, x - w, x + w, z - h, z + h]);
 
 /**
+ * Small plates over a stretch, in staggered courses `pitch` long. `lanes` gives the faces to
+ * cover and how many plates go across each. Some are cut in two, and a few are hatches or vents.
+ */
+export const tilesOver =
+	(
+		plate: (
+			color: Paint,
+			ys: Span,
+			face: number,
+			across: Span,
+			lift: number,
+			more: More
+		) => ReturnType<typeof solid>
+	) =>
+	(
+		seed: number,
+		[aft, fore]: Span,
+		lanes: Record<number, number>,
+		color: Paint = 'hull',
+		pitch = 0.036
+	) => {
+		const random = dice(seed);
+		const near: More = { closeUp: true };
+		const out: ReturnType<typeof solid>[] = [];
+		const count = Math.max(1, Math.round((fore - aft) / pitch));
+		const step = (fore - aft) / count;
+		const gap = Math.min(0.0009, step * 0.03);
+		const course = (face: number, [l, r]: Span, a: number, b: number) => {
+			const pick = random();
+			const lift = 0.0012 + random() * 0.0014;
+			if (pick < 0.07) return;
+			const across = (from: number, to: number): Span => [blend(l, r, from), blend(l, r, to)];
+			const along = (from: number, to: number): Span => [blend(a, b, from), blend(a, b, to)];
+			const paint = pick < 0.08 ? 'trim' : pick < 0.13 ? 'plating' : color;
+			if (pick > 0.975) {
+				out.push(plate('nozzles', [a, b], face, [l, r], 0.001, near));
+				for (let n = 0; n < 4; n++)
+					out.push(
+						plate(paint, along(n / 4 + 0.05, n / 4 + 0.17), face, across(0.08, 0.92), 0.003, near)
+					);
+			} else if (pick > 0.8) {
+				const at = 0.35 + random() * 0.3;
+				out.push(
+					plate(paint, along(0, at - 0.015), face, [l, r], lift, near),
+					plate(color, along(at + 0.015, 1), face, [l, r], lift * 0.7, near)
+				);
+			} else {
+				out.push(plate(paint, [a, b], face, [l, r], lift, near));
+				if (pick > 0.74)
+					out.push(plate('plating', along(0.3, 0.7), face, across(0.3, 0.7), lift + 0.0016, near));
+			}
+		};
+		for (const [face, wide] of Object.entries(lanes))
+			for (let lane = 0; lane < wide; lane++) {
+				const shift = (lane % 2) * 0.5;
+				for (let i = 0; i < count + (shift ? 1 : 0); i++)
+					course(
+						Number(face),
+						[(lane + 0.015) / wide, (lane + 0.985) / wide],
+						Math.max(aft, aft + step * (i - shift)) + gap,
+						Math.min(fore, aft + step * (i + 1 - shift)) - gap
+					);
+			}
+		return out;
+	};
+
+/**
  * A plated hull through frames from the bow back, with rounded corners of two facets each. Its
  * twelve faces count clockwise from the top: 0 top, 3 outer side, 6 underside, 9 inner side, with
  * the corners between them.
@@ -91,60 +158,6 @@ export function platedHull(rows: Section[], cut = 0.32, mirror = true) {
 		};
 		return solid(color, ring(at(a)), ring(at(b)), { mirror, ...more });
 	};
-	/**
-	 * Small plates over a stretch, in staggered courses `pitch` long. `lanes` gives the faces to
-	 * cover and how many plates go across each. Some are cut in two, and a few are hatches or vents.
-	 */
-	const tiles = (
-		seed: number,
-		[aft, fore]: Span,
-		lanes: Record<number, number>,
-		color: Paint = 'hull',
-		pitch = 0.036
-	) => {
-		const random = dice(seed);
-		const near: More = { closeUp: true };
-		const out: ReturnType<typeof plate>[] = [];
-		const count = Math.max(1, Math.round((fore - aft) / pitch));
-		const step = (fore - aft) / count;
-		const gap = Math.min(0.0009, step * 0.03);
-		const course = (face: number, [l, r]: Span, a: number, b: number) => {
-			const pick = random();
-			const lift = 0.0012 + random() * 0.0014;
-			if (pick < 0.07) return;
-			const across = (from: number, to: number): Span => [blend(l, r, from), blend(l, r, to)];
-			const along = (from: number, to: number): Span => [blend(a, b, from), blend(a, b, to)];
-			const paint = pick < 0.08 ? 'trim' : pick < 0.13 ? 'plating' : color;
-			if (pick > 0.975) {
-				out.push(plate('nozzles', [a, b], face, [l, r], 0.001, near));
-				for (let n = 0; n < 4; n++)
-					out.push(
-						plate(paint, along(n / 4 + 0.05, n / 4 + 0.17), face, across(0.08, 0.92), 0.003, near)
-					);
-			} else if (pick > 0.8) {
-				const at = 0.35 + random() * 0.3;
-				out.push(
-					plate(paint, along(0, at - 0.015), face, [l, r], lift, near),
-					plate(color, along(at + 0.015, 1), face, [l, r], lift * 0.7, near)
-				);
-			} else {
-				out.push(plate(paint, [a, b], face, [l, r], lift, near));
-				if (pick > 0.74)
-					out.push(plate('plating', along(0.3, 0.7), face, across(0.3, 0.7), lift + 0.0016, near));
-			}
-		};
-		for (const [face, wide] of Object.entries(lanes))
-			for (let lane = 0; lane < wide; lane++) {
-				const shift = (lane % 2) * 0.5;
-				for (let i = 0; i < count + (shift ? 1 : 0); i++)
-					course(
-						Number(face),
-						[(lane + 0.015) / wide, (lane + 0.985) / wide],
-						Math.max(aft, aft + step * (i - shift)) + gap,
-						Math.min(fore, aft + step * (i + 1 - shift)) - gap
-					);
-			}
-		return out;
-	};
+	const tiles = tilesOver(plate);
 	return { body, plate, band, tiles, spot };
 }

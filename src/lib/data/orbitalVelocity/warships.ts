@@ -2,6 +2,7 @@ import { capitalDrive, battleDeck, capacitor, cruiserDeck, dreadnoughtDeck } fro
 import { dreadnoughtBelly } from './dreadnoughtBelly';
 import { cruiserBelly } from './cruiserBelly';
 import type { ModelPart } from '$lib/types/orbitalVelocity';
+import { lightBar, PATROL_PAINT } from './patrolLook';
 import {
 	band,
 	block,
@@ -191,6 +192,7 @@ export const CRUISER: ShipDesign = {
 	description:
 		'A long gray wedge that other ships make way for. Turrets all over, so there’s no good side to come at it from.',
 	model: {
+		colors: { hull: [0.33, 0.33, 0.315], ...PATROL_PAINT },
 		details: {
 			engine: engineType('Drums'),
 			flanks: { label: 'Side hull width', min: 0.6, max: 1.4, step: 0.05, start: 1 },
@@ -206,6 +208,20 @@ export const CRUISER: ShipDesign = {
 				[0.24, 0.372, -0.02, 0.014],
 				[side, 0.0, -0.03, 0.013, true]
 			]);
+			const roof = 0.16 + 0.112 * tower;
+			/** A band around the bow between two distances along it. */
+			const bow = (color: ModelPart['color'], aft: number, fore: number) => {
+				const out = (y: number) => 0.24 - ((y - 0.1) / 0.62) * 0.09 + 0.005;
+				return plate(
+					color,
+					bothSides([
+						[out(fore), fore],
+						[out(aft), aft]
+					]),
+					[-0.113, 0.074],
+					{ top: 0.935 }
+				);
+			};
 			/** Half the width of the main hull's top. */
 			const edge = (y: number) => (y > 0.1 ? 0.24 - ((y - 0.1) / 0.62) * 0.09 : 0.24) * 0.95;
 			const decks = block('hull', [0, -0.3, 0.19], [0.13, 0.3, 0.07], {
@@ -326,10 +342,27 @@ export const CRUISER: ShipDesign = {
 						[0.11, 0.17],
 						{ top: 0.9 }
 					),
-					block('accent', [0.112, 0.64, 0.07], [0.03, 0.14, 0.012], MIRROR),
+					bow('faction', 0.65, 0.71),
+					bow('otherCrates', 0.625, 0.638),
 
 					...vents(6, [0, 0.07], [0.36, 0.56], 0.118),
 					...bridge([0, -0.46, 0.16], [0.18, 0.22, 0.16 * tower]),
+					// The bridge glass: a dark band across the front and sides, over a thin light.
+					block('glass', [0, -0.47, roof + 0.002], [0.156, 0.15, 0.026], {
+						front: [0.93, 0.9],
+						gloss: 1
+					}),
+					block('windows', [0, -0.47, roof - 0.012], [0.157, 0.151, 0.003], {
+						front: [0.93, 1],
+						light: 'steady'
+					}),
+					...[0, 0.018, 0.036, 0.054].map((x) =>
+						block('plating', [x, -0.394, roof + 0.002], [0.003, 0.004, 0.026], { mirror: x > 0 })
+					),
+					...[-0.53, -0.51, -0.49, -0.47, -0.45, -0.43].map((y) =>
+						block('plating', [0, y, roof + 0.002], [0.1555, 0.003, 0.028])
+					),
+					...lightBar(-0.425, roof + 0.017, 0.085),
 					...windows(16, 0.247, [-0.62, 0.1], 0.02, 0.013),
 					...windows(16, 0.25, [-0.62, 0.1], -0.04, 0.013),
 					// Side hulls that start behind the bow.
@@ -357,7 +390,12 @@ export const CRUISER: ShipDesign = {
 						{ top: 0.9, mirror: true }
 					),
 					block('faction', [(0.23 + side) / 2, -0.4, 0.085], [side - 0.28, 0.07, 0.016], MIRROR),
-					block('faction', [(0.23 + side) / 2, -0.29, 0.085], [side - 0.28, 0.03, 0.016], MIRROR),
+					block(
+						'otherCrates',
+						[(0.23 + side) / 2, -0.34, 0.085],
+						[side - 0.28, 0.018, 0.016],
+						MIRROR
+					),
 
 					// Hangar doors along the sides.
 					block('nozzles', [side - 0.004, -0.24, -0.02], [0.02, 0.26, 0.06], MIRROR),
