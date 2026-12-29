@@ -31,6 +31,7 @@
 		SPEECH,
 		voiceOf
 	} from '$lib/data/orbitalVelocity/languages';
+	import { BAR_LOOKS } from '$lib/data/orbitalVelocity/barRooms';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { toTranslate } from '$lib/data/orbitalVelocity/notes';
 	import { MOST_SPARES, spareName } from '$lib/data/orbitalVelocity/spares';
@@ -714,9 +715,12 @@
 	let shipClass = $derived(ownShip.shipClass);
 	let portView = $state<PortView>('port');
 	const music = new FlightMusic();
+	const barStation = $derived(
+		port && portView === 'bar' ? BAR_LOOKS[barAt(port).id].station : null
+	);
 	$effect.pre(() => {
-		const inside = !!port && portView === 'bar';
-		untrack(() => music.setBar(inside));
+		const station = barStation;
+		untrack(() => music.setBar(station));
 	});
 	const musicLevel = $derived(music.inBar ? 'music' : 'flightMusic');
 	$effect(() => music.setVolume(options.current[musicLevel]));
@@ -1198,14 +1202,15 @@
 	$effect(() => {
 		if (started && status === 'open') sendToServer({ type: 'spot', spot: port && portSpot });
 	});
-	/** Everyone playing, for the list of pilots and the map while either is open. */
+	/** Everyone playing, for the list of pilots, the map and the bar while any of them is open. */
 	let online = $state.raw<OnlinePilot[] | null>(null);
 	/** What the server last said about the elite ships, for the map. */
 	let elitesAway = $state.raw<ElitesAway>({});
 	/** The same on the title screen, which asks without a connection to the game. */
 	let titleOnline = $state.raw<OnlinePilot[] | null>(null);
+	let asksWho = $derived(panel === 'online' || mapOpen || (!!port && portView === 'bar'));
 	$effect(() => {
-		if (!started || (panel !== 'online' && !mapOpen) || status !== 'open') return;
+		if (!started || !asksWho || status !== 'open') return;
 		online = null;
 		const askWho = () => sendToServer({ type: 'who' });
 		askWho();
@@ -10758,13 +10763,13 @@
 								onaccept={(id) => ask({ type: 'mission', accept: id })}
 								onabandon={(id) => ask({ type: 'mission', abandon: id })}
 								onrearm={rearm}
+								others={online?.filter(({ id }) => id !== myId) ?? []}
 								hires={hires?.port === here.id ? hires.pilots : []}
 								{escorts}
 								onhire={(id, keep) => ask({ type: 'escort', hire: id, keep })}
 								onjoin={(id) => ask({ type: 'crew', join: id })}
 								onread={(id) => ask({ type: 'mail', read: id })}
 								oncopy={(letter) => ask({ type: 'note', letter })}
-								ondismiss={dismissEscort}
 								onleave={() => press(land)}
 							/>
 						{/snippet}

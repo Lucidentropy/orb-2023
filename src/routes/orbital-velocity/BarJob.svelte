@@ -7,6 +7,9 @@
 
 	interface Props {
 		offer: MissionOffer;
+		/** Who has the job, and what they look like. */
+		name: string;
+		look: string;
 		day: number;
 		/** What the pilot flies, to warn of ships that are too much for it. */
 		own: ShipClassId;
@@ -16,7 +19,7 @@
 		ondecline: () => void;
 	}
 
-	let { offer, day, own, why, onaccept, ondecline }: Props = $props();
+	let { offer, name, look, day, own, why, onaccept, ondecline }: Props = $props();
 
 	/** Facts that the route and the price already show. */
 	const SHOWN = ['Destroy', 'Board', 'Pick up at', 'Goes to', 'Paid at', 'Pays'];
@@ -34,9 +37,15 @@
 	);
 </script>
 
-<div class="job grid md:grid-cols-[2fr_3fr]">
-	<p class="m-0 p-4 text-xl leading-snug text-white">{offer.description}</p>
-	<section class="facts m-0 flex flex-col gap-4 p-4">
+<div class="grid md:min-h-0 md:grid-cols-[2fr_3fr]">
+	<div class="flex flex-col gap-3 p-4 md:overflow-y-auto">
+		<div>
+			<h4 class="game-title game-title-small">{name}</h4>
+			<p class="m-0 mt-1 text-orb-muted">{look}</p>
+		</div>
+		<p class="m-0 text-xl leading-snug text-white">{offer.description}</p>
+	</div>
+	<section class="facts m-0 flex flex-col gap-3 p-4 md:overflow-y-auto">
 		<div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
 			<div>
 				<p class="game-label m-0">{MISSION_KINDS[offer.kind]} · {classTag(offer.sizeClass)}</p>
@@ -83,10 +92,6 @@
 </footer>
 
 <style>
-	.job {
-		border-top: 1px solid var(--orb-border-faint);
-	}
-
 	.facts {
 		background: var(--game-bar);
 	}

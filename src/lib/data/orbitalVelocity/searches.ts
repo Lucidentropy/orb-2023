@@ -7,8 +7,10 @@ import type {
 	StationClassId,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
+import { BAR_LOOKS } from './barRooms';
 import { barAt } from './bars';
 import { FACTIONS } from './factions';
+import { STATIONS as RADIO } from './flightMusic';
 import { boardTime, isSafeTrip, isSurprise, offerOf, pick, placeAt, portsOf } from './missions';
 import { factionOf, regionOf } from './regions';
 import { planetClassOf, type PlanetClassId } from './survey';
@@ -158,6 +160,9 @@ const hasGiant = ({ system }: SearchPort) =>
 		(one) => one.kind === 'planet' && one.surface.type !== 'star' && planetClassOf(one) === 'gas'
 	);
 
+/** The radio station that the bar at a port has on. */
+const playsAt = (port: SystemObject) => BAR_LOOKS[barAt(port).id].station;
+
 const midSentence = (name: string) => name.replace(/^The /, 'the ');
 
 /** Everything a clue could say about a place besides what kind it is. None of it names the place or its system. */
@@ -165,7 +170,7 @@ function hintsFor(place: SearchPort): Hint[] {
 	const { system, port } = place;
 	const region = regionOf(system.id);
 	const faction = factionOf(system);
-	const bar = barAt(port).name;
+	const station = playsAt(port);
 	const hints: Hint[] = [];
 	if (region)
 		hints.push({
@@ -185,8 +190,8 @@ function hintsFor(place: SearchPort): Hint[] {
 	if (hasGiant(place)) hints.push({ part: 'with', text: 'a gas giant nearby', fits: hasGiant });
 	hints.push({
 		part: 'with',
-		text: `a bar called ${bar}`,
-		fits: (other) => barAt(other.port).name === bar
+		text: `a bar that plays ${RADIO.find(({ id }) => id === station)!.name}`,
+		fits: (other) => playsAt(other.port) === station
 	});
 	const { length } = system.links;
 	if (length <= 2)

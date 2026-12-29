@@ -43,6 +43,7 @@
 		MarketPrice,
 		MissionNews,
 		MissionOffer,
+		OnlinePilot,
 		OvOutcome,
 		PilotHoldings,
 		PortSpot,
@@ -54,6 +55,7 @@
 		SystemObject,
 		Weapon
 	} from '$lib/types/orbitalVelocity';
+	import type { BarPlace } from '$lib/types/ovBars';
 	import type { LanguageId } from '$lib/types/ovLanguages';
 	import type { ComponentProps } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -160,6 +162,8 @@
 		onrefuse: (id: string) => void;
 		onabandon: (id: string) => void;
 		onrearm: (ammo: AmmoId | null) => void;
+		/** Everyone else who's playing, as far as the server has said. */
+		others: OnlinePilot[];
 		/** The pilots for hire in this port's bar, or null until the server has sent them. */
 		hires: EscortOffer[] | null;
 		/** The ships that fly with the pilot. */
@@ -171,7 +175,6 @@
 		onread: (id: LetterId) => void;
 		/** Copies a letter into the pilot's notes. */
 		oncopy: (id: LetterId) => void;
-		ondismiss: (id: string) => void;
 		/** What the pilot is up to here, for the list of who's online. */
 		onspot: (spot: PortSpot | null) => void;
 		onleave: () => void;
@@ -223,21 +226,21 @@
 		onrefuse,
 		onabandon,
 		onrearm,
+		others,
 		hires,
 		escorts,
 		onhire,
 		onjoin,
 		onread,
 		oncopy,
-		ondismiss,
 		onspot,
 		onleave
 	}: Props = $props();
 
 	let bar = $derived(barAt(port));
-	let atCards = $state(false);
+	let place = $state<BarPlace>(null);
 	let sorting = $state(false);
-	let battling = $derived(view === 'bar' && atCards && !!cards.table);
+	let battling = $derived(view === 'bar' && place === 'cards' && !!cards.table);
 	/** Who's waiting for the pilot's turn in a card game. */
 	let rival = $derived(cards.table?.view && OPPONENTS[cards.table.view.opponent].name);
 	/** The shared project that's still rebuilding this station. */
@@ -297,9 +300,9 @@
 	});
 
 	/** Mail comes first at the Port authority only when there's some to read. */
-	function visit(place: Place) {
-		if (place === 'office') desk = unread ? 'mail' : 'licenses';
-		onview(place);
+	function visit(stop: Place) {
+		if (stop === 'office') desk = unread ? 'mail' : 'licenses';
+		onview(stop);
 	}
 
 	interface Stop {
@@ -447,6 +450,11 @@
 			sorting = false;
 			return;
 		}
+		if (view === 'bar' && place && !battling && !covered && event.key === 'Escape') {
+			event.stopPropagation();
+			place = null;
+			return;
+		}
 		if (!outside || covered || event.repeat) return;
 		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
 		const wanted = Number(/^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1]);
@@ -505,6 +513,8 @@
 {#snippet actions()}
 	{#if view === 'bar' && sorting}
 		<button class="game-btn-secondary" onclick={() => (sorting = false)}>Back to card game</button>
+	{:else if view === 'bar' && place}
+		<button class="game-btn-secondary" onclick={() => (place = null)}>Back to the bar</button>
 	{:else if view !== 'port'}
 		<button class="game-btn-secondary" onclick={() => onview('port')}>Back to port</button>
 	{:else}
@@ -571,6 +581,10 @@
 		<Missions offers={market?.offers ?? null} {pilot} {onaccept} {onabandon} />
 	{:else if view === 'bar'}
 		<Bar
+			room={bar.id}
+			name={bar.name}
+			station={radio.station}
+			onstation={(id) => radio.setBar(id)}
 			description={bar.description}
 			offers={market?.bar ?? null}
 			{star}
@@ -582,6 +596,7 @@
 			{onnote}
 			talk={holdings.talk}
 			{onheard}
+			{others}
 			{hires}
 			{escorts}
 			{dice}
@@ -591,14 +606,14 @@
 			{onhire}
 			{onjoin}
 			{onsellfish}
-			{ondismiss}
 			ongamble={(stake, table) => {
 				counter.hold();
 				ongamble(stake, table);
 			}}
 			onsettled={() => counter.release()}
 			{onspot}
-			bind:atCards
+			onradio={onmusic}
+			bind:place
 			bind:sorting
 		/>
 	{:else}

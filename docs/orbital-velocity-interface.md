@@ -82,6 +82,7 @@ Rules:
 - White is for the thing being looked at or the state that's on. If everything is white, nothing is.
 - **Tester tools are purple and admin tools orange, everywhere.** Everything only they can see gets the color, so it's plain at a glance that players don't have it. `game-tone-tester` or `game-tone-admin` on a button, or around a few controls, changes the lines, text and fills inside. Entries in `RadialMenu`, `SpaceMenu` and `MainMenu` take a `tone`, and so does `GameWindow`, which colors only its kicker and streak, so what's in it still reads as usual. Something both have goes by who it's meant for. Never use the two for anything players have.
 - The Sandbox window (`game-sandbox`) is the one place with a second color. Sand is for headings and whatever is on, gray for labels, and blue only for what can be pressed.
+- The room of a bar is a picture, so it has lights of its own, a set for each radio station that bars play (`barRooms.ts`). It's also the one place with pixel art. Both stay in the picture and the holograms over it: the words use the usual colors. What can be clicked in it has a name tag and glows when it's pointed at.
 - No hard-coded colors in components. If a color is missing, add a token.
 
 ### Instrument colors
@@ -229,7 +230,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `TunePanel` | A tool's sidebar with a picker, Save, Reset and Randomize |
 | `LikePlanet` | Like for a planet's seed, with a tooltip that says where it goes |
 | `TuneTabs` | Tabs, with a count on each if wanted. Left and right move between them |
-| `PlaceTabs` | The parts of a place in a port, such as the bar, as a row of large buttons with an icon and a line about what's there. `icon` draws each picture, and `news` marks one with something for the pilot. For editors and long lists, use `TuneTabs` |
+| `PlaceTabs` | The parts of a place in a port, such as the Port authority, as a row of large buttons with an icon and a line about what's there. `icon` draws each picture, and `news` marks one with something for the pilot. For editors and long lists, use `TuneTabs` |
 | `StarsCard` | An Arcadian Stars card. With `missing`, dashed and gray, for one the pilot hasn’t got |
 | `HoverTip` | Shows its `tip` next to it while the pointer is on it, in front of everything |
 | `CardPicture` | The picture on a card: a weapon, a helmet or an icon |

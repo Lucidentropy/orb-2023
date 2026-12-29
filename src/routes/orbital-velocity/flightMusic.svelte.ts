@@ -1,4 +1,4 @@
-import { BAR_STATION, SCAN, STATIONS } from '$lib/data/orbitalVelocity/flightMusic';
+import { SCAN, STATIONS } from '$lib/data/orbitalVelocity/flightMusic';
 
 /** What's on and how it's set, to come back to later. */
 type Listening = Pick<
@@ -38,7 +38,8 @@ export class FlightMusic {
 	index = $state(0);
 	playing = $state(false);
 	waiting = $state(false);
-	inBar = $state(false);
+	/** The station of the bar the pilot is in, by its ID. */
+	private bar = $state<string | null>(null);
 	/** Something else is playing over it for now. */
 	private hushed = $state(false);
 	muted = $state(false);
@@ -61,12 +62,16 @@ export class FlightMusic {
 	private volume = $state(0);
 	/** What the pilot had on before they walked into the bar. */
 	private own: Listening | null = null;
-	/** Where the bar's station was when they last left one, so the next bar carries on from there. */
-	private barSpot: { index: number; elapsed: number } | null = null;
+	/** Where each bar station was when they last left it, so the next bar with it carries on from there. */
+	private barSpots = new Map<string, { index: number; elapsed: number }>();
 
 	constructor() {
 		this.index = Math.floor(Math.random() * this.tracks.length);
 		this.arrange();
+	}
+
+	get inBar() {
+		return !!this.bar;
 	}
 
 	get station() {
@@ -105,26 +110,34 @@ export class FlightMusic {
 		if (this.player) this.player.muted = this.muted;
 	}
 
-	/** A bar puts its own station on. What the pilot had on goes on where it was once they leave. */
-	setBar(inside: boolean) {
-		if (this.inBar === inside) return;
-		this.inBar = inside;
-		if (inside) {
-			const { tuned, index, elapsed, playing, muted, shuffled, repeat, order } = this;
-			this.own = { tuned, index, elapsed, playing, muted, shuffled, repeat, order };
-			const { tracks } = STATIONS[BAR_STATION];
+	/**
+	 * A bar puts its own station on, by its ID. What the pilot had on goes on where it was once they
+	 * leave, with null.
+	 */
+	setBar(id: string | null) {
+		const { bar, own, tuned, index, elapsed } = this;
+		if (bar === id) return;
+		if (bar && this.station.id === bar) this.barSpots.set(bar, { index, elapsed });
+		this.bar = id;
+		if (id) {
+			const { playing, muted, shuffled, repeat, order } = this;
+			this.own = own ?? { tuned, index, elapsed, playing, muted, shuffled, repeat, order };
+			const station = STATIONS.findIndex((one) => one.id === id);
+			const { tracks } = STATIONS[station];
 			this.change({
-				tuned: BAR_STATION,
-				...(this.barSpot ?? { index: Math.floor(Math.random() * tracks.length), elapsed: 0 }),
+				tuned: station,
+				...(this.barSpots.get(id) ?? {
+					index: Math.floor(Math.random() * tracks.length),
+					elapsed: 0
+				}),
 				playing: true,
 				muted: false,
 				shuffled: false,
 				repeat: 'all',
-				order: tracks.map((_, index) => index)
+				order: tracks.map((_, at) => at)
 			});
-		} else if (this.own) {
-			if (this.tuned === BAR_STATION) this.barSpot = { index: this.index, elapsed: this.elapsed };
-			this.change(this.own);
+		} else if (own) {
+			this.change(own);
 			this.own = null;
 		}
 	}

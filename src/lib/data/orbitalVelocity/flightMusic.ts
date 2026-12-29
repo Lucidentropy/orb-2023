@@ -621,6 +621,3 @@ export const STATIONS: Station[] = [
 
 /** The one that plays everything, in any order. */
 export const SCAN = 0;
-
-/** The one bars put on. */
-export const BAR_STATION = STATIONS.findIndex(({ tracks }) => tracks === bar);

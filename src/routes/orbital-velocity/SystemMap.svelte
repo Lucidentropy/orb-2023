@@ -29,7 +29,9 @@
 	} from '$lib/data/orbitalVelocity/roamers';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS, marketOf } from '$lib/data/orbitalVelocity/goods';
+	import { BAR_LOOKS } from '$lib/data/orbitalVelocity/barRooms';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
+	import { STATIONS } from '$lib/data/orbitalVelocity/flightMusic';
 	import { nextStep, timeLeft } from '$lib/data/orbitalVelocity/missions';
 	import { hasBlackHole, isCloud, isSun } from '$lib/data/orbitalVelocity/phenomena';
 	import { placesIn, textOf } from '$lib/data/orbitalVelocity/notes';
@@ -808,6 +810,13 @@
 		{ place: 'office', label: 'Mail', at: ({ postOffice }) => !!postOffice }
 	];
 
+	/** The bar's name and what's on its radio, which a search's clue can be about. */
+	function barNote(port: SystemObject): string {
+		const bar = barAt(port);
+		const station = STATIONS.find(({ id }) => id === BAR_LOOKS[bar.id].station);
+		return `${bar.name}, playing ${station?.name}`;
+	}
+
 	const listed = (names: string[]) =>
 		names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0];
 	const isPort = (object: SystemObject) => object.landable && !object.gateway;
@@ -1440,7 +1449,7 @@
 						<span class="sr-only">{label}</span>
 						{#snippet tip()}
 							<span class="map-tip">
-								{label}{place === 'bar' ? `: ${barAt(port).name}` : ''}
+								{label}{place === 'bar' ? `: ${barNote(port)}` : ''}
 							</span>
 						{/snippet}
 					</HoverTip>

@@ -128,6 +128,7 @@ function screen(view, services = {}, ship = newShip('shuttle')) {
 			holdings: NEW_PILOT,
 			market: null,
 			news: null,
+			others: [],
 			hires: null,
 			dice: null,
 			cards: { table: null, onask() {}, ondone() {} },

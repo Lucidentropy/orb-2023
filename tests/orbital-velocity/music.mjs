@@ -8,6 +8,7 @@ const { default: MusicPlayer } = await page('MusicPlayer.svelte');
 const { FLIGHT_MUSIC, STATIONS } = await data('flightMusic');
 const { findSystem } = await data('systems/index');
 const { readOptions, DEFAULT_OPTIONS } = await data('options');
+const { BAR_LOOKS } = await data('barRooms');
 const { RADIO_SCENES } = await data('radioScenes');
 
 function setup(t) {
@@ -181,6 +182,8 @@ test('every track is on one station besides Scan, and each station has a story',
 		assert.ok(name && from && about && icon);
 		assert.ok(RADIO_SCENES[id]);
 	}
+	for (const { station } of Object.values(BAR_LOOKS))
+		assert.ok(STATIONS.some(({ id }) => id === station));
 });
 
 test('a bar puts its station on, and the pilot’s own music goes on where it was afterwards', (t) => {
@@ -193,38 +196,43 @@ test('a bar puts its station on, and the pilot’s own music goes on where it wa
 	music.seek(42);
 	const own = music.track;
 	settle();
-	music.setBar(true);
+	music.setBar('slow-fi');
 	settle();
 	assert.ok(players[0].paused);
 	assert.equal(music.station.name, 'Slow-Fi');
 	assert.deepEqual([music.status, music.shuffled, music.repeat], ['Playing', false, 'all']);
 	music.seek(30);
 	const song = music.track;
-	music.setBar(false);
+	music.setBar(null);
 	settle();
 	assert.ok(players[1].paused);
 	assert.equal(music.track, own);
 	assert.deepEqual([players[2].src, players[2].currentTime], [own.src, 42]);
 	assert.deepEqual([players[2].paused, players[2].muted], [false, true]);
 	assert.deepEqual([music.shuffled, music.repeat], [true, 'one']);
-	music.setBar(true);
+	music.setBar('slow-fi');
 	assert.equal(music.track, song);
 	assert.equal(players[3].currentTime, 30);
+	music.setBar('night-shift');
+	assert.equal(music.station.name, 'Night Shift');
+	assert.equal(music.status, 'Playing');
+	music.setBar(null);
+	assert.equal(music.track, own);
 });
 
 test('any station plays in a bar, and a radio that was off is off again outside', (t) => {
 	const { music, players, settle } = setup(t);
-	music.setBar(true);
+	music.setBar('slow-fi');
 	assert.equal(music.status, 'Playing');
 	music.tune(STATIONS.findIndex(({ name }) => name === 'Broadside'));
 	assert.equal(music.status, 'Playing');
 	assert.equal(players.at(-1).src, music.track.src);
-	music.setBar(false);
+	music.setBar(null);
 	settle();
 	assert.ok(players.at(-1).paused);
 	assert.deepEqual([music.station.name, music.status], ['Scan', 'Off']);
 	assert.equal(players.length, 2);
-	music.setBar(true);
+	music.setBar('slow-fi');
 	assert.equal(music.station.name, 'Slow-Fi');
 });
 
@@ -283,11 +291,11 @@ test('the saved station comes back, and Scan plays in any order', (t) => {
 	assert.deepEqual([music.station.name, music.status], ['Broadside', 'Off']);
 	assert.equal(music.random, false);
 	assert.equal(players.length, 0);
-	music.setBar(true);
+	music.setBar('slow-fi');
 	music.recall('nostalginator');
 	assert.equal(music.station.name, 'Slow-Fi');
 	assert.equal(players.length, 1);
-	music.setBar(false);
+	music.setBar(null);
 	assert.equal(music.station.name, 'Broadside');
 	music.recall('scan');
 	assert.deepEqual([music.random, music.shuffled], [true, false]);

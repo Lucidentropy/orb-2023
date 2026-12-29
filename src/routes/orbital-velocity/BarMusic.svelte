@@ -66,6 +66,7 @@
 
 <div class="flex items-center gap-2" role="group" aria-label="Music">
 	<div class="game-text hidden text-right leading-tight sm:block">
+		<span class="block text-sm text-orb-highlight">{music.station.name} {music.station.dial}</span>
 		{#if track.href}
 			<a
 				class="block no-underline! hover:underline!"

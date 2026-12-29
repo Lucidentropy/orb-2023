@@ -1,19 +1,15 @@
 import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
 import type { SystemObject } from '$lib/types/orbitalVelocity';
+import type { BarRoomId } from '$lib/types/ovBars';
+import { BAR_NAMES } from './barNames';
+import { SYSTEMS } from './systems';
 
-/** What bars are called. */
-const NAMES = [
-	'The Dry Dock',
-	'The Long Haul',
-	'Last Orbit',
-	'The Airlock',
-	'The Gravity Well',
-	'The Slow Burn',
-	'Halfway House',
-	'The Patched Hull',
-	'The Red Shift',
-	'The Spare Part'
-];
+interface Bar {
+	/** Which of the rooms below it is, for `BAR_LOOKS`. */
+	id: BarRoomId;
+	name: string;
+	description: string;
+}
 
 const STATION_ROOMS = [
 	'A low room by the docking ring, with the windows taped over where the seals leak. Pilots sit along the bar and complain about fuel prices.',
@@ -31,21 +27,39 @@ const PLANET_ROOMS = [
 	'Out past the cargo sheds, where the landing lights do not reach. It is busy at every hour, as somebody is always just in from a long run.'
 ];
 
-const DINER_COUNTER = {
+const DINER_COUNTER: Bar = {
+	id: 'diner',
 	name: 'The Counter',
 	description:
 		'A long counter with red stools, booths along the windows and a jukebox that takes any currency. They have something stronger under the counter if you ask, but most people are here for the coffee.'
 };
 
 const isDiner = (port: SystemObject) => port.kind === 'station' && port.stationClass === 'diner';
+const randomAt = (port: SystemObject) => seededRandom(hashText(`bar:${port.id}`));
+
+/** The name of every bar in the galaxy, by its port. Each starts at a random one and takes the next that's free. */
+const NAMED = new Map<string, string>();
+const taken = new Set<string>();
+for (const port of SYSTEMS.flatMap(({ objects }) => objects)) {
+	if (!port.landable || port.quiet || isDiner(port)) continue;
+	const start = Math.floor(randomAt(port)() * BAR_NAMES.length);
+	const free = [...BAR_NAMES.slice(start), ...BAR_NAMES.slice(0, start)];
+	const name = free.find((one) => !taken.has(one)) ?? free[0];
+	taken.add(name);
+	NAMED.set(port.id, name);
+}
 
 /** The bar at a port: always the same one for the same place. */
-export function barAt(port: SystemObject): { name: string; description: string } {
+export function barAt(port: SystemObject): Bar {
 	if (isDiner(port)) return DINER_COUNTER;
-	const random = seededRandom(hashText(`bar:${port.id}`));
-	const rooms = port.kind === 'station' ? STATION_ROOMS : PLANET_ROOMS;
+	const random = randomAt(port);
+	const station = port.kind === 'station';
+	const usual = BAR_NAMES[Math.floor(random() * BAR_NAMES.length)];
+	const rooms = station ? STATION_ROOMS : PLANET_ROOMS;
+	const room = Math.floor(random() * rooms.length);
 	return {
-		name: NAMES[Math.floor(random() * NAMES.length)],
-		description: rooms[Math.floor(random() * rooms.length)]
+		id: `${station ? 'station' : 'planet'}-${room}` as BarRoomId,
+		name: NAMED.get(port.id) ?? usual,
+		description: rooms[room]
 	};
 }

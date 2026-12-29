@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+	import { dev } from '$app/environment';
 	import { CARD_GAME } from '$lib/data/orbitalVelocity/arcadianCards';
 	import { newTable } from '$lib/data/orbitalVelocity/barDice';
 	import {
@@ -14,15 +15,23 @@
 		tonguesAt,
 		turnAt
 	} from '$lib/data/orbitalVelocity/barLife';
-	import { bonusText, CREW, crewInBar } from '$lib/data/orbitalVelocity/crew';
+	import { BAR_LOOKS } from '$lib/data/orbitalVelocity/barRooms';
+	import { menuAt } from '$lib/data/orbitalVelocity/bartender';
+	import { BAR_THINGS } from '$lib/data/orbitalVelocity/barThings';
+	import { tipsNear } from '$lib/data/orbitalVelocity/barTips';
+	import { bonusText, CREW, CREW_IDS, crewInBar } from '$lib/data/orbitalVelocity/crew';
 	import { fishBuyerAt } from '$lib/data/orbitalVelocity/fishBuyers';
+	import type { Station } from '$lib/data/orbitalVelocity/flightMusic';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { crewHelmet, helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import { cantTake } from '$lib/data/orbitalVelocity/missions';
 	import { madeOut } from '$lib/data/orbitalVelocity/notes';
+	import { PORT_SPOTS } from '$lib/data/orbitalVelocity/portSpots';
 	import type {
 		CrewId,
 		EscortOffer,
 		MissionOffer,
+		OnlinePilot,
 		OvOutcome,
 		PilotHoldings,
 		PortSpot,
@@ -30,19 +39,34 @@
 		StarSystem,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
+	import type {
+		BarGuest,
+		BarStand,
+		BarPerson,
+		BarPlace,
+		BarRoomId,
+		BarSpot
+	} from '$lib/types/ovBars';
 	import type { LanguageId } from '$lib/types/ovLanguages';
 	import { onDestroy, type ComponentProps } from 'svelte';
 	import ArcadianStars from './ArcadianStars.svelte';
 	import BarDice from './BarDice.svelte';
 	import BarJob from './BarJob.svelte';
+	import BarRoom from './BarRoom.svelte';
+	import BarScene from './BarScene.svelte';
+	import Bartender from './Bartender.svelte';
 	import BarTalk from './BarTalk.svelte';
 	import Hires from './Hires.svelte';
 	import type Missions from './Missions.svelte';
-	import PilotShot from './ui/PilotShot.svelte';
-	import PlaceTabs, { type PlaceTab } from './ui/PlaceTabs.svelte';
-	import StatusIcon, { type StatusIconId } from './ui/StatusIcon.svelte';
 
 	interface Props {
+		room: BarRoomId;
+		/** What the bar is called. */
+		name: string;
+		/** What's on the radio there. */
+		station: Pick<Station, 'name' | 'dial'>;
+		/** The bar changes to the station with this ID. */
+		onstation: (id: string) => void;
 		description: string;
 		/** The work people here have, or null until the server has sent it. */
 		offers: MissionOffer[] | null;
@@ -63,6 +87,8 @@
 		talk: PilotHoldings['talk'];
 		/** The pilot has heard all of this turn of the talk. */
 		onheard: (turn: number) => void;
+		/** Everyone else who's playing, as far as the server has said. */
+		others: OnlinePilot[];
 		hires: EscortOffer[] | null;
 		escorts: SavedEscort[];
 		dice: Extract<OvOutcome, { type: 'gambled' }> | null;
@@ -72,18 +98,23 @@
 		onjoin: (id: CrewId) => void;
 		/** Sells every space fish aboard to the buyer here. */
 		onsellfish: () => void;
-		ondismiss: (id: string) => void;
 		ongamble: (stake: number, table: number) => void;
 		/** The dice have stopped. */
 		onsettled: () => void;
 		onspot: (spot: PortSpot) => void;
-		/** The pilot is on the card game's page. */
-		atCards: boolean;
+		/** Where in the bar the pilot is. */
+		place: BarPlace;
+		/** Opens the radio. */
+		onradio: () => void;
 		/** The pilot is building their deck there. */
 		sorting: boolean;
 	}
 
 	let {
+		room,
+		name,
+		station,
+		onstation,
 		description,
 		offers,
 		star,
@@ -96,6 +127,7 @@
 		onnote,
 		talk,
 		onheard,
+		others,
 		hires,
 		escorts,
 		dice,
@@ -104,35 +136,36 @@
 		onhire,
 		onjoin,
 		onsellfish,
-		ondismiss,
 		ongamble,
 		onsettled,
 		onspot,
-		atCards = $bindable(),
+		place = $bindable(),
+		onradio,
 		sorting = $bindable()
 	}: Props = $props();
 
-	type Page = 'room' | 'talk' | 'pilots' | 'dice' | 'cards';
-	const TITLES: Record<Page, string> = {
-		room: 'The room',
-		talk: 'Talk at the bar',
-		pilots: 'Pilots for hire',
-		dice: 'Space dice',
-		cards: CARD_GAME
-	};
-	const ICONS: Record<Page, StatusIconId> = {
-		room: 'crew',
+	/** Where in the room another player is, by what they're up to. Left out for someone who isn't in the bar. */
+	const STANDS: Partial<Record<PortSpot, BarStand>> = {
+		room: 'room',
+		person: 'room',
+		pilots: 'room',
 		talk: 'talk',
-		pilots: 'escorts',
 		dice: 'dice',
-		cards: 'cards'
+		cards: 'cards',
+		deck: 'cards'
 	};
+	let guests = $derived(
+		others.flatMap(({ id, name, at, spot, sandbox, helmet }): BarGuest[] => {
+			const stand = spot && STANDS[spot];
+			if (!stand || sandbox || at?.system !== star.id || at.landed !== port.id) return [];
+			return [{ id, name, stand, helmet: helmetOf(helmet, name), doing: PORT_SPOTS[spot] }];
+		})
+	);
 
-	let page = $state<Page>('room');
-	$effect(() => {
-		atCards = page === 'cards';
-		return () => (atCards = false);
-	});
+	const TITLES = { dice: 'Space dice', cards: CARD_GAME };
+
+	$effect(() => () => (place = null));
+
 	/** How much of a turn of the talk the pilot has heard already. */
 	function heardOf(turn: number): number {
 		if (remembered(talk, Date.now()).some((past) => past.port === port.id && past.turn === turn))
@@ -173,268 +206,290 @@
 	/** The dice table they sit down at. Its rules last until they leave the bar. */
 	const table = newTable();
 
-	/** The person the pilot is talking to. */
-	let talkingTo = $state<string | null>(null);
-	let patron = $derived(offers?.find(({ id }) => id === talkingTo) ?? null);
+	/** The person the pilot is talking to, by their ID. */
+	let person = $derived(place?.startsWith('person:') ? place.slice('person:'.length) : null);
 	let recruits = $derived(crewInBar(port.id, pilot));
-	let recruiting = $state<CrewId | null>(null);
-	let joined = $derived(!!recruiting && recruiting in pilot.crew.days);
+	let aboard = $derived(CREW_IDS.filter((id) => id in pilot.crew.days));
 	let buyer = $derived(fishBuyerAt(port));
-	/** The pilot is talking to the person who buys fish, and has sold them some. */
-	let selling = $state(false);
+	/** The pilot has sold some fish to the person who buys them. */
 	let sold = $state(false);
+
+	const isCrew = (id: string): id is CrewId => id in CREW;
+	let recruiting = $derived(person && isCrew(person) ? person : null);
+	let joined = $derived(!!recruiting && recruiting in pilot.crew.days);
 	let ready = $derived(joined || recruits.some(({ id, ready }) => id === recruiting && ready));
+	let selling = $derived(person === 'fish');
+	let patron = $derived(offers?.find(({ id }) => id === person) ?? null);
+	let hire = $derived(hires?.find(({ id }) => id === person) ?? null);
 
 	$effect(() => {
-		if (page === 'room') onspot(patron || recruiting || selling ? 'person' : 'room');
-		else if (page === 'cards') onspot(cards.table ? 'cards' : 'deck');
-		else onspot(page);
+		if (person && offers && hires && !people.some(({ id }) => id === person)) place = null;
 	});
 
-	let people = $derived((offers?.length ?? 0) + recruits.length + (buyer ? 1 : 0));
-	let tabs = $derived<PlaceTab<Page>[]>([
-		{
-			id: 'room',
-			label: 'The room',
-			note: !offers
-				? 'Looking around'
-				: people
-					? `${people} ${people === 1 ? 'person' : 'people'} to talk to`
-					: 'Nobody needs a pilot',
-			news: !!offers?.length || recruits.some(({ ready }) => ready) || (!!buyer && pilot.fish > 0)
+	$effect(() => {
+		if (place === 'cards') onspot(cards.table ? 'cards' : 'deck');
+		else if (place === 'talk' || place === 'dice') onspot(place);
+		else onspot(hire ? 'pilots' : person ? 'person' : 'room');
+	});
+
+	function meet(id: string) {
+		sold = false;
+		place = `person:${id}`;
+	}
+
+	/** The regular whose talk the pilot is hearing, by their index. */
+	let talker = $state<number | null>(null);
+
+	/** What there is to see about something, which goes away by itself. */
+	let said = $state.raw<ComponentProps<typeof BarScene>['said']>(null);
+	let order = Math.floor(Math.random() * 100);
+	$effect(() => {
+		if (!said) return;
+		const timer = setTimeout(() => (said = null), 5000);
+		return () => clearTimeout(timer);
+	});
+
+	/** Says the next of a few lines about something. */
+	function say(from: NonNullable<typeof said>['from'], lines: string[]) {
+		said = { from, line: lines[order++ % lines.length] };
+	}
+
+	/** How many looks a developer has stepped on from the bar's own. */
+	let stepped = $state(0);
+	let look = $derived.by(() => {
+		const rooms = Object.keys(BAR_LOOKS) as BarRoomId[];
+		return BAR_LOOKS[rooms[(rooms.indexOf(room) + stepped) % rooms.length]];
+	});
+
+	function step() {
+		stepped++;
+		onstation(look.station);
+	}
+
+	let people = $derived.by<BarPerson[]>(() => {
+		const everyone: BarPerson[] = (offers ?? []).map(({ id, giver }) => ({
+			id,
+			name: giver?.name ?? 'Someone at the bar',
+			look: giver?.look ?? 'They wave you over.',
+			wants: 'Has work',
+			mission: true
+		}));
+		const crew = recruits.map(({ id }) => id);
+		if (recruiting && joined && !crew.includes(recruiting)) crew.push(recruiting);
+		for (const id of crew)
+			everyone.push({
+				id,
+				name: CREW[id].name,
+				look: CREW[id].role,
+				wants: 'Could join you',
+				helmet: CREW[id].helmet
+			});
+		if (buyer)
+			everyone.push({ id: 'fish', name: buyer.name, look: buyer.look, wants: 'Buys space fish' });
+		for (const { id, name, about, look: seed, shipClass } of hires ?? [])
+			everyone.push({
+				id,
+				name,
+				look: about,
+				wants: 'Pilot for hire',
+				helmet: crewHelmet(seed, null, shipClass)
+			});
+		return everyone;
+	});
+
+	let waiting = $derived(!!cards.table?.view);
+	let spots = $derived<ComponentProps<typeof BarScene>['spots']>({
+		talk: { label: 'Listen in', visit: () => (place = 'talk') },
+		cards: {
+			label: `${CARD_GAME} card game`,
+			note: waiting ? 'Your game is waiting' : undefined,
+			news: waiting,
+			visit: () => (place = 'cards')
 		},
-		{ id: 'talk', label: 'Talk', note: 'Listen in at the bar' },
-		{
-			id: 'pilots',
-			label: 'Pilots for hire',
-			note: !hires
-				? 'Asking around'
-				: hires.length
-					? `${hires.length} looking for work`
-					: 'Nobody today'
-		},
-		{ id: 'dice', label: 'Space dice', note: 'Play for credits' },
-		{
-			id: 'cards',
-			label: CARD_GAME,
-			note:
-				cards.table?.view && page !== 'cards' ? 'Your game is waiting' : 'Ship battles with cards',
-			news: !!cards.table?.view && page !== 'cards'
-		}
-	]);
+		dice: { label: 'Space dice', visit: () => (place = 'dice') },
+		radio: { label: 'Radio', note: `${station.name} ${station.dial}`, visit: onradio },
+		bartender: { label: 'Bartender', visit: () => (place = 'bartender') }
+	} satisfies Record<BarSpot, unknown>);
 </script>
 
-{#snippet icon(id: Page)}
-	<StatusIcon icon={ICONS[id]} class="size-8" />
-{/snippet}
-
-{#snippet personHead(name: string, about: string)}
-	<header
-		class="flex items-center gap-4 p-4 max-sm:flex-col-reverse max-sm:items-start max-sm:gap-2"
-	>
-		<StatusIcon icon="talk" class="size-10 text-orb-highlight max-sm:hidden" />
-		<div class="min-w-0 flex-1">
-			<h4 class="game-title game-title-small">{name}</h4>
-			<p class="m-0 mt-1 text-orb-muted">{about}</p>
-		</div>
-		<button
-			class="game-btn-secondary game-btn-small shrink-0 self-start"
-			onclick={() => {
-				talkingTo = recruiting = null;
-				selling = false;
-			}}
-		>
-			Back to the room
-		</button>
+{#snippet about(name: string, line: string)}
+	<header class="p-4">
+		<h4 class="game-title game-title-small">{name}</h4>
+		<p class="m-0 mt-1 text-orb-muted">{line}</p>
 	</header>
 {/snippet}
 
-<div class="px-4 sm:px-5">
-	<PlaceTabs {tabs} bind:tab={page} label="Around the bar" {icon} />
-</div>
-<div
-	class={[
-		'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 sm:px-5',
-		page === 'dice' || (page === 'cards' && cards.table) ? 'py-2' : 'py-4'
-	]}
-	role="tabpanel"
-	aria-label={TITLES[page]}
-	{@attach (panel) => {
-		if (page) panel.scrollTop = 0;
-	}}
->
-	<h3 class="sr-only">{TITLES[page]}</h3>
-	{#if page === 'room'}
-		{#if !recruiting && !patron && !selling}
-			<p class="m-0 max-w-prose text-orb-highlight">{description}</p>
-		{/if}
-		{#if !offers}
-			<p class="game-empty">Looking around the room.</p>
-		{:else if recruiting}
-			{@const { name, role, about, helmet, quote, find, bonus } = CREW[recruiting]}
-			<article class="person game-well flex flex-col">
-				{@render personHead(name, role)}
-				<div class="flex flex-col items-start gap-4 px-4 pb-4 sm:flex-row sm:items-center">
-					<PilotShot {helmet} class="w-44 shrink-0 sm:w-52" />
-					<div class="flex max-w-prose flex-col gap-2">
-						<p class="m-0 text-xl leading-snug text-white" role="status">
-							“{ready || find.in !== 'bar' ? quote : find.waits}”
-						</p>
-						<p class="m-0 text-orb-muted">{about}</p>
-						{#if joined}
-							<p class="m-0 text-white">
-								{name} is in your crew. The Crew tab in Ship status has who sits where.
+{#if place !== 'dice' && place !== 'cards'}
+	<BarScene
+		{look}
+		{name}
+		seed={stepped ? `${port.id}:${stepped}` : port.id}
+		{spots}
+		{guests}
+		{said}
+		onlook={(id) => say(id, BAR_THINGS[id].lines)}
+		dim={!!person || place === 'bartender'}
+		listening={place === 'talk'}
+		{talker}
+		onswitch={dev ? step : undefined}
+	>
+		{#snippet children({ pixel, width, tableEnd, talkers })}
+			{#if place === 'talk'}
+				{#key turn}
+					<BarTalk
+						seed={`${port.id}:${turn}`}
+						lines={news}
+						{languages}
+						{onlanguage}
+						onkeep={(line) => onnote(turn, line)}
+						onheard={() => onheard(turn)}
+						minutes={Math.ceil(newTalkIn(turn, now) / 60_000)}
+						onlisten={listenAgain}
+						bind:heard
+						{talkers}
+						bind:talker
+						palette={look.palette}
+						{pixel}
+						{width}
+					/>
+				{/key}
+			{:else if place === 'bartender'}
+				<Bartender
+					menu={menuAt(port)}
+					people={offers && people}
+					onmeet={meet}
+					tips={() => tipsNear(star, port, aboard)}
+					palette={look.palette}
+					{pixel}
+					{width}
+				/>
+			{:else}
+				<BarRoom
+					{description}
+					palette={look.palette}
+					people={offers && people}
+					picked={person}
+					onpick={meet}
+					{pixel}
+					{width}
+					{tableEnd}
+				>
+					{#if hire}
+						<Hires
+							offer={hire}
+							wing={escorts.length}
+							credits={pilot.credits}
+							palette={look.palette}
+							{pixel}
+							{onhire}
+						/>
+					{:else if recruiting}
+						{@const { name, role, about: story, quote, find, bonus } = CREW[recruiting]}
+						<article class="person game-well flex flex-col">
+							{@render about(name, role)}
+							<div class="flex max-w-prose flex-col gap-2 px-4 pb-4">
+								<p class="m-0 text-xl leading-snug text-white" role="status">
+									“{ready || find.in !== 'bar' ? quote : find.waits}”
+								</p>
+								<p class="m-0 text-orb-muted">{story}</p>
+								{#if joined}
+									<p class="m-0 text-white">
+										{name} is in your crew. The Crew tab in Ship status has who sits where.
+									</p>
+								{/if}
+							</div>
+							<footer class="game-window-foot px-4 py-3">
+								<div>
+									<p class="game-label m-0">Aboard your ship</p>
+									<p class="m-0 text-white">
+										{bonusText(recruiting, 0)}, growing to {Math.round(bonus.to * 100)}%.
+									</p>
+								</div>
+								{#if ready && !joined}
+									<button
+										class="game-btn-primary ml-auto"
+										onclick={() => recruiting && onjoin(recruiting)}
+									>
+										Take {name.split(' ')[0]} aboard
+									</button>
+								{/if}
+							</footer>
+						</article>
+					{:else if selling && buyer}
+						<article class="person game-well flex flex-col">
+							{@render about(buyer.name, buyer.look)}
+							<p class="m-0 max-w-prose px-4 pb-4 text-xl leading-snug text-white" role="status">
+								“{pilot.fish ? buyer.quote : sold ? buyer.thanks : buyer.empty}”
 							</p>
-						{/if}
-					</div>
-				</div>
-				<footer class="game-window-foot px-4 py-3">
-					<div>
-						<p class="game-label m-0">Aboard your ship</p>
-						<p class="m-0 text-white">
-							{bonusText(recruiting, 0)}, growing to {Math.round(bonus.to * 100)}%.
-						</p>
-					</div>
-					{#if ready && !joined}
-						<button
-							class="game-btn-primary ml-auto"
-							onclick={() => recruiting && onjoin(recruiting)}
-						>
-							Take {name.split(' ')[0]} aboard
-						</button>
+							<footer class="game-window-foot px-4 py-3">
+								<div>
+									<p class="game-label m-0">Pays for a space fish</p>
+									<p class="m-0 text-3xl leading-tight text-white tabular-nums">
+										{formatCredits(buyer.price)}
+									</p>
+								</div>
+								<div class="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+									{#if pilot.fish}
+										<p class="m-0 text-orb-muted tabular-nums">
+											{pilot.fish.toLocaleString('en-US')} aboard
+										</p>
+										<button
+											class="game-btn-primary"
+											onclick={() => {
+												sold = true;
+												onsellfish();
+											}}
+										>
+											Sell all for {formatCredits(pilot.fish * buyer.price)}
+										</button>
+									{:else}
+										<p class="m-0 text-orb-muted">You have no space fish.</p>
+									{/if}
+								</div>
+							</footer>
+						</article>
+					{:else if patron}
+						<article class="person game-well flex flex-col md:max-h-full">
+							<BarJob
+								offer={patron}
+								name={patron.giver?.name ?? 'Someone at the bar'}
+								look={patron.giver?.look ?? 'They wave you over.'}
+								day={pilot.day}
+								own={pilot.ship.shipClass}
+								why={cantTake(pilot, patron)}
+								onaccept={() => onaccept(patron.id)}
+								ondecline={() => onrefuse(patron.id)}
+							/>
+						</article>
 					{/if}
-				</footer>
-			</article>
-		{:else if selling && buyer}
-			<article class="person game-well flex flex-col">
-				{@render personHead(buyer.name, buyer.look)}
-				<p class="m-0 max-w-prose px-4 pb-4 text-xl leading-snug text-white" role="status">
-					“{pilot.fish ? buyer.quote : sold ? buyer.thanks : buyer.empty}”
-				</p>
-				<footer class="game-window-foot px-4 py-3">
-					<div>
-						<p class="game-label m-0">Pays for a space fish</p>
-						<p class="m-0 text-3xl leading-tight text-white tabular-nums">
-							{formatCredits(buyer.price)}
-						</p>
-					</div>
-					<div class="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-						{#if pilot.fish}
-							<p class="m-0 text-orb-muted tabular-nums">
-								{pilot.fish.toLocaleString('en-US')} aboard
-							</p>
-							<button
-								class="game-btn-primary"
-								onclick={() => {
-									sold = true;
-									onsellfish();
-								}}
-							>
-								Sell all for {formatCredits(pilot.fish * buyer.price)}
-							</button>
-						{:else}
-							<p class="m-0 text-orb-muted">You have no space fish.</p>
-						{/if}
-					</div>
-				</footer>
-			</article>
-		{:else if !offers.length && !recruits.length && !buyer}
-			<p class="game-empty">Nobody here is looking for a pilot right now.</p>
-		{:else if patron}
-			<article class="person game-well flex flex-col">
-				{@render personHead(
-					patron.giver?.name ?? 'Someone at the bar',
-					patron.giver?.look ?? 'They wave you over.'
-				)}
-				<BarJob
-					offer={patron}
-					day={pilot.day}
-					own={pilot.ship.shipClass}
-					why={cantTake(pilot, patron)}
-					onaccept={() => onaccept(patron.id)}
-					ondecline={() => onrefuse(patron.id)}
-				/>
-			</article>
+				</BarRoom>
+			{/if}
+		{/snippet}
+	</BarScene>
+{:else}
+	<section
+		class={[
+			'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 sm:px-5',
+			place === 'dice' || (place === 'cards' && cards.table) ? 'py-2' : 'py-4'
+		]}
+		aria-label={TITLES[place]}
+	>
+		{#if place === 'cards'}
+			<ArcadianStars
+				{star}
+				{port}
+				holdings={pilot}
+				shipClass={pilot.ship.shipClass}
+				{now}
+				onleave={() => (place = null)}
+				bind:sorting
+				{...cards}
+			/>
 		{:else}
-			<ul
-				class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3"
-				aria-label="People to talk to"
-			>
-				{#each recruits as { id } (id)}
-					<li class="m-0">
-						<button class="game-tile h-full" onclick={() => (recruiting = id)}>
-							<span class="flex flex-col gap-1 py-1.5">
-								<span class="game-text text-xl leading-tight text-white">{CREW[id].name}</span>
-								<span class="text-orb-muted">{CREW[id].role}. Could join your crew.</span>
-							</span>
-						</button>
-					</li>
-				{/each}
-				{#if buyer}
-					<li class="m-0">
-						<button
-							class="game-tile h-full"
-							onclick={() => {
-								selling = true;
-								sold = false;
-							}}
-						>
-							<span class="flex flex-col gap-1 py-1.5">
-								<span class="game-text text-xl leading-tight text-white">{buyer.name}</span>
-								<span class="text-orb-muted">Buys space fish. {buyer.look}</span>
-							</span>
-						</button>
-					</li>
-				{/if}
-				{#each offers as offer (offer.id)}
-					<li class="m-0">
-						<button class="game-tile h-full" onclick={() => (talkingTo = offer.id)}>
-							<span class="flex flex-col gap-1 py-1.5">
-								<span class="game-text text-xl leading-tight text-white">
-									{offer.giver?.name ?? 'Someone at the bar'}
-								</span>
-								<span class="text-orb-muted">
-									{offer.giver?.look ?? 'They wave you over.'}
-								</span>
-							</span>
-						</button>
-					</li>
-				{/each}
-			</ul>
+			<BarDice {table} credits={pilot.credits} {dice} {ongamble} {onsettled} />
 		{/if}
-	{:else if page === 'talk'}
-		<div class="flex flex-1 flex-col md:min-h-0">
-			{#key turn}
-				<BarTalk
-					seed={`${port.id}:${turn}`}
-					lines={news}
-					{languages}
-					{onlanguage}
-					onkeep={(line) => onnote(turn, line)}
-					onheard={() => onheard(turn)}
-					minutes={Math.ceil(newTalkIn(turn, now) / 60_000)}
-					onlisten={listenAgain}
-					bind:heard
-				/>
-			{/key}
-		</div>
-	{:else if page === 'pilots'}
-		<Hires pilots={hires} {escorts} credits={pilot.credits} {onhire} {ondismiss} />
-	{:else if page === 'cards'}
-		<ArcadianStars
-			{star}
-			{port}
-			holdings={pilot}
-			shipClass={pilot.ship.shipClass}
-			{now}
-			onleave={() => (page = 'room')}
-			bind:sorting
-			{...cards}
-		/>
-	{:else}
-		<BarDice {table} credits={pilot.credits} {dice} {ongamble} {onsettled} />
-	{/if}
-</div>
+	</section>
+{/if}
 
 <style>
 	.person {
