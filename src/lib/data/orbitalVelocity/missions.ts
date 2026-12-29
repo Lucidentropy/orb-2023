@@ -838,7 +838,7 @@ export function cantTake(
 		return `No more than ${ESCORTS.forMissions} ships can follow you for missions, and you have ${along}`;
 	const ship = SHIPS[save.ship.shipClass];
 	if (offer.sizeClass && !bigEnough(ship, offer.sizeClass))
-		return `Needs a class ${sizeClassById(offer.sizeClass).letter} ship or bigger, and yours is class ${sizeClassOf(ship).letter}`;
+		return `Needs a size ${sizeClassById(offer.sizeClass).letter} ship or bigger, and yours is size ${sizeClassOf(ship).letter}`;
 	if (!offer.cargo || offer.cargo.pickup === 'ship') return null;
 	const short = shortOf(offer.cargo, save);
 	return short && `Needs ${short}`;

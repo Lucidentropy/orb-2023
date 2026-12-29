@@ -119,12 +119,12 @@ export const LICENSES: Record<LicenseId, License> = {
 	'heavy-ships': {
 		name: 'Heavy ship license',
 		price: 120_000,
-		about: 'For buying a class D ship.'
+		about: 'For buying a size D ship.'
 	},
 	'capital-ships': {
 		name: 'Capital ship license',
 		price: 250_000,
-		about: 'For buying a class E or F ship, or any of tier 6 or 7. Covers class D as well.'
+		about: 'For buying a size E or F ship, or any of tier 6 or 7. Covers size D as well.'
 	},
 	caravan: {
 		name: 'Caravan license',

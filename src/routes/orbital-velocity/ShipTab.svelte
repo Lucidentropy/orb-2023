@@ -154,7 +154,7 @@
 				</p>
 				<div class="mt-2 flex flex-wrap gap-1.5">
 					{#if ship.name}<span class="game-tag">{shipClass.name}</span>{/if}
-					<span class="game-tag">Class {size.letter}</span>
+					<span class="game-tag">Size {size.letter}</span>
 					<span class="game-tag">{size.name}</span>
 				</div>
 			</div>

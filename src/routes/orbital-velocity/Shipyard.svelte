@@ -1,6 +1,5 @@
 <script module lang="ts">
-	import type { ShipPathId } from '$lib/data/orbitalVelocity/shipPaths';
-	import type { ShipClassId, ShipFit, TestShip } from '$lib/types/orbitalVelocity';
+	import type { CareerId, ShipClassId, ShipFit, TestShip } from '$lib/types/orbitalVelocity';
 
 	/** Something to do with the pilot's ships at a yard. */
 	export type HangarChange =
@@ -22,7 +21,7 @@
 	/** Which ships were shown last, kept while the window is closed. */
 	const last = $state<{
 		tests: boolean;
-		kind: ShipPathId | 'all';
+		kind: CareerId | 'all';
 		letter: string;
 		specials: boolean;
 	}>({
@@ -36,7 +35,8 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
-	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { CAREERS } from '$lib/data/orbitalVelocity/careers';
+	import { SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
 	import { CARGO_GROUPS, specialtyTons } from '$lib/data/orbitalVelocity/cargoGroups';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
@@ -63,10 +63,9 @@
 		shipTech
 	} from '$lib/data/orbitalVelocity/prices';
 	import { humanHeight, metersLong } from '$lib/data/orbitalVelocity/humanHeight';
-	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import { classLabel, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import { sizeNotes } from '$lib/data/orbitalVelocity/sizeNotes';
 	import { systemOf } from '$lib/data/orbitalVelocity/goods';
-	import { SHIP_KINDS } from '$lib/data/orbitalVelocity/shipKinds';
-	import { SHIP_PATHS } from '$lib/data/orbitalVelocity/shipPaths';
 	import { TEST_SHIPS, testShipFit } from '$lib/data/orbitalVelocity/testShips';
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import type {
@@ -77,6 +76,7 @@
 		StoredShip,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
+	import { CAREER_ICONS } from './careerIcons';
 	import HumanHeight from './HumanHeight.svelte';
 	import ShipPurchase, { type Purchase } from './ShipPurchase.svelte';
 	import { reachOfPicture, type Pose, type Reach } from './shipReach';
@@ -163,12 +163,12 @@
 		if (on) last.tests = false;
 		if (from && !makers.includes(from)) from = null;
 	}
-	/** The kinds of ship there are to pick from here. */
+	/** The careers there are ships for here. */
 	let kinds = $derived(
-		SHIP_PATHS.filter(({ id }) => classes.some((ship) => SHIP_KINDS[ship].includes(id)))
+		CAREERS.filter(({ id }) => classes.some((ship) => SHIPS[ship].career === id))
 	);
 	let kind = $derived(kinds.some(({ id }) => id === last.kind) ? last.kind : 'all');
-	const ofKind = (ship: ShipClassId) => kind === 'all' || SHIP_KINDS[ship].includes(kind);
+	const ofKind = (ship: ShipClassId) => kind === 'all' || SHIPS[ship].career === kind;
 	const letterOf = (ship: ShipClassId) => sizeClassOf(SHIPS[ship]).letter;
 	/** The size classes there are to pick from, of the maker or kind that's shown. */
 	let letters = $derived(
@@ -187,6 +187,31 @@
 	let ships = $derived(
 		sold.filter(({ id, maker }) => (from ? maker === from : ofKind(id)) && ofClass(id))
 	);
+
+	interface ShipCalling {
+		name: string;
+		icon: StatusIconId;
+		about: string;
+		edge?: string;
+	}
+
+	/** What to tell about a ship's class, or null for one without. */
+	function callingOf({ id, career }: ShipClass): ShipCalling | null {
+		if (id === STARTING_SHIP)
+			return {
+				name: 'Starting ship',
+				icon: 'steering',
+				about: 'Every pilot begins in one of these, before picking a class.'
+			};
+		const found = CAREERS.find((one) => one.id === career);
+		if (!found) return null;
+		return {
+			name: `${found.name} class`,
+			icon: CAREER_ICONS[found.id],
+			about: `${found.about}. ${found.plays}`,
+			edge: found.edgeBuilt && found.edge
+		};
+	}
 
 	/** One of the pilot's ships: the one they fly, or one `stored` at a yard. */
 	interface Owned {
@@ -545,15 +570,49 @@
 	</div>
 {/snippet}
 
+{#snippet classTag({ name, icon, about, edge }: ShipCalling)}
+	<HoverTip reachable class="pointer-events-auto inline-flex">
+		<button type="button" class="class-tag game-tag">
+			<StatusIcon {icon} class="size-5" />
+			{name}
+			<span class="sr-only">
+				{about}{edge ? ` Only this class: ${edge}` : ''}
+			</span>
+		</button>
+		{#snippet tip()}
+			<span class="flex flex-col gap-1.5 border border-border bg-bg-deep px-3 py-2">
+				<span class="game-text text-lg leading-tight text-white">{name}</span>
+				<span class="block">{about}</span>
+				{#if edge}
+					<span class="block border-t border-border-faint pt-1.5">
+						<span class="text-white">Only this class:</span>
+						{edge}
+					</span>
+				{/if}
+			</span>
+		{/snippet}
+	</HoverTip>
+{/snippet}
+
+{#snippet note(sign: '+' | '−', line: string)}
+	<li class="m-0 flex gap-2">
+		<span
+			class={['w-3 shrink-0', sign === '+' ? 'text-(--orb-success)' : 'text-(--orb-danger)']}
+			aria-hidden="true">{sign}</span
+		>
+		<span>{line}</span>
+	</li>
+{/snippet}
+
 {#snippet glance()}
 	<div class="overflow-hidden">
-		<ul class="m-0 -ml-[calc(0.75rem+1px)]! flex list-none flex-wrap gap-x-3 gap-y-2 p-0">
+		<ul class="pairs m-0 -ml-[calc(0.75rem+1px)]! flex list-none flex-wrap gap-x-3 gap-y-2 p-0">
 			{#each pairs as { label: pair, counts } (pair)}
 				<li class="m-0 border-l border-border pl-3">
 					<ul class="m-0 flex list-none gap-2 p-0" aria-label={pair}>
 						{#each counts as { icon, label, value, unit, was } (label)}
-							<li class="m-0 min-w-12">
-								<HoverTip class="pointer-events-auto flex flex-col items-center gap-1">
+							<li class="count m-0 min-w-12">
+								<HoverTip class="count-tip pointer-events-auto flex flex-col items-center gap-1">
 									<StatusIcon {icon} class="size-(--glance-icon,1.75rem) text-orb-highlight" />
 									<span class="sr-only">{label}</span>
 									<span
@@ -626,33 +685,34 @@
 {:else}
 	{@const maker = SHIP_MAKERS[ship.maker]}
 	{@const size = sizeClassOf(ship)}
+	{@const calling = callingOf(ship)}
 	{@const yours = SHIPS[current].name.toLowerCase()}
 	<div class="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4 max-lg:overflow-y-auto sm:px-5">
 		{#if port || tests || makers.length > 1}
 			<div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
 				{@render modes()}
-				{#if !kept && !tested && from}
-					{@render brands()}
-				{:else if !kept && kinds.length > 1}
-					<Segmented
-						label="Kind of ship"
-						options={[
-							{ id: 'all', label: `All ${classes.length}` },
-							...kinds.map(({ id, name }) => ({ id, label: name }))
-						]}
-						value={kind}
-						onpick={(id) => (last.kind = id)}
-					/>
-				{/if}
 				{#if !kept && letters.length > 1}
 					<Segmented
-						label="Size class"
+						label="Size"
 						options={[
-							{ id: 'all', label: 'Any class' },
+							{ id: 'all', label: 'Any size' },
 							...letters.map((id) => ({ id, label: id }))
 						]}
 						value={letter}
 						onpick={(id) => (last.letter = id)}
+					/>
+				{/if}
+				{#if !kept && !tested && from}
+					{@render brands()}
+				{:else if !kept && kinds.length > 1}
+					<Segmented
+						label="Class"
+						options={[
+							{ id: 'all', label: `All ${classes.length}` },
+							...kinds.map(({ id, name, about }) => ({ id, label: name, title: about }))
+						]}
+						value={kind}
+						onpick={(id) => (last.kind = id)}
 					/>
 				{/if}
 				{#if tests?.specials}
@@ -688,9 +748,9 @@
 					class="h-72 shrink-0 sm:h-96 lg:h-auto lg:min-h-0 lg:flex-1"
 				>
 					<div class="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-3 p-4">
-						<div class="flex items-start gap-3">
+						<div class="heading flex items-start gap-3">
 							<div class="emblem">
-								<span class="game-label">Class</span>
+								<span class="game-label">Size</span>
 								<span class="game-text text-3xl leading-none text-white">{size.letter}</span>
 							</div>
 							<div class="min-w-0">
@@ -748,6 +808,7 @@
 							</div>
 						</div>
 						<div class="tags flex flex-wrap gap-2">
+							{#if calling}{@render classTag(calling)}{/if}
 							<span class="game-tag">{size.name}</span>
 							<HoverTip class="game-tag pointer-events-auto gap-2">
 								Tech {shipTech(ship)}
@@ -935,8 +996,25 @@
 						<p class="m-0 text-orb-highlight">“{maker.slogan}”</p>
 						<p class="m-0 text-orb-muted">{maker.description}</p>
 						<p class="m-0 text-orb-muted">{maker.background}</p>
-						<h4 class="game-heading">{size.name}</h4>
-						<p class="m-0 text-orb-muted">{size.description}</p>
+						<h4 class="game-heading">{classLabel(size)}</h4>
+						{@const { good, bad } = sizeNotes(ship)}
+						<ul class="m-0 flex list-none flex-col gap-1 p-0 text-orb-muted">
+							{#each good as line (line)}{@render note('+', line)}{/each}
+							{#each bad as line (line)}{@render note('−', line)}{/each}
+						</ul>
+						{#if calling}
+							<h4 class="game-heading">
+								<StatusIcon icon={calling.icon} class="size-5" />
+								{calling.name}
+							</h4>
+							<p class="m-0 text-orb-muted">{calling.about}</p>
+							{#if calling.edge}
+								<p class="m-0 text-orb-muted">
+									<span class="text-white">Only this class:</span>
+									{calling.edge}
+								</p>
+							{/if}
+						{/if}
 					{/if}
 				</div>
 				<div class="game-rule flex shrink-0 flex-col gap-3">
@@ -1073,15 +1151,53 @@
 		background: var(--game-well);
 	}
 
-	@container (height < 17rem) or (width < 48rem) {
+	@container (height < 17rem) or (width < 51rem) {
 		.glance {
 			--glance-icon: 1.25rem;
 		}
 	}
 
-	@container (height < 17rem) {
+	@container (width < 51rem) {
+		.glance .pairs {
+			flex-direction: column;
+			row-gap: 0.25rem;
+		}
+
+		.glance .count {
+			min-width: 4.75rem;
+		}
+
+		.glance :global(.count-tip) {
+			flex-direction: row;
+		}
+
+		@media (width >= 40rem) {
+			.heading {
+				padding-right: 12rem;
+			}
+		}
+	}
+
+	@container (width < 44rem) {
+		.glance {
+			top: 0.5rem;
+			padding-block: 0;
+		}
+
+		.glance .pairs {
+			row-gap: 0;
+		}
+	}
+
+	@container (height < 17rem) or (width < 30rem) {
 		.tags {
 			margin-left: 2.75rem;
+		}
+	}
+
+	@container (width < 30rem) {
+		.tags {
+			margin-right: 2.75rem;
 		}
 	}
 
@@ -1109,6 +1225,15 @@
 		text-decoration: underline;
 		text-decoration-thickness: 2px;
 		text-underline-offset: 0.2em;
+	}
+
+	.class-tag {
+		gap: 0.375rem;
+		border-color: var(--orb-border-strong);
+		background: color-mix(in srgb, var(--orb-highlight) 30%, var(--orb-bg-deep));
+		color: white;
+		font-size: 1.0625rem;
+		cursor: help;
 	}
 
 	.emblem {

@@ -66,7 +66,7 @@
 		tabs={[
 			['system', 'System'],
 			['traffic', 'Traffic'],
-			['classes', 'Classes'],
+			['classes', 'Sizes'],
 			['objects', 'Objects'],
 			['add', 'Add']
 		]}

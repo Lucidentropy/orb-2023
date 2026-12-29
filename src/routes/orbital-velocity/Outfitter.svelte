@@ -741,7 +741,7 @@
 {#snippet sizeLetter(outfit: Outfit)}
 	{@const letter = letterOf(outfit)}
 	{#if letter}
-		<span class="shrink-0 text-sm opacity-80" title="Class {letter}">{letter}</span>
+		<span class="shrink-0 text-sm opacity-80" title="Size {letter}">{letter}</span>
 	{/if}
 {/snippet}
 
@@ -925,8 +925,8 @@
 			/>
 			{#if letters.length > 1}
 				<Segmented
-					label="Size class"
-					options={[{ id: 'all', label: 'Any class' }, ...letters.map((id) => ({ id, label: id }))]}
+					label="Size"
+					options={[{ id: 'all', label: 'Any size' }, ...letters.map((id) => ({ id, label: id }))]}
 					value={letter}
 					onpick={(id) => (chosenLetter = id)}
 				/>
@@ -981,7 +981,7 @@
 						<div class="heading flex items-start gap-3">
 							{#if letterOf(item)}
 								<div class="emblem">
-									<span class="game-label">Class</span>
+									<span class="game-label">Size</span>
 									<span class="game-text text-3xl leading-none text-white">{letterOf(item)}</span>
 								</div>
 							{/if}
@@ -1121,8 +1121,8 @@
 						<h4 class="game-heading">{classTag(outfitClass(item))}</h4>
 						<p class="m-0 text-orb-muted">
 							{outfitClass(item)
-								? `The class is the size of ship it’s made for. Yours is class ${ownClass}, but it can take any class that fits.`
-								: 'This has no class, as it’s the same on a ship of any size.'}
+								? `The size is that of the ships it’s made for. Yours is size ${ownClass}, but it can take equipment of any size that fits.`
+								: 'This has no size, as it’s the same on every ship.'}
 						</p>
 						<h4 class="game-heading">Buying and selling</h4>
 						<p class="m-0 text-orb-muted">

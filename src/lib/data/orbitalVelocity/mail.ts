@@ -48,10 +48,10 @@ export const LETTERS: Record<LetterId, Letter> = {
 	'tester-careers': {
 		from: 'Clan Orb',
 		role: 'the people making this',
-		subject: 'Purple buttons and careers',
+		subject: 'Purple buttons and ship classes',
 		text: [
 			'Buttons in purple are only there for testers. If you see one, other pilots don’t have it.',
-			'You can also see the Careers page. Open the Ship catalog under Star guides and select Careers. It shows what each ship is meant for, so if you have thoughts on how a ship should be designed, please share them.'
+			'You can also see the Ship classes page. Open the Ship catalog under Star guides and select Ship classes. It shows what each ship is meant for, so if you have thoughts on how a ship should be designed, please share them.'
 		],
 		when: ({ introduced }, tester) => introduced && tester
 	},

@@ -6,10 +6,12 @@
 		children: Snippet;
 		/** What shows next to it while the pointer is on it. It's in front of everything, so nothing cuts it off. */
 		tip: Snippet;
+		/** Shows it for a tap or keyboard focus too, for which `children` need a button. */
+		reachable?: boolean;
 		class?: ClassValue;
 	}
 
-	let { children, tip, class: extra }: Props = $props();
+	let { children, tip, reachable = false, class: extra }: Props = $props();
 
 	const GAP = 8;
 	let around: HTMLElement;
@@ -26,14 +28,23 @@
 	}
 </script>
 
-<svelte:window onscrollcapture={() => (open = false)} />
+<svelte:window
+	onscrollcapture={() => (open = false)}
+	onpointerdown={({ target }) => {
+		if (reachable && !around.contains(target as Node)) open = false;
+	}}
+/>
 
 <span
 	bind:this={around}
 	class={extra}
 	role="presentation"
 	onpointerenter={() => (open = true)}
-	onpointerleave={() => (open = false)}
+	onpointerleave={({ pointerType }) => {
+		if (!reachable || pointerType !== 'touch') open = false;
+	}}
+	onfocusin={() => (open ||= reachable)}
+	onfocusout={() => (open = false)}
 >
 	{@render children()}
 	{#if open}

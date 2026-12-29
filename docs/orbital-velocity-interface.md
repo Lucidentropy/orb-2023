@@ -232,7 +232,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `TuneTabs` | Tabs, with a count on each if wanted. Left and right move between them |
 | `PlaceTabs` | The parts of a place in a port, such as the Port authority, as a row of large buttons with an icon and a line about what's there. `icon` draws each picture, and `news` marks one with something for the pilot. For editors and long lists, use `TuneTabs` |
 | `StarsCard` | An Arcadian Stars card. With `missing`, dashed and gray, for one the pilot hasn’t got |
-| `HoverTip` | Shows its `tip` next to it while the pointer is on it, in front of everything |
+| `HoverTip` | Shows its `tip` next to it while the pointer is on it, in front of everything. With `reachable` and a button in it, a tap or keyboard focus shows it too |
 | `CardPicture` | The picture on a card: a weapon, a helmet or an icon |
 | `TargetList` | Everything in the system that can be targeted, with silhouettes and distances, beside the target box |
 | `PerformanceWindow` | FPS, what's in the scene and the connection, with graphs, beside the FPS and latency box. It stays open while flying. Without `at` it goes where it's put, as beside the options, and `brief` is only the FPS |
@@ -260,7 +260,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `StatusIcon` | Line pictures for the status window: its pages, kinds of cargo, the ship's systems and a lock |
 | `RatingBadge` | The mark of a combat rating, by its level: chevrons, then stars |
 | `DieFace` | One of the 18 symbols on the dice in bars |
-| `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `image` gives the address of a ready-made picture and `picture` draws one. `tag` puts a few words over each picture, such as an outfit’s class. `large` gives the pictures most of the card, `corner` puts a letter in its bottom right corner, and `onmenu` hears a right-click |
+| `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `image` gives the address of a ready-made picture and `picture` draws one. `tag` puts a few words over each picture, such as an outfit’s size. `large` gives the pictures most of the card, `corner` puts a letter in its bottom right corner, and `onmenu` hears a right-click |
 
 | Class | For |
 | --- | --- |
@@ -276,7 +276,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `game-labelled` | A field with a `game-label` over it |
 | `game-row` | A setting: name on the left, control on the right |
 | `game-check`, `game-check-box`, `game-switch` | What `Toggle` is made of |
-| `game-tag`, `game-tag-warning` | A short fact about an entry: its class, "Special" |
+| `game-tag`, `game-tag-warning` | A short fact about an entry: its size, "Special" |
 | `game-well` | The dark box behind any picture or map |
 | `game-empty` | The line on a page with nothing else to show, in the middle of a flex column. Add `min-h-full` where the parent isn't one |
 | `game-facts` | Names and values in two columns |

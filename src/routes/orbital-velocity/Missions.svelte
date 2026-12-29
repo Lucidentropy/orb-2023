@@ -108,7 +108,7 @@
 	let fitting = $derived<Group[]>(
 		[
 			{ name: community.length > 1 ? 'Community goals' : 'Community goal', list: community },
-			{ name: `For class ${own.letter} ships`, list: madeFor(own.id) },
+			{ name: `For size ${own.letter} ships`, list: madeFor(own.id) },
 			{ name: 'For any ship', list: madeFor(null) }
 		].filter(({ list }) => list.length)
 	);
@@ -254,7 +254,7 @@
 {/snippet}
 
 {#snippet nothing()}
-	<span class="block">Nothing for a class {own.letter} ship right now.</span>
+	<span class="block">Nothing for a size {own.letter} ship right now.</span>
 	<span class="block">
 		The board changes every {boardMinutes} minutes, and the bar may have work too.
 	</span>
@@ -266,7 +266,7 @@
 		aria-expanded={everything}
 		onclick={() => (everything = !everything)}
 	>
-		{everything ? 'Hide other classes' : 'Other classes of ship'}
+		{everything ? 'Hide other sizes' : 'Other sizes of ship'}
 		<span class="game-tab-count">{countOf(others)}</span>
 	</button>
 {/snippet}

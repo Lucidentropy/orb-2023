@@ -575,7 +575,7 @@ describe('Mission classes', () => {
 		for (const { id } of SIZE_CLASSES) {
 			const ship = smallest.find((ship) => sizeClassOf(ship).id === id);
 			for (const offer of offers) {
-				const refused = /^Needs a class/.test(cantTake(save(ship.id), offer) ?? '');
+				const refused = /^Needs a size/.test(cantTake(save(ship.id), offer) ?? '');
 				assert.equal(refused, !!offer.sizeClass && rank(offer.sizeClass) > rank(id));
 			}
 		}

@@ -91,7 +91,7 @@
 		<li class={['m-0 shrink-0', large ? 'large w-40' : 'w-36']}>
 			<button
 				class="game-tile game-card"
-				title={letter ? `Class ${letter}` : undefined}
+				title={letter ? `Size ${letter}` : undefined}
 				aria-pressed={item.id === picked}
 				onclick={() => onpick(item)}
 				oncontextmenu={onmenu && ((event) => onmenu(event, item))}
@@ -147,8 +147,8 @@
 		padding: 0 0.375rem 0.25rem 0;
 		background: linear-gradient(
 			135deg,
-			transparent 50%,
-			color-mix(in srgb, var(--game-solid) 35%, var(--orb-bg-deep)) 50%
+			transparent calc(50% - 0.5px),
+			color-mix(in srgb, var(--game-solid) 35%, var(--orb-bg-deep)) calc(50% + 0.5px)
 		);
 		color: white;
 		font-size: 1rem;
@@ -156,7 +156,11 @@
 	}
 
 	[aria-pressed='true'] .corner {
-		background: linear-gradient(135deg, transparent 50%, var(--game-solid-ink) 50%);
+		background: linear-gradient(
+			135deg,
+			transparent calc(50% - 0.5px),
+			var(--game-solid-ink) calc(50% + 0.5px)
+		);
 		color: white !important;
 	}
 

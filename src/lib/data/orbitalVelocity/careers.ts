@@ -19,6 +19,8 @@ export interface Career {
 	plays: string;
 	/** What only its ships are good at. These are a draft, and most aren't in the game yet. */
 	edge: string;
+	/** Whether the edge is in the game, so players can read about it. */
+	edgeBuilt?: true;
 	/** The missions only it would get: kinds the game has, which any ship can still take, and ideas for new ones. */
 	missions: { now: string[]; ideas: string[] };
 	/** Where its money comes from, and what it goes to. */
@@ -56,8 +58,8 @@ export const CAREERS: Career[] = [
 	{
 		id: 'miner',
 		name: 'Miner',
-		about: 'Fills the hold with ore or fish',
-		plays: 'Works one spot until the hold is full.',
+		about: 'Breaks up asteroids or fishes, and fills the hold with the catch',
+		plays: 'You find a good spot and work it.',
 		edge: 'Cracks the richest asteroids.',
 		missions: { now: [], ideas: ['Ore orders', 'Fishing orders', 'Clearing rocks'] },
 		earn: 'Ore, fish',
@@ -79,8 +81,8 @@ export const CAREERS: Career[] = [
 	{
 		id: 'trader',
 		name: 'Trader',
-		about: 'Moves a lot of cargo at once',
-		plays: 'Plans routes and watches prices.',
+		about: 'Carries a lot of cargo at once',
+		plays: 'You plan routes, watch prices and sell where they’re high.',
 		edge: 'Sees prices several jumps away.',
 		missions: { now: ['Cargo that changes'], ideas: ['Supply routes'] },
 		earn: 'Buying low, selling high',
@@ -90,8 +92,8 @@ export const CAREERS: Career[] = [
 	{
 		id: 'freight-baron',
 		name: 'Freight baron',
-		about: 'Moves what a whole station needs',
-		plays: 'Makes a few huge hauls.',
+		about: 'Moves enough for a whole station in one trip',
+		plays: 'You make a few huge hauls instead of many small ones.',
 		edge: 'Takes contracts to repair whole stations.',
 		missions: { now: [], ideas: ['Station repairs', 'Colony supplies'] },
 		earn: 'Bulk goods, contracts',
@@ -102,7 +104,7 @@ export const CAREERS: Career[] = [
 		id: 'passengers',
 		name: 'Passenger pilot',
 		about: 'Takes groups of people places',
-		plays: 'Flies smoothly and stays out of fights.',
+		plays: 'You fly from port to port and stay out of fights.',
 		edge: 'Carries VIPs, who tip for a calm trip.',
 		missions: { now: ['Sightseeing'], ideas: ['VIP trips'] },
 		earn: 'Fares, tips',
@@ -113,7 +115,7 @@ export const CAREERS: Career[] = [
 		id: 'explorer',
 		name: 'Explorer',
 		about: 'Goes a long way between ports',
-		plays: 'Goes far and finds things.',
+		plays: 'You survey planets and find things far from home.',
 		edge: 'Picks up fainter signals and sells what it finds.',
 		missions: { now: [], ideas: ['Signal hunts'] },
 		earn: 'Surveys, finds',
@@ -127,8 +129,8 @@ export const CAREERS: Career[] = [
 	{
 		id: 'runner',
 		name: 'Runner',
-		about: 'Small loads in a hurry, legal or not',
-		plays: 'Races the clock and dodges patrols.',
+		about: 'Carries small loads in a hurry, legal or not',
+		plays: 'You race the clock and dodge patrols.',
 		edge: 'Too fast for a patrol to scan.',
 		missions: { now: ['Timed deliveries'], ideas: ['Smuggling', 'Blockade runs'] },
 		earn: 'Rush jobs, contraband',
@@ -138,9 +140,10 @@ export const CAREERS: Career[] = [
 	{
 		id: 'fighter-pilot',
 		name: 'Fighter pilot',
-		about: 'Dogfights in small ships, never far from help',
-		plays: 'Short, quick dogfights close to help.',
-		edge: 'Launches from a carrier into its battles.',
+		about: 'Small, quick ships made for dogfights',
+		plays: 'They can’t go far, so you fight close to help.',
+		edge: 'Burns no fuel in its afterburner, and gets energy back for each ship it disables.',
+		edgeBuilt: true,
 		missions: { now: [], ideas: ['Carrier sorties', 'Station defense'] },
 		earn: 'Pay for each kill',
 		spend: 'Guns, repairs',
@@ -149,8 +152,8 @@ export const CAREERS: Career[] = [
 	{
 		id: 'patrol-captain',
 		name: 'Patrol captain',
-		about: 'Keeps a system safe for the faction that pays',
-		plays: 'Polices a system for a faction.',
+		about: 'Keeps a system safe',
+		plays: 'You fly patrols and fight pirates for the faction that pays.',
 		edge: 'Stops and searches ships, and keeps a share of what it seizes.',
 		missions: { now: ['Patrols'], ideas: ['Convoy guard', 'Moving seized cargo'] },
 		earn: 'Faction pay, seized goods',
@@ -160,8 +163,8 @@ export const CAREERS: Career[] = [
 	{
 		id: 'commander',
 		name: 'Commander',
-		about: 'Fights in big battles and takes a beating',
-		plays: 'Holds the line in big battles.',
+		about: 'Big warships that can take a beating',
+		plays: 'You hold the line in large battles.',
 		edge: 'Draws fire away from allies.',
 		missions: { now: ['Strikes'], ideas: ['Fleet battles'] },
 		earn: 'Strike missions',
@@ -171,8 +174,8 @@ export const CAREERS: Career[] = [
 	{
 		id: 'fleet-captain',
 		name: 'Fleet captain',
-		about: 'Flies the ship a whole fleet gathers around',
-		plays: 'Gives orders and lets others shoot.',
+		about: 'The ship a whole fleet gathers around',
+		plays: 'You give the orders and your escorts do a lot of the shooting.',
 		edge: 'Leads far more escorts, and takes stations with them.',
 		missions: { now: [], ideas: ['Station sieges', 'Blockades', 'Campaigns'] },
 		earn: 'Tribute, the biggest battles',

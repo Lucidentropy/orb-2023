@@ -890,7 +890,7 @@
 		| 'codex'
 		| 'ship-catalog'
 		| 'special-ships'
-		| 'ship-careers'
+		| 'ship-classes'
 		| 'objects'
 		| 'outfitting'
 		| 'helmets'
@@ -910,7 +910,7 @@
 	const SHIP_SCREENS = {
 		regular: 'ship-catalog',
 		special: 'special-ships',
-		careers: 'ship-careers'
+		careers: 'ship-classes'
 	} as const satisfies Record<ShipView, Screen>;
 	/** Which ships the ship catalog shows, and how they're grouped, or null while it's closed. */
 	const shipView = $derived(
@@ -920,7 +920,7 @@
 	const COVERS: Partial<Record<Screen, string>> = {
 		'ship-catalog': 'Loading the ship catalog',
 		'special-ships': 'Loading the ship catalog',
-		'ship-careers': 'Loading the ship catalog',
+		'ship-classes': 'Loading the ship catalog',
 		objects: 'Loading the space objects',
 		outfitting: 'Loading the outfitting'
 	};
@@ -7930,7 +7930,7 @@
 	/** Whether this visitor may open a screen. The Codex would spoil the game for those who can't play yet. */
 	function mayOpen(screen: Screen): boolean {
 		if (['server', 'issues', 'special-ships'].includes(screen)) return rights.admin;
-		if (screen === 'ship-careers') return rights.test || rights.admin;
+		if (screen === 'ship-classes') return rights.test || rights.admin;
 		if (screen === 'users') return rights.accounts;
 		return rights.play || screen !== 'codex';
 	}
@@ -10304,7 +10304,7 @@
 							{cover}
 							admin={rights.admin}
 							view={shipView}
-							onview={mayOpen('ship-careers') ? showShips : undefined}
+							onview={mayOpen('ship-classes') ? showShips : undefined}
 							onclose={() => press(() => (panel = null))}
 						/>
 					{/snippet}

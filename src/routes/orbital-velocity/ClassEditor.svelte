@@ -56,7 +56,7 @@
 </script>
 
 <TunePanel
-	title="Classes"
+	title="Sizes"
 	noun="system"
 	inline
 	options={[system]}
@@ -67,7 +67,7 @@
 	onreset={() => change(start)}
 >
 	<p class="m-0 text-orb-muted">
-		Which classes every port in this system deals in. Open a shop again to see a change there. Mission
+		Which ship sizes every port in this system deals in. Open a shop again to see a change there. Mission
 		boards follow once it’s saved and you land again.
 	</p>
 	{#each LISTS as [list, name] (list)}

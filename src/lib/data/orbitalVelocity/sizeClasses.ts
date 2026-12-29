@@ -116,8 +116,8 @@ export function sizeClassOf({ meters }: Pick<ShipClass, 'meters'>): SizeClass {
 	return SIZE_CLASSES.find(({ below }) => meters < below) ?? SIZE_CLASSES.at(-1)!;
 }
 
-/** A class with its letter, for labels: "Class A · Small craft". */
-export const classLabel = ({ letter, name }: SizeClass) => `Class ${letter} · ${name}`;
+/** A class with its letter, for labels: "Size A · Small craft". */
+export const classLabel = ({ letter, name }: SizeClass) => `Size ${letter} · ${name}`;
 
 export const sizeClassById = (id: SizeClassId) => SIZE_CLASSES.find((other) => other.id === id)!;
 
@@ -127,7 +127,7 @@ export const classTag = (id: SizeClassId | null) =>
 
 /** The same without the class's name, for where there's little room. */
 export const shortClassTag = (id: SizeClassId | null) =>
-	id ? `Class ${sizeClassById(id).letter}` : 'Any ship';
+	id ? `Size ${sizeClassById(id).letter}` : 'Any ship';
 
 /** Whether a ship is big enough for work meant for a class. */
 export const bigEnough = (ship: Pick<ShipClass, 'meters'>, id: SizeClassId) =>
@@ -135,13 +135,13 @@ export const bigEnough = (ship: Pick<ShipClass, 'meters'>, id: SizeClassId) =>
 
 const SIGHT = [1, 1, 0.9, 0.8, 0.7, 0.6];
 
+export const sightAcross = (one: SizeClass, other: SizeClass): number =>
+	SIGHT[Math.abs(SIZE_CLASSES.indexOf(one) - SIZE_CLASSES.indexOf(other))];
+
 export const sightBetween = (
 	one: Pick<ShipClass, 'meters'>,
 	other: Pick<ShipClass, 'meters'>
-): number =>
-	SIGHT[
-		Math.abs(SIZE_CLASSES.indexOf(sizeClassOf(one)) - SIZE_CLASSES.indexOf(sizeClassOf(other)))
-	];
+): number => sightAcross(sizeClassOf(one), sizeClassOf(other));
 
 /** Whether a ship is too big to land, and sends its shuttle down instead. */
 export const sendsShuttle = (ship: Pick<ShipClass, 'meters'>) =>

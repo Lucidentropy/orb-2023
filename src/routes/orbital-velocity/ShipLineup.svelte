@@ -27,12 +27,12 @@
 	import { SHIP_ACCENTS, SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
 	import { classLabel, classRange, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type {
-		CareerId,
 		ShipClass,
 		ShipClassId,
 		ShipState,
 		ShipView
 	} from '$lib/types/orbitalVelocity';
+	import { CAREER_ICONS } from './careerIcons';
 	import { isCalm } from './graphics';
 	import type { Cover } from './loadingScreen.svelte';
 	import { Pinch } from './pinch';
@@ -43,7 +43,7 @@
 	import { ShipRenderer } from './shipRenderer';
 	import { Stage } from './stage';
 	import StatBars from './ui/StatBars.svelte';
-	import StatusIcon, { type StatusIconId } from './ui/StatusIcon.svelte';
+	import StatusIcon from './ui/StatusIcon.svelte';
 	import { VIEW_TILT } from './view';
 
 	/** Width of the sheet the ships are laid out on, and the space around it and between ships. */
@@ -124,21 +124,8 @@
 	/** What admins can show in place of the regular ships, and testers the careers. */
 	const VIEWS = [
 		['special', 'Special ships'],
-		['careers', 'Careers']
+		['careers', 'Ship classes']
 	] as const;
-
-	const CAREER_ICONS: Record<CareerId, StatusIconId> = {
-		miner: 'minerals',
-		trader: 'cargo',
-		'freight-baron': 'freight',
-		passengers: 'passengers',
-		explorer: 'survey',
-		runner: 'engines',
-		'fighter-pilot': 'guns',
-		'patrol-captain': 'signal',
-		commander: 'shield',
-		'fleet-captain': 'escorts'
-	};
 
 	interface Props {
 		/** Hides the screen until it's lifted. */
@@ -278,7 +265,7 @@
 			{
 				id: 'start',
 				name: 'Starting ship',
-				about: 'Where every pilot begins, before a career',
+				about: 'Where every pilot begins, before picking a class',
 				members: alone.filter((i) => slots[i].ship.id === STARTING_SHIP)
 			},
 			...CAREERS.map((career) => ({
@@ -292,13 +279,13 @@
 			{
 				id: 'npc',
 				name: 'NPC only',
-				about: 'Not for sale, as they’re on no career’s way up',
+				about: 'Not for sale, and in no class',
 				members: alone.filter((i) => isNpcs(slots[i].ship))
 			},
 			{
 				id: 'none',
 				name: 'Other craft',
-				about: 'Without a career',
+				about: 'In no class',
 				members: alone.filter(
 					(i) =>
 						slots[i].ship.id !== STARTING_SHIP &&
@@ -1113,7 +1100,7 @@
 			dragging ? 'cursor-grabbing' : 'cursor-grab'
 		]}
 		role="group"
-		aria-label="Every ship at the size it flies at, grouped by {byCareer ? 'career' : 'size class'}"
+		aria-label="Every ship at the size it flies at, grouped by {byCareer ? 'class' : 'size'}"
 		{onwheel}
 		{onpointerdown}
 		{onpointermove}
@@ -1238,14 +1225,14 @@
 					style:top="{corner[1] + guide.y}px"
 					style:width="{guide.width}px"
 				>
-					<h3 class="m-0 text-lg font-semibold text-white">How each career plays</h3>
+					<h3 class="m-0 text-lg font-semibold text-white">How each class plays</h3>
 					<p class="m-0 text-sm text-orb-muted">
 						A draft. Most of the edges aren’t in the game yet, and missions in
 						<em class="text-(--game-mission)">yellow</em> are ideas.
 					</p>
 					<p class="m-0 mt-2 text-sm text-white">
 						<span class="font-semibold text-(--game-mission)">Missions for every ship:</span>
-						{SHARED_MISSIONS.join(', ')}. A career’s own missions come on top and pay more.
+						{SHARED_MISSIONS.join(', ')}. A class’s own missions come on top and pay more.
 					</p>
 					<ul
 						class="m-0 mt-3 grid list-none gap-x-6 p-0 text-sm leading-snug"
@@ -1290,7 +1277,7 @@
 	</div>
 
 	{#snippet careerNames()}
-		<ul class="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0" aria-label="All careers">
+		<ul class="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0" aria-label="All classes">
 			{#each CAREERS as career (career.id)}
 				<li class="whitespace-nowrap text-white">
 					{career.name}
@@ -1302,7 +1289,7 @@
 
 	<ScreenHeader
 		bind:height={headerHeight}
-		title={byCareer ? 'Careers' : 'Ship catalog'}
+		title={byCareer ? 'Ship classes' : 'Ship catalog'}
 		hint={trouble ||
 			(!opened
 				? 'Loading…'
@@ -1311,7 +1298,7 @@
 						? 'Loading…'
 						: `Drag to turn the ship, ${touch.current ? 'pinch' : 'scroll'} to zoom.`
 					: byCareer
-						? 'Ships by career, best last, with what each one gains over the one before. Yellow numbers are less than the career needs. Stars are how good a ship is at its career next to the others in it.'
+						? 'Ships by class, best last, with what each one gains over the one before. Yellow numbers are less than the class needs. Stars are how good a ship is next to the others in its class.'
 						: `Every ship at the size it flies at, where big ones are shrunk the most. Drag to move, ${touch.current ? 'pinch' : 'scroll'} to zoom.`)}
 		alert={!!trouble}
 		{onclose}

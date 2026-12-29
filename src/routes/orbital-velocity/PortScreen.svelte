@@ -489,9 +489,9 @@
 				{yard ? 'yard' : 'outfitter'}, so it sells {yard ? 'ships' : 'things'} up to tech {tech}.
 				{#if tech < SHOP.levels}What’s right at its level is only in stock some days.{/if}
 				{#if sizes && yard}
-					Yards in this system only sell class {sizes}.
+					Yards in this system only sell size {sizes} ships.
 				{:else if sizes}
-					Outfitters in this system only sell class {sizes}, and equipment for any ship.
+					Outfitters in this system only sell size {sizes}, and equipment for any ship.
 				{/if}
 			</span>
 		{/snippet}
