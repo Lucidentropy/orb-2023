@@ -14,7 +14,7 @@ export const CHANGELOG: Release[] = [
 			'There’s a new kind of mission, towing. Find a ship that has lost its engines, attach a tow line and bring it to port. You fly slower with it behind you, and the mission fails if it’s destroyed.',
 			'Your status has a captain’s log now, a diary of your trips, fights and firsts that writes itself as you play. If you’ve played before, it starts from the next time you open the game.',
 			'There’s a tip jar next to the bartender in every bar. Click it to buy everyone a round. One of the regulars tells you something useful in return, and they’ll greet you by name from then on.',
-			'The market has a column that shows which goods you can buy and sell at a port, and which you can only sell there.',
+			'The market has two tabs now, Buy and Sell, so you can see what a port has for sale and what it takes off your hands. Sell starts with what’s in your hold.',
 			'The shipyard and the Codex show how many crew seats a ship has, besides the pilot’s.',
 			'Right-clicking in space shows everything under the pointer, each with its own options. You can reach a planet that’s behind your ship, or a ship that’s behind another one.',
 			'The Scout’s seat is the right size for a person now. The rest of its glass cab has a desk of screens, a bunk, lockers and a bench with a telescope.',

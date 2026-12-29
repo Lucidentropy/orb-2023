@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import {
 		formatCredits,
@@ -22,7 +23,12 @@
 	} from '$lib/types/orbitalVelocity';
 	import { turnsText } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { aboard, bonusText, costOf, CREW, tonsOwned } from '$lib/data/orbitalVelocity/crew';
+	import PlaceIcon from './ui/PlaceIcon.svelte';
+	import PlaceTabs, { type PlaceTab } from './ui/PlaceTabs.svelte';
 	import Segmented from './ui/Segmented.svelte';
+	import StatusIcon from './ui/StatusIcon.svelte';
+
+	type Side = 'buy' | 'sell';
 
 	const AMOUNTS = [
 		{ id: 1, label: '1 t' },
@@ -62,15 +68,25 @@
 	let amount = $state(1);
 	let wanted = $state<GoodId | null>(null);
 
-	/** What's on the board. A rare good that isn't sold here only shows with some in the hold. */
-	let shown = $derived(
-		prices?.filter(
-			({ good, left }) => !GOODS[good].rare || left !== undefined || holdings.cargo[good]
-		) ?? null
-	);
-
 	const soldHere = ({ good, left }: MarketPrice) =>
 		GOODS[good].rare ? left !== undefined : !onlyBought(good);
+
+	const holds = ({ good }: MarketPrice) => !!holdings.cargo[good];
+
+	let forSale = $derived(prices?.filter(soldHere) ?? []);
+
+	/** What the port pays, which for its own rare good is less than it asks. */
+	let wantedHere = $derived(
+		(prices ?? [])
+			.filter((price) => !GOODS[price.good].rare || holds(price))
+			.map((price) =>
+				GOODS[price.good].rare ? { ...price, price: tradeAt(price, -1).credits } : price
+			)
+	);
+
+	/** Opens on Sell for whoever brought something the port buys. */
+	let side = $state<Side>(untrack(() => wantedHere.some(holds)) ? 'sell' : 'buy');
+	let shown = $derived(side === 'buy' ? forSale : wantedHere);
 
 	/** The most tons that are left, fit and can be paid for, found by halving as the price rises with each ton. */
 	function mostToBuy(price: MarketPrice): number {
@@ -111,42 +127,52 @@
 
 	const ARROWS = { up: '▲', down: '▼', flat: '' };
 
-	let sections = $derived(
-		[
-			{
-				id: 'rare',
-				name: 'Rare goods',
-				goods: shown?.filter(({ good }) => GOODS[good].rare) ?? []
-			},
+	let sections = $derived.by(() => {
+		const mine = side === 'sell' ? shown.filter(holds) : [];
+		const rest = shown.filter((price) => !mine.includes(price));
+		return [
+			{ id: 'mine', name: 'In your hold', goods: mine },
+			{ id: 'rare', name: 'Rare goods', goods: rest.filter(({ good }) => GOODS[good].rare) },
 			...SECTIONS.map((section) => ({
 				...section,
 				goods: CARGO_GROUPS[section.id].goods.flatMap(
-					(id) => shown?.find(({ good }) => good === id && !GOODS[good].rare) ?? []
+					(id) => rest.find(({ good }) => good === id && !GOODS[good].rare) ?? []
 				)
 			}))
-		].filter(({ goods }) => goods.length)
-	);
+		].filter(({ goods }) => goods.length);
+	});
 
 	/** What stands out here: the best good to buy, the best to sell, and what the hold would bring. */
 	let headlines = $derived.by(() => {
-		const byChange = [...(shown ?? [])].sort((a, b) => changeOf(a) - changeOf(b));
-		const low = byChange.find(soldHere);
-		const high = byChange.at(-1);
+		const low = forSale.toSorted((a, b) => changeOf(a) - changeOf(b))[0];
+		const high = wantedHere.toSorted((a, b) => changeOf(b) - changeOf(a))[0];
 		return {
 			low: low && trendOf(changeOf(low)) === 'down' ? low : null,
 			high: high && trendOf(changeOf(high)) === 'up' ? high : null,
-			hold: (prices ?? []).reduce(
+			hold: wantedHere.reduce(
 				(sum, price) => sum + tradeAt(price, -(holdings.cargo[price.good] ?? 0)).credits,
 				0
 			)
 		};
 	});
 
-	let picked = $derived(
-		shown?.find(({ good }) => good === wanted) ??
-			shown?.find(({ good }) => holdings.cargo[good]) ??
-			sections[0]?.goods[0]
-	);
+	let tabs = $derived<PlaceTab<Side>[]>([
+		{
+			id: 'buy',
+			label: 'Buy',
+			note: forSale.length ? `Goods for sale: ${forSale.length}` : 'Nothing for sale'
+		},
+		{
+			id: 'sell',
+			label: 'Sell',
+			note: headlines.hold
+				? `Your cargo brings ${formatCredits(headlines.hold)}`
+				: 'Nothing to sell here',
+			news: headlines.hold > 0
+		}
+	]);
+
+	let picked = $derived(shown.find(({ good }) => good === wanted) ?? sections[0]?.goods[0]);
 
 	let trader = $derived(aboard(holdings.crew, ship).find((id) => CREW[id].bonus.kind === 'profit'));
 	let full = $derived(!!prices?.length && prices.every(({ good }) => !room(good)));
@@ -181,6 +207,14 @@
 	</div>
 {/snippet}
 
+{#snippet tabIcon(id: Side)}
+	{#if id === 'buy'}
+		<PlaceIcon place="trade" class="size-8" />
+	{:else}
+		<StatusIcon icon="cargo" class="size-8" />
+	{/if}
+{/snippet}
+
 {#if offline}
 	<p class="game-empty text-(--orb-danger-muted)" role="status">
 		<span>The market is offline.</span>
@@ -189,18 +223,32 @@
 	</p>
 {:else if !prices}
 	<p class="game-empty">Waiting for the market's prices.</p>
-{:else if !picked}
+{:else if !prices.length}
 	<p class="game-empty">Nobody here buys or sells anything.</p>
 {:else}
-	<dl class="m-0 grid gap-2 max-md:hidden md:grid-cols-3">
-		{@render headline('Cheapest to buy', headlines.low, 'Nothing under the usual')}
-		{@render headline('Pays the most over usual', headlines.high, 'Nothing over the usual')}
-		<div class="game-readout">
-			<dt class="game-label">Your cargo sells here for</dt>
-			<dd class="m-0 text-lg leading-tight text-white tabular-nums">
-				{formatCredits(headlines.hold)}
-			</dd>
-		</div>
+	<PlaceTabs {tabs} bind:tab={side} label="Market" icon={tabIcon} />
+	{#if picked}
+		{@render board(picked)}
+	{:else}
+		<p class="game-empty">
+			{side === 'buy' ? 'Nothing is for sale here.' : 'Nobody here buys anything.'}
+		</p>
+	{/if}
+{/if}
+
+{#snippet board(picked: MarketPrice)}
+	<dl class="m-0 grid auto-cols-fr grid-flow-col gap-2 max-md:hidden">
+		{#if side === 'buy'}
+			{@render headline('Cheapest to buy', headlines.low, 'Nothing under the usual')}
+		{:else}
+			{@render headline('Pays the most over usual', headlines.high, 'Nothing over the usual')}
+			<div class="game-readout">
+				<dt class="game-label">Your cargo sells here for</dt>
+				<dd class="m-0 text-lg leading-tight text-white tabular-nums">
+					{formatCredits(headlines.hold)}
+				</dd>
+			</div>
+		{/if}
 	</dl>
 	<div class="grid items-start gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_19rem]">
 		<div class="flex min-w-0 flex-col gap-3">
@@ -243,18 +291,18 @@
 				{/each}
 			</div>
 			<div class="flex flex-col gap-1 text-orb-muted *:m-0">
-				{#if faction === MINERS.faction}
+				{#if side === 'sell' && faction === MINERS.faction}
 					<p>
 						{FACTIONS[faction].name} pays well for minerals, and thinks more of you for every load.
 					</p>
 				{/if}
-				{#if trader}
+				{#if side === 'sell' && trader}
 					<p>
 						{CREW[trader].name} is with you: {bonusText(trader, holdings.crew.days[trader] ?? 0)}.
 						That goes by what you paid for them.
 					</p>
 				{/if}
-				{#if unsold.length}
+				{#if side === 'sell' && unsold.length}
 					<p>
 						Nobody here buys your {unsold
 							.map(([good, tons]) => `${GOODS[good].name.toLowerCase()} (${tons} t)`)
@@ -265,7 +313,7 @@
 		</div>
 		{@render order(picked)}
 	</div>
-{/if}
+{/snippet}
 
 {#snippet order(price: MarketPrice)}
 	{@const good = GOODS[price.good]}
@@ -277,7 +325,7 @@
 	{@const most = Math.max(price.price, good.base * MARKET.levels.high)}
 	{@const along = (credits: number) =>
 		`${(Math.log(credits / least) / Math.log(most / least)) * 100}%`}
-	<section class="game-frame order" aria-label="Buy or sell">
+	<section class="game-frame order" aria-label={side === 'buy' ? 'Buy' : 'Sell'}>
 		<h3 class="game-title game-title-small max-md:hidden">{good.name}</h3>
 		<div class="flex items-baseline justify-between gap-3">
 			<span class="truncate text-lg text-white md:hidden">{good.name}</span>
@@ -354,47 +402,42 @@
 				onpick={(id) => (amount = id)}
 			/>
 		</div>
-		<div class="flex gap-2 md:flex-col">
-			{#if soldHere(price)}
-				<button
-					class="game-btn-primary deal"
-					disabled={!buy}
-					onclick={() => ontrade(price.good, buy)}
-				>
-					<span>Buy {buy ? `${buy} t` : ''}</span>
-					{#if buy}<span class="cost">{formatCredits(tradeAt(price, buy).credits)}</span>{/if}
-				</button>
+		{#if side === 'buy'}
+			<button class="game-btn-primary deal" disabled={!buy} onclick={() => ontrade(price.good, buy)}>
+				<span>Buy {buy ? `${buy} t` : ''}</span>
+				{#if buy}<span class="cost">{formatCredits(tradeAt(price, buy).credits)}</span>{/if}
+			</button>
+			{#if !buy}
+				<p class="m-0 text-orb-muted">
+					{price.left === 0
+						? 'It’s sold out for now.'
+						: full
+							? 'The hold is full. Sell something to make room.'
+							: room(good.id)
+								? 'You can’t afford a ton of this.'
+								: 'There’s no room for this in your hold.'}
+				</p>
 			{/if}
+		{:else}
 			<button
-				class="game-btn-secondary deal"
+				class="game-btn-primary deal"
 				disabled={!sell}
 				onclick={() => ontrade(price.good, -sell)}
 			>
 				<span>Sell {sell ? `${sell} t` : ''}</span>
 				{#if sell}<span class="cost">{formatCredits(tradeAt(price, -sell).credits)}</span>{/if}
 			</button>
-		</div>
-		{#if sell}
-			{@const profit = profitFrom(price, sell)}
-			<p class="m-0 flex justify-between gap-2 text-orb-muted">
-				<span>{profit < 0 ? 'Loss' : 'Profit'} on {sell} t</span>
-				<span class={['tabular-nums', profit > 0 ? 'up' : profit < 0 ? 'down' : 'flat']}>
-					{profit > 0 ? '+' : profit < 0 ? '−' : ''}{formatCredits(Math.abs(profit))}
-				</span>
-			</p>
-		{/if}
-		{#if !soldHere(price)}
-			<p class="m-0 text-orb-muted">They buy this here, but don’t sell it.</p>
-		{:else if !buy}
-			<p class="m-0 text-orb-muted">
-				{price.left === 0
-					? 'It’s sold out for now.'
-					: full
-						? 'The hold is full. Sell something to make room.'
-						: room(good.id)
-							? 'You can’t afford a ton of this.'
-							: 'There’s no room for this in your hold.'}
-			</p>
+			{#if sell}
+				{@const profit = profitFrom(price, sell)}
+				<p class="m-0 flex justify-between gap-2 text-orb-muted">
+					<span>{profit < 0 ? 'Loss' : 'Profit'} on {sell} t</span>
+					<span class={['tabular-nums', profit > 0 ? 'up' : profit < 0 ? 'down' : 'flat']}>
+						{profit > 0 ? '+' : profit < 0 ? '−' : ''}{formatCredits(Math.abs(profit))}
+					</span>
+				</p>
+			{:else}
+				<p class="m-0 text-orb-muted">You don’t have any of this.</p>
+			{/if}
 		{/if}
 	</section>
 {/snippet}
@@ -557,7 +600,7 @@
 	}
 
 	.deal {
-		flex: 1;
+		justify-content: space-between;
 	}
 
 	.cost {
@@ -584,11 +627,6 @@
 
 		.now {
 			font-size: 2rem;
-		}
-
-		.deal {
-			flex: none;
-			justify-content: space-between;
 		}
 	}
 </style>
