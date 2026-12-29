@@ -90,7 +90,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	doorstop:
 		'A thick, flat wedge of armor plate with a single seat buried in it and no wings, heavy and stubborn.',
 	azimuth:
-		'A hyper fast, expensive courier: a polished teardrop cabin closed but for one tiny window over the nose, held by thin arched struts between two long, needle-tipped runners with an engine in each. No wings and no fins.',
+		'A hyper fast, expensive courier: smooth pale shells with gold edges over a dark teardrop cabin, closed but for one tiny window over the nose, with a round parcel door like a safe’s and an open waist where gold coils show inside a cage of spars. Arched struts hold it between two engine nacelles, each with a gold-tipped cone in its intake, a lit grille on both flanks, gold coils in the open and a stack of cooling rings. No wings and no fins.',
 	zenith:
 		'A Burch interceptor that is mostly intake and drive: a big gaping air scoop, a slim cockpit and the catalog’s swept wings and outward-leaning fins.',
 	picket:

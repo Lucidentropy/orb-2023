@@ -88,9 +88,9 @@ function shrunk(loop: Point[], share: number, dy = 0): Point[] {
  * A smooth body through a table of slices from the nose back. Each has its y, half its width, its
  * top, its waist, its underside, and how round it is: 1 is an ellipse and lower is boxier. One that
  * isn't on the middle line gets a twin on the other side. Angles are in degrees, 0 on the right at
- * the waist and 90 on top.
+ * the waist and 90 on top. `finer` is how many times more points it gets than usual.
  */
-export function form(table: number[][], x = 0) {
+export function form(table: number[][], x = 0, finer = 1) {
 	const rows = table.map((row) => [...row, 1].slice(0, 6));
 	const [front, back] = [rows[0][0], rows[rows.length - 1][0]];
 	const slopes = rows.map((_, i) => {
@@ -100,7 +100,7 @@ export function form(table: number[][], x = 0) {
 	const twin: More = x ? MIRROR : {};
 	/** Points around it. Large bodies need more to look round. */
 	const widest = Math.max(...rows.map((row) => row[1]));
-	const around = widest > 0.24 ? 36 : widest > 0.12 ? 28 : widest > 0.06 ? 20 : 12;
+	const around = finer * (widest > 0.24 ? 36 : widest > 0.12 ? 28 : widest > 0.06 ? 20 : 12);
 
 	const at = (y: number): number[] => {
 		const held = Math.max(back, Math.min(front, y));
@@ -150,7 +150,7 @@ export function form(table: number[][], x = 0) {
 		const { depth = 0.12 } = holes;
 		const ys = rows.slice(1).flatMap(([y], i) => {
 			const before = rows[i][0];
-			const count = fit(before - y, SLICE);
+			const count = fit(before - y, SLICE / finer);
 			return steps(count)
 				.slice(1)
 				.map((share) => blend(before, y, share));
