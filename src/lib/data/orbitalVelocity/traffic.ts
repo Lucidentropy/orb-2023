@@ -164,7 +164,7 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 export const TRAFFIC_NUMBERS: Record<'most' | 'fleets' | 'pilots', NumberControl> = {
 	most: { label: 'Most at once', min: 0, max: 40, step: 1 },
 	fleets: { label: 'Share of fleets', min: 0, max: 1, step: 0.01 },
-	pilots: { label: 'Share of named pilots', min: 0, max: 1, step: 0.01 }
+	pilots: { label: 'Share of captains', min: 0, max: 1, step: 0.01 }
 };
 export const ARRIVAL_SECONDS: NumberControl = { label: 'Arrivals', min: 1, max: 300, step: 1 };
 /** How common a ship class, faction or group is next to the others. */

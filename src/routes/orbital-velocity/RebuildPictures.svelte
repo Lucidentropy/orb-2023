@@ -1,9 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { PICTURE_KINDS, type PictureKind } from '$lib/data/orbitalVelocity/pictures';
 	import { findSubjects, isOutdated, makePictures, type Subject } from './pictureMaker';
 
 	let subjects = $state.raw<Subject[] | null>(null);
-	let outdated = $derived(subjects?.filter(isOutdated) ?? []);
+	let kind = $state<PictureKind | ''>('');
+	let picked = $derived(subjects?.filter((one) => !kind || one.kind === kind) ?? []);
+	let outdated = $derived(picked.filter(isOutdated));
 	/** How many are drawn, or null when it isn't drawing any. */
 	let done = $state<number | null>(null);
 	let wanted = $state(0);
@@ -16,7 +19,7 @@
 	}
 
 	async function rebuild() {
-		const list = outdated.length ? outdated : (subjects ?? []);
+		const list = outdated.length ? outdated : picked;
 		wanted = list.length;
 		done = 0;
 		failed = '';
@@ -41,8 +44,17 @@
 	});
 </script>
 
+<select
+	class="game-field w-auto"
+	aria-label="Which pictures to rebuild"
+	disabled={done !== null}
+	bind:value={kind}
+>
+	<option value="">All pictures</option>
+	{#each PICTURE_KINDS as one (one)}<option value={one}>Only {one}</option>{/each}
+</select>
 <button
-	class={['game-tone-admin', outdated.length ? 'game-btn-primary' : 'game-btn-secondary']}
+	class="game-btn-secondary game-tone-admin"
 	disabled={!subjects || done !== null}
 	title={failed || (outdated.length ? `Out of date: ${names(outdated)}` : undefined)}
 	onclick={rebuild}
@@ -56,6 +68,6 @@
 	{:else if outdated.length}
 		Rebuild {outdated.length} picture{outdated.length === 1 ? '' : 's'}
 	{:else}
-		Rebuild all pictures
+		Rebuild {kind ? `all ${kind}` : 'all pictures'}
 	{/if}
 </button>

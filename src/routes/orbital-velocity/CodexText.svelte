@@ -7,15 +7,23 @@
 	}
 
 	let { parts, onopen }: Props = $props();
+
+	/** Punctuation right after a link goes with it, so that a line never starts with a comma. */
+	const pieces = $derived.by(() => {
+		const list: (CodexPart & { after: string })[] = [];
+		for (const { text, to } of parts) {
+			const last = list.at(-1);
+			const after = (!to && last?.to && text.match(/^[^\s\p{L}\p{N}]+/u)?.[0]) || '';
+			if (last && after) last.after = after;
+			list.push({ text: text.slice(after.length), to, after: '' });
+		}
+		return list;
+	});
 </script>
 
-{#each parts as { text, to }, at (at)}{#if to}<button
-			class="link"
-			type="button"
-			onclick={() => onopen(to)}
-		>
-			{text}
-		</button>{:else}{text}{/if}{/each}
+{#each pieces as { text, to, after }, at (at)}{#if to}<span class="whitespace-nowrap"
+			><button class="link" type="button" onclick={() => onopen(to)}>{text}</button>{after}</span
+		>{:else}{text}{/if}{/each}
 
 <style>
 	.link {
@@ -28,6 +36,7 @@
 		font: inherit;
 		letter-spacing: inherit;
 		text-align: inherit;
+		white-space: normal;
 		text-decoration: underline;
 		text-decoration-color: color-mix(in srgb, var(--orb-link) 40%, transparent);
 		text-transform: none;

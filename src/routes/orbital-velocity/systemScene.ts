@@ -37,7 +37,7 @@ export class SystemScene {
 	private known: Set<SystemObject>;
 
 	/**
-	 * `width` is the widest the view can get, in device pixels. `pause` is waited for between steps of
+	 * `width` is the widest the view can get, in device pixels, or 0 to go without a sky. `pause` is waited for between steps of
 	 * the work, so it decides how much loading gets in the way of everything else. Everything is drawn
 	 * once out of sight if `rehearsed`, so that the first real frame isn't slow.
 	 */
@@ -61,7 +61,9 @@ export class SystemScene {
 
 	private async start(width: number, pause: Pause): Promise<void> {
 		const parts = {
-			backdrop: () => this.backdrop.start(width, pause),
+			backdrop: async () => {
+				if (width) await this.backdrop.start(width, pause);
+			},
 			phenomena: () => this.phenomena.start(pause),
 			planets: () => this.planets.start(pause),
 			stations: () => this.stations.start(pause),

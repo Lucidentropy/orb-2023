@@ -246,7 +246,7 @@ export const MARKET = {
 type Levels = Partial<Record<GoodId, PriceLevel>>;
 
 /** Goods a kind of station always deals in, and at which level. */
-const STATION_GOODS: Partial<Record<StationClassId, Levels>> = {
+export const STATION_GOODS: Partial<Record<StationClassId, Levels>> = {
 	mine: { ore: 'low', metals: 'medium', food: 'high', machinery: 'high', stims: 'high' },
 	refinery: { ore: 'high', metals: 'low', chemicals: 'low', water: 'high', stims: 'high' },
 	shipyard: { metals: 'high', machinery: 'high', electronics: 'medium' },
@@ -345,7 +345,7 @@ const PLANET_GOODS: Levels = { food: 'low', water: 'low', textiles: 'low' };
 const BARREN_GOODS: Levels = { food: 'high', arms: 'high' };
 
 /** What a whole region tends to sell cheap and pay well for, so goods flow between regions. */
-const REGION_GOODS: Record<RegionKind, Levels> = {
+export const REGION_GOODS: Record<RegionKind, Levels> = {
 	core: { electronics: 'low', medical: 'low', ore: 'high', metals: 'high' },
 	maker: { machinery: 'low', metals: 'low', electronics: 'high', chemicals: 'high' },
 	military: { chemicals: 'low', textiles: 'low', medical: 'high', luxuries: 'high' },

@@ -104,7 +104,7 @@ const EDITABLE: Record<Exclude<EditKind, 'story'>, EditableRecords> = {
 		texts: ['name', 'greeting', 'opener', 'farewell']
 	},
 	crew: { records: CREW, texts: ['name', 'role', 'about', 'hint', 'quote'], parts: ['bonus'] },
-	language: { records: LANGUAGES, texts: ['name', 'about'] },
+	language: { records: LANGUAGES, texts: ['name', 'about', 'background'] },
 	behavior: {
 		records: BEHAVIOR_CLASSES,
 		texts: ['name', 'description'],

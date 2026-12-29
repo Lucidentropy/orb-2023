@@ -54,22 +54,22 @@ export interface Ailment {
 export type Ailments = Partial<Record<AilmentKind, Ailment>>;
 
 /** The share of its whole hull that acid eats each second, so big ships feel it as much as small ones. */
-const CORRODES = 0.006;
+export const CORRODES = 0.006;
 /** Fuel a holed tank loses each second, and the share of its thrust the ship loses with it. */
 export const LEAKS = { fuel: 4, drive: 0.2 };
 /** How much more a hit takes off a disrupted shield, as a share. */
-const DISRUPTED = 0.5;
+export const DISRUPTED = 0.5;
 /** Effects that only get to a ship where a hit reaches its hull. */
-const ON_HULL: AilmentKind[] = ['corrode', 'leak'];
+export const ON_HULL: AilmentKind[] = ['corrode', 'leak'];
 /** The most a ship can be slowed, as a share of its speed. */
-const MOST_SLOW = 0.75;
+export const MOST_SLOW = 0.75;
 /** The share of an ailment's strength that wears off each second, once its time is up. */
 const WEARS_OFF = 1.4;
 /** A ship of this many tons feels all of a tractor's hold. Heavier ones feel less, never under `LEAST_HOLD`. */
 const HOLD_MASS = 60;
 const LEAST_HOLD = 0.12;
 /** How much of an effect, or of a hit's heat, reaches a ship through a shield that holds. */
-const SHIELDED = 0.5;
+export const SHIELDED = 0.5;
 
 /** What a hit works on: how much shield and hull are left, and how long the shield is kept from recharging. */
 export interface Toughness {

@@ -17,7 +17,7 @@
 			const group = entry.group ?? '';
 			found.set(group, [...(found.get(group) ?? []), entry]);
 		}
-		return [...found].sort(([, a], [, b]) => Number(!!a[0].secret) - Number(!!b[0].secret));
+		return [...found];
 	});
 </script>
 

@@ -15,6 +15,8 @@
 		bare?: boolean;
 		/** Turned to the other side. */
 		mirrored?: boolean;
+		/** Called when it's there to be seen. */
+		ondrawn?: () => void;
 		class?: ClassValue;
 	}
 
@@ -24,6 +26,7 @@
 		live = false,
 		bare = false,
 		mirrored = false,
+		ondrawn,
 		class: extra
 	}: Props = $props();
 
@@ -50,7 +53,9 @@
 	/** The last helmet that was built, which stays up until the next one is. */
 	let shown = $state.raw<PilotHelmet | null>(null);
 	const paint = () => {
-		if (shown && canvas) studio?.draw(canvas, shown, pose);
+		if (!shown || !canvas || !studio) return;
+		studio.draw(canvas, shown, pose);
+		ondrawn?.();
 	};
 
 	$effect(() => {

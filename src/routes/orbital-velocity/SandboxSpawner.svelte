@@ -126,9 +126,9 @@
 	</div>
 </form>
 
-<h3 class="game-heading mt-1 mb-0">Named pilots</h3>
+<h3 class="game-heading mt-1 mb-0">Captains</h3>
 <div class="flex gap-2">
-	<select class="game-field min-w-0 grow" aria-label="Named pilot" bind:value={person.id}>
+	<select class="game-field min-w-0 grow" aria-label="Captain" bind:value={person.id}>
 		{#each people as { id, name, ship } (id)}
 			<option value={id}>{name} · {SHIPS[ship].name}</option>
 		{/each}

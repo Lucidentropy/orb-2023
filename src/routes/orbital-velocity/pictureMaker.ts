@@ -8,23 +8,36 @@ import {
 	largeScale,
 	PICTURES,
 	SHEET_SCALES,
+	TILE_ROOM,
 	type PictureKind,
 	type PictureSize,
 	type SavedPicture,
 	type ShipPicture
 } from '$lib/data/orbitalVelocity/pictures';
 import { COLORS, SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { objectLine, roomFor, showSystem, tileOf } from '$lib/data/orbitalVelocity/spaceObjects';
+import { STATION_MODELS } from '$lib/data/orbitalVelocity/stationModels';
 import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import { hashText } from '$lib/orbitalVelocity/random';
-import type { HelmetId, ShipClassId, ShipState, WeaponId } from '$lib/types/orbitalVelocity';
+import type {
+	Asteroid,
+	HelmetId,
+	ShipClassId,
+	ShipState,
+	SystemObject,
+	WeaponId
+} from '$lib/types/orbitalVelocity';
 import { helmetShape, shouldersShape } from './helmetModels';
 import { borrowStudio, PORTRAIT, returnStudio, type HelmetStudio } from './helmetRenderer';
+import { blending, feather } from './objectPoster';
+import { nextFrame } from './pause';
 import { breathe } from './poster';
 import { reachOfPicture, type Pose, type Reach } from './shipReach';
 import { ShipRenderer, type ShownWeapon } from './shipRenderer';
 import { SHEET_POSE, SIDE_POSE, TILE_POSE, TOP_POSE } from './shipPoses';
 import { Stage } from './stage';
+import { SystemScene } from './systemScene';
 import { VIEW_TILT } from './view';
 
 /** Pixels across a tile, and how many times larger it's drawn before it's shrunk. */
@@ -37,6 +50,10 @@ const FITS = 0.94;
 const QUALITY = 0.9;
 /** Pixels to a ship's length for measuring it. */
 const MEASURED = 400;
+/** How many objects are made at a time, how far apart, and the milliseconds they take to fade in. */
+const BATCH = 6;
+const APART = 9000;
+const FADE = 1000;
 /** The ship a weapon is drawn on, which isn't shown itself. */
 const HOLDER = SHIPS.shuttle;
 /** Milliseconds of checking before the page gets a turn. */
@@ -78,6 +95,20 @@ function helmetKey(id: HelmetId): string {
 	return keyOf([helmetOnShow(id).colors, hashNumbers(helmetShape(id).corners), shoulders]);
 }
 
+function objectKey(id: string): string {
+	const shown = structuredClone(objects().get(id)!);
+	shown.x = 0;
+	const model = 'kind' in shown && shown.kind === 'station' && STATION_MODELS[shown.stationClass];
+	return keyOf([shown, model]);
+}
+
+/** One of each kind of object, by the name of its picture. */
+let known: Map<string, SystemObject | Asteroid> | undefined;
+const objects = () =>
+	(known ??= new Map(
+		objectLine(true, true).slots.map(({ group, id, shown }) => [tileOf(group, id), shown])
+	));
+
 let shoulders: number | undefined;
 
 /** The same as `hashText`, for the many numbers of a shape. */
@@ -112,6 +143,7 @@ export async function findSubjects(signal: AbortSignal): Promise<Subject[]> {
 		weaponKey
 	);
 	await add('helmets', Object.keys(HELMETS) as HelmetId[], helmetKey);
+	await add('objects', [...objects().keys()], objectKey);
 	return subjects;
 }
 
@@ -128,8 +160,13 @@ export async function makePictures(
 	const made: Record<PictureKind, Record<string, SavedPicture>> = {
 		ships: {},
 		weapons: {},
-		helmets: {}
+		helmets: {},
+		objects: {}
 	};
+	const tiles = new ObjectTiles(
+		stage,
+		subjects.flatMap(({ kind, id }) => (kind === 'objects' ? [id] : []))
+	);
 	try {
 		if (!studio) throw new Error('No WebGL 2');
 		await ships.start([HOLDER.id]);
@@ -145,9 +182,11 @@ export async function makePictures(
 					: {
 							canvases: {
 								tile:
-									kind === 'weapons'
-										? drawWeapon(stage, ships, id as WeaponId)
-										: await drawHelmet(studio, id as HelmetId)
+									kind === 'objects'
+										? await tiles.draw(id)
+										: kind === 'weapons'
+											? drawWeapon(stage, ships, id as WeaponId)
+											: await drawHelmet(studio, id as HelmetId)
 							}
 						};
 			let version = '';
@@ -168,6 +207,7 @@ export async function makePictures(
 		});
 		for (const { kind, id } of subjects) Object.assign(PICTURES[kind], { [id]: made[kind][id] });
 	} finally {
+		tiles.dispose();
 		returnStudio();
 		ships.dispose();
 		stage.dispose();
@@ -278,6 +318,64 @@ async function drawHelmet(studio: HelmetStudio, id: HelmetId): Promise<HTMLCanva
 	const canvas = document.createElement('canvas');
 	studio.draw(canvas, helmetOnShow(id), PORTRAIT, TILE * FINER);
 	return shrunk(canvas, TILE, TILE);
+}
+
+const isStar = (object: SystemObject | Asteroid) =>
+	'kind' in object && object.kind === 'planet' && object.surface.type === 'star';
+
+/** Makes objects a few at a time and draws each on a tile that it fills. */
+class ObjectTiles {
+	private scene: SystemScene | null = null;
+	private made = new Map<string, SystemObject | Asteroid>();
+
+	constructor(
+		private stage: Stage,
+		private ids: string[]
+	) {}
+
+	private async make(first: string): Promise<void> {
+		this.dispose();
+		const from = this.ids.indexOf(first);
+		const next = this.ids.slice(from, from + BATCH);
+		// The glow of a star reaches everything near it.
+		const star = next.findIndex((id) => isStar(objects().get(id)!));
+		const batch = star < 0 ? next : next.slice(0, Math.max(1, star));
+		this.made = new Map(
+			batch.map((id, at) => [id, { ...structuredClone(objects().get(id)!), x: at * APART, y: 0 }])
+		);
+		this.scene = new SystemScene(this.stage, showSystem([...this.made.values()]), 0, nextFrame);
+		this.scene.sharpenAll(TILE);
+		while (!this.scene.ready) await nextFrame();
+		await new Promise((resolve) => setTimeout(resolve, FADE));
+	}
+
+	async draw(id: string): Promise<HTMLCanvasElement> {
+		if (!this.made.has(id)) await this.make(id);
+		const shown = this.made.get(id)!;
+		const { width, height } =
+			'kind' in shown ? roomFor(shown) : { width: shown.radius * 2, height: shown.radius * 2 };
+		const side = Math.max(width, height) * TILE_ROOM;
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = TILE * FINER;
+		const ctx = canvas.getContext('2d')!;
+		const scale = canvas.width / side;
+		ctx.setTransform(scale, 0, 0, scale, 0, 0);
+		this.stage.print(ctx, () =>
+			this.scene!.draw(shown.x, shown.y, side, side, { x: 0, y: 0 }, 1, false)
+		);
+		if (isStar(shown)) feather(ctx, side, side, 0.82);
+		// The edge would cut through a trail of gas.
+		else if ('kind' in shown && shown.kind === 'planet' && shown.features?.escape)
+			feather(ctx, side, side, 1 / TILE_ROOM);
+		else if (blending(shown)) feather(ctx, side, side);
+		return shrunk(canvas, TILE, TILE);
+	}
+
+	dispose(): void {
+		this.scene?.dispose();
+		this.scene = null;
+		this.made.clear();
+	}
 }
 
 /** Undoes how the renderer evens out headings for the game's own view, so `angle` is the model's own. */

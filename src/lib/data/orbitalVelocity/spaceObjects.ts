@@ -341,6 +341,58 @@ const holds = (matches: (object: SystemObject) => boolean) =>
 
 const yesNo = (yes: boolean) => (yes ? 'Yes' : 'No');
 
+/** How far a planet reaches with its rings, or a star with what's around it, against its own width. */
+const acrossOf = ({ rings, surface }: Planet): number =>
+	rings?.outer ?? (surface.type === 'star' ? Math.max(1.3, spanOf(surface)) : 1.05);
+
+/** The name of the ready-made picture of a kind of object. */
+export const tileOf = (group: ObjectGroup, id: string) => `${group}-${id}`;
+
+/** The picture of the kind that an object in a system is. */
+export function tileFor(object: SystemObject): string {
+	if (object.kind === 'planet') return tileOf('planets', styleOf(object));
+	if (object.kind === 'station') return tileOf('stations', object.stationClass);
+	return tileOf('phenomena', object.phenomenon);
+}
+
+/** How much room an object in a system takes up. */
+export function roomFor(object: SystemObject): { width: number; height: number } {
+	const { radius } = object;
+	if (object.kind === 'phenomenon') {
+		const size = PHENOMENON_SIZES[object.phenomenon];
+		const share = radius / size.radius;
+		return { width: size.width * share, height: size.height * share };
+	}
+	const across = object.kind === 'planet' ? acrossOf(object) : 1;
+	const flat = object.kind === 'planet' && object.rings ? 1.2 : across;
+	return { width: radius * 2 * across, height: radius * 2 * flat };
+}
+
+/** A system made only to show some objects, which has nothing else in it. */
+export function showSystem(shown: (SystemObject | Asteroid)[]): StarSystem {
+	const placed = shown.flatMap((one) => ('kind' in one ? [] : [one]));
+	return {
+		id: 'shown',
+		name: '',
+		map: { x: 0, y: 0 },
+		links: [],
+		objects: shown.flatMap((one) => ('kind' in one ? [one] : [])),
+		// Steep, so that shadows fall below the line instead of along it.
+		light: { ...DEFAULT_LIGHT, global: true, angle: -0.45 },
+		traffic: null,
+		classes: savedClasses({}),
+		sky: HOME_SYSTEM.sky,
+		asteroids: placed.length
+			? {
+					seed: 5,
+					counts: { huge: 0, large: placed.length, medium: 0, small: 0 },
+					materials: {},
+					placed
+				}
+			: null
+	};
+}
+
 function planets(): SpaceObject[] {
 	return (Object.keys(EVERY_LOOK) as PlanetStyle[]).map((style) => {
 		const { description, radius } = PLANETS[style];
@@ -358,9 +410,8 @@ function planets(): SpaceObject[] {
 			axis: [0.2, 0.9, 0.35],
 			look
 		});
-		const { surface, rings } = shown;
-		const across =
-			rings?.outer ?? (surface.type === 'star' ? Math.max(1.3, spanOf(surface)) : 1.05);
+		const { rings } = shown;
+		const across = acrossOf(shown);
 		return {
 			id: style,
 			group: 'planets',
@@ -471,26 +522,6 @@ export function objectLine(withAsteroids: boolean, withRelics = false) {
 		});
 	// Around the middle of the system, where the sky has the most room to move.
 	for (const { shown, middle } of slots) shown.x = middle - length / 2;
-	const placed = slots.flatMap(({ shown }) => ('kind' in shown ? [] : [shown]));
-	const system: StarSystem = {
-		id: 'shown',
-		name: '',
-		map: { x: 0, y: 0 },
-		links: [],
-		objects: slots.flatMap(({ shown }) => ('kind' in shown ? [shown] : [])),
-		// Steep, so that shadows fall below the line instead of along it.
-		light: { ...DEFAULT_LIGHT, global: true, angle: -0.45 },
-		traffic: null,
-		classes: savedClasses({}),
-		sky: HOME_SYSTEM.sky,
-		asteroids: placed.length
-			? {
-					seed: 5,
-					counts: { huge: 0, large: placed.length, medium: 0, small: 0 },
-					materials: {},
-					placed
-				}
-			: null
-	};
+	const system = showSystem(slots.map(({ shown }) => shown));
 	return { slots, length, system };
 }

@@ -4,7 +4,7 @@ import { randomHelmet } from './helmets';
 import saved from './pictures.json';
 
 /** What there are ready-made pictures of, each kind in a folder of its own. */
-export const PICTURE_KINDS = ['ships', 'weapons', 'helmets'] as const;
+export const PICTURE_KINDS = ['ships', 'weapons', 'helmets', 'objects'] as const;
 export type PictureKind = (typeof PICTURE_KINDS)[number];
 
 /**
@@ -41,6 +41,8 @@ export interface SavedPictures {
 	ships: Partial<Record<ShipClassId, ShipPicture>>;
 	weapons: Partial<Record<WeaponId, SavedPicture>>;
 	helmets: Partial<Record<HelmetId, SavedPicture>>;
+	/** Kinds of planets, stations, phenomena and asteroids, by `tileOf`. */
+	objects: Partial<Record<string, SavedPicture>>;
 }
 
 export const PICTURES: SavedPictures = saved;
@@ -57,6 +59,10 @@ export const shipPicture = (id: ShipClassId, size?: PictureSize) =>
 	urlOf('ships', id, PICTURES.ships[id], size);
 export const weaponPicture = (id: WeaponId) => urlOf('weapons', id, PICTURES.weapons[id]);
 export const helmetPicture = (id: HelmetId) => urlOf('helmets', id, PICTURES.helmets[id]);
+export const objectPicture = (id: string) => urlOf('objects', id, PICTURES.objects[id]);
+
+/** Width of an object's tile against the object in it. */
+export const TILE_ROOM = 1.06;
 
 /** The colors a helmet has where nobody is wearing it. */
 export const helmetOnShow = (id: HelmetId): PilotHelmet =>

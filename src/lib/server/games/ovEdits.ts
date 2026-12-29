@@ -129,7 +129,11 @@ export async function saveEdit(
 	return kept === null ? { ...edit, value: null } : edit;
 }
 
-function isPage(id: string): boolean {
+/** Whether players could come to see a page of the Codex, given as `section:entry`. */
+export const isOpenPage = (id: string): boolean => openPages().has(id);
+
+/** Whether there's such a page of the Codex, secret or not. */
+export function isPage(id: string): boolean {
 	const explored = SYSTEMS.map((system) => system.id);
 	return codexSections({ admin: true, dates: null, explored }).some(({ id: section, entries }) =>
 		entries.some((entry) => `${section}:${entry.id}` === id)

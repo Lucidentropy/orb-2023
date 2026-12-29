@@ -13,13 +13,21 @@ import {
 	type SavedPicture
 } from '$lib/data/orbitalVelocity/pictures';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { objectLine, tileOf } from '$lib/data/orbitalVelocity/spaceObjects';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import { isLocalhostRequest } from '$lib/server/adminAccess';
 import { jsonObject } from '$lib/server/inputs';
 import { notFound } from '$lib/server/notFound';
 import { writeTuning } from '$lib/server/tuningFile';
 
-const SUBJECTS: Record<PictureKind, object> = { ships: SHIPS, weapons: WEAPONS, helmets: HELMETS };
+const SUBJECTS: Record<PictureKind, object> = {
+	ships: SHIPS,
+	weapons: WEAPONS,
+	helmets: HELMETS,
+	objects: Object.fromEntries(
+		objectLine(true, true).slots.map((slot) => [tileOf(slot.group, slot.id), slot])
+	)
+};
 
 /** Saves a picture into the site's own images. Only works on the dev machine. */
 export const PUT = async (event) => {

@@ -4,7 +4,6 @@
 	import HumanHeight from './HumanHeight.svelte';
 	import { reachOfPicture, type Reach } from './shipReach';
 	import ScreenHeader from './ui/ScreenHeader.svelte';
-	import { dev } from '$app/environment';
 	import { onMount, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fade, fly } from 'svelte/transition';
@@ -1305,11 +1304,6 @@
 		children={byCareer && picked === null ? careerNames : undefined}
 	>
 		{#snippet tools()}
-			{#if dev && admin}
-				{#await import('./RebuildPictures.svelte') then { default: RebuildPictures }}
-					<RebuildPictures />
-				{/await}
-			{/if}
 			{#if onview}
 				{#each VIEWS.filter(([id]) => admin || id === 'careers') as [id, label] (id)}
 					<button

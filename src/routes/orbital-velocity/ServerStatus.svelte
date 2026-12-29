@@ -162,7 +162,7 @@
 					['players', 'Players', server.playerCount],
 					['goals', 'Community goals', server.goals.filter(({ ended }) => !ended).length],
 					['events', 'Events', server.events.filter(({ start }) => start <= now).length],
-					['travellers', 'Travelling pilots', server.travellers.length],
+					['travellers', 'Travelling captains', server.travellers.length],
 					['messages', 'Messages', server.beacons.length],
 					['systems', 'Systems and prices']
 				] as const)

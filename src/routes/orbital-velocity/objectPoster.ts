@@ -110,20 +110,25 @@ const settle = (n: number) => (Math.sin(n * 91.7 + 3.1) * 43758.5453) % 1;
  * their pictures fade out at the edges, and glowing ones are laid on like light. A black hole keeps
  * the dark around it.
  */
-function blending(object: Piece['object']): 'glow' | 'dark' | null {
+export function blending(object: Piece['object']): 'glow' | 'dark' | null {
 	if (!('kind' in object)) return null;
 	if (object.kind === 'phenomenon') return isBlackHole(object) ? 'dark' : 'glow';
 	return object.kind === 'station' && object.gateway ? 'glow' : null;
 }
 
-/** Fades a picture out toward its edges. */
-function feather(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+/** Fades a picture out toward its edges, starting this share of the way there. */
+export function feather(
+	ctx: CanvasRenderingContext2D,
+	width: number,
+	height: number,
+	from = 0.6
+): void {
 	ctx.save();
 	ctx.globalCompositeOperation = 'destination-in';
 	ctx.translate(width / 2, height / 2);
 	ctx.scale(width / 2, height / 2);
 	const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-	fade.addColorStop(0.6, 'black');
+	fade.addColorStop(from, 'black');
 	fade.addColorStop(1, 'transparent');
 	ctx.fillStyle = fade;
 	ctx.fillRect(-1, -1, 2, 2);

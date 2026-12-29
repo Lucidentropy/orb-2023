@@ -1,6 +1,6 @@
 import type { ObjectGroup } from './spaceObjects';
 
-/** What the real thing behind a kind of space object is, and a few real numbers, for the Space objects poster. */
+/** What the real thing behind a kind of space object is, and a few real numbers, for the Codex and the Space objects poster. */
 export interface Science {
 	text: string;
 	numbers: string[];
@@ -66,6 +66,147 @@ export const OBJECT_SCIENCE: Partial<Record<ObjectGroup, Record<string, Science>
 			numbers: [
 				'The Moon: probably from a hit about 4.5 billion years ago',
 				'Rheasilvia on Vesta: a crater 505 km wide on a 525 km world'
+			]
+		},
+		redPlanet: {
+			text: 'Mars is red because the iron in its dust has rusted. It once had rivers and lakes, but most of its air leaked away into space and the water froze or went with it.',
+			numbers: [
+				'Valles Marineris: a canyon about 4,000 km long',
+				'Olympus Mons: a volcano about 22 km high'
+			]
+		},
+		frozenDwarf: {
+			text: 'Pluto is smaller than the Moon and still has mountains of water ice and a plain of frozen nitrogen that slowly turns itself over, which wipes the craters away.',
+			numbers: ['Pluto: 2,377 km across', 'A year on Pluto: 248 years']
+		},
+		eyeball: {
+			text: 'A planet close to a small star can end up with one side always facing it, as the Moon does with Earth. If it has water, only the warm side might melt.',
+			numbers: [
+				'Candidate: LHS 1140 b, 48 light-years away',
+				'Its ocean, if it has one: about 4,000 km across'
+			]
+		},
+		hotGiant: {
+			text: 'Giant planets can’t form this close to a star, so they most likely moved in later. Some are so hot that metals in their air turn to gas.',
+			numbers: ['KELT-9b: about 4,300 °C on its day side', 'A year there: 1.5 days']
+		},
+		brownDwarf: {
+			text: 'It formed like a star but never got heavy enough to fuse ordinary hydrogen. It glows with leftover heat and cools for billions of years.',
+			numbers: ['Mass: about 13 to 80 Jupiters', 'Luhman 16: a pair of them 6.5 light-years away']
+		},
+		stormGiant: {
+			text: 'Saturn really has a six-sided jet stream around its north pole, and Jupiter has lightning and permanent auroras. Fast spin and deep air keep storms going for a very long time.',
+			numbers: [
+				'Saturn’s hexagon: about 30,000 km across',
+				'First seen in Voyager pictures from 1980 and 1981'
+			]
+		},
+		hazyMoon: {
+			text: 'Titan is the only moon with thick air. Sunlight turns the methane in it into orange haze, and methane rain fills rivers and lakes below.',
+			numbers: ['Titan: 5,150 km across', 'Air pressure: about 1.5 times Earth’s']
+		},
+		veiledWorld: {
+			text: 'Venus traps heat under thick carbon dioxide, which makes it the hottest planet around the Sun, hotter than Mercury. Its clouds are mostly sulfuric acid.',
+			numbers: [
+				'Surface: about 467 °C, enough to melt lead',
+				'Air pressure: about 93 times Earth’s',
+				'A turn on its axis: 243 days, longer than its year'
+			]
+		},
+		metalWorld: {
+			text: 'A big enough collision can strip the rock off a planet and leave mostly the iron core. That may be how Mercury got a core so large for its size.',
+			numbers: [
+				'Mercury’s core: about 85% of its radius',
+				'GJ 367 b: mostly iron, with a year of 7.7 hours'
+			]
+		},
+		carbonWorld: {
+			text: 'A planet that forms with more carbon than oxygen could have a crust of graphite, with diamond deeper down. The idea is sound, but nobody has confirmed one.',
+			numbers: ['Mercury: dark partly because of graphite']
+		},
+		oceanWorld: {
+			text: 'With enough water, a planet’s sea could be hundreds of kilometers deep, with a floor of ice made by pressure instead of cold. A storm would have no land to break it up.',
+			numbers: ['Candidate: TOI-1452 b, about 100 light-years away']
+		},
+		saltWorld: {
+			text: 'When a salty sea dries up or freezes, the salt stays behind in a bright crust. It has happened on Earth, Mars and the dwarf planet Ceres.',
+			numbers: [
+				'Salar de Uyuni in Bolivia: over 10,000 km² of salt',
+				'Occator on Ceres: a 92 km crater with bright salt in it'
+			]
+		},
+		twoFaced: {
+			text: 'Iapetus sweeps up dark dust on the side that faces forward. The dark side warms up more, its ice evaporates and settles on the bright side, and the difference keeps growing.',
+			numbers: [
+				'Iapetus: about 1,470 km across',
+				'The ridge around its equator: up to about 20 km high'
+			]
+		},
+		tigerMoon: {
+			text: 'Enceladus has a salty ocean under its ice. Saturn’s tides open cracks near the south pole, and the water that sprays out feeds one of Saturn’s rings.',
+			numbers: ['Enceladus: about 500 km across', 'Its tiger stripes: about 130 km long each']
+		},
+		basinMoon: {
+			text: 'A huge impact on an icy world sends waves through it that freeze into rings, like a stone dropped in a pond.',
+			numbers: ['Valhalla on Callisto: rings about 3,800 km across', 'Callisto: 4,821 km across']
+		},
+		iceGiant: {
+			text: 'Neptune is mostly hot, dense water, ammonia and methane under a hydrogen sky. Methane soaks up red light, which leaves the blue.',
+			numbers: [
+				'Neptune: 49,528 km across',
+				'Winds: up to about 2,000 km/h',
+				'A year there: about 165 years'
+			]
+		},
+		paleGiant: {
+			text: 'Uranus looks blank because haze hides its clouds. It lies on its side, probably knocked over long ago, so each pole gets decades of day and then decades of night.',
+			numbers: ['Uranus: 51,118 km across', 'Its tilt: 98 degrees', 'Coldest air measured: −224 °C']
+		},
+		volcanic: {
+			text: 'Jupiter and its other big moons keep pulling Io out of shape, and the rubbing melts it inside. It’s the most volcanic place around the Sun.',
+			numbers: ['Io: 3,643 km across', 'Its plumes: up to about 400 km high']
+		},
+		redGiant: {
+			text: 'When a star runs out of hydrogen in its core, it swells up and its surface cools to red. The Sun will do this in about 5 billion years.',
+			numbers: [
+				'Betelgeuse, a red supergiant: roughly 700 times as wide as the Sun',
+				'Surface: about 3,300 °C'
+			]
+		},
+		blueGiant: {
+			text: 'The heaviest stars have the most fuel and burn it by far the fastest. They last millions of years, not billions, and most end in a supernova.',
+			numbers: ['Rigel: roughly 75 times as wide as the Sun', 'Surface: about 12,000 °C']
+		},
+		redDwarf: {
+			text: 'The most common kind of star, and too dim to see without a telescope. They burn so slowly that none has ever died of old age.',
+			numbers: [
+				'About three in four stars',
+				'Proxima Centauri: 4.2 light-years away, 15% as wide as the Sun'
+			]
+		},
+		youngStar: {
+			text: 'A star forms where a cloud of gas falls in on itself, and what’s left spins out into a disc. Planets grow in it and clear lanes as they go.',
+			numbers: ['HL Tauri: under a million years old', 'Its distance: about 450 light-years']
+		},
+		flattenedStar: {
+			text: 'A star has no solid surface, so a fast spin makes it bulge. The equator ends up further from the middle, and so cooler and dimmer than the poles.',
+			numbers: [
+				'Achernar: about 35% wider at its equator than at its poles',
+				'Its spin: about 300 km/s'
+			]
+		},
+		feedingPair: {
+			text: 'Two stars born together age at different speeds. When one swells into a red giant, the small, dense remains of the other can pull gas away from it.',
+			numbers: [
+				'Mira: a red giant about 300 light-years away',
+				'Its white dwarf companion: first seen in 1923'
+			]
+		},
+		whiteDwarf: {
+			text: 'Once a star like the Sun has burned its fuel, its core shrinks to the size of a planet. Nothing burns in it anymore. It just cools.',
+			numbers: [
+				'Sirius B: as heavy as the Sun and about as wide as Earth',
+				'Its surface: about 25,000 °C'
 			]
 		},
 		star: {

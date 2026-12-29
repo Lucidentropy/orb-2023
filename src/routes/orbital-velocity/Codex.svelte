@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { onMount, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import type { ComponentProps } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { dev } from '$app/environment';
 	import { codexSections } from '$lib/data/orbitalVelocity/codex';
 	import { codexLinks, type CodexPage } from '$lib/data/orbitalVelocity/codexLinks';
 	import type { CodexEntry } from '$lib/data/orbitalVelocity/codexTypes';
@@ -8,23 +10,31 @@
 	import type { DateBook } from '$lib/data/orbitalVelocity/dates';
 	import type { StarSystem } from '$lib/types/orbitalVelocity';
 	import CodexArticle from './CodexArticle.svelte';
+	import CodexBackdrop from './CodexBackdrop.svelte';
 	import CodexBrowser from './CodexBrowser.svelte';
 	import CodexCards from './CodexCards.svelte';
 	import CodexDates from './CodexDates.svelte';
 	import CodexHome from './CodexHome.svelte';
+	import CodexLatest from './CodexLatest.svelte';
 	import CodexMap from './CodexMap.svelte';
 	import CodexRail from './CodexRail.svelte';
 	import type CodexStage from './CodexStage.svelte';
 	import { loadStories } from './saveTuning';
+	import { closeRange } from './sharedRange';
 	import GameWindow from './ui/GameWindow.svelte';
 	import PrevNext from './ui/PrevNext.svelte';
 
 	const DATES = 'dates';
+	const LATEST = 'comments';
 	const MAP = 'systems';
 	/** The most that a search shows. */
 	const MOST_FOUND = 120;
 
-	interface Props extends Pick<ComponentProps<typeof CodexStage>, 'preview' | 'previewWeapon'> {
+	interface Props
+		extends Pick<
+			ComponentProps<typeof CodexStage>,
+			'preview' | 'previewWeapon' | 'previewCaptain'
+		> {
 		/** Shows what players aren't told. */
 		admin: boolean;
 		/** Shows the controls for changing entries. */
@@ -50,12 +60,14 @@
 		explored,
 		preview,
 		previewWeapon,
+		previewCaptain,
 		onrelease,
 		onclose
 	}: Props = $props();
 
 	let changed = $state(0);
 	let dates = $state.raw<DateBook | null>(null);
+	onDestroy(closeRange);
 	onMount(async () => {
 		void showStories();
 		if (admin) dates = (await import('$lib/data/orbitalVelocity/dates.json')).default as DateBook;
@@ -101,6 +113,15 @@
 	const section = $derived(sections.find(({ id }) => id === page?.section));
 	const entry = $derived(page?.id ? section?.entries.find(({ id }) => id === page.id) : undefined);
 	let scroller = $state<HTMLElement>();
+	const roomy = new MediaQuery('width >= 64rem');
+	/** Whether the admins' tools fit beside the title. */
+	const spacious = new MediaQuery('width >= 90rem');
+	/** What's drawn large behind the page. */
+	const behind = $derived(
+		roomy.current && !words && page?.section !== MAP && entry?.picture?.kind === 'place'
+			? entry.picture
+			: null
+	);
 
 	function open(next: CodexPage | null) {
 		const here = { ...trail.at(-1)!, top: scroller?.scrollTop ?? 0 };
@@ -137,11 +158,12 @@
 
 	const found = $derived.by(() => {
 		if (!words) return [];
-		const rank = ({ name, description, note, text, story, facts }: CodexEntry) => {
+		const rank = ({ name, description, note, text, story, science, facts }: CodexEntry) => {
 			const title = name.toLowerCase();
 			if (title.startsWith(words)) return 0;
 			if (title.includes(words)) return 1;
-			const rest = [description, note, ...(text ?? []), ...(story ?? []), ...facts.flat()]
+			const real = science ? [science.text, ...science.numbers] : [];
+			const rest = [description, note, ...(text ?? []), ...(story ?? []), ...real, ...facts.flat()]
 				.join(' ')
 				.toLowerCase();
 			return rest.includes(words) ? 2 : -1;
@@ -158,29 +180,47 @@
 
 <svelte:window {onkeydowncapture} />
 
-<GameWindow title="Codex" size="full" flush {onclose}>
-	{#snippet tools()}
-		{#if admin || creator}
-			<div class="game-tone-admin flex gap-2 max-md:hidden">
+{#snippet extras()}
+	{#if admin || creator}
+		<div class="game-tone-admin flex flex-wrap gap-2">
+			<button
+				class="game-btn-secondary"
+				aria-pressed={asPlayer}
+				title="Shows what a player who has been where you have would see"
+				onclick={() => (asPlayer = !asPlayer)}
+			>
+				As a player
+			</button>
+			{#if dates && !asPlayer}
 				<button
 					class="game-btn-secondary"
-					aria-pressed={asPlayer}
-					title="Shows what a player who has been where you have would see"
-					onclick={() => (asPlayer = !asPlayer)}
+					aria-pressed={page?.section === DATES && !words}
+					onclick={() => open({ section: DATES })}
 				>
-					As a player
+					Added and changed
 				</button>
-				{#if dates && !asPlayer}
-					<button
-						class="game-btn-secondary"
-						aria-pressed={page?.section === DATES && !words}
-						onclick={() => open({ section: DATES })}
-					>
-						Added and changed
-					</button>
-				{/if}
-			</div>
-		{/if}
+			{/if}
+			{#if admin && !asPlayer}
+				<button
+					class="game-btn-secondary"
+					aria-pressed={page?.section === LATEST && !words}
+					onclick={() => open({ section: LATEST })}
+				>
+					Comments
+				</button>
+			{/if}
+			{#if dev && admin && !asPlayer}
+				{#await import('./RebuildPictures.svelte') then { default: RebuildPictures }}
+					<RebuildPictures />
+				{/await}
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
+<GameWindow title="Codex" size="full" flush {onclose}>
+	{#snippet tools()}
+		{#if spacious.current}{@render extras()}{/if}
 		<input
 			class="game-field w-36 sm:w-64"
 			type="search"
@@ -189,15 +229,23 @@
 			bind:value={search}
 		/>
 	{/snippet}
+	{#if !spacious.current && (admin || creator)}
+		<div class="shrink-0 px-4 pb-3 sm:px-5">{@render extras()}</div>
+	{/if}
 	<div class="flex min-h-0 flex-1 max-lg:flex-col">
 		<CodexRail
 			{sections}
 			current={words ? '' : page?.section}
 			onpick={(id) => open(id ? { section: id } : null)}
 		/>
-		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+		<div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
+			{#if behind && entry}
+				{#key entry.id}
+					<CodexBackdrop picture={behind} name={entry.name} />
+				{/key}
+			{/if}
 			{#if page || words}
-				<div class="flex shrink-0 items-center gap-3 px-4 pb-3 sm:px-5">
+				<div class="relative flex shrink-0 items-center gap-3 px-4 pb-3 sm:px-5">
 					<button
 						class="game-btn-secondary game-btn-small"
 						disabled={trail.length < 2 && !words}
@@ -224,6 +272,8 @@
 							{/if}
 						{:else if page?.section === DATES}
 							<span class="text-white">Added and changed</span>
+						{:else if page?.section === LATEST}
+							<span class="text-white">Comments</span>
 						{/if}
 					</nav>
 					{#if section && entry && !words && section.id !== MAP}
@@ -238,7 +288,7 @@
 					{/if}
 				</div>
 			{/if}
-			<div class="min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-5" bind:this={scroller}>
+			<div class="relative min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-5" bind:this={scroller}>
 				{#if words}
 					{#if found.length}
 						<CodexCards
@@ -252,10 +302,13 @@
 					{/if}
 				{:else if page?.section === DATES && dates}
 					<CodexDates {dates} />
+				{:else if page?.section === LATEST && admin && !asPlayer}
+					<CodexLatest {links} onopen={open} />
 				{:else if page?.section === MAP && section}
 					{#key page}
 						<CodexMap
-							admin={local && !asPlayer}
+							admin={admin && !asPlayer}
+							local={local && !asPlayer}
 							{current}
 							{explored}
 							start={page.id}
@@ -269,10 +322,13 @@
 							{section}
 							{entry}
 							{links}
+							backdrop={!!behind}
+							admin={admin && !asPlayer}
 							creator={creator && !asPlayer}
 							local={local && !asPlayer}
 							{preview}
 							{previewWeapon}
+							{previewCaptain}
 							onopen={open}
 							onchange={() => {
 								readStories();

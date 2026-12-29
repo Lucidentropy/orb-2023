@@ -1504,7 +1504,7 @@
 			{:else}
 				<p class="m-0 text-orb-muted">Nothing unusual.</p>
 			{/each}
-			<p class="game-label m-0 mt-3 mb-1">Travelling pilots</p>
+			<p class="game-label m-0 mt-3 mb-1">Travelling captains</p>
 			{#each roamers as { roamer, system, next, phase, until, fighting } (roamer.pilot.id)}
 				<button
 					class="game-menu-item flex h-auto! w-full shrink-0 flex-col items-start! py-1! leading-snug"

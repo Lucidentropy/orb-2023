@@ -818,8 +818,8 @@ export class ShipRenderer {
 		this.state = 'ready';
 	}
 
-	/** Whether a class is built. */
-	has(id: ShipClassId): boolean {
+	/** Whether a class is built, or the look of one ship that was given its own. */
+	has(id: string): boolean {
 		return this.built.has(id);
 	}
 

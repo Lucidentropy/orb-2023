@@ -1,12 +1,11 @@
 <script lang="ts">
-	import type { CodexPage } from '$lib/data/orbitalVelocity/codexLinks';
+	import type { CodexFound, CodexPage } from '$lib/data/orbitalVelocity/codexLinks';
 	import type { CodexEntry } from '$lib/data/orbitalVelocity/codexTypes';
 	import { sectionIcon } from './codexIcons';
 	import CodexThumb from './CodexThumb.svelte';
 
 	interface Props {
-		/** Each entry with the section it's in. */
-		entries: { section: string; entry: CodexEntry }[];
+		entries: CodexFound[];
 		/** The line under each name. The first fact if not given. */
 		subtitle?: (entry: CodexEntry, section: string) => string;
 		label: string;

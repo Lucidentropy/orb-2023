@@ -8,6 +8,8 @@ export const LANGUAGES: Record<LanguageId, Language> = {
 		id: 'signal',
 		name: 'Fleet Signal',
 		about: 'Navy shorthand that grew up into a language. Clipped, loud and hard to mishear.',
+		background:
+			'Fleet Signal began as a list of two hundred words, picked because no two of them sound alike over a bad channel with an alarm going. Officers used it for orders. Crews used it for everything else, and after a few generations aboard there were children who learned it before Common. It has eleven ways to say yes, each with a different amount of blame attached, and no polite way to ask a question.\n\nThe company kept the language along with the uniforms. New hires get six weeks of it, and contracts are read out in it before signing, which clients take for ceremony. The navy never had a word for an invoice, so Bastion uses the old one for a warning shot.',
 		starts: ['ka', 'tor', 'dek', 'bra', 'vik', 'sto', 'ant'],
 		middles: ['ro', 'ta', 'ke', 'li'],
 		ends: ['k', 'tac', 'rin', 'do', 'x', 'nor']
@@ -17,6 +19,8 @@ export const LANGUAGES: Record<LanguageId, Language> = {
 		name: 'Shoalspeak',
 		about:
 			'Drill-floor talk from the Far Shoals. The miners and the company they threw out both use it.',
+		background:
+			'Shoalspeak was made to be shouted over a drill, so the words are short, the vowels are long and half the grammar is in the hands. The hands don’t help on a radio, and people who grew up with it tend to sound angrier than they are. Usually.\n\nWhen the crews voted Strata out, both sides went on talking the way they always had, since the foremen had learned it on the same floors. In nineteen years the two have drifted apart by about one word, the one for “ours”. In the Cooperative it means everyone in the room. At Strata it means the company. Talks have broken down over it twice.',
 		starts: ['gro', 'mu', 'dru', 'ha', 'bol', 'oru', 'shu'],
 		middles: ['ga', 'mo', 'lu', 'dda'],
 		ends: ['m', 'sh', 'gan', 'ru', 'b', 'olt']
@@ -25,6 +29,8 @@ export const LANGUAGES: Record<LanguageId, Language> = {
 		id: 'ledger',
 		name: 'Ledger',
 		about: 'What Tally’s families haggle in when they’d rather the customer didn’t follow.',
+		background:
+			'Every noun in Ledger has an ending that says whether you own it, owe it or are still deciding. It comes from the counting room at Hallam Yards, where the clerks needed a way to discuss a customer’s debts with the customer standing there. The old families still teach it at home, and the children are said to count in it before they know their own names.\n\nYou can say almost anything in Ledger except that something is free. The nearest it gets is a word for a debt nobody has mentioned yet. If you’ve picked some up, you can let on. Tally doesn’t mind being understood, but it does adjust the quote.',
 		starts: ['si', 'fen', 'zho', 'li', 'par', 'tse', 'mei'],
 		middles: ['na', 'zi', 'lo', 'ri'],
 		ends: ['n', 'si', 'fa', 'lin', 'o', 'zu']
@@ -34,6 +40,8 @@ export const LANGUAGES: Record<LanguageId, Language> = {
 		name: 'Old Registry',
 		about:
 			'The language of the old government. Officials and scientists still write in it, to be sure of being misunderstood.',
+		background:
+			'This was the everyday language of the Inner Run when the Registry still ran it. Common took over in the markets and then in the homes, and what was left in the offices kept growing. A sentence can hold back its verb for a page and a half, and a well made one can be signed by both sides of a dispute. Clerks study it for years, because promotions depend on it.\n\nOstrander’s people learned it from relief permits after the Quillon blight and found that it suited patents. Their lawyers are now thought to write it better than the Registry does. The Registry has said so itself, in a report nobody has finished reading.',
 		starts: ['prae', 'cor', 'sil', 'val', 'in', 'ner', 'qua'],
 		middles: ['ti', 've', 'li', 'du'],
 		ends: ['um', 'is', 'ora', 'ent', 'us', 'ae']
@@ -42,6 +50,8 @@ export const LANGUAGES: Record<LanguageId, Language> = {
 		id: 'relay',
 		name: 'Relay',
 		about: 'Farcall’s operators made it up on long shifts. Hardly anyone else has the patience.',
+		background:
+			'A shift at a relay is fourteen hours of listening to other people. The operators began filling the gaps with clicks, pauses and scraps of routing code, and by the time a supervisor asked about it, it had jokes. Much of the meaning is in how long you wait before you answer, so with enough distance between two speakers, everything comes out as something else. Operators allow for that. Everyone else gives offense.\n\nFarcall’s people use it on open channels and don’t bother to hide it. Nobody is taught it, either. New staff are put on a shift, and sooner or later they start answering. That may be why so many of them never get around to good Common.',
 		starts: ['ii', 'shae', 'wey', 'oo', 'lue', 'he', 'yth'],
 		middles: ['la', 'we', 'ae', 'ih'],
 		ends: ['l', 'ssi', 'ue', 'wen', 'o', 'th']
@@ -50,6 +60,8 @@ export const LANGUAGES: Record<LanguageId, Language> = {
 		id: 'gutter',
 		name: 'Gutter cant',
 		about: 'Bits of everyone else’s languages, stolen and never returned.',
+		background:
+			'The gangs come from everywhere, so the cant does too: orders from Fleet Signal, curses from Shoalspeak, numbers from Ledger. Few of the words still mean what they did at home. A polite Old Registry phrase for a request in writing is now how you tell a freighter to cut its engines.\n\nIt changes every few months, partly to keep the patrols guessing and mostly because nobody writes it down. Every gang is sure its own version is the proper one. A greeting at one dock can be a challenge at the next, so pirates in port tend to nod a lot.',
 		starts: ['skra', 'ji', 'nag', 'pok', 'chu', 'riz', 'vag'],
 		middles: ['za', 'ki', 'bu', 'rra'],
 		ends: ['t', 'zik', 'go', 'ch', 'uk', 'aj']

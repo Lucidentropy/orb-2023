@@ -922,8 +922,19 @@
 		'special-ships': 'Loading the ship catalog',
 		'ship-classes': 'Loading the ship catalog',
 		objects: 'Loading the space objects',
-		outfitting: 'Loading the outfitting'
+		outfitting: 'Loading the outfitting',
+		codex: 'Loading the Codex'
 	};
+	/** Screens in a window with the title screen around it. Any other is loaded in the dark when the page opens on it. */
+	const OVER_TITLE: Screen[] = [
+		'options',
+		'controls',
+		'how-to-play',
+		'helmets',
+		'changes',
+		'issues',
+		'users'
+	];
 	/** The tab the status window is on. */
 	let statusTab = $state<StatusTab>('ship');
 	/** The ship that last answered a hail. */
@@ -1359,7 +1370,13 @@
 	$effect(() => {
 		if (!loadHidden) return;
 		const mine = untrack(() =>
-			loadingScreen.cover(sandbox ? 'Loading the Sandbox' : `Loading the ${system.name} system`)
+			loadingScreen.cover(
+				sandbox
+					? 'Loading the Sandbox'
+					: panel === 'codex' && !startWhenReady
+						? COVERS.codex!
+						: `Loading the ${system.name} system`
+			)
 		);
 		cover = mine;
 		let gone = false;
@@ -7550,6 +7567,30 @@
 	const printed = (ctx: CanvasRenderingContext2D | null, draw: () => void) =>
 		ctx ? stage.print(ctx, draw) : stage.within(draw);
 
+	/** Lets go of what draws the Codex's ships while the game isn't loaded. */
+	let stopDrawing: (() => void) | null = null;
+
+	/** Whether ships can be drawn. The game is never loaded for signed-out visitors, so the Codex gets only its ships then. */
+	function canDraw(): boolean {
+		if (!stage && !stopDrawing && !account && !sandbox && !trial && panel === 'codex') {
+			const made = Stage.create(document.createElement('canvas'));
+			stopDrawing = () => {};
+			if (made) {
+				const drawn = new ShipRenderer(made, SHIPS);
+				drawn.lazy = true;
+				drawn
+					.start([SHIPS.shuttle.id])
+					.catch((err) => console.error('[orbital-velocity] ships failed:', err));
+				[stage, ships] = [made, drawn];
+				stopDrawing = () => {
+					drawn.dispose();
+					made.dispose();
+				};
+			}
+		}
+		return !!stage && !!ships?.ready;
+	}
+
 	function drawPreview(
 		ctx: CanvasRenderingContext2D | null,
 		ship: ShipClass,
@@ -7557,9 +7598,10 @@
 		angle = 0.6,
 		id = 'preview',
 		tilt = VIEW_TILT,
-		at: [number, number] = [size / 2, size / 2]
+		at: [number, number] = [size / 2, size / 2],
+		paint = ownPaint(ship.id)
 	): boolean {
-		if (!stage || !ships?.ready) return false;
+		if (!canDraw()) return false;
 		if (id === 'measured') ships.ensure(ship.id);
 		else if (!ships.has(ship.id)) {
 			void ships.prepare(ship.id);
@@ -7572,11 +7614,33 @@
 		printed(ctx, () => {
 			stage.translate(...at);
 			stage.zoom(zoom);
-			alone(() => ships.draw(id, state, 0, 0, ownPaint(ship.id)));
+			alone(() => ships.draw(id, state, 0, 0, paint));
 		});
 		ships.viewTilt = VIEW_TILT;
 		ships.leaning = true;
 		return true;
+	}
+
+	/** What the captain's ship in the Codex is dressed as. */
+	let shownCaptain = 'captain';
+
+	/** Draws a captain's ship the same way, looking the way theirs does. */
+	function drawCaptainShip(
+		ctx: CanvasRenderingContext2D,
+		captain: string,
+		size: number,
+		angle: number,
+		tilt = VIEW_TILT
+	): boolean {
+		const pilot = SPECIAL_PILOTS.find(({ id }) => id === captain);
+		if (!pilot || !canDraw()) return false;
+		const ship = SHIPS[pilot.ship];
+		shownCaptain = `captain-${captain}`;
+		if (ships.lookOf(shownCaptain, ship.id) === ship.look)
+			ships.dress(shownCaptain, specialLook(captain)!);
+		const paint = paintFor(SHIP_ACCENTS.trader, pilot.faction);
+		const drawn = drawPreview(ctx, ship, size, angle, shownCaptain, tilt, undefined, paint);
+		return drawn && ships.has(shownCaptain);
 	}
 
 	/** Draws one weapon on its own, turning, in the middle of a square canvas. Returns false until it can. */
@@ -7587,7 +7651,7 @@
 		angle: number,
 		tilt = VIEW_TILT
 	) {
-		if (!stage || !ships?.ready) return false;
+		if (!canDraw()) return false;
 		const ship = SHIPS.shuttle;
 		if (!ships.has(ship.id)) {
 			void ships.prepare(ship.id);
@@ -7938,8 +8002,10 @@
 	/** The screen the address names. Panels change the address without SvelteKit loading a page. */
 	let named = $state.raw(screenAt(browser ? location.pathname : page.url.pathname) ?? null);
 
-	/** What to load right away for an address that names one of `COVERS`, so the title screen isn't seen first. */
-	const opening = untrack(() => (named && mayOpen(named) && COVERS[named]) || null);
+	/** What the loading screen says for an address that names a screen, so the title screen isn't seen first. */
+	const opening = untrack(() =>
+		named && mayOpen(named) && !OVER_TITLE.includes(named) ? (COVERS[named] ?? 'Loading') : null
+	);
 	const arriving = browser && opening ? loadingScreen.cover(opening, true) : null;
 	onDestroy(() => arriving?.lift());
 
@@ -8038,11 +8104,16 @@
 		const wanted = named;
 		untrack(() => {
 			const screen = wanted && mayOpen(wanted) ? wanted : null;
+			if (!screen) arriving?.lift();
 			if (screen === screenOf(panel)) return;
 			if (screen === 'codex' && account) loadWanted = true;
 			if (screen) panel = screen;
 			else if (screenOf(panel)) panel = null;
-			void tick().then(() => arriving?.lift());
+			if (!screen || !arriving) return;
+			const downloads: Partial<Record<Screen, () => Promise<unknown>>> = { ...SCREENS, ...TOOLS };
+			void Promise.allSettled([downloads[screen]?.()])
+				.then(tick)
+				.then(() => arriving.lift());
 		});
 	});
 
@@ -8935,6 +9006,8 @@
 	function load(): () => void {
 		const log = new SessionLog(!sandbox && !trial);
 		sessionLog = log;
+		stopDrawing?.();
+		stopDrawing = null;
 		const made = Stage.create(canvas);
 		if (!made) {
 			trouble = "This game needs WebGL 2, which this browser has turned off or doesn't have.";
@@ -9110,7 +9183,12 @@
 					for (const [id] of combat.locals()) here.add(id);
 					const guards = defenses.placed(system).map(({ id }) => id);
 					ships.keep(
-						new Set([...here, ...guards, ...wrecks.ids(), myId, 'pod', 'preview', 'diagram'])
+						new Set([
+							...here,
+							...guards,
+							...wrecks.ids(),
+							...[myId, 'pod', 'preview', 'diagram', shownCaptain]
+						])
 					);
 					for (const ids of [docking, shuttlesAt, otherShuttles, markings])
 						for (const id of ids.keys()) if (!here.has(id)) ids.delete(id);
@@ -9967,6 +10045,7 @@
 			clearTimeout(serverWait);
 			options.flush();
 			unload?.();
+			stopDrawing?.();
 		};
 	});
 </script>
@@ -10285,6 +10364,7 @@
 								{explored}
 								preview={drawPreview}
 								previewWeapon={drawWeapon}
+								previewCaptain={drawCaptainShip}
 								onrelease={focusGame}
 								onclose={() => press(() => togglePanel('codex'))}
 							/>

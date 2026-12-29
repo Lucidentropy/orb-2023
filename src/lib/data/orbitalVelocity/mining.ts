@@ -9,7 +9,7 @@ import type {
 
 export const MINING_SHIPS: ShipClassId[] = ['miner', 'grizzly', 'overburden'];
 
-const LODES: Record<AsteroidMaterial, Partial<Record<GoodId, number>>> = {
+export const LODES: Record<AsteroidMaterial, Partial<Record<GoodId, number>>> = {
 	stone: { ore: 7, metals: 2, titanium: 1 },
 	brown: { ore: 6, copper: 2, earths: 1 },
 	rust: { metals: 5, ore: 4, titanium: 1 },
@@ -20,7 +20,7 @@ const LODES: Record<AsteroidMaterial, Partial<Record<GoodId, number>>> = {
 	crystal: { gemstones: 6, earths: 3, voidglass: 1 }
 };
 
-const LODE = {
+export const LODE = {
 	chance: 0.5,
 	mixedChance: 0.8,
 	size: 18,

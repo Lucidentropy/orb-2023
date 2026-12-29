@@ -2497,5 +2497,319 @@
 			"key": "q0fenp",
 			"version": "2wgn4s"
 		}
+	},
+	"objects": {
+		"planets-tigerMoon": {
+			"key": "ncdhgg",
+			"version": "xp1762"
+		},
+		"planets-twoFaced": {
+			"key": "1j3wry",
+			"version": "1bcjfsg"
+		},
+		"planets-metalWorld": {
+			"key": "2wds0r",
+			"version": "1d5m9yw"
+		},
+		"planets-basinMoon": {
+			"key": "bk9mxw",
+			"version": "1hluyb1"
+		},
+		"planets-frozenDwarf": {
+			"key": "19qpqls",
+			"version": "1rt7rsg"
+		},
+		"planets-hazyMoon": {
+			"key": "65xba7",
+			"version": "1eeysfz"
+		},
+		"planets-carbonWorld": {
+			"key": "1ytxgdg",
+			"version": "1oyc5q6"
+		},
+		"planets-volcanic": {
+			"key": "thjza0",
+			"version": "1w2x5zm"
+		},
+		"planets-whiteDwarf": {
+			"key": "pas88l",
+			"version": "1ot6yvg"
+		},
+		"planets-saltWorld": {
+			"key": "wiuiyu",
+			"version": "1ymkjn0"
+		},
+		"planets-redPlanet": {
+			"key": "1hlqz02",
+			"version": "15er81a"
+		},
+		"planets-crateredRock": {
+			"key": "i56t36",
+			"version": "v5agho"
+		},
+		"planets-veiledWorld": {
+			"key": "1dj9or1",
+			"version": "a03s4r"
+		},
+		"planets-shatteredWorld": {
+			"key": "1azn5pg",
+			"version": "9cjc3v"
+		},
+		"planets-ice": {
+			"key": "dukgip",
+			"version": "7wsb4m"
+		},
+		"planets-eyeball": {
+			"key": "jflmjc",
+			"version": "1yvigct"
+		},
+		"planets-lava": {
+			"key": "voldxu",
+			"version": "epkdce"
+		},
+		"planets-desert": {
+			"key": "rhcpb",
+			"version": "nmqzii"
+		},
+		"planets-oceanWorld": {
+			"key": "rarl17",
+			"version": "eviu0q"
+		},
+		"planets-redDwarf": {
+			"key": "1hyavyh",
+			"version": "9drtyb"
+		},
+		"planets-earthlike": {
+			"key": "2f0n7o",
+			"version": "1b8o3ub"
+		},
+		"planets-waterWorld": {
+			"key": "f9bccu",
+			"version": "xg0m65"
+		},
+		"planets-paleGiant": {
+			"key": "uiyqgo",
+			"version": "1euzvsj"
+		},
+		"planets-iceGiant": {
+			"key": "6arnkw",
+			"version": "1fw8c54"
+		},
+		"planets-stormGiant": {
+			"key": "l8s9jb",
+			"version": "1muegfi"
+		},
+		"planets-hotGiant": {
+			"key": "1d6isri",
+			"version": "1vf9thu"
+		},
+		"planets-gasGiant": {
+			"key": "7tancg",
+			"version": "vzqyia"
+		},
+		"planets-dimmingStar": {
+			"key": "1oaxf96",
+			"version": "1xf20h3"
+		},
+		"planets-novaStar": {
+			"key": "1h2ge61",
+			"version": "rd04qm"
+		},
+		"planets-brownDwarf": {
+			"key": "xtk8lx",
+			"version": "n74qcf"
+		},
+		"planets-flattenedStar": {
+			"key": "1thc3s9",
+			"version": "1bxhlcy"
+		},
+		"planets-star": {
+			"key": "164tkxh",
+			"version": "1mg2snz"
+		},
+		"planets-twinStars": {
+			"key": "a9pss1",
+			"version": "1s6r1qf"
+		},
+		"planets-redGiant": {
+			"key": "1sjgtha",
+			"version": "8va5g5"
+		},
+		"planets-dustyStar": {
+			"key": "aeglv8",
+			"version": "c0zua5"
+		},
+		"planets-ringedGiant": {
+			"key": "1xioo10",
+			"version": "uc14um"
+		},
+		"planets-blueGiant": {
+			"key": "w564q8",
+			"version": "dzwhci"
+		},
+		"planets-youngStar": {
+			"key": "13syji7",
+			"version": "98r3jd"
+		},
+		"planets-feedingPair": {
+			"key": "129ibi2",
+			"version": "5paktg"
+		},
+		"stations-voyager-1": {
+			"key": "8tkdgl",
+			"version": "1tw2h1l"
+		},
+		"stations-voyager-2": {
+			"key": "vr5qyb",
+			"version": "10ybe7b"
+		},
+		"stations-voyager-3": {
+			"key": "rv0ye3",
+			"version": "1yabn4u"
+		},
+		"stations-orbiter": {
+			"key": "17ca20g",
+			"version": "8esji6"
+		},
+		"stations-outpost": {
+			"key": "1668k9p",
+			"version": "24zmsr"
+		},
+		"stations-ring": {
+			"key": "107gjhd",
+			"version": "1lgj7n5"
+		},
+		"stations-observatory": {
+			"key": "19uwdxx",
+			"version": "7kdxb"
+		},
+		"stations-depot": {
+			"key": "1jzendd",
+			"version": "92ffk8"
+		},
+		"stations-relay": {
+			"key": "1frgq5h",
+			"version": "vla1mi"
+		},
+		"stations-mine": {
+			"key": "1f3z61c",
+			"version": "1ag3y0a"
+		},
+		"stations-diner": {
+			"key": "fjxm9l",
+			"version": "1q8cslp"
+		},
+		"stations-market": {
+			"key": "1ktvu75",
+			"version": "7xv5vr"
+		},
+		"stations-fortress": {
+			"key": "1b2vqyv",
+			"version": "xyjstv"
+		},
+		"stations-hulk": {
+			"key": "1lnckon",
+			"version": "14hpzlo"
+		},
+		"stations-wheel": {
+			"key": "5vqpua",
+			"version": "1qqa9z7"
+		},
+		"stations-refinery": {
+			"key": "ojflvr",
+			"version": "1azq46l"
+		},
+		"stations-shipyard": {
+			"key": "cgavry",
+			"version": "1172cl6"
+		},
+		"stations-gate": {
+			"key": "tvoc9f",
+			"version": "1kxa8fj"
+		},
+		"stations-habitat": {
+			"key": "1fbb45i",
+			"version": "1mwlep2"
+		},
+		"stations-spaceport": {
+			"key": "6u1i4x",
+			"version": "wt760y"
+		},
+		"stations-drydock": {
+			"key": "n0bjku",
+			"version": "1xqq0ym"
+		},
+		"stations-starbase": {
+			"key": "kljs3a",
+			"version": "el85gw"
+		},
+		"phenomena-wormhole": {
+			"key": "zrnytn",
+			"version": "1sp4c4m"
+		},
+		"phenomena-comet": {
+			"key": "ud35kt",
+			"version": "1iv0u6b"
+		},
+		"phenomena-neutron-star": {
+			"key": "1g8luph",
+			"version": "189ohro"
+		},
+		"phenomena-remnant": {
+			"key": "qz9ekz",
+			"version": "1hg83uu"
+		},
+		"phenomena-pinwheel": {
+			"key": "f1g3m8",
+			"version": "j3q0vd"
+		},
+		"phenomena-microquasar": {
+			"key": "17s5208",
+			"version": "oxxw24"
+		},
+		"phenomena-lobed-nebula": {
+			"key": "1dlf6b1",
+			"version": "w7sayb"
+		},
+		"phenomena-black-hole": {
+			"key": "wdra3a",
+			"version": "1k53v4t"
+		},
+		"phenomena-planetary-nebula": {
+			"key": "2gf1ad",
+			"version": "sg4igl"
+		},
+		"asteroids-stone": {
+			"key": "vss74z",
+			"version": "1pv060j"
+		},
+		"asteroids-brown": {
+			"key": "1hfki1z",
+			"version": "5ueayr"
+		},
+		"asteroids-rust": {
+			"key": "1iozibb",
+			"version": "16uwom5"
+		},
+		"asteroids-carbon": {
+			"key": "105dlet",
+			"version": "1m0tk5a"
+		},
+		"asteroids-ice": {
+			"key": "djcn8k",
+			"version": "avgwi1"
+		},
+		"asteroids-metal": {
+			"key": "19lmqb3",
+			"version": "1sm4dnu"
+		},
+		"asteroids-copper": {
+			"key": "ya0n47",
+			"version": "1kk9amt"
+		},
+		"asteroids-crystal": {
+			"key": "11i5q0z",
+			"version": "xt782q"
+		}
 	}
 }

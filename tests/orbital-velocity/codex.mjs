@@ -14,6 +14,7 @@ const { HELMETS } = await data('helmets');
 const { SPECIAL_PILOTS } = await data('specialPilots');
 const { SYSTEMS } = await data('systems/index');
 const { relicOf } = await data('relics');
+const { ELITES } = await data('elites');
 
 const HOME = SYSTEMS[0].id;
 const all = codexSections({ admin: true, dates: null, explored: [HOME] });
@@ -42,8 +43,10 @@ describe('the Codex', () => {
 	test('has a page of its own for each entry, with nothing broken in it', () => {
 		for (const { id, entries } of all) {
 			assert.equal(new Set(entries.map((entry) => entry.id)).size, entries.length, id);
-			for (const { name, facts, text = [], tables = [], description = '', note = '' } of entries) {
+			for (const entry of entries) {
+				const { name, facts, text = [], tables = [], description = '', note = '', science } = entry;
 				const words = [name, description, note, ...text, ...facts.flat()];
+				if (science) words.push(science.text, ...science.numbers);
 				for (const { head, rows } of tables)
 					for (const row of rows) {
 						assert.equal(row.length, head.length, `${id}: ${name}`);
@@ -57,6 +60,83 @@ describe('the Codex', () => {
 		}
 	});
 
+	test('says what helps and what costs a pilot, a plain line each and never twice', () => {
+		const KINDS = [
+			...['ships', 'classes', 'sizes', 'weapons', 'outfitting', 'damage', 'regions'],
+			...['planets', 'stations', 'asteroids', 'factions', 'crew', 'behaviors', 'cargo']
+		];
+		for (const id of KINDS)
+			for (const { name, notes } of entriesOf(all, id)) assert(notes?.length, `${id}: ${name}`);
+		for (const { id, entries } of all)
+			for (const { name, notes = [] } of entries)
+				for (const { title, good = [], bad = [], text, edge } of notes) {
+					const lines = [...good, ...bad];
+					assert(lines.length || text || edge, `${id}: ${name}`);
+					assert.equal(new Set(lines).size, lines.length, `${id}: ${name}`);
+					for (const line of lines) assert.match(line, /^\S.*\S\.$/, `${id}: ${name}`);
+					for (const words of [title, text, edge, ...lines])
+						assert.doesNotMatch(
+							words ?? '',
+							/undefined|NaN|Infinity|null|\[object| {2}/,
+							`${id}: ${name}`
+						);
+				}
+	});
+
+	test('shows every weapon and ship system at work, and captains with their ships', () => {
+		for (const { id, name, shows } of ['weapons', 'outfitting'].flatMap((one) =>
+			entriesOf(all, one)
+		))
+			assert.equal(shows, id, name);
+		for (const { name, shows } of all.flatMap(({ entries }) => entries))
+			if (shows) assert(OUTFITS[shows], name);
+		for (const sections of [all, open]) {
+			const [ships, captains] = ['ships', 'pilots'].map((id) => entriesOf(sections, id));
+			for (const { id, name, flies } of captains)
+				assert(ships.find((ship) => ship.id === flies)?.captains.includes(id), name);
+			for (const { name, captains: ids } of ships)
+				for (const id of ids)
+					assert(
+						captains.some((captain) => captain.id === id),
+						name
+					);
+		}
+	});
+
+	test('names nothing secret in those lines', () => {
+		const secret = [
+			...Object.values(SHIPS).filter(({ special }) => special),
+			...SPECIAL_PILOTS.filter(({ rarity }) => rarity !== 'common'),
+			...Object.values(OUTFITS).filter(({ notSold }) => notSold),
+			...SYSTEMS.flatMap(({ objects }) => objects.filter(relicOf))
+		].map(({ name }) => name);
+		const unseen = SYSTEMS.filter(({ id }) => id !== HOME).map(({ name }) => name);
+		const known = [...entriesOf(open, 'factions'), ...entriesOf(open, 'regions')].map(({ name }) =>
+			name.replace(/^The /, '')
+		);
+		const named = (sections, names) => {
+			const words = sections.flatMap(({ entries }) =>
+				entries.flatMap(({ notes = [] }) =>
+					notes.flatMap(({ good = [], bad = [] }) =>
+						[...good, ...bad].map((line) =>
+							known.reduce((rest, name) => rest.replaceAll(name, ''), line)
+						)
+					)
+				)
+			);
+			return names.filter((name) =>
+				words.some((line) =>
+					new RegExp(
+						`(?<!\\p{L})${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\p{L})`,
+						'u'
+					).test(line)
+				)
+			);
+		};
+		assert.deepEqual(named(everywhere, secret), []);
+		assert.deepEqual(named(open, unseen), []);
+	});
+
 	test('keeps secrets from players, wherever they have been', () => {
 		const shown = JSON.stringify(everywhere);
 		assert(everywhere.every(({ entries }) => entries.every(({ secret }) => !secret)));
@@ -68,6 +148,12 @@ describe('the Codex', () => {
 		for (const { id, ship, rarity } of SPECIAL_PILOTS)
 			if (rarity !== 'common' || SHIPS[ship].special)
 				assert(!idsOf(everywhere, 'pilots').has(id), id);
+		for (const { pilot } of ELITES) {
+			const { name } = SPECIAL_PILOTS.find(({ id }) => id === pilot);
+			assert(idsOf(all, 'pilots').has(pilot), pilot);
+			assert(!shown.includes(pilot) && !shown.includes(name), name);
+		}
+		assert(!/\belite (ship|captain)/i.test(shown));
 		const relics = SYSTEMS.flatMap(({ objects }) => objects.filter(relicOf));
 		assert(relics.length);
 		const places = new Set(entriesOf(everywhere, 'places').map(({ name }) => name));

@@ -12,6 +12,15 @@ export interface CodexPart {
 	to?: CodexPage;
 }
 
+/** An entry with the section it's in. */
+export interface CodexFound {
+	section: string;
+	entry: CodexEntry;
+}
+
+/** How many entries a fact names before they're shown as a list of their own. */
+const LISTED_FROM = 4;
+
 /** Sections whose names are names in running text too. "Water" or "Miner" could just be a word. */
 const PROPER = [
 	'ships',
@@ -37,8 +46,11 @@ const SEPARATOR = /(, and |, )/;
 export function codexLinks(sections: CodexSection[]) {
 	const names = new Map<string, CodexPage>();
 	const proper = new Set<string>();
+	const byKey = new Map<string, CodexFound>();
 	for (const { id: section, entries } of sections)
-		for (const { id, name } of entries) {
+		for (const entry of entries) {
+			const { id, name } = entry;
+			byKey.set(keyOf({ section, id }), { section, entry });
 			if (!names.has(name)) names.set(name, { section, id });
 			if (PROPER.includes(section) && name.length > 2) proper.add(name);
 		}
@@ -69,7 +81,8 @@ export function codexLinks(sections: CodexSection[]) {
 
 	/** Links in a list of names, such as a fact's value. */
 	function inList(text: string, self?: CodexPage): CodexPart[] {
-		const whole = names.get(text);
+		const own = self && byKey.get(keyOf(self))?.entry.leads;
+		const whole = own?.[text] ?? names.get(text);
 		if (whole) return [{ text, to: self && keyOf(whole) === keyOf(self) ? undefined : whole }];
 		return text.split(SEPARATOR).flatMap((text) => {
 			const to = names.get(text);
@@ -77,10 +90,25 @@ export function codexLinks(sections: CodexSection[]) {
 		});
 	}
 
-	let mentions: Map<string, Map<string, { page: CodexPage; name: string }>> | null = null;
+	/** The entries that a fact's value lists, and what else it says, or null if it names too few for that. */
+	function listOf(text: string): { found: CodexFound[]; rest: string } | null {
+		const found = new Set<CodexFound>();
+		const rest: string[] = [];
+		text.split(SEPARATOR).forEach((part, at) => {
+			if (at % 2) return;
+			const to = names.get(part);
+			if (to) found.add(byKey.get(keyOf(to))!);
+			else rest.push(part);
+		});
+		return found.size < LISTED_FROM ? null : { found: [...found], rest: rest.join(', ') };
+	}
+
+	const find = (section: string, id: string) => byKey.get(keyOf({ section, id }));
+
+	let mentions: Map<string, Set<CodexFound>> | null = null;
 
 	/** The other entries that name this one in their facts. */
-	function mentionsOf(page: CodexPage, { facts }: CodexEntry) {
+	function mentionsOf(page: CodexPage, { facts }: CodexEntry): CodexFound[] {
 		if (!mentions) {
 			mentions = new Map();
 			for (const { id: section, entries } of sections)
@@ -89,19 +117,16 @@ export function codexLinks(sections: CodexSection[]) {
 						for (const text of value.split(SEPARATOR)) {
 							const to = names.get(text);
 							if (!to || (to.section === section && to.id === entry.id)) continue;
-							const found = mentions.get(keyOf(to)) ?? new Map();
-							found.set(`${section}:${entry.id}`, {
-								page: { section, id: entry.id },
-								name: entry.name
-							});
+							const found = mentions.get(keyOf(to)) ?? new Set();
+							found.add(byKey.get(keyOf({ section, id: entry.id }))!);
 							mentions.set(keyOf(to), found);
 						}
 		}
 		const named = new Set(facts.flatMap(([, value]) => value.split(SEPARATOR)));
-		return [...(mentions.get(keyOf(page))?.values() ?? [])].filter(({ name }) => !named.has(name));
+		return [...(mentions.get(keyOf(page)) ?? [])].filter(({ entry }) => !named.has(entry.name));
 	}
 
-	return { inText, inList, mentionsOf };
+	return { inText, inList, listOf, mentionsOf, find };
 }
 
 export type CodexLinks = ReturnType<typeof codexLinks>;

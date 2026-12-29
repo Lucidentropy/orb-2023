@@ -25,8 +25,10 @@
 	const NEARBY = 14;
 
 	interface Props {
-		/** Shows every system, with the controls for changing the map. */
+		/** Shows every system. */
 		admin: boolean;
+		/** Shows the controls for changing the map, which write the game's source files. */
+		local: boolean;
 		current: StarSystem;
 		/** IDs of the systems the player has been to. Only those show for everyone else. */
 		explored: string[];
@@ -36,7 +38,10 @@
 		onrelease: () => void;
 	}
 
-	let { admin, current, explored, start, entries, onrelease }: Props = $props();
+	let { admin, local, current, explored, start, entries, onrelease }: Props = $props();
+
+	let editing = $state(false);
+	const editor = $derived(local && editing);
 
 	type Node = Required<Pick<SystemEdit, 'name' | 'map' | 'links'>> &
 		Pick<SystemEdit, 'region' | 'faction' | 'reference' | 'rocks'> & { id: string };
@@ -69,7 +74,7 @@
 	let svg = $state<SVGSVGElement>();
 
 	const shown = $derived(
-		admin ? nodes : nodes.filter(({ id }) => id === current.id || explored.includes(id))
+		admin || local ? nodes : nodes.filter(({ id }) => id === current.id || explored.includes(id))
 	);
 	const index = $derived(
 		Math.max(
@@ -186,12 +191,12 @@
 
 	function press(event: PointerEvent, id: string) {
 		event.stopPropagation();
-		if (admin && event.shiftKey && picked !== id) {
+		if (editor && event.shiftKey && picked !== id) {
 			toggleLink(picked, id);
 			return;
 		}
 		pick(id);
-		if (!admin) return;
+		if (!editor) return;
 		remember();
 		dragging = id;
 		svg?.setPointerCapture(event.pointerId);
@@ -308,25 +313,36 @@
 			{#if shown.length}
 				<PrevNext {index} count={shown.length} noun="system" onpick={(at) => pick(shown[at].id)} />
 			{/if}
-			{#if admin}
+			{#if local}
 				<div class="game-tone-admin flex flex-wrap items-center gap-2">
-					<button class="game-btn-secondary" onclick={add}>Add system</button>
-					<button class="game-btn-secondary" disabled={!history.length} onclick={undo}>Undo</button>
-					<button class="game-btn-secondary" disabled={!changed} onclick={discard}
-						>Discard changes</button
+					<button
+						class="game-btn-secondary"
+						aria-pressed={editing}
+						onclick={() => (editing = !editing)}>Edit</button
 					>
-					<button class="game-btn-primary" disabled={saving || !changed} onclick={save}
-						>Save map</button
-					>
-					<span class="text-orb-muted" role="status"
-						>{problem || (changed ? 'Not saved' : 'Saved')}</span
-					>
+					{#if editor}
+						<button class="game-btn-secondary" onclick={add}>Add system</button>
+						<button class="game-btn-secondary" disabled={!history.length} onclick={undo}
+							>Undo</button
+						>
+					{/if}
+					{#if editor || changed}
+						<button class="game-btn-secondary" disabled={!changed} onclick={discard}
+							>Discard changes</button
+						>
+						<button class="game-btn-primary" disabled={saving || !changed} onclick={save}
+							>Save map</button
+						>
+						<span class="text-orb-muted" role="status"
+							>{problem || (changed ? 'Not saved' : 'Saved')}</span
+						>
+					{/if}
 				</div>
 			{/if}
 		</div>
 		<svg
 			bind:this={svg}
-			class={['game-well block h-128 w-full', admin && 'touch-none']}
+			class={['game-well block h-128 w-full', editor && 'touch-none']}
 			viewBox="{frame.x} {frame.y} {frame.w} {frame.h}"
 			role="application"
 			aria-label="Map of the systems"
@@ -348,7 +364,7 @@
 			{/each}
 			{#each shown as one (one.id)}
 				<g
-					class={admin ? 'cursor-grab' : 'cursor-pointer'}
+					class={editor ? 'cursor-grab' : 'cursor-pointer'}
 					role="button"
 					tabindex="-1"
 					aria-label={one.name}
@@ -399,17 +415,18 @@
 			>
 		</div>
 		<p class="m-0 text-orb-muted">
-			{#if admin}
+			{#if editor}
 				Drag a system to move it. Shift-click another system to link it to the picked one, or to
 				take the link away.
 			{:else}
-				The systems you've been to. The ringed one is where you are.
+				{#if !admin}The systems you've been to.{/if}
+				The ringed one is where you are.
 			{/if}
 		</p>
 	</div>
 	{#if node}
 		<div class="flex min-w-0 flex-col gap-3">
-			{#if admin}
+			{#if editor}
 				<label class="game-labelled">
 					<span class="game-label">Name</span>
 					<input class="game-field" bind:value={node.name} onfocus={remember} />
@@ -545,7 +562,7 @@
 			{/if}
 			{#if entry}
 				<dl class="game-facts">
-					{#each entry.facts.filter(([label]) => !admin || ['Added', 'Modified'].includes(label)) as [label, value] (label)}
+					{#each entry.facts.filter(([label]) => !editor || ['Added', 'Modified'].includes(label)) as [label, value] (label)}
 						<dt>{label}</dt>
 						<dd>{value}</dd>
 					{/each}

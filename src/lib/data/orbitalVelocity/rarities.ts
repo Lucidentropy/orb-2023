@@ -10,7 +10,7 @@ export interface Rarity {
 
 /** In order, from the most often seen. */
 export const RARITIES: Record<RarityId, Rarity> = {
-	common: { name: 'Common', chance: 1, description: 'Turns up like any other named pilot.' },
+	common: { name: 'Common', chance: 1, description: 'Turns up like any other captain.' },
 	rare: {
 		name: 'Rare',
 		chance: 0.05,

@@ -65,6 +65,7 @@ const boarding = (): CodexEntry => {
 		id: 'boarding',
 		name: 'Boarding',
 		group: 'Fighting',
+		shows: 'boarding-crew',
 		description:
 			'A ship that has lost its power can be boarded. Stop beside it and press B to take what it has, or try to take the whole ship.',
 		text: [
@@ -128,6 +129,7 @@ const shields = (): CodexEntry => ({
 	id: 'shield-zones',
 	name: 'Shield zones',
 	group: 'Fighting',
+	shows: 'shield-capacitor',
 	description: `A shield has ${STRAIN_ZONES} zones: four from stern to bow on each side.`,
 	text: [
 		'All of them share the same strength, but each one heats up where it’s hit and cools again. A hot zone wears the shield down faster, and one that gets too hot breaks. Until it cools, some of the damage goes straight through it to the hull while the rest of the shield still holds.',
@@ -148,6 +150,7 @@ const heat = (): CodexEntry => {
 		id: 'heat',
 		name: 'Heat',
 		group: 'Fighting',
+		shows: 'heat-sink',
 		description:
 			'Firing your weapons heats up your ship. So do lasers and plasma that hit it, and flying close to a star.',
 		text: [
@@ -195,6 +198,7 @@ const guidance = (): CodexEntry => {
 		id: 'locks-and-jamming',
 		name: 'Locks and jamming',
 		group: 'Fighting',
+		shows: 'ecm-suite',
 		description:
 			'Every guided weapon follows something: heat, radar, a wake or a field. A jammer works against one or more of those.',
 		text: [
@@ -228,6 +232,7 @@ const jumping = (): CodexEntry => ({
 	id: 'jumping',
 	name: 'Hyperspace jumps',
 	group: 'Flying',
+	shows: 'fold-coil',
 	description: 'Get clear of planets and stars, set a course and press J.',
 	text: [
 		'The drive takes longer to charge on a bigger ship, and you can be hit while it does. The biggest ships are heavy enough to keep others close to them from jumping.'
@@ -267,6 +272,7 @@ const pinging = (): CodexEntry => ({
 	id: 'pinging',
 	name: 'Pings',
 	group: 'Flying',
+	shows: 'ping-amplifier',
 	description:
 		'R sends a ping out from your ship. It reads what it passes: ships, ore and anything cloaked that’s close.',
 	text: ['A heavier ship sends a stronger ping, and some outfits add to it.'],
@@ -284,6 +290,7 @@ const losing = (): CodexEntry => ({
 	id: 'losing-your-ship',
 	name: 'Losing your ship',
 	group: 'Flying',
+	shows: 'escape-pod',
 	description: 'You get a destroyed ship back at the last port you landed at.',
 	text: [
 		'If that port has turned hostile you can pick the nearest friendly one. You keep your equipment and your missions, but the goods you had bought are gone. If you can’t pay the whole fee, it takes what you have. The insides work badly until you land.'
@@ -531,6 +538,7 @@ const fishing = (): CodexEntry => ({
 	id: 'fishing',
 	name: 'Space fishing',
 	group: 'Making money',
+	shows: 'fishing-rig',
 	description: 'Cast a bobber on a line, wait for a bite, and click at the right moment.',
 	text: ['Something usually has a look at the bobber first. Wait for the real bite.'],
 	facts: [
@@ -546,6 +554,7 @@ const surveying = (): CodexEntry => ({
 	id: 'surveying',
 	name: 'Surveying planets',
 	group: 'Making money',
+	shows: 'survey-probes',
 	description: `Drop probes on a planet until ${percent(SURVEY.cover)} of it has been scanned.`,
 	text: [
 		'You only see half of a planet. Aim a probe a little past the edge and it swings around to land on the other half. Your first survey of each planet pays, and so do missions that ask for one.'

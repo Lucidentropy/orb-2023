@@ -50,6 +50,8 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `arcadian.mjs`    | Arcadian Stars: battle rules, what each kind of card does, decks, opponents, where cards come from, and saves     |
 | `helmets.mjs`     | Random, saved and named pilots' helmets, who sees them, and models that are whole and fit the picture              |
 | `crew.mjs`        | Crew: finding people, seats, how bonuses grow and what they do, profit on goods, and saves                         |
+| `codex.mjs`       | The Codex: a page for everything, its + and − lines, what players may not see, and changes made in it             |
+| `comments.mjs`    | Comments in the Codex: who can read, write and remove them, spoilers, limits, and pages that only admins see      |
 | `mail.mjs`        | Mail: when letters are sent, where post offices are, reading at one, letters from missions, and saves              |
 | `deeds.mjs`       | Achievements and milestones: what counts, what starts a run over, old saves, and the helmets and titles they give  |
 | `flags.mjs`       | Pilots’ countries, who sees a raised flag and when, how it swings up, and its place on every ship                  |

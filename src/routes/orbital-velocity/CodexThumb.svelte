@@ -1,6 +1,11 @@
 <script lang="ts">
 	import type { CodexPicture } from '$lib/data/orbitalVelocity/codexTypes';
-	import { helmetPicture, shipPicture, weaponPicture } from '$lib/data/orbitalVelocity/pictures';
+	import {
+		helmetPicture,
+		objectPicture,
+		shipPicture,
+		weaponPicture
+	} from '$lib/data/orbitalVelocity/pictures';
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import AmmoIcon from './ui/AmmoIcon.svelte';
 	import MakerMark from './ui/MakerMark.svelte';
@@ -20,6 +25,7 @@
 		if (picture?.kind === 'weapon') return weaponPicture(picture.id);
 		if (picture?.kind === 'helmet') return helmetPicture(picture.id);
 		if (picture?.kind === 'pilot') return helmetPicture(picture.helmet.id);
+		if (picture?.kind === 'place') return objectPicture(picture.tile);
 		return null;
 	});
 </script>
@@ -31,7 +37,7 @@
 		<MakerMark maker={picture.id} class="size-3/5" />
 	{:else if picture?.kind === 'ammo'}
 		<AmmoIcon shape={picture.shape} class="size-1/2" />
-	{:else if picture?.kind === 'place'}
+	{:else if picture?.kind === 'place' && 'kind' in picture.object}
 		<span class="place"><TargetIcon icon={iconOf(picture.object)} /></span>
 	{:else if picture?.kind === 'drawing'}
 		<svg viewBox="0 0 24 24" fill="currentColor" class="size-1/2" style:color={picture.tone}>
@@ -48,7 +54,7 @@
 	.thumb {
 		display: flex;
 		width: 100%;
-		aspect-ratio: 4 / 3;
+		aspect-ratio: 1;
 		align-items: center;
 		justify-content: center;
 		background: radial-gradient(closest-side, var(--game-lit), transparent);

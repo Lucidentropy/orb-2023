@@ -5,6 +5,8 @@ export interface Language {
 	id: LanguageId;
 	name: string;
 	about: string;
+	/** Where it comes from, for its page in the Codex. */
+	background: string;
 	/** What its words are put together from. */
 	starts: string[];
 	middles: string[];
