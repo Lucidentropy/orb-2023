@@ -149,6 +149,20 @@ describe('System map and generation', () => {
 			}
 		}
 	});
+	test('planets keep well apart from each other and from their star', () => {
+		for (const { name, objects } of SYSTEMS) {
+			const worlds = objects.filter((o) => o.kind === 'planet' && o.orbit);
+			const planets = worlds.filter((o) => !worlds.some(({ id }) => id === o.orbit.parent));
+			const star = objects.find((o) => o.surface?.type === 'star' && !o.orbit);
+			const edges = planets
+				.map(({ radius, orbit: { distance } }) => [distance - radius, distance + radius])
+				.toSorted(([one], [other]) => one - other);
+			edges.forEach(([inner], i) => {
+				if (i) assert.ok(inner - edges[i - 1][1] >= 800, name);
+				else if (star) assert.ok(inner - star.radius >= 850, name);
+			});
+		}
+	});
 	test('seeded systems reproduce object layouts and apply saved changes without rerolling neighbors', () => {
 		const recipe = {
 			id: 'test',

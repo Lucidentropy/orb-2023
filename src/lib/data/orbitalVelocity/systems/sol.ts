@@ -56,6 +56,6 @@ export const SOL_SYSTEM: StarSystem = {
 			counts: { huge: 0, large: 14, medium: 160, small: 520 },
 			materials: { stone: 2, brown: 1, carbon: 2, ice: 0.2, metal: 0.5 }
 		}),
-		belt: [6700, 7070]
+		belt: [8780, 9090]
 	}
 };

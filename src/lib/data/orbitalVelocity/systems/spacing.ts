@@ -23,8 +23,16 @@ const MOONLET_GROWTH = 3;
 
 /** The least space between things that go around the same middle, with all that's around them. */
 const GAP = 100;
-/** The least space between a planet and what goes around it. */
+/** The least space between planets, whatever is around them, unless there are more than `ROOMY`. */
+const PLANET_GAP = 1500;
+/** With more planets than this, they're closer together, so that the system doesn't get too big. */
+const ROOMY = 4;
+/** The least space between a star and its first planet. */
+const STAR_GAP = 1000;
+/** The least space between a planet and a station around it. */
 const NEAR_GAP = 60;
+/** The least space between a planet and a moon around it. */
+const MOON_GAP = 250;
 /** How far out planets start around something that isn't a star or a planet, at least. */
 const CLEAR_OF_PHENOMENON = 1100;
 
@@ -62,6 +70,8 @@ function middleReach(middle: SystemObject): number {
 interface Lane {
 	inner: number;
 	outer: number;
+	/** How far out the last planet so far gets, without what's around it. */
+	edge: number;
 	members: SystemObject[];
 }
 
@@ -106,17 +116,29 @@ export function spaceOut(
 		const lanes: Lane[] = [];
 		for (const item of items) {
 			const reach = reachOf(item);
+			const planet = isPlanet(item);
+			const edge = edgeOf(item) / flat;
 			const past = (lane?: Lane) =>
-				Math.ceil(lane ? lane.outer + reach + GAP / flat : first(item, reach));
+				Math.ceil(
+					Math.max(
+						first(item, reach),
+						lane ? lane.outer + reach + GAP / flat : 0,
+						lane && planet ? lane.edge + edge + planetGap / flat : 0
+					)
+				);
 			const last = lanes.at(-1);
 			const beside = past(lanes.at(-2));
 			const shares = last?.members.every((other) => neverMeet(item, beside, other));
 			const distance = shares ? beside : past(last);
-			const lane = shares && last ? last : { inner: Infinity, outer: 0, members: [] };
+			const lane =
+				shares && last
+					? last
+					: { inner: Infinity, outer: 0, edge: last?.edge ?? -Infinity, members: [] };
 			if (lane !== last) lanes.push(lane);
 			item.orbit!.distance = distance;
 			lane.inner = Math.min(lane.inner, distance - reach);
 			lane.outer = Math.max(lane.outer, distance + reach);
+			if (planet) lane.edge = distance + edge;
 			lane.members.push(item);
 		}
 		return lanes;
@@ -124,6 +146,8 @@ export function spaceOut(
 
 	const worlds = objects.filter(isWorld).filter(({ id }) => id !== middle?.id);
 	const hostOf = ({ orbit }: Planet) => worlds.find(({ id }) => id === orbit?.parent);
+	const isPlanet = (object: SystemObject) => isWorld(object) && !hostOf(object);
+	const planetGap = PLANET_GAP * Math.min(1, ROOMY / worlds.filter(isPlanet).length);
 	for (const world of worlds) {
 		if (hostOf(world)) continue;
 		const { picked, shown } = SIZES[world.surface.type as keyof typeof SIZES];
@@ -135,12 +159,20 @@ export function spaceOut(
 	}
 	for (const world of worlds)
 		place(around(world.id), (item) =>
-			Math.max(edgeOf(world) + ownRadius(item) + NEAR_GAP, (ownRadius(world) + NEAR_GAP) / flat)
+			Math.max(
+				edgeOf(world) + ownRadius(item) + NEAR_GAP,
+				(ownRadius(world) + (isWorld(item) ? ownRadius(item) + MOON_GAP : NEAR_GAP)) / flat
+			)
 		);
 
 	const still = worlds.find(({ orbit }) => !orbit);
 	const reach = middle ? middleReach(middle) / flat : still ? reachOf(still) : 0;
-	const lanes = place(around(middle?.id ?? null), (_, own) => reach + own + GAP / flat);
+	const lanes = place(around(middle?.id ?? null), (item, own) =>
+		Math.max(
+			reach + own + GAP / flat,
+			isPlanet(item) ? reach + (edgeOf(item) + (middle ? STAR_GAP : planetGap)) / flat : 0
+		)
+	);
 	for (const world of lanes.flatMap(({ members }) => members).filter(isWorld)) {
 		world.x = world.orbit!.distance;
 		world.orbit!.speed = Number(pace(world.x).toFixed(5));
