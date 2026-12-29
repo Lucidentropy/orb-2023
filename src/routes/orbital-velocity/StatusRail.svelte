@@ -21,7 +21,6 @@
 <script lang="ts">
 	import { shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { shipPicture } from '$lib/data/orbitalVelocity/pictures';
-	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type { PilotHelmet, SavedShip } from '$lib/types/orbitalVelocity';
 	import Blocks from './ui/Blocks.svelte';
 	import HelmetView from './ui/HelmetView.svelte';
@@ -106,7 +105,7 @@
 {/snippet}
 
 <div
-	class="flex shrink-0 gap-0.5 overflow-auto max-lg:border-b max-lg:border-border-faint max-lg:pb-2 lg:w-52 lg:flex-col lg:pr-1 lg:pb-4"
+	class="flex shrink-0 overflow-auto max-lg:gap-0.5 max-lg:border-b max-lg:border-border-faint max-lg:pb-2 lg:w-52 lg:flex-col lg:gap-px lg:pr-1"
 	bind:this={list}
 	role="tablist"
 	tabindex="-1"
@@ -123,12 +122,11 @@
 	>
 		<HelmetView {helmet} bare class="size-15 shrink-0 max-lg:hidden" />
 		<span class="min-w-0 flex-1">
-			<span class="game-label block max-lg:hidden">Pilot</span>
 			<span class="game-text block truncate text-lg leading-tight text-white">{pilot}</span>
 			<span class="block truncate text-sm text-orb-highlight max-lg:hidden">{rating}</span>
 		</span>
 	</button>
-	{@render pages(['career', 'skills', 'achievements', 'artifacts', 'stamps', 'cards'])}
+	{@render pages(['career', 'skills'])}
 
 	<button
 		class="game-tile card lg:mt-2"
@@ -145,9 +143,6 @@
 			draggable="false"
 		/>
 		<span class="flex min-w-0 flex-1 flex-col gap-1">
-			<span class="game-label max-lg:hidden">
-				{ship.name ? SHIPS[ship.shipClass].name : 'Ship'}
-			</span>
 			<span class="game-text truncate text-lg leading-tight text-white">{shipNameOf(ship)}</span>
 			<span class="flex flex-col gap-1 max-lg:hidden">
 				<Blocks lit={lit(shield)} of={BLOCKS} tone="var(--game-shield)" />
@@ -162,6 +157,9 @@
 
 	<div class="game-heading mt-2 max-lg:hidden" role="presentation">Log</div>
 	{@render pages(['missions', 'notes', 'log'])}
+
+	<div class="game-heading mt-2 max-lg:hidden" role="presentation">Collections</div>
+	{@render pages(['achievements', 'artifacts', 'stamps', 'cards'])}
 </div>
 
 <style>
