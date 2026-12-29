@@ -24,8 +24,7 @@ export const CHANGELOG: Release[] = [
 			'The Status window’s menu has your ship right under your pilot. Achievements, artifacts, stamps and cards are together at the bottom, under Collections.',
 			'The Status window has buttons for Options and Controls at the top right, next to the X.',
 			'Everyone who plays during the alpha gets an Alpha tester label, and keeps it for good. It’s on your Pilot page.',
-			'There’s a travelling merchant out there in a very odd ship. He could be in any system, and nobody knows which one is next. Hail him if you find him. He sells rainbow exhaust, gold plating and other things nobody needs, for a lot of credits, and other players can see them on your ship.',
-			'The merchant also sells a vintage viewscreen. It shows every ship at only 36 angles and runs the game at 30 FPS, so it looks a lot older. Only you see it, and you can turn it on and off on the Ship page of your status.',
+			'There’s a travelling merchant out there in a very odd ship. He could be in any system, and nobody knows which one is next. Hail him if you find him.',
 			'The window for reporting an issue has a new look, and it asks for something different for a bug, an idea or a slow game. How often has N/A now, for ideas and anything else where that doesn’t apply.',
 			'Right-click a planet, moon or station and pick Match Speed to stay right where you are next to it while it moves, so you can step away for a bit. It needs a nav computer. Fly by hand to stop.',
 			'The glow behind a ship’s engines stays on the engines while the ship lands or takes off.',
@@ -34,7 +33,8 @@ export const CHANGELOG: Release[] = [
 			'The Longhaul has a new look, with seven big cargo bays along its back, a split nose, a taller bridge and two huge engines. Lights on the bay doors and the cargo along its sides show how full it is.',
 			'The corners around your target glow, and flare up when their color changes: red when it turns hostile, gray without power, yellow when a mission is about it. Ships’ names have a new look too.',
 			'The Codex opens with the latest comments from other pilots. Click one to go to its page.',
-			'In the Planet Creator, every slider and color has its own button to randomize it, and so does every group, such as the rings or the atmosphere. The panel on the left is a bit wider too.'
+			'In the Planet Creator, every slider and color has its own button to randomize it, and so does every group, such as the rings or the atmosphere. The panel on the left is a bit wider too.',
+			'Added d̸̹̜̈́i̵̡̛̎ͅs̴̻̤̈́s̶̩̈͝o̵̹̔͝ň̷̗̬̚a̵̗͒͝ṋ̶͖̋t̴̤̃ space.'
 		]
 	},
 	{
