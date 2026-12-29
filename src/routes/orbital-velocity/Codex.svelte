@@ -345,7 +345,7 @@
 				{:else if page}
 					<p class="game-empty">You haven’t come across that yet.</p>
 				{:else}
-					<CodexHome {sections} onopen={open} />
+					<CodexHome {sections} {links} onopen={open} />
 				{/if}
 			</div>
 		</div>

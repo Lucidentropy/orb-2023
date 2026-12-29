@@ -18,7 +18,7 @@ const mayChange = rateLimiter(60, 60_000);
 const isId = (value: unknown): value is string =>
 	typeof value === 'string' && /^\d{1,18}$/.test(value);
 
-/** The comments under a page: `?page=ships:scout`, and `&before=` an ID for older ones. Without a page, the latest of all, for admins. */
+/** The comments under a page: `?page=ships:scout`, and `&before=` an ID for older ones. Without a page, the latest of all. */
 export const GET = async (event) => {
 	const { play, admin } = ovRights(event);
 	const { searchParams } = event.url;
@@ -26,9 +26,9 @@ export const GET = async (event) => {
 	const before = searchParams.get('before');
 	const user = event.locals.user?.id ?? null;
 	const headers = { 'cache-control': 'no-store' };
-	if (page === null) return admin ? json(await latestComments(user), { headers }) : notFound(event);
 	if (!play || (before !== null && !isId(before))) return notFound(event);
 	await freshEdits();
+	if (page === null) return json(await latestComments(user, admin), { headers });
 	if (!maySeePage(page, admin)) return notFound(event);
 	return json(await pageComments(page, user, before), { headers });
 };

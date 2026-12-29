@@ -1,17 +1,19 @@
 <script lang="ts">
 	import { CHAPTERS } from '$lib/data/orbitalVelocity/codex';
-	import type { CodexPage } from '$lib/data/orbitalVelocity/codexLinks';
+	import type { CodexLinks, CodexPage } from '$lib/data/orbitalVelocity/codexLinks';
 	import type { CodexSection } from '$lib/data/orbitalVelocity/codexTypes';
 	import { CHAPTER_ICONS, sectionIcon } from './codexIcons';
+	import CodexRecent from './CodexRecent.svelte';
 	import CodexThumb from './CodexThumb.svelte';
 	import StatusIcon from './ui/StatusIcon.svelte';
 
 	interface Props {
 		sections: CodexSection[];
+		links: CodexLinks;
 		onopen: (page: CodexPage) => void;
 	}
 
-	let { sections, onopen }: Props = $props();
+	let { sections, links, onopen }: Props = $props();
 
 	/** The entry whose picture stands for its section, another one each time the Codex is opened. */
 	const luck = Math.random();
@@ -22,6 +24,7 @@
 </script>
 
 <div class="flex flex-col gap-6">
+	<CodexRecent {links} {onopen} />
 	{#each CHAPTERS as { id, title } (id)}
 		<section class="m-0 flex flex-col gap-3">
 			<h3 class="game-heading m-0">

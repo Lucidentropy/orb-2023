@@ -7,7 +7,9 @@ export const COMMENTS = {
 	/** How many an account can post in a minute. */
 	aMinute: 5,
 	/** How many of the latest admins are shown. */
-	latest: 100
+	latest: 100,
+	/** How many of those players get. */
+	recent: 30
 };
 
 /**

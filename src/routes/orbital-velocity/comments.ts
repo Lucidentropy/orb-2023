@@ -1,3 +1,4 @@
+import type { CodexPage } from '$lib/data/orbitalVelocity/codexLinks';
 import type { CodexComment, CodexCommentList } from '$lib/types/ovComments';
 
 const PATH = '/api/orbital-velocity/comments';
@@ -25,7 +26,13 @@ async function send(method: 'POST' | 'PATCH', body: object): Promise<void> {
 export const loadComments = async (page: string, before?: string): Promise<CodexCommentList> =>
 	(await ask(before ? { page, before } : { page })).json();
 
-/** The latest under any page. Only admins get them. */
+/** The page a comment is under. */
+export function pageOf({ page }: CodexComment): Required<CodexPage> {
+	const colon = page.indexOf(':');
+	return { section: page.slice(0, colon), id: page.slice(colon + 1) };
+}
+
+/** The latest under any page. */
 export const loadLatestComments = async (): Promise<CodexComment[]> => (await ask({})).json();
 
 export const postComment = (page: string, text: string, spoiler: boolean) =>

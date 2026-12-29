@@ -105,11 +105,17 @@ describe('Comments in the Codex', () => {
 		assert.equal((await ask('GET', person(), { query: `?page=${PAGE}&before=x` })).status, 404);
 	});
 
-	test('from every page are listed for admins only', async () => {
-		database.rows.ov_comments = [row()];
-		assert.equal((await ask('GET', person())).status, 404);
+	test('from every page are listed for whoever may play, without secret pages', async () => {
+		database.rows.ov_comments = [
+			row({ page: SECRET }),
+			...Array.from({ length: COMMENTS.recent + 1 }, () => row())
+		];
 		assert.equal((await ask('GET', null)).status, 404);
-		assert.equal((await (await ask('GET', admin())).json()).length, 1);
+		assert.equal((await ask('GET', person('member', {}))).status, 404);
+		const listed = await (await ask('GET', person())).json();
+		assert.equal(listed.length, COMMENTS.recent);
+		assert.ok(listed.every(({ page }) => page === PAGE));
+		assert.equal((await (await ask('GET', admin())).json()).length, COMMENTS.recent + 2);
 	});
 
 	test('can be removed by who wrote them and by admins', async () => {

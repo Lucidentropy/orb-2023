@@ -3,7 +3,7 @@
 	import type { CodexLinks, CodexPage } from '$lib/data/orbitalVelocity/codexLinks';
 	import type { CodexComment as Comment } from '$lib/types/ovComments';
 	import CodexComment from './CodexComment.svelte';
-	import { loadLatestComments } from './comments';
+	import { loadLatestComments, pageOf } from './comments';
 
 	interface Props {
 		links: CodexLinks;
@@ -23,11 +23,10 @@
 		}
 	});
 
-	function under({ page }: Comment) {
-		const colon = page.indexOf(':');
-		const [section, id] = [page.slice(0, colon), page.slice(colon + 1)];
-		const name = links.find(section, id)?.entry.name ?? page;
-		return { name, onopen: () => onopen({ section, id }) };
+	function under(comment: Comment) {
+		const page = pageOf(comment);
+		const name = links.find(page.section, page.id)?.entry.name ?? comment.page;
+		return { name, onopen: () => onopen(page) };
 	}
 </script>
 

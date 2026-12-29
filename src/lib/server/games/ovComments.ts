@@ -53,8 +53,8 @@ export async function pageComments(
 	};
 }
 
-/** The latest comments under any page, for admins. */
-export async function latestComments(user: string | null): Promise<CodexComment[]> {
+/** The latest comments under any page. Players only get those under pages they could come to see. */
+export async function latestComments(user: string | null, admin: boolean): Promise<CodexComment[]> {
 	await runMigrations();
 	const rows = await sql<Row[]>`
 		SELECT c.id::text, c.page, u.display_name AS name, s.save->'helmet' AS helmet,
@@ -66,7 +66,10 @@ export async function latestComments(user: string | null): Promise<CodexComment[
 		WHERE c.removed_at IS NULL
 		ORDER BY c.id DESC LIMIT ${COMMENTS.latest}
 	`;
-	return rows.map(asComment);
+	const seen = admin
+		? rows
+		: rows.filter(({ page }) => maySeePage(page, false)).slice(0, COMMENTS.recent);
+	return seen.map(asComment);
 }
 
 export async function addComment(
