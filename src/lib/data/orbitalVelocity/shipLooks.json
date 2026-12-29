@@ -109,6 +109,10 @@
 		"panelLines": 0.55,
 		"wear": 0.4
 	},
+	"hinterland": {
+		"panelLines": 0.2,
+		"wear": 0.18
+	},
 	"vise": {
 		"finish": 2,
 		"panelLines": 0,

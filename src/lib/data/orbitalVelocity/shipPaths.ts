@@ -75,6 +75,10 @@ export const SHIP_PATHS: ShipPath[] = [
 			[
 				'vise',
 				'Holds about a third more, and three times that in ore and metals. It hardly turns, so start braking early.'
+			],
+			[
+				'hinterland',
+				'The biggest hold there is. Fill it with several goods, as a load of just one costs you more than it earns.'
 			]
 		],
 		after: `The ${tanker.name} makes ${tanker.specs.fuel} jumps on full tanks. The ${drover.name} gives up some room to be much faster, and the ${chandler.name} and ${longhaul.name} are armed for dangerous routes.`

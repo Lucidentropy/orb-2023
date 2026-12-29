@@ -238,7 +238,8 @@ export const MARKET = {
 	levels: { low: 0.8, medium: 1, high: 1.25 } satisfies Record<PriceLevel, number>,
 	/**
 	 * How much each ton bought raises the price, or each ton sold lowers it, as a share. Small enough
-	 * that the biggest hold (6,000 t of its specialty) still earns on a low to high run when filled.
+	 * that up to about 8,700 t of one good still earns on a low to high run. The Vise and Hinterland
+	 * hold more of their specialty than that, so they have to mix goods.
 	 */
 	impact: 0.00005,
 	/** How far trading can push a price from its level, as shares. */

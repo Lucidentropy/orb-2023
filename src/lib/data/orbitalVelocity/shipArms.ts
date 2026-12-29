@@ -160,6 +160,11 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		secondary: ['mine-layer', 'hammer-rockets', 'interceptor-launcher', 'repair-bot-bay'],
 		clearing: { outfit: 'heavy-mining-turret', turret: 4 }
 	},
+	hinterland: {
+		turret: ['flak-turret', 'point-defense', 'autocannon-turret', 'beam-turret', 'tractor-turret'],
+		secondary: ['mine-layer', 'missile-launcher', 'interceptor-launcher', 'repair-bot-bay'],
+		clearing: { outfit: 'heavy-mining-turret', turret: 6 }
+	},
 	mantle: {
 		gun: ['mass-driver', 'furnace-cannon'],
 		turret: ['breach-turret', 'furnace-turret', 'autocannon-turret', 'flak-turret'],

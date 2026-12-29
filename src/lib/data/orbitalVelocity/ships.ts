@@ -54,6 +54,7 @@ import { EXCURSION } from './excursion';
 import { NACRE } from './nacre';
 import { PARALLAX } from './parallax';
 import { PERENNIAL } from './perennial';
+import { HINTERLAND } from './hinterland';
 import { HAMBONE, KNUCKLEBONE, WISHBONE } from './jawboneEscorts';
 import { KINGFISHER } from './kingfisher';
 import { LANCET } from './lancet';
@@ -188,6 +189,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	perennial: shipClass(PERENNIAL),
 	waybill: shipClass(WAYBILL),
 	overburden: shipClass(OVERBURDEN),
+	hinterland: shipClass(HINTERLAND),
 	vise: shipClass(VISE),
 	mantle: shipClass({ ...sund.mantle, faction: 'white' }),
 	caliper: shipClass(CALIPER),

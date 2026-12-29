@@ -1965,6 +1965,21 @@
 				"below": 171
 			}
 		},
+		"hinterland": {
+			"key": "1mrgm6t",
+			"version": "14z7t6n",
+			"reach": {
+				"left": 628.875,
+				"right": 558.675,
+				"top": 371.475,
+				"bottom": 298.3499999999999
+			},
+			"stand": {
+				"around": 633.4304445641211,
+				"above": 283.725,
+				"below": 140.39999999999998
+			}
+		},
 		"vise": {
 			"key": "1t0j4lh",
 			"version": "mn0ruf",

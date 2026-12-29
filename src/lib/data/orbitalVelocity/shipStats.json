@@ -196,18 +196,18 @@
 		"length": 235
 	},
 	"bulk-hauler": {
-		"maxSpeed": 165,
-		"acceleration": 40,
+		"maxSpeed": 170,
+		"acceleration": 42,
 		"turnRate": 0.2618,
 		"lean": 0.06,
-		"length": 460
+		"length": 550
 	},
 	"longhaul": {
-		"maxSpeed": 155,
-		"acceleration": 36,
-		"turnRate": 0.2269,
+		"maxSpeed": 160,
+		"acceleration": 38,
+		"turnRate": 0.2356,
 		"lean": 0.05,
-		"length": 640
+		"length": 660
 	},
 	"battlecruiser": {
 		"maxSpeed": 340,
@@ -238,11 +238,11 @@
 		"length": 900
 	},
 	"waybill": {
-		"maxSpeed": 170,
-		"acceleration": 42,
-		"turnRate": 0.2618,
+		"maxSpeed": 185,
+		"acceleration": 48,
+		"turnRate": 0.3054,
 		"lean": 0.06,
-		"length": 448
+		"length": 480
 	},
 	"overburden": {
 		"maxSpeed": 150,
@@ -251,12 +251,19 @@
 		"lean": 0.05,
 		"length": 560
 	},
+	"hinterland": {
+		"maxSpeed": 125,
+		"acceleration": 26,
+		"turnRate": 0.1833,
+		"lean": 0.03,
+		"length": 1170
+	},
 	"vise": {
 		"maxSpeed": 150,
 		"acceleration": 34,
 		"turnRate": 0.2182,
 		"lean": 0.04,
-		"length": 720
+		"length": 770
 	},
 	"mantle": {
 		"maxSpeed": 260,
@@ -417,7 +424,7 @@
 		"acceleration": 55,
 		"turnRate": 0.3491,
 		"lean": 0.1,
-		"length": 470
+		"length": 430
 	},
 	"crucible": {
 		"maxSpeed": 160,

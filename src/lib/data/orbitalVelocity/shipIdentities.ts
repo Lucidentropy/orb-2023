@@ -73,6 +73,8 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 		'An experimental colony ship the size of a town, meant for trips that take lifetimes: a shield of six-sided plates at the bow, six glasshouses full of trees along an open spine, a turning drum with three green valleys behind glass, and a ring of coils around the engines.',
 	waybill:
 		'A container train: four tractor pods at the front pulling a long row of sealed cassettes that unload sideways, practical and railway-like.',
+	hinterland:
+		'A ship that keeps planets fed, wide and flat like a clam: two broad cream hulls with a lit gap between them full of shelved containers, a bow split into two prongs around an open dock, a deep slot down its back with a line of landers that each hold an enormous drum, open holds of stacked containers on both shoulders under two orange cranes as wide as the ship, silos, a tall stepped bridge at the stern, and two finned engine houses around one giant bell.',
 	vise:
 		'A foundry’s tongs grown to the size of a street: two long ochre jaws on hinge pins as thick as houses, clamped around five enormous cast vaults, two of them still glowing, with a humped body, a bridge sunk between two hoods that look out over the load, and radiator blades on its back.',
 	overburden:

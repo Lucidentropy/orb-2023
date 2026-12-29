@@ -67,9 +67,10 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 			caravan: 1,
 			moth: 2,
 			waybill: 1,
+			hinterland: 0.2,
 			vise: 0.4
 		},
-		fleets: ['heavy-freighter', 'tanker', 'bulk-hauler', 'caravan', 'waybill', 'vise']
+		fleets: ['heavy-freighter', 'tanker', 'bulk-hauler', 'caravan', 'waybill', 'hinterland', 'vise']
 	},
 	'port-services': {
 		name: 'Port services',
@@ -377,8 +378,17 @@ export const FLEETS: Fleet[] = [
 		share: 0.5,
 		discipline: 0.4
 	},
-	{ lead: 'vise', escorts: [{ ship: 'sledge', count: [2, 3] }], share: 0.6, discipline: 0.5 },
 	{ lead: 'waybill', escorts: [{ ship: 'gunboat', count: [1, 2] }], share: 1, discipline: 0.55 },
+	{ lead: 'vise', escorts: [{ ship: 'sledge', count: [2, 3] }], share: 0.6, discipline: 0.5 },
+	{
+		lead: 'hinterland',
+		escorts: [
+			{ ship: 'chandler', count: [1, 2] },
+			{ ship: 'handcart', count: [2, 3] }
+		],
+		share: 0.4,
+		discipline: 0.5
+	},
 	{ lead: 'petrel', escorts: [{ ship: 'fighter', count: [1, 2] }], share: 1, discipline: 0.45 },
 	{
 		lead: 'warden',

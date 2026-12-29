@@ -461,7 +461,7 @@ describe('Big cargo ships', () => {
 	test('have a turret for rocks and keep something to fight with', async () => {
 		const { clearingTurret, hardpointsOf, OUTFITS, readFit, stockFit } = await data('outfits');
 		const { fitRandom, npcFit } = await data('loadouts');
-		assert.equal(cargo.length, 10);
+		assert.equal(cargo.length, 11);
 		for (const id of cargo) {
 			const { index } = clearingTurret(id);
 			assert.equal(hardpointsOf(id)[index].mount, 'turret', id);
@@ -477,7 +477,7 @@ describe('Big cargo ships', () => {
 	});
 	test('clear the rocks around them, and nobody else gets hit or angry', () => {
 		for (const id of cargo) {
-			const { combat, field, hits } = beside(id, [near(150, -100), near(-200, 80)]);
+			const { combat, field, hits } = beside(id, [near(150, -100, 80), near(-200, 80, 80)]);
 			assert.equal(field.broken.length, 2, id);
 			assert.ok(hits.every(({ ship: struck }) => !struck));
 			assert.equal(combat.isHostile('trader-1'), false);
