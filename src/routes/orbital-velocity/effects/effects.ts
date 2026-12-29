@@ -55,9 +55,12 @@ export class Effects {
 		);
 	}
 
-	/** Shows a trail in this frame, around (`x`, `y`). It has to be added again for every frame. */
-	trail(trail: Trail, x: number, y: number, width: number, color: TrailColor): void {
-		this.ribbons?.add(trail, this.now, x, y, width, color);
+	/**
+	 * Shows a trail in this frame, around (`x`, `y`) and at `size` times its own size. It has to be
+	 * added again for every frame.
+	 */
+	trail(trail: Trail, x: number, y: number, width: number, color: TrailColor, size = 1): void {
+		this.ribbons?.add(trail, this.now, x, y, width, color, size);
 	}
 
 	/** Throws out particles, which then look after themselves. */

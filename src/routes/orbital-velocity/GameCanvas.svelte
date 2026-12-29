@@ -1546,6 +1546,7 @@
 	combat.isTraffic = (id) => trafficIds.has(id);
 	/** How much of each other ship shows, shrinking to 0 as it docks. */
 	const docking = new Map<string, number>();
+	const sizeOf = (id: string) => (docking.get(id) ?? 1) * combat.scaleOf(id);
 	moveObjects(home.objects, Date.now());
 	const start = docked ??
 		home.objects.find((object) => 'landable' in object && object.landable) ??
@@ -9928,7 +9929,7 @@
 			if (!inPort && !inHyperspace) drawTowLine(marks, onScreen, palette);
 			for (const [id, ship] of shown)
 				if (npcCloaks.shown(id, false) > 0.5 && outOfTouch.shown(id) > 0.5)
-					ships.exhaust(effects, id, ship);
+					ships.exhaust(effects, id, ship, sizeOf(id));
 			for (const [id, ship] of shown) showJumpOut(id, ship);
 			jumpRipples.step(dt);
 			gravityGrid?.step(dt, jump && (jump.preparing ? 'preparing' : 'left'));
@@ -9943,7 +9944,7 @@
 			if (jump?.preparing && !cloak.on) jumpRipples.follow(myId, me, dt, jump.charge);
 			const mine = showBurning && !port ? { ...me, thrust: true } : me;
 			if (shipScale > 0.01 && fade.shown > 0.5 && !cloak.on && !hidePlayer)
-				ships.exhaust(effects, myId, mine);
+				ships.exhaust(effects, myId, mine, shipScale * (jump?.scale ?? 1));
 			if (death?.pod) ships.exhaust(effects, 'pod', death.pod);
 			// Hyperspace covers whatever is under it, the own ship's exhaust included.
 			const covered = !!jump && jump.opening.outer > 0;
@@ -10082,7 +10083,7 @@
 					haze: hazeOver(system, ship.shipClass)
 				};
 				const paint = paintOf(id);
-				const scale = (docking.get(id) ?? 1) * combat.scaleOf(id);
+				const scale = sizeOf(id);
 				const weapons = traders.has(id)
 					? combat.shown(id, ship.shipClass, factions.get(id))
 					: otherShots.shown(id);

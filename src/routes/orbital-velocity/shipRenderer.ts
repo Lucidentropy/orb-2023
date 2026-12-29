@@ -1198,9 +1198,10 @@ export class ShipRenderer {
 
 	/**
 	 * Adds a ship's exhaust to this frame's effects. It drifts back from the ship rather than from where
-	 * the ship was, so it looks the same at any speed and only bends when the ship turns.
+	 * the ship was, so it looks the same at any speed and only bends when the ship turns. `size` is how
+	 * much of the ship shows while it lands or takes off.
 	 */
-	exhaust(effects: Effects, id: string, ship: ShipState): void {
+	exhaust(effects: Effects, id: string, ship: ShipState, size = 1): void {
 		if (this.state !== 'ready' || !effects.sees(ship.x, ship.y)) return;
 		if (this.wrecks.get(id)?.dark) return;
 		const shipClass = this.ships[ship.shipClass];
@@ -1247,18 +1248,25 @@ export class ShipRenderer {
 			trail.style = styles.trail;
 			trail.push(now, x * scale, -y * scale, backX, -backY, strength);
 			if (trail.lit)
-				effects.trail(trail, ship.x, ship.y, radius * scale, fancy?.color ?? exhaust.color);
+				effects.trail(
+					trail,
+					ship.x,
+					ship.y,
+					radius * scale,
+					fancy?.color ?? exhaust.color,
+					size
+				);
 			if (!sparking) return;
 			effects.burst(styles.sparks, {
-				x: ship.x + x * scale,
-				y: ship.y - y * scale,
+				x: ship.x + x * scale * size,
+				y: ship.y - y * scale * size,
 				vx: ship.vx,
 				vy: ship.vy,
 				heading: Math.atan2(backX, backY),
 				color: sparkColor,
 				count: sparks,
-				speed: Math.hypot(backX, backY),
-				size: Math.sqrt((radius * scale) / 2),
+				speed: Math.hypot(backX, backY) * size,
+				size: Math.sqrt((radius * scale * size) / 2),
 				over: seconds
 			});
 		});
@@ -1276,7 +1284,8 @@ export class ShipRenderer {
 			const [outX, outY] = this.place([Math.sin(heading) * drift, Math.cos(heading) * drift, 0]);
 			const flicker = 0.8 + Math.random() * 0.4;
 			trail.push(now, x * scale, -y * scale, outX, -outY, push * flicker);
-			if (trail.lit) effects.trail(trail, ship.x, ship.y, radius * scale * 1.6, exhaust.color);
+			if (trail.lit)
+				effects.trail(trail, ship.x, ship.y, radius * scale * 1.6, exhaust.color, size);
 		});
 
 		if (isCalm() || !shape.sparks) return;
@@ -1284,8 +1293,8 @@ export class ShipRenderer {
 			if (Math.random() > seconds * SPARK_BURSTS) continue;
 			const [x, y] = this.place(at);
 			effects.burst(WELDING_SPARKS, {
-				x: ship.x + x * scale,
-				y: ship.y - y * scale,
+				x: ship.x + x * scale * size,
+				y: ship.y - y * scale * size,
 				vx: ship.vx,
 				vy: ship.vy,
 				heading: Math.random() * Math.PI * 2,

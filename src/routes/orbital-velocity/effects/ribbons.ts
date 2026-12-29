@@ -71,8 +71,16 @@ export class Ribbons {
 		return !this.used;
 	}
 
-	/** Adds a trail to this frame, drawn around (`x`, `y`) and `width` pixels to each side. */
-	add(trail: Trail, now: number, x: number, y: number, width: number, paint: TrailColor): void {
+	/** Adds a trail to this frame, drawn around (`x`, `y`) and `width` pixels to each side, times `size`. */
+	add(
+		trail: Trail,
+		now: number,
+		x: number,
+		y: number,
+		width: number,
+		paint: TrailColor,
+		size: number
+	): void {
 		const { count, style } = trail;
 		if (count < 2) return;
 		// Two vertices per point, and one more at each end to step over to the next trail.
@@ -97,11 +105,11 @@ export class Ribbons {
 				length = Math.hypot(alongX, alongY) || 1;
 			}
 			const [, , age, strength] = point;
-			const half = (width * (near + (far - near) * age) * EDGE) / length;
+			const half = (width * size * (near + (far - near) * age) * EDGE) / length;
 			const [sideX, sideY] = [-alongY * half, alongX * half];
 			const light = strength * style.brightness * (1 - age) ** style.falloff;
 			const core = light * style.heat * (1 - age) ** (style.falloff * 0.9);
-			const [px, py] = [x + point[0], y + point[1]];
+			const [px, py] = [x + point[0] * size, y + point[1] * size];
 			const color = typeof paint === 'function' ? paint(now - age * style.life * 1000) : paint;
 			if (i === count - 1)
 				this.vertex(px + sideX, py + sideY, EDGE, light, core, style.opacity, color);
