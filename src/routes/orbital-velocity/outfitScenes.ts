@@ -210,6 +210,28 @@ function map(sketch: Sketch, color: string, jumps: number | null) {
 	if (jumps) circle(sketch, places[0].x, places[0].y, 13, 'white', 0.9);
 }
 
+function hops(sketch: Sketch) {
+	const { ctx, w, h, t, ink } = sketch;
+	const places = [0.42, 0.62, 0.36, 0.58, 0.45].map((y, i) => ({
+		x: w * (0.14 + i * 0.18),
+		y: h * y
+	}));
+	const last = places.length - 1;
+	const through = Math.min(last, cycle(t, 6) * (last + 0.8));
+	const at = Math.min(last - 1, Math.floor(through));
+	const along = clamp((through - at - 0.35) / 0.65) ** 2;
+	const [from, to] = [places[at], places[at + 1]];
+	ctx.lineWidth = 1.5;
+	ctx.strokeStyle = ink;
+	ctx.globalAlpha = 0.5;
+	ctx.beginPath();
+	for (const { x, y } of places) ctx.lineTo(x, y);
+	ctx.stroke();
+	places.forEach(({ x, y }, i) => dot(sketch, x, y, 6, ink, i <= at + along ? 1 : 0.3));
+	circle(sketch, places[last].x, places[last].y, 13, ink, 0.8);
+	dot(sketch, from.x + (to.x - from.x) * along, from.y + (to.y - from.y) * along, 4, 'white');
+}
+
 /** Two probes coming down on opposite sides of a planet, and the ground each one scans. */
 function probes(sketch: Sketch, grade: number) {
 	const { ctx, w, h, t, ink } = sketch;
@@ -418,6 +440,7 @@ const SCENES: Record<keyof OutfitEffects, Scene> = {
 	inertiaDampeners: { kind: 'fly', how: 'damp' },
 	inertialess: { kind: 'fly', how: 'nose' },
 	clickToFly: { kind: 'fly', how: 'click' },
+	autoJump: sketch(hops, false),
 	fuelRegen: { kind: 'fly', how: 'gather' },
 	speed: { kind: 'fly', how: 'fast' },
 	acceleration: { kind: 'fly', how: 'fast' },

@@ -12,7 +12,9 @@ import type {
 	DuelState,
 	ManeuverId
 } from './ovArcadian';
+import type { Flag } from './auth';
 import type { LanguageId, Voice } from './ovLanguages';
+import type { LogEntry } from './ovLog';
 
 /** Every kind of ship. Each has an entry in `SHIPS`. */
 export type ShipClassId =
@@ -26,6 +28,7 @@ export type ShipClassId =
 	| 'piggyback'
 	| 'blue-sound'
 	| 'rose-arc'
+	| 'gimcrack'
 	| 'reprieve'
 	| 'sun-streak'
 	| 'last-watch'
@@ -268,6 +271,8 @@ export type OrbitalVelocityClientMessage =
 	 */
 	| { type: 'mission'; ships: string; lost?: boolean }
 	| { type: 'mission'; hunter: string }
+	/** The pilot hooked a mission's stranded ship to a tow line, or let go of it where they are. */
+	| { type: 'mission'; tow: string; hook: boolean }
 	/** The pilot has been through a ship's hold for a patrol mission. `faction` is whose ship it is. */
 	| {
 			type: 'mission';
@@ -345,6 +350,9 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'country'; country: CountryId | null }
 	/** The pilot raised their country's flag for everyone in the system to see. */
 	| { type: 'flag' }
+	| { type: 'cosmetic'; buy: CosmeticId }
+	| { type: 'cosmetic'; wear: CosmeticId; on: boolean }
+	| { type: 'confetti' }
 	/** An admin starts as a new pilot, with nothing saved. Sent on connecting, before anything else. */
 	| { type: 'trial' }
 	/**
@@ -495,6 +503,8 @@ export type OvDealing =
 	| { type: 'fish' }
 	/** Sells every space fish aboard to whoever buys them in the bar. */
 	| { type: 'sell-fish' }
+	/** Buys everyone in the bar a drink. */
+	| { type: 'round' }
 	/** Pays a ship that's attacking to leave, or a ship nobody is playing for fuel or repairs. */
 	| { type: 'pay'; ship: string; shipClass: ShipClassId; faction?: FactionId | null; why: PayReason }
 	/** The pilot made a ship hand over its cargo. */
@@ -616,6 +626,24 @@ export interface FightReport extends FightNews {
 	hits?: FightHit[];
 }
 
+export type CosmeticId =
+	| 'rainbow-exhaust'
+	| 'party-exhaust'
+	| 'gold-exhaust'
+	| 'gold-plating'
+	| 'pink-lacquer'
+	| 'confetti-cannon'
+	| 'plain-rock'
+	| 'star-deed'
+	| 'jar-of-space';
+
+export type CosmeticKind = 'exhaust' | 'paint' | 'gadget' | 'keepsake';
+
+export interface PilotCosmetics {
+	owned: CosmeticId[];
+	worn: CosmeticId[];
+}
+
 /** What a pilot has that only the server changes. */
 export type PilotHoldings = Pick<
 	PilotSave,
@@ -639,9 +667,11 @@ export type PilotHoldings = Pick<
 	| 'languages'
 	| 'notes'
 	| 'talk'
+	| 'rounds'
 	| 'helmet'
 	| 'helmets'
 	| 'title'
+	| 'cosmetics'
 	| 'deeds'
 	| 'runs'
 	| 'visited'
@@ -683,6 +713,8 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'ready'; saves: boolean }
 	/** Whether the pilot is being saved, whenever that changes. */
 	| { type: 'saving'; saving: SavingState }
+	/** The pilot's log from an entry on, which replaces whatever the browser has from there. */
+	| { type: 'log'; from: number; entries: LogEntry[] }
 	/** A sealed copy of the pilot's save, made at `at`, for the browser to keep. */
 	| { type: 'copy'; at: number; copy: string }
 	/** `now` is the server's time in ms. */
@@ -745,6 +777,7 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'pinged'; id: string; ping: PingStats }
 	/** A pilot in the same system raised their flag. The only time anyone is told another pilot's country. */
 	| { type: 'flag'; id: string; country: CountryId }
+	| { type: 'confetti'; id: string }
 	/** An anomaly starts now. */
 	| { type: 'anomaly'; anomaly: Anomaly }
 	/** The whale was called up, which only happens in the Sandbox. */
@@ -910,6 +943,8 @@ export interface OnlinePilot {
 	helmet?: PilotHelmet;
 	/** What earned the title they go by, if they do. */
 	title?: DeedId;
+	/** The labels their account has for good, such as 'OV_ALPHA'. */
+	labels?: Flag[];
 }
 
 /** A country in the real world. */
@@ -1157,6 +1192,7 @@ export type OvShipsMessage = {
 		shipName?: string;
 		/** What earned the title a player goes by, if they do. */
 		title?: DeedId;
+		worn?: CosmeticId[];
 		faction?: FactionId;
 		pilot?: string;
 		plain?: boolean;
@@ -1996,6 +2032,7 @@ export type OutfitId =
 	| 'repair-drones'
 	| 'shield-capacitor'
 	| 'nav-computer'
+	| 'hyperspace-computer'
 	| 'fade'
 	| 'pulse-laser'
 	| 'heavy-laser'
@@ -2161,6 +2198,7 @@ export interface OutfitEffects {
 	healthRepair?: number;
 	/** Clicking in space flies the ship there on its own. */
 	clickToFly?: boolean;
+	autoJump?: boolean;
 	/** F fades the ship out of sight for a moment, and everyone after it loses track of it. */
 	fade?: boolean;
 	/** P launches survey probes at planets. The grade, 1 to 3: a higher one scans more of a big planet. */
@@ -2582,12 +2620,15 @@ export interface PilotSave {
 	notes: BarNote[];
 	/** The talk the pilot has heard all of lately, and won't have to wait for again. */
 	talk: HeardTalk[];
+	/** The bars where the pilot has bought everyone a round, with the turn of the talk they last did. */
+	rounds: HeardTalk[];
 	/** Null until the pilot has picked one. Until then their name decides. */
 	helmet: PilotHelmet | null;
 	/** The helmets the pilot has earned. They keep them whatever happens to their standing. */
 	helmets: HelmetId[];
 	/** The milestone or achievement whose title the pilot goes by, if any. */
 	title: DeedId | null;
+	cosmetics: PilotCosmetics;
 	/** The milestones and achievements the pilot has reached, for good. */
 	deeds: DeedId[];
 	/** How far along the pilot is with the achievements that are counted as they go. */
@@ -2600,6 +2641,8 @@ export interface PilotSave {
 	cards: CardBook;
 	/** The letters the pilot has had, oldest first. They can read them at a post office. */
 	mail: ReceivedLetter[];
+	/** The captain's log, oldest first. */
+	log: LogEntry[];
 	/** What the pilot has yet to answer, the first one first. */
 	events: PendingEvent[];
 	/** Set while the pilot is locked up at a prison colony. */
@@ -2992,6 +3035,8 @@ export interface SavedEscort {
 	/** It was destroyed or left behind, and stays out of the sky until the pilot pays for it. */
 	disabled?: true;
 	broken?: true;
+	/** It has no engines and has to be towed: from the system it's adrift in, once it's `hooked` to the pilot's ship. */
+	tow?: { mission: string; system: string; hooked: boolean };
 }
 
 /** A ship that flies with the pilot for as long as a mission lasts, on top of their own escorts. */
@@ -3200,6 +3245,7 @@ export type MissionKind =
 	| 'search'
 	| 'tour'
 	| 'escort'
+	| 'tow'
 	| 'story'
 	| 'project';
 
@@ -3302,6 +3348,13 @@ export interface MissionPatrol {
 	searches: number;
 }
 
+/** A ship without engines to tow to where the mission goes, and the system it's adrift in until then. */
+export interface MissionTow {
+	system: string;
+	name: string;
+	shipClass: ShipClassId;
+}
+
 /** A port on the trail of a search, and what's said to send the pilot there. */
 export interface SearchStop extends MissionPlace {
 	/** Never names the port or its system. */
@@ -3378,6 +3431,8 @@ export interface MissionOffer {
 	patrol?: MissionPatrol;
 	search?: MissionSearch;
 	tour?: MissionTour;
+	/** Losing the ship fails the mission. */
+	tow?: MissionTow;
 	/** Paid at the end, in credits. */
 	pay: number;
 	/** Standing gained with a faction at the end. Failing or giving up loses half of it. */
@@ -3423,6 +3478,8 @@ export interface Mission extends MissionOffer {
 	/** The ships that have been searched for a patrol, by ID, and whether one had contraband. */
 	searched?: string[];
 	patrolDone?: boolean;
+	/** Whether the ship to tow is hooked to the pilot's. */
+	towed?: boolean;
 	/** How many ports on the trail of a search the pilot has found. */
 	found?: number;
 	/** The sights a tour's passengers have been shown, by ID, what they've complained about, and the last day they're happy to be away. */
@@ -5014,7 +5071,7 @@ export type IssueArea =
 	| 'interface'
 	| 'other';
 export type IssueSeverity = 'minor' | 'annoying' | 'blocking' | 'crash';
-export type IssueHappens = 'once' | 'sometimes' | 'always';
+export type IssueHappens = 'once' | 'sometimes' | 'always' | 'na';
 
 /** A problem a tester reported from the game, with what the game knew at the time in `context`. */
 export interface IssueReport {

@@ -8,6 +8,25 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.77',
+		date: '2026-12-29',
+		changes: [
+			'There’s a new kind of mission, towing. Find a ship that has lost its engines, attach a tow line and bring it to port. You fly slower with it behind you, and the mission fails if it’s destroyed.',
+			'Your status has a captain’s log now, a diary of your trips, fights and firsts that writes itself as you play. If you’ve played before, it starts from the next time you open the game.',
+			'There’s a tip jar next to the bartender in every bar. Click it to buy everyone a round. One of the regulars tells you something useful in return, and they’ll greet you by name from then on.',
+			'The market has a column that shows which goods you can buy and sell at a port, and which you can only sell there.',
+			'The shipyard and the Codex show how many crew seats a ship has, besides the pilot’s.',
+			'Right-clicking in space shows everything under the pointer, each with its own options. You can reach a planet that’s behind your ship, or a ship that’s behind another one.',
+			'The Scout’s seat is the right size for a person now. The rest of its glass cab has a desk of screens, a bunk, lockers and a bench with a telescope.',
+			'Planets are a lot farther apart, and farther from their star. Most moons keep a bit more distance from their planet too.',
+			'In 15 systems there’s a small station going around a moon, instead of around the moon’s planet.',
+			'There’s a new outfit, the hyperspace computer, for 30,000 cr. When your course has more than one jump, it makes the next one as soon as you arrive, until you’re there. Fly by hand, click in space or press J to stop it. Your course stays set.',
+			'The Status window’s menu has your ship right under your pilot. Achievements, artifacts, stamps and cards are together at the bottom, under Collections.',
+			'Everyone who plays during the alpha gets an Alpha tester label, and keeps it for good. You can see yours on the Pilot page, and other pilots see it in the list of who’s online.',
+			'There’s a travelling merchant out there in a very odd ship. He could be in any system, and nobody knows which one is next. Hail him if you find him. He sells rainbow exhaust, gold plating and other things nobody needs, for a lot of credits, and other players can see them on your ship.'
+		]
+	},
+	{
 		version: 'v0.004.76',
 		date: '2026-12-28',
 		changes: [

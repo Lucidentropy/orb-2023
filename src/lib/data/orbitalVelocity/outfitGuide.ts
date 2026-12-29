@@ -82,6 +82,7 @@ const EFFECTS: {
 	turning: (share) => ['Turning', `${percent(share)} ${share < 0 ? 'slower' : 'faster'}`],
 	healthRepair: (amount) => ['Hull repair', `+${amount} a second`],
 	clickToFly: () => ['Flying', 'Click where to go, or follow another ship'],
+	autoJump: () => ['Jumping', 'Goes on to the end of your course by itself'],
 	fade: () => ['Used with', 'F'],
 	probes: () => ['Used with', 'P, near a planet'],
 	cloak: ({ fuel, shield, dropsShield, breaksOnHit }) => [

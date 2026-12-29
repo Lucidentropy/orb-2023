@@ -373,6 +373,18 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { clickToFly: true }
 	},
+	'hyperspace-computer': {
+		id: 'hyperspace-computer',
+		group: 'electronics',
+		name: 'Hyperspace computer',
+		description:
+			'Set a course with several jumps in it and make the first one. The ship makes the rest by itself, one after another. Fly by hand or press J to stop it.',
+		mass: 1,
+		price: 30000,
+		mount: null,
+		weapon: null,
+		effects: { autoJump: true }
+	},
 	fade: {
 		id: 'fade',
 		group: 'electronics',
@@ -2044,6 +2056,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		turning: 0,
 		healthRepair: 0,
 		clickToFly: false,
+		autoJump: false,
 		fade: false,
 		probes: 0,
 		cloak: null as CloakEffect | null,
@@ -2091,6 +2104,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.turning += effects.turning ?? 0;
 		all.healthRepair += effects.healthRepair ?? 0;
 		all.clickToFly ||= effects.clickToFly ?? false;
+		all.autoJump ||= effects.autoJump ?? false;
 		all.fade ||= effects.fade ?? false;
 		all.probes = Math.max(all.probes, effects.probes ?? 0);
 		// The dearer cloak wins where a ship has two.

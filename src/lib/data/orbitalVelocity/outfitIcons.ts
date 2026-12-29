@@ -60,6 +60,7 @@ const DRAWN: [keyof OutfitEffects, Shape][] = [
 	['probes', 'probe'],
 	['charts', 'map'],
 	['clickToFly', 'map'],
+	['autoJump', 'jump'],
 	['scoop', 'crate'],
 	['fishing', 'fish'],
 	['space', 'crate'],
