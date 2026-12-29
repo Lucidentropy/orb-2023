@@ -58,7 +58,7 @@ const POD: Section[] = [
 ];
 
 /** A hard-edged body that armor, seams and machinery can be laid on, face by face. */
-function hulk(rows: Section[], [inner, outer, up, down]: Cut) {
+export function hulk(rows: Section[], [inner, outer, up, down]: Cut) {
 	const ring = (y: number): Point[] => {
 		const [, l, r, b, t] = sectionAt(rows, y);
 		const [w, h] = [r - l, t - b];
@@ -350,7 +350,7 @@ function hulk(rows: Section[], [inner, outer, up, down]: Cut) {
 const clearOf = (band: number, room: number) => (y: number) => Math.abs(y - band) < room;
 
 /** A handrail along a line of points, on posts. */
-const railing = (points: Point[], high = 0.0085, more: More = nearBoth) => {
+export const railing = (points: Point[], high = 0.0085, more: More = nearBoth) => {
 	const top = points.map(([x, y, z]): Point => [x, y, z + high]);
 	return points.flatMap((point, i) => [
 		beam('trim', point, top[i], 0.0011, 0.0011, more),

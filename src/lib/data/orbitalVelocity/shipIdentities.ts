@@ -62,7 +62,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	'bulk-hauler':
 		'A line of enormous pressurized rings strung along one spine, each big enough to get lost in, with a tiny crew section at the small end.',
 	longhaul:
-		'A long, heavy armed freighter with its cargo hold slung underneath, gun decks down each side and its engines set into an armored recess at the back.',
+		'A long, black armed freighter with a sloped split nose, seven cargo bays with big doors along its back, gun decks down each side and its engines set into an armored recess.',
 	battlecruiser:
 		'A fast capital warship that is mostly engine: a long hull lined with turrets, ending in a massive drive block, lean and dangerous.',
 	cruiser:

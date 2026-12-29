@@ -31,6 +31,7 @@ export const CHANGELOG: Release[] = [
 			'The glow behind a ship’s engines stays on the engines while the ship lands or takes off.',
 			'Cargo and mining ships show how full they are. Yours fills up in five steps as you load it, and other players see it too. If a ship hands over its cargo, you’ll see its hold go empty. The ship catalog has a slider to see each one from empty to full.',
 			'Cargo ships carry all kinds of things now: containers, tanks, crates, pipes, machines, rovers and more, so hardly any two look the same.',
+			'The Longhaul has a new look, with seven big cargo bays along its back, a split nose, a taller bridge and two huge engines. Lights on the bay doors and the cargo along its sides show how full it is.',
 			'The corners around your target glow, and flare up when their color changes: red when it turns hostile, gray without power, yellow when a mission is about it. Ships’ names have a new look too.',
 			'The Codex opens with the latest comments from other pilots. Click one to go to its page.'
 		]

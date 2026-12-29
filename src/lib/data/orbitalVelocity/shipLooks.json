@@ -90,7 +90,11 @@
 	"pathfinder": {},
 	"destroyer": {},
 	"bulk-hauler": {},
-	"longhaul": {},
+	"longhaul": {
+		"finish": 2,
+		"panelLines": 0,
+		"wear": 0.3
+	},
 	"battlecruiser": {},
 	"cruiser": {},
 	"sounding": {
