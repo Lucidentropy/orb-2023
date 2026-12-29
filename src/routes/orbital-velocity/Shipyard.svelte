@@ -38,6 +38,7 @@
 	import { CAREERS } from '$lib/data/orbitalVelocity/careers';
 	import { SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
 	import { CARGO_GROUPS, specialtyTons } from '$lib/data/orbitalVelocity/cargoGroups';
+	import { seatsOn } from '$lib/data/orbitalVelocity/crew';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import {
@@ -375,6 +376,7 @@
 	let room = $derived([
 		gauge('Cargo', ({ specs }) => specs.cargo, { unit: 't' }),
 		gauge('Passengers', ({ specs }) => specs.passengers),
+		gauge('Crew seats', ({ id }) => seatsOn(id)),
 		gauge('Upgrades', ({ specs }) => specs.upgradeSpace, { unit: 't' })
 	]);
 	let pairs = $derived<{ label: string; counts: (Gauge & { icon: StatusIconId })[] }[]>([
@@ -396,7 +398,8 @@
 			label: 'Room',
 			counts: [
 				{ ...room[0], icon: 'cargo' },
-				{ ...room[1], icon: 'passengers' }
+				{ ...room[1], icon: 'passengers' },
+				{ ...room[2], icon: 'crew' }
 			]
 		}
 	]);
@@ -939,7 +942,7 @@
 						<Gauges gauges={weapons} />
 						<p class="m-0 text-orb-muted">Secondaries: {ship.specs.secondaries}</p>
 						<h4 class="game-heading">Room</h4>
-						<div class="grid grid-cols-3 gap-2">
+						<div class="grid grid-cols-2 gap-2">
 							{#each room as { label, value, unit, was } (label)}
 								<div class="game-readout">
 									<span class="game-label">{label}</span>

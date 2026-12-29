@@ -1,4 +1,5 @@
 import type { ShipClass } from '$lib/types/orbitalVelocity';
+import { seatsOn } from './crew';
 import { SHIPS } from './ships';
 
 const degrees = (radians: number) => Math.round((radians * 180) / Math.PI);
@@ -11,6 +12,7 @@ const ROWS: { label: string; read: (ship: ShipClass) => number; unit?: string }[
 	{ label: 'Hull', read: ({ specs }) => specs.health },
 	{ label: 'Cargo', read: ({ specs }) => specs.cargo, unit: ' t' },
 	{ label: 'Passengers', read: ({ specs }) => specs.passengers },
+	{ label: 'Crew seats', read: ({ id }) => seatsOn(id) },
 	{ label: 'Fuel', read: ({ specs }) => specs.fuel },
 	{ label: 'Mass', read: ({ specs }) => specs.mass, unit: ' t' },
 	{ label: 'Outfit space', read: ({ specs }) => specs.upgradeSpace, unit: ' t' },

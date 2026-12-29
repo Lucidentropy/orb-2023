@@ -43,7 +43,7 @@ import { CARGO_GROUPS, specialtyTons } from './cargoGroups';
 import type { EditableKind } from './codexEdits';
 import { mechanics, missionGuide } from './codexMechanics';
 import type { ChapterId, CodexEntry, CodexPicture, CodexSection } from './codexTypes';
-import { CREW, CREW_IDS } from './crew';
+import { CREW, CREW_IDS, seatsOn } from './crew';
 import { dateText, type DateBook, type DatedKind } from './dates';
 import { ACHIEVEMENTS } from './deeds';
 import { eliteOf } from './elites';
@@ -555,6 +555,7 @@ export function codexSections({
 									]
 								: []),
 							['Passengers', String(specs.passengers)],
+							['Crew seats', String(seatsOn(id))],
 							['Upgrade space', `${specs.upgradeSpace} t`],
 							['Mass', `${specs.mass} t`],
 							['Guns', String(specs.guns)],
