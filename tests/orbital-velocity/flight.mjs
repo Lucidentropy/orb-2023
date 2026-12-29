@@ -7,6 +7,7 @@ const { fly, brake, coast, driftWith, keepInSystem, approach, shortestTurn, dist
 const { Autopilot, lead } = await logic('autopilot');
 const { Jump, clearPlace, distanceToJumpRange } = await logic('jump');
 const { Follow, wayOutOf } = await logic('follow');
+const { MatchSpeed } = await logic('matchSpeed');
 const { moveObjects, motionOf } = await data('orbits');
 const { occluderOf, wayOut } = await logic('occlusion');
 const { clicksThrough, closestLandable, isOccluded, objectAt, OCCLUDED, targetHint } =
@@ -557,6 +558,73 @@ describe('Hyperspace', () => {
 		close(s.y, exit.y);
 		assert.equal(jump.scale, 1);
 		assert.equal(s.jumping, false);
+	});
+});
+
+describe('Matching speed with a place', () => {
+	const own = { ...SHIPS.shuttle.stats };
+	const orbiting = () => [
+		{ id: 'sun', x: 0, y: 0, radius: 300 },
+		{
+			id: 'port',
+			x: 0,
+			y: 0,
+			radius: 100,
+			orbit: { parent: 'sun', distance: 2000, start: 0, speed: 0.03, tilt: 0, angle: 0 }
+		}
+	];
+	const beside = (me, port) => [me.x - port.x, me.y - port.y];
+
+	function settle() {
+		const objects = orbiting();
+		const [, port] = objects;
+		moveObjects(objects, 0);
+		const me = ship({ x: port.x + 260, y: port.y, vx: 150, vy: -90 });
+		const pilot = new MatchSpeed(port);
+		let now = 0;
+		const run = (seconds) => {
+			for (let i = 0; i < seconds * 60; i++) {
+				now += 1000 / 60;
+				moveObjects(objects, now);
+				assert.equal(pilot.steer(me, own, 1 / 60), false);
+				fly(me, own.acceleration, own.maxSpeed, 1 / 60);
+			}
+		};
+		run(15);
+		return { me, port, pilot, run, wait: (ms) => (now += ms) };
+	}
+
+	test('it slows down next to a moving port and then holds its exact place', () => {
+		const { me, port, run } = settle();
+		const [x, y] = beside(me, port);
+		const { x: before } = port;
+		run(60);
+		assert.ok(Math.abs(port.x - before) > 100);
+		close(me.x - port.x, x, 0.01);
+		close(me.y - port.y, y, 0.01);
+		close(me.vx, motionOf(port).vx, 0.01);
+		assert.equal(me.thrust, false);
+	});
+
+	test('it is still there after the game stood still while the port moved on', () => {
+		const { me, port, run, wait } = settle();
+		const [x, y] = beside(me, port);
+		wait(60_000);
+		run(1);
+		close(me.x - port.x, x, 0.01);
+		close(me.y - port.y, y, 0.01);
+	});
+
+	test('a ship that gets knocked away settles again where it ends up', () => {
+		const { me, port, run } = settle();
+		const [x] = beside(me, port);
+		Object.assign(me, { x: me.x + 5, vx: me.vx + 80 });
+		run(15);
+		const [after, y] = beside(me, port);
+		assert.ok(after > x + 5);
+		run(10);
+		close(me.x - port.x, after, 0.01);
+		close(me.y - port.y, y, 0.01);
 	});
 });
 

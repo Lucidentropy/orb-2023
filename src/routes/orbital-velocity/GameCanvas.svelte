@@ -135,6 +135,7 @@
 	import { VERSION } from '$lib/data/orbitalVelocity/version';
 	import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 	import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
+	import { MatchSpeed } from '$lib/orbitalVelocity/matchSpeed';
 	import {
 		hasBlackHole,
 		isSun,
@@ -2067,6 +2068,28 @@
 		}
 		const room = 'kind' in to && landThere ? landingRoom(SHIPS[shipClass], to) : 0;
 		autopilot = new Autopilot(to, landThere, room);
+	}
+
+	const canMatch = (object: SystemObject) =>
+		fliesByClick() &&
+		(object.kind === 'station' || (object.kind === 'planet' && object.surface.type !== 'star'));
+
+	const matching = (object: SystemObject) =>
+		autopilot instanceof MatchSpeed && autopilot.object === object;
+
+	/** Keeps the ship where it is beside a place that moves, until the pilot takes over. */
+	function matchSpeed(object: SystemObject) {
+		if (port || jump) return;
+		aimAt(object);
+		follow = null;
+		autopilot = new MatchSpeed(object);
+		reply(`Matching speed with ${object.name}. Fly by hand to stop`);
+	}
+
+	function stopMatching(object: SystemObject) {
+		if (!matching(object)) return;
+		autopilot = null;
+		reply(`No longer matching speed with ${object.name}`);
 	}
 
 	/** How far past where it can jump a ship heads to go after one that has left, in pixels. */
@@ -4452,6 +4475,12 @@
 					}
 				});
 			if (fliesByClick()) items.push({ label: 'Fly there', action: () => flyTo(object) });
+			if (canMatch(object))
+				items.push(
+					matching(object)
+						? { label: 'Stop matching speed', action: () => stopMatching(object) }
+						: { label: 'Match Speed', action: () => matchSpeed(object) }
+				);
 			if (object.landable || object.gateway)
 				items.push({
 					label: object.gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
@@ -4956,6 +4985,16 @@
 		const place = object ?? (crate && { x: crate.x, y: crate.y });
 		if (!targetShip && place && fliesByClick())
 			items.push({ label: 'Fly there', icon: RADIAL_ICONS.fly, action: () => flyTo(place) });
+		if (!targetShip && object && canMatch(object))
+			items.push(
+				matching(object)
+					? {
+							label: 'Stop matching speed',
+							icon: RADIAL_ICONS.escorts,
+							action: () => stopMatching(object)
+						}
+					: { label: 'Match Speed', icon: RADIAL_ICONS.escorts, action: () => matchSpeed(object) }
+			);
 		return items;
 	}
 
@@ -9322,6 +9361,8 @@
 				if (wayOut) lines.push(`Following ${name} to ${wayOut.to.name}`);
 				else lines.push(here ? `Following ${name}` : `Waiting for ${name}`);
 			}
+			if (autopilot instanceof MatchSpeed)
+				lines.push(`Matching speed with ${autopilot.object.name}`);
 			if (target) {
 				const hint = relicOf(target)
 					? `${target.name} · Hail it (Y)`

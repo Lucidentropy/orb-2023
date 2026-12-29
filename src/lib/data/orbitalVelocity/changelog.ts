@@ -24,7 +24,8 @@ export const CHANGELOG: Release[] = [
 			'The Status window’s menu has your ship right under your pilot. Achievements, artifacts, stamps and cards are together at the bottom, under Collections.',
 			'Everyone who plays during the alpha gets an Alpha tester label, and keeps it for good. It’s on your Pilot page.',
 			'There’s a travelling merchant out there in a very odd ship. He could be in any system, and nobody knows which one is next. Hail him if you find him. He sells rainbow exhaust, gold plating and other things nobody needs, for a lot of credits, and other players can see them on your ship.',
-			'The window for reporting an issue has N/A under How often, for ideas and anything else where that doesn’t apply.'
+			'The window for reporting an issue has N/A under How often, for ideas and anything else where that doesn’t apply.',
+			'Right-click a planet, moon or station and pick Match Speed to stay right where you are next to it while it moves, so you can step away for a bit. It needs a nav computer. Fly by hand to stop.'
 		]
 	},
 	{
