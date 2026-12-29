@@ -15,8 +15,9 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { MINERS } from './mining';
 import { isDerelict } from './projects';
+import { RARE, RARE_GOODS } from './rareGoods';
 import { factionOf, regionOf } from './regions';
-import { apartWith, SYSTEMS } from './systems';
+import { apartWith, findSystem, pathBetween, SYSTEMS } from './systems';
 
 /** The goods ports buy and sell, cheapest first, much as Escape Velocity lists its commodities. */
 const TRADED: Record<TradeGoodId, Good> = {
@@ -203,7 +204,12 @@ const AGING: Record<AgingGoodId, Good> = {
 	}
 };
 
-export const GOODS: Record<GoodId, Good> = { ...TRADED, ...MINERALS, ...AGING };
+export const GOODS: Record<GoodId, Good> = {
+	...TRADED,
+	...MINERALS,
+	...AGING,
+	...RARE_GOODS
+};
 
 /** Whether ports only buy a good and never sell it. */
 export const onlyBought = (good: GoodId): boolean => !!(GOODS[good].mined || GOODS[good].made);
@@ -431,6 +437,40 @@ export function marketOf(port: SystemObject): Levels {
 }
 
 /** Pressure that's had time to ease back toward nothing. */
+const jumpsFromHome = new Map<string, number>();
+
+/** How many jumps a system is from the one a rare good comes from. */
+function jumpsFrom(home: string, to: StarSystem): number {
+	const key = `${home}:${to.id}`;
+	let jumps = jumpsFromHome.get(key);
+	if (jumps === undefined) {
+		const from = findSystem(home);
+		jumps = (from && pathBetween(from, to)?.length) ?? 0;
+		jumpsFromHome.set(key, jumps);
+	}
+	return jumps;
+}
+
+/**
+ * What a port with a market asks or pays for each rare good. Kept out of `marketOf`, so missions,
+ * traders and tips in bars leave them alone. The distance is in `pressure`, which trading never moves.
+ */
+export function raresAt(port: SystemObject): MarketPrice[] {
+	const system = systemOf(port) ?? apartWith(port);
+	if (!system || !Object.keys(marketOf(port)).length) return [];
+	return Object.values(RARE_GOODS).map(({ id: good, rare }) => {
+		const sold = rare!.port === port.id;
+		const jumps = Math.min(RARE.farthest, jumpsFrom(rare!.system, system));
+		const pressure = sold ? 0 : jumps ? jumps * RARE.perJump : RARE.atHome;
+		const level = sold ? 'low' : 'high';
+		return { good, level, pressure, price: priceOf(good, level, pressure) };
+	});
+}
+
+/** The port a rare good comes from. */
+export const homeOf = ({ rare }: Good): SystemObject | undefined =>
+	rare && findSystem(rare.system)?.objects.find(({ id }) => id === rare.port);
+
 export function easedPressure(pressure: number, since: number, now: number): number {
 	return pressure * 0.5 ** (Math.max(0, now - since) / MARKET.halfLife);
 }
@@ -439,18 +479,26 @@ const clampPressure = (value: number) =>
 	Math.max(MARKET.pressure[0], Math.min(MARKET.pressure[1], value));
 
 export const priceOf = (good: GoodId, level: PriceLevel, pressure: number) =>
-	Math.max(1, Math.round(GOODS[good].base * MARKET.levels[level] * (1 + pressure)));
+	Math.max(
+		1,
+		Math.round(GOODS[good].base * (GOODS[good].rare ? 1 : MARKET.levels[level]) * (1 + pressure))
+	);
 
 /**
  * What buying `tons` costs, or selling them earns when it's below 0, and the pressure after. The
  * price moves along with each ton, so the trade is charged at the average, which makes buying and
- * selling the same amount straight back come out even.
+ * selling the same amount straight back come out even. A rare good's price stays put, and the port
+ * that sells it takes it back for less.
  */
 export function tradeAt(
 	{ good, level, pressure }: Pick<MarketPrice, 'good' | 'level' | 'pressure'>,
 	tons: number
 ): { credits: number; pressure: number } {
 	const after = clampPressure(pressure + tons * MARKET.impact);
+	if (GOODS[good].rare) {
+		const share = tons < 0 && level === 'low' ? RARE.atHome : pressure;
+		return { credits: Math.abs(tons) * priceOf(good, level, share), pressure };
+	}
 	const average = (pressure + after) / 2;
 	const credits = Math.abs(tons) * GOODS[good].base * MARKET.levels[level] * (1 + average);
 	return { credits: tons > 0 ? Math.ceil(credits) : Math.floor(credits), pressure: after };

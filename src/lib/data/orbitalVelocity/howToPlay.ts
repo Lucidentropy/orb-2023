@@ -5,6 +5,7 @@ import { ESCORTS } from './hiredEscorts';
 import { RATINGS, TRIBUTE_DISCOUNT } from './law';
 import { MISSIONS } from './missions';
 import { JUMP_FUEL } from './outfits';
+import { RARE } from './rareGoods';
 import { REGIONS } from './regions';
 import { SHIPS } from './ships';
 import { STAMP_JUMPS } from './stamps';
@@ -141,6 +142,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			[
 				'Goods that don’t keep',
 				`Fresh fruit spoils after ${GOODS.fruit.turns!.days} days in the hold. Young wine is ready after ${GOODS.wine.turns!.days} and sells for nearly twice as much, but turns to vinegar ${GOODS.vintage.turns!.days} days after that. A day is a jump. The status window says how long each has left.`
+			],
+			[
+				'Rare goods',
+				`A few ports sell something you can’t get anywhere else. There are only a few tons of it, shared by everyone playing, so it may be sold out when you get there. An empty shelf takes a day of real time to fill up again. It sells for more the farther you take it, up to ${RARE.farthest} jumps from where it’s from.`
 			],
 			[
 				'Mining',

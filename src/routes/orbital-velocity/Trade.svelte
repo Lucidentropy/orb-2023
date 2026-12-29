@@ -3,12 +3,14 @@
 	import {
 		formatCredits,
 		GOODS,
+		homeOf,
 		MARKET,
 		onlyBought,
 		tradeAt
 	} from '$lib/data/orbitalVelocity/goods';
 	import { MINERS } from '$lib/data/orbitalVelocity/mining';
 	import { CARGO_GROUPS } from '$lib/data/orbitalVelocity/cargoGroups';
+	import { RARE } from '$lib/data/orbitalVelocity/rareGoods';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type {
 		CargoGroupId,
@@ -60,9 +62,19 @@
 	let amount = $state(1);
 	let wanted = $state<GoodId | null>(null);
 
-	/** The most tons that fit and can be paid for, found by halving as the price rises with each ton. */
+	/** What's on the board. A rare good that isn't sold here only shows with some in the hold. */
+	let shown = $derived(
+		prices?.filter(
+			({ good, left }) => !GOODS[good].rare || left !== undefined || holdings.cargo[good]
+		) ?? null
+	);
+
+	const soldHere = ({ good, left }: MarketPrice) =>
+		GOODS[good].rare ? left !== undefined : !onlyBought(good);
+
+	/** The most tons that are left, fit and can be paid for, found by halving as the price rises with each ton. */
 	function mostToBuy(price: MarketPrice): number {
-		let [low, high] = [0, room(price.good)];
+		let [low, high] = [0, Math.min(room(price.good), price.left ?? Infinity)];
 		while (low < high) {
 			const mid = Math.ceil((low + high) / 2);
 			if (tradeAt(price, mid).credits <= holdings.credits) low = mid;
@@ -100,18 +112,25 @@
 	const ARROWS = { up: '▲', down: '▼', flat: '' };
 
 	let sections = $derived(
-		SECTIONS.map((section) => ({
-			...section,
-			goods: CARGO_GROUPS[section.id].goods.flatMap(
-				(id) => prices?.find(({ good }) => good === id) ?? []
-			)
-		})).filter(({ goods }) => goods.length)
+		[
+			{
+				id: 'rare',
+				name: 'Rare goods',
+				goods: shown?.filter(({ good }) => GOODS[good].rare) ?? []
+			},
+			...SECTIONS.map((section) => ({
+				...section,
+				goods: CARGO_GROUPS[section.id].goods.flatMap(
+					(id) => shown?.find(({ good }) => good === id && !GOODS[good].rare) ?? []
+				)
+			}))
+		].filter(({ goods }) => goods.length)
 	);
 
 	/** What stands out here: the best good to buy, the best to sell, and what the hold would bring. */
 	let headlines = $derived.by(() => {
-		const byChange = [...(prices ?? [])].sort((a, b) => changeOf(a) - changeOf(b));
-		const low = byChange.find(({ good }) => !onlyBought(good));
+		const byChange = [...(shown ?? [])].sort((a, b) => changeOf(a) - changeOf(b));
+		const low = byChange.find(soldHere);
 		const high = byChange.at(-1);
 		return {
 			low: low && trendOf(changeOf(low)) === 'down' ? low : null,
@@ -124,8 +143,8 @@
 	});
 
 	let picked = $derived(
-		prices?.find(({ good }) => good === wanted) ??
-			prices?.find(({ good }) => holdings.cargo[good]) ??
+		shown?.find(({ good }) => good === wanted) ??
+			shown?.find(({ good }) => holdings.cargo[good]) ??
 			sections[0]?.goods[0]
 	);
 
@@ -265,7 +284,7 @@
 			<span class="now text-white tabular-nums">{formatCredits(price.price)}</span>
 			<span class="text-lg">{@render change(share)}</span>
 		</div>
-		<div class="max-md:hidden">
+		<div class={good.rare ? 'hidden' : 'max-md:hidden'}>
 			<div class="range" aria-hidden="true">
 				<i class="usual" style:left={along(good.base)}></i>
 				<i class={['here', trendOf(share)]} style:left={along(price.price)}></i>
@@ -303,7 +322,7 @@
 					<span class="game-tag ml-1">Specialty</span>
 				{/if}
 			</dd>
-			{#if Math.abs(price.pressure) >= 0.01}
+			{#if !good.rare && Math.abs(price.pressure) >= 0.01}
 				<dt>From trading</dt>
 				<dd>{percent(price.pressure)}</dd>
 			{/if}
@@ -311,6 +330,17 @@
 		{#if CARGO_GROUPS[specialty].goods.includes(good.id)}
 			<p class="m-0 text-sm text-orb-muted max-md:hidden">
 				Your ship is built for this: {SHIPS[ship].specs.specialtyRoom} t takes 1 t of space.
+			</p>
+		{/if}
+		{#if good.rare}
+			<p class="m-0 text-orb-muted">
+				{#if price.left !== undefined}
+					{price.left} of {good.rare.stock} t left, for everyone. Only this port sells it, and an empty
+					shelf takes a day to fill up again.
+				{:else}
+					It’s from {homeOf(good)?.name}.
+				{/if}
+				It sells for more the farther you take it, up to {RARE.farthest} jumps away.
 			</p>
 		{/if}
 		{#if held && good.turns}
@@ -325,7 +355,7 @@
 			/>
 		</div>
 		<div class="flex gap-2 md:flex-col">
-			{#if !onlyBought(good.id)}
+			{#if soldHere(price)}
 				<button
 					class="game-btn-primary deal"
 					disabled={!buy}
@@ -353,15 +383,17 @@
 				</span>
 			</p>
 		{/if}
-		{#if onlyBought(good.id)}
+		{#if !soldHere(price)}
 			<p class="m-0 text-orb-muted">They buy this here, but don’t sell it.</p>
 		{:else if !buy}
 			<p class="m-0 text-orb-muted">
-				{full
-					? 'The hold is full. Sell something to make room.'
-					: room(good.id)
-						? 'You can’t afford a ton of this.'
-						: 'There’s no room for this in your hold.'}
+				{price.left === 0
+					? 'It’s sold out for now.'
+					: full
+						? 'The hold is full. Sell something to make room.'
+						: room(good.id)
+							? 'You can’t afford a ton of this.'
+							: 'There’s no room for this in your hold.'}
 			</p>
 		{/if}
 	</section>

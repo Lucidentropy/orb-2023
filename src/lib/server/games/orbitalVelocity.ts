@@ -1469,6 +1469,13 @@ export const orbitalVelocity = {
 			if (tons > 0) {
 				if (onlyBought(good))
 					return refuse(id, `They only buy ${GOODS[good].name.toLowerCase()} here`);
+				if (GOODS[good].rare) {
+					const left = markets.leftAt(port, good);
+					if (left === null)
+						return refuse(id, `They only buy ${GOODS[good].name.toLowerCase()} here`);
+					if (tons > left)
+						return refuse(id, left ? `There’s only ${left} t left` : 'It’s sold out for now');
+				}
 				const short = spaceShort(save, good, tons);
 				if (short) return refuse(id, `Needs ${short} t more space`);
 				if (quote.credits > save.credits)

@@ -1,3 +1,4 @@
+import { GOODS } from '$lib/data/orbitalVelocity/goods';
 import type { MarketPrice } from '$lib/types/orbitalVelocity';
 
 /** Prices a pilot saw at a port, and when, in milliseconds since 1970. */
@@ -30,7 +31,9 @@ export function rememberPrices(
 		...known,
 		[port]: {
 			at: Date.now(),
-			prices: prices.map(({ good, level, price }) => ({ good, level, price }))
+			prices: prices
+				.filter(({ good, left }) => !GOODS[good].rare || left !== undefined)
+				.map(({ good, level, price }) => ({ good, level, price }))
 		}
 	};
 	if (!keeps) return all;

@@ -25,7 +25,21 @@ export const CARGO_GROUPS: Record<CargoGroupId, { name: string; goods: GoodId[] 
 		goods: ['food', 'textiles', 'fruit', 'compost', 'wine', 'vintage', 'vinegar']
 	},
 	equipment: { name: 'Machinery and electronics', goods: ['machinery', 'electronics'] },
-	valuables: { name: 'Medical supplies and luxury goods', goods: ['medical', 'luxuries'] },
+	valuables: {
+		name: 'Medical supplies and luxury goods',
+		goods: [
+			'medical',
+			'luxuries',
+			'hotsauce',
+			'gaugeblocks',
+			'singingsalt',
+			'lanternglass',
+			'bluehoney',
+			'papercharts',
+			'pickles',
+			'trucequilts'
+		]
+	},
 	contraband: { name: 'Small arms and stimulants', goods: ['arms', 'stims'] },
 	fish: { name: 'Space fish', goods: [] }
 };

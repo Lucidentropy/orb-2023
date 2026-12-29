@@ -6,7 +6,8 @@ import { data, server, ship, storage } from './game.mjs';
 const { AMMO, magazinesOf } = await data('ammo');
 const { priceShift } = await data('conditions');
 const { FACTIONS } = await data('factions');
-const { GOODS, marketOf } = await data('goods');
+const { GOODS, marketOf, raresAt, tradeAt } = await data('goods');
+const { RARE, RARE_GOODS } = await data('rareGoods');
 const { hiresAt } = await data('hiredEscorts');
 const { FIRST_JOB } = await data('intro');
 const { cantTake, offerOf, taken } = await data('missions');
@@ -366,6 +367,102 @@ describe('Trading', () => {
 		markets.trade(prime, good, 1e6, calm);
 		markets.trade(prime, good, 1e6, calm);
 		assert.equal(priceAt(calm), 1);
+	});
+});
+
+describe('Rare goods', () => {
+	calmly();
+	const { id: good, base, rare } = RARE_GOODS.lanternglass;
+	const portIn = (system, id) => findSystem(system).objects.find((one) => one.id === id);
+	const home = portIn(rare.system, rare.port);
+	const at = (port, id = good) => raresAt(port).find((one) => one.good === id);
+	const buyer = (tons = 100) =>
+		join({ credits: tons * base, system: rare.system, landed: home.id });
+
+	test('each has one port with a market, in a system of its own, and less than 10 t', () => {
+		const all = Object.values(RARE_GOODS);
+		assert.equal(new Set(all.map((one) => one.rare.system)).size, all.length);
+		for (const one of all) {
+			const port = portIn(one.rare.system, one.rare.port);
+			assert.ok(port && Object.keys(marketOf(port)).length, one.id);
+			assert.ok(one.rare.stock > 0 && one.rare.stock < 10, one.id);
+			assert.equal(at(port, one.id).price, one.base);
+			assert.ok(!(one.id in marketOf(port)));
+		}
+	});
+	test('they sell for more the farther away, up to a point, and never at a profit nearby', () => {
+		const prices = SYSTEMS.flatMap(({ objects }) => objects.flatMap((port) => at(port) ?? []));
+		const most = Math.round(base * (1 + RARE.farthest * RARE.perJump));
+		assert.equal(Math.max(...prices.map(({ price }) => price)), most);
+		assert.ok(at(portIn('sol', 'sol-earth')).price > base);
+		assert.ok(tradeAt(at(home), -1).credits < base);
+		assert.equal(at(portIn('sol', 'sol-earth')).left, undefined);
+	});
+	test('a port that has run out has none for anyone, and fills up again in a day', () => {
+		const markets = new Markets(true);
+		const left = (now) => markets.pricesAt(home, now).find((one) => one.good === good).left;
+		assert.equal(left(calm), rare.stock);
+		markets.trade(home, good, rare.stock, calm);
+		assert.equal(left(calm), 0);
+		assert.equal(left(calm + RARE.refill / 2), rare.stock / 2);
+		assert.equal(left(calm + RARE.refill), rare.stock);
+		assert.equal(left(calm + RARE.refill * 9), rare.stock);
+	});
+	test('nobody can buy more than what’s left, or buy any at another port', async () => {
+		const { say, saved, refused } = await buyer();
+		say('trade', { good, tons: rare.stock + 1 });
+		say('trade', { good, tons: rare.stock });
+		say('trade', { good, tons: 1 });
+		assert.equal(refused().length, 2);
+		const save = saved();
+		assert.deepEqual(save.cargo, { [good]: rare.stock });
+		assert.equal(save.credits, (100 - rare.stock) * base);
+		const away = await join({ credits: 1e6, landed: prime.id });
+		away.say('trade', { good, tons: 1 });
+		assert.equal(away.refused().length, 1);
+		assert.deepEqual(away.saved().cargo, {});
+	});
+	test('what’s sold elsewhere is paid by distance and doesn’t fill the shelf', async () => {
+		const { say, saved } = await join({ credits: 0, cargo: { [good]: 3 }, landed: prime.id });
+		say('trade', { good, tons: -3 });
+		assert.deepEqual([saved().credits, saved().cargo], [3 * at(prime).price, {}]);
+		const markets = new Markets(true);
+		markets.trade(home, good, rare.stock, calm);
+		markets.trade(prime, good, -3, calm);
+		assert.equal(markets.leftAt(home, good, calm), 0);
+	});
+	test('two players buy from the same shelf', async () => {
+		const sent = [];
+		const room = orbitalVelocity.createRoom({
+			send: (id, one) => sent.push({ id, ...one }),
+			sendAll() {}
+		});
+		const two = [pilot, { ...pilot, id: 'two', name: 'Two' }];
+		storage.reset();
+		for (const player of two) {
+			storage.pilots.set(player.id, {
+				...structuredClone(NEW_PILOT),
+				ship: bare,
+				introduced: true,
+				credits: 100 * base,
+				system: rare.system,
+				landed: home.id
+			});
+			room.join(player);
+		}
+		await setImmediate();
+		for (const player of two)
+			room.message(player, {
+				type: 'ship',
+				system: rare.system,
+				...ship({ shipClass: undefined, landed: home.id })
+			});
+		room.message(two[0], { type: 'trade', good, tons: rare.stock });
+		const seen = sent.filter(({ id, type }) => id === 'two' && type === 'port').at(-1);
+		assert.equal(seen.prices.find((one) => one.good === good).left, 0);
+		room.message(two[1], { type: 'trade', good, tons: 1 });
+		assert.equal(sent.filter(({ id, type }) => id === 'two' && type === 'refused').length, 1);
+		for (const player of two) room.leave(player);
 	});
 });
 

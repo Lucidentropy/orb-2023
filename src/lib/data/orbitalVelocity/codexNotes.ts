@@ -32,6 +32,7 @@ import { AMMO, ammoOf } from './ammo';
 import { ROCK_KINDS } from './asteroids';
 import { CAREERS, careerShips, type Career } from './careers';
 import { CARGO_GROUPS } from './cargoGroups';
+import { RARE } from './rareGoods';
 import type { CodexNotes } from './codexTypes';
 import { bonusText, CREW, SEASONED } from './crew';
 import { FACTIONS } from './factions';
@@ -609,11 +610,17 @@ export function asteroidNotes(material: AsteroidMaterial): CodexNotes[] {
 }
 
 export function goodNotes(id: GoodId): CodexNotes[] {
-	const { base, illegal, mined, turns } = GOODS[id];
+	const { base, illegal, mined, turns, rare } = GOODS[id];
 	const good: string[] = [];
 	const bad: string[] = [];
 	if (mined) good.push('You can mine it yourself.');
 	if (onlyBought(id)) bad.push('Ports buy it from you, but don’t sell it.');
+	if (rare) {
+		good.push(
+			`Sells for ${formatCredits(base * RARE.perJump)} a ton more with each jump from where it’s from, up to ${RARE.farthest} jumps.`
+		);
+		bad.push('Only one port sells it, a few tons at a time, and everyone shares those.');
+	}
 	if (turns) {
 		const change = GOODS[turns.into].base - base;
 		(change > 0 ? good : bad).push(

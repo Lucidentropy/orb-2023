@@ -18,6 +18,7 @@ export const CHANGELOG: Release[] = [
 			'There’s a new Freight baron class ship, the Hinterland from Hallam Yards. It’s 1,300 m long and holds 5,000 t, or 15,000 t of food and textiles, more than twice as much as anything else. Barges tie up along its sides.',
 			'The market shows how much profit or loss you’d make on what you’re selling, going by what you paid for it. Cargo you lose or throw out no longer counts toward what the rest cost you.',
 			'The bartender’s label is always up now, so you can tell there’s someone to talk to.',
+			'Eight ports scattered around the map each sell a rare good that you can’t get anywhere else. There are only a few tons of each, shared by everyone, and it sells for more the farther you take it. Once it’s sold out, it takes a day to fill up again.',
 			'There are two new passenger ships: the Excursion, a small cruise ship with 260 seats, two pools and a turning wheel of cabins, and the Belvedere, which has 420 seats in two hulls with a park between them.',
 			'The Jitney, Petrel and Liner are painted like the Transit now, in white with navy glass. The Liner has a longer nose with windows in it, and new engine pods.',
 			'Passenger ships go up in steps from the Jitney to the Liner. The Liner has 5,000 seats instead of 400 and costs 30,000,000 cr, up from 700,000.',
