@@ -42,7 +42,8 @@ export const ISSUE_SEVERITIES: Choice<IssueSeverity>[] = [
 export const ISSUE_HAPPENS: Choice<IssueHappens>[] = [
 	{ id: 'once', label: 'Once' },
 	{ id: 'sometimes', label: 'Sometimes' },
-	{ id: 'always', label: 'Every time' }
+	{ id: 'always', label: 'Every time' },
+	{ id: 'na', label: 'N/A' }
 ];
 
 export const ISSUE_STATUSES = ['open', 'fixed', 'wontfix', 'duplicate'] as const;
