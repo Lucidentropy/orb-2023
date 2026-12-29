@@ -14,7 +14,8 @@
 		| 'escorts'
 		| 'standing'
 		| 'missions'
-		| 'notes';
+		| 'notes'
+		| 'log';
 </script>
 
 <script lang="ts">
@@ -57,7 +58,8 @@
 		escorts: 'Escorts',
 		standing: 'Standing',
 		missions: 'Missions',
-		notes: 'Notes'
+		notes: 'Notes',
+		log: 'Captain’s log'
 	};
 	type Page = keyof typeof NAMES;
 
@@ -159,7 +161,7 @@
 	{@render pages(['crew', 'escorts', 'standing'])}
 
 	<div class="game-heading mt-2 max-lg:hidden" role="presentation">Log</div>
-	{@render pages(['missions', 'notes'])}
+	{@render pages(['missions', 'notes', 'log'])}
 </div>
 
 <style>

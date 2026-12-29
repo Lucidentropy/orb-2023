@@ -172,6 +172,7 @@ describe('Saved pilots and options', () => {
 				landed: null,
 				standing: {},
 				stamps: { 'star:yellow': 0 },
+				log: [{ day: 1, what: 'begin' }],
 				introduced: true
 			});
 		}

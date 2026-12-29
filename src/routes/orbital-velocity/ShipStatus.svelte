@@ -55,6 +55,7 @@
 		ShipClass,
 		StarSystem
 	} from '$lib/types/orbitalVelocity';
+	import type { LogEntry } from '$lib/types/ovLog';
 	import AchievementsTab from './AchievementsTab.svelte';
 	import ArtifactsTab from './ArtifactsTab.svelte';
 	import CardsTab from './CardsTab.svelte';
@@ -62,6 +63,7 @@
 	import CargoTab from './CargoTab.svelte';
 	import CrewTab from './CrewTab.svelte';
 	import EscortList from './EscortList.svelte';
+	import LogTab from './LogTab.svelte';
 	import MissionLog from './MissionLog.svelte';
 	import NotesTab from './NotesTab.svelte';
 	import PilotTab from './PilotTab.svelte';
@@ -79,6 +81,7 @@
 		pilot: string;
 		ship: SavedShip;
 		holdings: PilotHoldings;
+		log: LogEntry[];
 		now: ShipNow;
 		tab: StatusTab;
 		/** The system the pilot is in. */
@@ -140,6 +143,7 @@
 		pilot,
 		ship,
 		holdings,
+		log,
 		now,
 		tab = $bindable(),
 		current,
@@ -188,7 +192,8 @@
 		escorts: 'Escorts',
 		standing: 'Standing',
 		missions: 'Missions',
-		notes: 'Notes'
+		notes: 'Notes',
+		log: 'Captain’s log'
 	};
 	/** What each page is for, for someone who has never seen it. */
 	const ABOUT: Record<StatusTab, string> = {
@@ -208,7 +213,8 @@
 		escorts: 'Other ships that fly with you. They fight on your side and carry some of your cargo.',
 		standing: 'What each faction thinks of you, which decides how its ships and ports treat you.',
 		missions: 'Jobs you’ve taken on, and what to do next for each.',
-		notes: 'Things you’ve heard or read and wrote down for later.'
+		notes: 'Things you’ve heard or read and wrote down for later.',
+		log: 'A diary of your trips, fights and firsts. It writes itself as you play.'
 	};
 
 	let toughness = $derived(toughnessOf(ship));
@@ -323,6 +329,8 @@
 						{oncourse}
 						{onabandon}
 					/>
+				{:else if tab === 'log'}
+					<LogTab {log} />
 				{:else}
 					<NotesTab
 						notes={holdings.notes}

@@ -28,6 +28,7 @@ import { NEW_CREW, readCrew } from './crew';
 import { FLEET, readShipName, withStored } from './hangar';
 import { readRounds } from './ammo';
 import { readArtifacts } from './artifacts';
+import { readLog } from './captainsLog';
 import { readCountry } from './flags';
 import { readDeeds } from './deeds';
 import { HELMETS, readEarned, readHelmet } from './helmets';
@@ -109,6 +110,7 @@ export const NEW_PILOT: PilotSave = {
 	crew: NEW_CREW,
 	cards: NEW_CARDS,
 	mail: [],
+	log: [{ day: 1, what: 'start', at: HOME_PORT.port, ship: STARTING_SHIP }],
 	events: [],
 	sentence: null,
 	introduced: false
@@ -126,6 +128,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 	const { credits } = value;
 	const helmet = readHelmet(value.helmet);
 	const quest = readQuest(value.quest, removed);
+	const day = typeof value.day === 'number' && value.day >= 1 ? Math.floor(value.day) : 1;
 	const save = readDeeds(value, {
 		system: system.id,
 		landed: port?.id ?? null,
@@ -145,7 +148,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		missions: Array.isArray(value.missions) ? value.missions.flatMap(readMission) : [],
 		standing: readStanding(value.standing),
 		record: readRecord(value.record),
-		day: typeof value.day === 'number' && value.day >= 1 ? Math.floor(value.day) : 1,
+		day,
 		bits: Array.isArray(value.bits) ? [...new Set(value.bits.filter(isStoryStep))] : [],
 		escorts: readEscorts(value.escorts),
 		surveys: Array.isArray(value.surveys)
@@ -178,6 +181,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		crew: readCrew(value.crew),
 		cards: readCards(value.cards),
 		mail: readMail(value.mail),
+		log: readLog(value.log, day, port?.id ?? null),
 		events: readEvents(value.events),
 		sentence: readSentence(value.sentence),
 		// Pilots saved before there was an introduction don't need one.

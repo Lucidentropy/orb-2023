@@ -50,6 +50,7 @@ import {
 	withoutLost
 } from '$lib/data/orbitalVelocity/crew';
 import { newCards, withHalfTheCards, withStrays } from '$lib/data/orbitalVelocity/arcadian';
+import { logged, sameUntil, withLog, withMissions } from '$lib/data/orbitalVelocity/captainsLog';
 import { DEEDS, isDone, withDeeds } from '$lib/data/orbitalVelocity/deeds';
 import { isLetter, LETTERS, newMail, withLetter, withMail } from '$lib/data/orbitalVelocity/mail';
 import { helmetOf, mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
@@ -973,6 +974,13 @@ export const orbitalVelocity = {
 				: `${name} has had ${deliveriesTo(project)} of the ${goal.needs} deliveries it needs.`;
 		}
 
+		/** Sends a pilot the part of their log that has changed since `before`, or all of it. */
+		function sendLog(id: string, { log }: PilotSave, before: PilotSave['log'] = []): void {
+			const from = sameUntil(before, log);
+			if (!from || from < log.length)
+				room.send(id, { type: 'log', from, entries: log.slice(from) });
+		}
+
 		/** `destroyed` is the class of a ship the pilot just destroyed. */
 		function keep(id: string, account: Account, next: PilotSave, destroyed?: ShipClassId): void {
 			const before = account.save ?? next;
@@ -981,9 +989,11 @@ export const orbitalVelocity = {
 				account.tests
 			);
 			const over = questOver(reached);
-			const save = withoutLost(before, over ? leaveQuestShip(reached) : reached);
+			const kept = withoutLost(before, over ? leaveQuestShip(reached) : reached);
+			const save = withLog(before, kept, destroyed);
 			account.save = save;
 			account.changed = account.keeps;
+			if (save.log !== before.log) sendLog(id, save, before.log);
 			room.send(id, holdings(save));
 			// After whatever is said about the missions or the fight that made them turn up.
 			queueMicrotask(() => {
@@ -1266,6 +1276,7 @@ export const orbitalVelocity = {
 				...save,
 				credits: save.credits + pay,
 				standing,
+				log: withMissions(save, done, failed),
 				crew: crewAfterMissions(save.crew, shipClass, done),
 				mail: done.reduce(
 					(mail, { letter }) => (letter ? withLetter(mail, letter, save.day) : mail),
@@ -1682,7 +1693,8 @@ export const orbitalVelocity = {
 			const failed = mission.favor ? [mission] : [];
 			const settled = settle({ ...save, missions }, { done: [], failed, notes: [] });
 			// Giving up isn't running out of time, so it isn't counted as that.
-			keep(id, account, { ...settled, record: save.record, events: save.events });
+			const log = logged(save.log, { day: save.day, what: 'quit', name: mission.title });
+			keep(id, account, { ...settled, record: save.record, events: save.events, log });
 		}
 
 		/** Turns down a mission someone offered, so they don't ask again this visit. */
@@ -2278,6 +2290,7 @@ export const orbitalVelocity = {
 				room.send(player.id, worldNews());
 				room.send(player.id, projectNews());
 			}
+			sendLog(player.id, save);
 			room.send(player.id, holdings(save));
 			room.send(player.id, { type: 'escorts', escorts: save.escorts });
 			if (removed.length)
@@ -2314,6 +2327,7 @@ export const orbitalVelocity = {
 			if (!account.save) return;
 			account.keeps = account.changed = false;
 			account.save = NEW_PILOT;
+			sendLog(player.id, NEW_PILOT);
 			room.send(player.id, holdings(NEW_PILOT));
 			room.send(player.id, { type: 'escorts', escorts: NEW_PILOT.escorts });
 		}
@@ -2535,8 +2549,13 @@ export const orbitalVelocity = {
 			}
 			if (!bill.cost && !bill.ship) return next;
 			const spent = Math.max(0, bill.cost);
+			const at = portOf(previous)?.id;
+			const { shipClass } = next;
 			account.save = {
 				...save,
+				log: bill.ship
+					? logged(save.log, { day: save.day, what: 'ship', at, ship: shipClass })
+					: save.log,
 				credits: afterPaying(save.credits, bill.cost),
 				record: counted(
 					save.record,
@@ -2544,6 +2563,7 @@ export const orbitalVelocity = {
 				)
 			};
 			account.changed = account.keeps;
+			if (bill.ship) sendLog(id, account.save, save.log);
 			room.send(id, holdings(account.save));
 			return next;
 		}
@@ -2606,6 +2626,7 @@ export const orbitalVelocity = {
 				}
 				if (pilot?.system) sendBeacons(pilot.system.id, player.id);
 				if (pilot?.system) sendCrates(player.id, pilot.system);
+				if (account?.save) sendLog(player.id, account.save);
 				if (account?.save) room.send(player.id, holdings(account.save));
 				if (account?.save) room.send(player.id, { type: 'escorts', escorts: account.save.escorts });
 				if (account?.save && pilot?.system) sendSignals(player.id, account, pilot.system);
@@ -2838,8 +2859,9 @@ export const orbitalVelocity = {
 						account.playedAt += MINUTE;
 						const { save } = account;
 						const next = { ...save, record: counted(save.record, { minutesPlayed: 1 }) };
-						account.save = withDeeds(save, next);
+						account.save = withLog(save, withDeeds(save, next));
 						account.changed = account.keeps;
+						if (account.save.log !== save.log) sendLog(id, account.save, save.log);
 						if (account.save !== next) room.send(id, holdings(account.save));
 					}
 					if (Date.now() - account.savedAt > SAVE_MS) store(id, account);

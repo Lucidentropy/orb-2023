@@ -307,6 +307,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			[
 				'Stamps',
 				`You get a stamp the first time you fly into a system with a kind of star you haven’t seen, and for landing at stations at least ${STAMP_JUMPS} jumps from Home. The Stamps tab of your status has the ones you’ve got, and hints for the rest.`
+			],
+			[
+				'Captain’s log',
+				'A diary of your trips, fights and firsts, by date. It writes itself as you play, and you can read it on the Captain’s log tab of your status.'
 			]
 		]
 	},
