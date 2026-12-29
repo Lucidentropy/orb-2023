@@ -3,9 +3,11 @@ import { box, css, INK, mix, rgb, stamp, thread, threshold, WHITE, type Rgb } fr
 import { STEEL } from './barFittings';
 
 /** How large the robot behind the bar is up close, and how far down the counter hides it. */
-export const KEEPER = { width: 150, height: 118, table: 110 };
+export const KEEPER = { width: 164, height: 118, table: 110 };
 /** Where the pilot's drink stands, and how much room it takes. */
 export const DRINK = { x: 112, y: 88, width: 22, height: 22 };
+/** Where the tip jar stands, and how much room it takes. */
+export const JAR = { x: 142, y: 89, width: 17, height: 21 };
 /** How many ticks making a drink takes, at ten a second. */
 export const MIXING = 22;
 /** How many sips there are in a drink. */
@@ -92,6 +94,38 @@ function drawDrink(
 	}
 }
 
+/** The colors of what's in the jar, from the bottom up. */
+const TIPS: Rgb[] = [
+	[255, 206, 84],
+	[214, 222, 236],
+	[236, 150, 70],
+	[255, 226, 130],
+	[120, 220, 200]
+];
+
+/** Draws the tip jar, nearly empty or filled up by a round. */
+function drawJar(ctx: CanvasRenderingContext2D, full: boolean, tick: number): void {
+	const { x, y, width, height } = JAR;
+	const edge = css(WHITE, 0.62);
+	box(ctx, css(WHITE, 0.14), x + 1, y + 4, width - 2, height - 5);
+	const rows = full ? 6 : 2;
+	for (let row = 0; row < rows; row++)
+		for (let coin = 0; coin < 4; coin++) {
+			const color = TIPS[(row * 3 + coin * 2) % TIPS.length];
+			const [left, top] = [x + 2 + coin * 3 + (row % 2), y + height - 4 - row * 2];
+			box(ctx, color, left, top, 3, 2);
+			box(ctx, mix(color, INK, 0.4), left, top + 1, 3, 1);
+		}
+	if (full && tick % 24 < 3) box(ctx, WHITE, x + 4 + (Math.floor(tick / 24) % 3) * 4, y + 8);
+	for (const side of [x, x + width - 1]) box(ctx, edge, side, y + 4, 1, height - 5);
+	box(ctx, edge, x + 1, y + height - 1, width - 2, 1);
+	box(ctx, edge, x + 1, y + 2, width - 2, 2);
+	box(ctx, css(WHITE, 0.4), x + 3, y + 6, 1, 7);
+	box(ctx, [244, 236, 214], x + 5, y + 8, 9, 5);
+	box(ctx, [90, 70, 90], x + 6, y + 9, 7, 1);
+	box(ctx, [90, 70, 90], x + 7, y + 11, 5, 1);
+}
+
 interface Scene {
 	palette: BarPalette;
 	mood: Mood;
@@ -99,13 +133,15 @@ interface Scene {
 	talking: boolean;
 	/** The drink it's making or has made, how many ticks ago it started, and how many sips are left. */
 	order: { drink: BarDrink; since: number; left: number } | null;
+	/** The tip jar is full. */
+	full: boolean;
 	tick: number;
 }
 
 /** Draws the robot behind the bar up close, and what it has poured. */
 export function drawKeeper(
 	ctx: CanvasRenderingContext2D,
-	{ palette, mood, talking, order, tick }: Scene
+	{ palette, mood, talking, order, full, tick }: Scene
 ): void {
 	const { width, height, table } = KEEPER;
 	const [neon, second, lamp] = [palette.neon, palette.second, palette.lamp].map(rgb);
@@ -255,6 +291,7 @@ export function drawKeeper(
 	}
 	ctx.restore();
 
+	drawJar(ctx, full, tick);
 	if (order && !shaking) {
 		const slide = mixing ? Math.round((1 - (order.since - 14) / (MIXING - 14)) * 18) : 0;
 		ctx.save();

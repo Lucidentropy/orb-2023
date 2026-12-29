@@ -8,8 +8,10 @@
 		SIPS,
 		SMALL_TALK
 	} from '$lib/data/orbitalVelocity/bartender';
+	import { greet, KEEPER_HELLOS } from '$lib/data/orbitalVelocity/barRounds';
+	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import type { BarPalette, BarPerson } from '$lib/types/ovBars';
-	import { DRINK, drawKeeper, KEEPER, MIXING, SIPS_IN, type Mood } from './barKeeper';
+	import { DRINK, drawKeeper, JAR, KEEPER, MIXING, SIPS_IN, type Mood } from './barKeeper';
 	import { drawTable, TABLE_TOP } from './barPatron';
 	import { isCalm } from './graphics';
 
@@ -22,6 +24,14 @@
 		onmeet: (id: string) => void;
 		/** Looks up what there is to know about other bars. */
 		tips: () => string[];
+		/** How many people a round is for, and what it costs. */
+		round: { people: number; cost: number };
+		credits: number;
+		/** The pilot's name, if they've bought a round here before. */
+		regular: string | null;
+		/** Everyone still has a drink that the pilot bought. */
+		served: boolean;
+		onround: () => void;
 		palette: BarPalette;
 		/** How many of the screen's pixels one of the picture's is across. */
 		pixel: number;
@@ -29,7 +39,20 @@
 		width: number;
 	}
 
-	let { menu, people, onmeet, tips, palette, pixel, width }: Props = $props();
+	let {
+		menu,
+		people,
+		onmeet,
+		tips,
+		round,
+		credits,
+		regular,
+		served,
+		onround,
+		palette,
+		pixel,
+		width
+	}: Props = $props();
 
 	const TICK_MS = 100;
 	/** How high the front of the counter is, for the buttons, in the screen's pixels. */
@@ -42,9 +65,13 @@
 	/** Which of a few lines comes next. */
 	let turn = Math.floor(Math.random() * 100);
 	const next = (lines: string[]) => lines[turn++ % lines.length];
+	const hellos = () => (regular ? KEEPER_HELLOS.map((line) => greet(line, regular)) : GREETINGS);
 
-	let said = $state.raw<{ line: string; mood: Mood; since: number; people?: boolean }>({
-		line: next(GREETINGS),
+	/** What comes with a line to pick from: someone to talk to, or a round to pay for. */
+	type Offer = 'people' | 'round';
+
+	let said = $state.raw<{ line: string; mood: Mood; since: number; offer?: Offer }>({
+		line: next(hellos()),
 		mood: 'happy',
 		since: 0
 	});
@@ -52,8 +79,16 @@
 	/** What it hasn't said yet of what it has heard. It starts over once that's all. */
 	let untold: string[] = [];
 
-	const say = (line: string, mood: Mood = 'plain', people = false) =>
-		(said = { line, mood, since: tick, people });
+	const say = (line: string, mood: Mood = 'plain', offer?: Offer) =>
+		(said = { line, mood, since: tick, offer });
+
+	function offerRound() {
+		const cost = formatCredits(round.cost);
+		if (served) return say('They’re all still drinking yours. Give them half an hour.', 'happy');
+		if (round.cost > credits)
+			return say(`A round comes to ${cost}, and you have ${formatCredits(credits)}. Nice thought.`);
+		say(`There are ${round.people} people in here. One each comes to ${cost}.`, 'happy', 'round');
+	}
 
 	function pour(id: string) {
 		order = { id, since: isCalm() ? tick - MIXING : tick, left: SIPS_IN };
@@ -96,7 +131,7 @@
 				? 'Just the one, at the long table.'
 				: `${count} of them, at the long table. Who do you want to talk to?`,
 			'plain',
-			true
+			'people'
 		);
 	}
 
@@ -122,6 +157,7 @@
 			mood: said.mood,
 			talking,
 			order: order && { drink: DRINKS[order.id], since: tick - order.since, left: order.left },
+			full: served,
 			tick
 		});
 	});
@@ -163,6 +199,16 @@
 			<span class="hint game-text" aria-hidden="true">Take a sip</span>
 		</button>
 	{/if}
+	<button
+		class="sip jar"
+		style:left="{left + JAR.x * pixel}px"
+		style:bottom="{(KEEPER.table - JAR.y - JAR.height) * pixel}px"
+		style:width="{JAR.width * pixel}px"
+		style:height="{JAR.height * pixel}px"
+		onclick={offerRound}
+	>
+		<span class="hint game-text">Tip jar</span>
+	</button>
 	<div
 		class={['bubble game-text px-4 py-3 text-xl leading-snug text-white', beside && 'beside']}
 		style:left="{beside ? clear : 16}px"
@@ -170,7 +216,11 @@
 		style:bottom={beside ? `${62 * pixel}px` : undefined}
 	>
 		<p class="m-0" role="status">{said.line}</p>
-		{#if said.people && people}
+		{#if said.offer === 'round'}
+			<button class="game-btn-primary mt-2" disabled={served} onclick={onround}>
+				Buy everyone a round
+			</button>
+		{:else if said.offer === 'people' && people}
 			<ul class="m-0 mt-2 flex list-none flex-col gap-1 p-0">
 				{#each people as { id, name, wants, mission } (id)}
 					<li class="m-0">
@@ -275,6 +325,11 @@
 		line-height: 1.25;
 		white-space: nowrap;
 		transform: translateX(-50%);
+	}
+
+	.jar .hint {
+		left: 0;
+		transform: none;
 	}
 
 	.sip:is(:hover, :focus-visible) .hint {

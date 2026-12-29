@@ -29,8 +29,15 @@
 		onguest: (id: string) => void;
 		/** Takes a look at one of the things that are only in some bars. */
 		onlook: (id: BarThing) => void;
-		/** What there is to see about one of the things. */
-		said: { from: BarThing; line: string } | null;
+		/**
+		 * What there is to see about one of the things, or what one of the regulars says, by a number
+		 * that's always the same one of them. `keep` is there if it can be written down.
+		 */
+		said: {
+			from: BarThing | number;
+			line: string;
+			keep?: { kept: boolean; write: () => void };
+		} | null;
 		/** Nobody's looking at the room, as the pilot is talking to someone in front of it. */
 		dim: boolean;
 		/** The pilot is listening in, so there's nothing to click. */
@@ -120,8 +127,14 @@
 		}))
 	);
 
-	/** Where the thing that something's said about is. */
-	let source = $derived(said && bar?.things.find(({ id }) => id === said.from)?.area);
+	/** Where the thing that something's said about is, or whoever says it. */
+	let source = $derived.by(() => {
+		if (!said || !bar) return null;
+		const { from } = said;
+		if (typeof from !== 'number') return bar.things.find(({ id }) => id === from)?.area;
+		const { x, y } = bar.talkers[from % bar.talkers.length];
+		return { x, y, width: 0 };
+	});
 
 	$effect(() => {
 		view.scrollLeft = 0;
@@ -269,7 +282,19 @@
 						style:top="{(source.y - 10) * pixel}px"
 						role="status"
 					>
-						{said.line}
+						{#if said.keep}
+							{@const { kept, write } = said.keep}
+							<button class="game-keep" aria-disabled={kept} onclick={() => kept || write()}>
+								{said.line}
+								<span
+									class={['mt-1 block text-base', kept ? 'text-orb-muted' : 'text-orb-highlight']}
+								>
+									{kept ? '✓ In your notes' : '+ Write it down'}
+								</span>
+							</button>
+						{:else}
+							{said.line}
+						{/if}
 					</p>
 				{/if}
 			{/if}
@@ -423,6 +448,10 @@
 		line-height: 1.3;
 		pointer-events: none;
 		transform: translate(-50%, -100%);
+	}
+
+	.said button {
+		pointer-events: auto;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

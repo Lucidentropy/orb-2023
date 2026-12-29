@@ -158,6 +158,10 @@
 		ontrade: (good: GoodId, tons: number) => void;
 		/** Sells every space fish aboard to the buyer in the bar. */
 		onsellfish: () => void;
+		/** Buys everyone in the bar a drink. */
+		onround: () => void;
+		/** What the pilot goes by. */
+		name: string;
 		onaccept: (id: string) => void;
 		onrefuse: (id: string) => void;
 		onabandon: (id: string) => void;
@@ -222,6 +226,8 @@
 		onspares,
 		ontrade,
 		onsellfish,
+		onround,
+		name,
 		onaccept,
 		onrefuse,
 		onabandon,
@@ -612,6 +618,9 @@
 			{onhire}
 			{onjoin}
 			{onsellfish}
+			rounds={holdings.rounds}
+			{onround}
+			me={name}
 			ongamble={(stake, table) => {
 				counter.hold();
 				ongamble(stake, table);

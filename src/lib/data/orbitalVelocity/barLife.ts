@@ -22,6 +22,8 @@ const NEWS_REACH = 6;
 const TRADE_REACH = 3;
 /** How many things there are to overhear, the most useful one last. */
 export const THINGS_HEARD = 5;
+/** The number of what a regular says after a round, for writing it down like the rest. */
+export const ROUND_LINE = THINGS_HEARD;
 /** The talk changes this often, in every bar and for everyone at once: on the hour and at half past. */
 const NEWS_MS = 30 * 60_000;
 export const turnAt = (now: number): number => Math.floor(now / NEWS_MS);
@@ -53,6 +55,14 @@ const RUNS = [
 	'I shouldn’t say, but fill your hold with {good} at {from} in {fromSystem} for about {buy} a ton, and sell it at {to} in {toSystem} for around {sell}.',
 	'You didn’t hear it from me. {to} in {toSystem} gives about {sell} a ton for {good}, and {from} in {fromSystem} lets it go for {buy}.'
 ];
+
+/** What a regular says to whoever bought the round. */
+const ROUND_TIPS = [
+	'Cheers! Here’s one back: {good} is about {buy} a ton at {from} in {fromSystem}, and {to} in {toSystem} pays nearer {sell}.',
+	'You’re all right. Load up on {good} at {from} in {fromSystem} for about {buy} a ton. {to} in {toSystem} gives around {sell}.',
+	'Nobody ever buys us a round. So, between us: {to} in {toSystem} pays about {sell} a ton for {good}, and it’s {buy} at {from} in {fromSystem}.'
+];
+const ROUND_THANKS = 'Cheers! I’d tell you something useful, but it’s been a slow week.';
 
 /** Nothing anyone can use. */
 const SMALL_TALK = [
@@ -119,6 +129,39 @@ function runsNear(systems: StarSystem[], now: number): Run[] {
 		.sort((a, b) => b.to.price - b.from.price - (a.to.price - a.from.price));
 }
 
+/** Someone's words about a trade run. */
+const runText = (text: string, { good, from, to }: Run) =>
+	fill(text, {
+		good: GOODS[good].name.toLowerCase(),
+		from: from.port.name,
+		fromSystem: from.system.name,
+		buy: formatCredits(from.price),
+		to: to.port.name,
+		toSystem: to.system.name,
+		sell: formatCredits(to.price)
+	});
+
+/** One of the best trade runs around a port for the talk in its bar, and the best of the others. */
+function runsAt(system: StarSystem, port: SystemObject, turn: number) {
+	const random = seededRandom(hashText(`runs:${port.id}:${turn}`));
+	const close = systemsNear(system, TRADE_REACH).map(({ system }) => system);
+	const runs = runsNear([...new Set([system, ...close])], turn * NEWS_MS).slice(0, BEST_RUNS);
+	const told: Run | undefined = runs[Math.floor(random() * runs.length)];
+	return { told, kept: runs.find((run) => run !== told) };
+}
+
+/** What a regular tells whoever buys everyone a round, always in Common: a good run that isn't in the talk. */
+export function roundTip(system: StarSystem, port: SystemObject, turn: number): Said {
+	const { kept } = runsAt(system, port, turn);
+	if (!kept) return { text: ROUND_THANKS, kind: null, systems: [] };
+	const line = ROUND_TIPS[hashText(`tip:${port.id}:${turn}`) % ROUND_TIPS.length];
+	return {
+		text: runText(line, kept),
+		kind: 'run',
+		systems: [...new Set([kept.from.system.id, kept.to.system.id])]
+	};
+}
+
 /**
  * The five things to overhear in a bar, from the least useful to the most: two bits of small talk,
  * where a well-known pilot was last seen and where they're off to, an event or a price nearby, and the best trade run
@@ -142,7 +185,7 @@ export function newsAt(system: StarSystem, port: SystemObject, turn: number): Sa
 	});
 
 	const close = near.flatMap(({ system, jumps }) => (jumps <= TRADE_REACH ? [system] : []));
-	const run = pick(runsNear([...new Set([system, ...close])], now).slice(0, BEST_RUNS));
+	const run = runsAt(system, port, turn).told;
 
 	const seen = roamersAt(now).filter(({ system }) => known.has(system.id));
 	const roamer = seen.length ? pick(seen) : null;
@@ -191,15 +234,7 @@ export function newsAt(system: StarSystem, port: SystemObject, turn: number): Sa
 				: smallTalk(),
 		run
 			? {
-					text: fill(pick(RUNS), {
-						good: GOODS[run.good].name.toLowerCase(),
-						from: run.from.port.name,
-						fromSystem: run.from.system.name,
-						buy: formatCredits(run.from.price),
-						to: run.to.port.name,
-						toSystem: run.to.system.name,
-						sell: formatCredits(run.to.price)
-					}),
+					text: runText(pick(RUNS), run),
 					kind: 'run',
 					systems: [...new Set([run.from.system.id, run.to.system.id])]
 				}
@@ -256,19 +291,23 @@ export const noteId = (port: SystemObject, turn: number, line: number): string =
 
 /**
  * Something said in a port's bar as a note, or null if it wasn't said lately. Small talk only makes
- * one in another language, as the pilot can't tell that it's small talk.
+ * one in another language, as the pilot can't tell that it's small talk. What's said after a round
+ * is only there for someone who bought one in that turn.
  */
 export function noteFrom(
 	system: StarSystem,
 	port: SystemObject,
 	{ turn, line }: { turn: unknown; line: unknown },
-	now: number
+	now: number,
+	rounds: HeardTalk[] = []
 ): Omit<BarNote, 'day'> | null {
 	if (!Number.isInteger(turn) || !Number.isInteger(line)) return null;
 	const [said, index] = [turn as number, line as number];
 	if (!isLately(said, now)) return null;
-	const news = newsAt(system, port, said)[index];
-	const language = tonguesAt(port, said)[index];
+	const bought =
+		index === ROUND_LINE && rounds.some((round) => round.port === port.id && round.turn === said);
+	const news = bought ? roundTip(system, port, said) : newsAt(system, port, said)[index];
+	const language = tonguesAt(port, said)[index] ?? null;
 	if (!news || (!news.kind && !language)) return null;
 	return {
 		id: noteId(port, said, index),

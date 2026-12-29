@@ -14,9 +14,12 @@
 		newTalkIn,
 		noteId,
 		remembered,
+		ROUND_LINE,
+		roundTip,
 		tonguesAt,
 		turnAt
 	} from '$lib/data/orbitalVelocity/barLife';
+	import { greet, HELLOS, roundAt } from '$lib/data/orbitalVelocity/barRounds';
 	import { BAR_LOOKS } from '$lib/data/orbitalVelocity/barRooms';
 	import { menuAt } from '$lib/data/orbitalVelocity/bartender';
 	import { BAR_THINGS } from '$lib/data/orbitalVelocity/barThings';
@@ -29,6 +32,7 @@
 	import { cantTake } from '$lib/data/orbitalVelocity/missions';
 	import { madeOut } from '$lib/data/orbitalVelocity/notes';
 	import { PORT_SPOTS } from '$lib/data/orbitalVelocity/portSpots';
+	import { hashText } from '$lib/orbitalVelocity/random';
 	import type {
 		CrewId,
 		EscortOffer,
@@ -47,10 +51,11 @@
 		BarPerson,
 		BarPlace,
 		BarRoomId,
-		BarSpot
+		BarSpot,
+		BarThing
 	} from '$lib/types/ovBars';
 	import type { LanguageId } from '$lib/types/ovLanguages';
-	import { onDestroy, type ComponentProps } from 'svelte';
+	import { onDestroy, untrack, type ComponentProps } from 'svelte';
 	import ArcadianStars from './ArcadianStars.svelte';
 	import BarDice from './BarDice.svelte';
 	import BarJob from './BarJob.svelte';
@@ -101,6 +106,11 @@
 		onjoin: (id: CrewId) => void;
 		/** Sells every space fish aboard to the buyer here. */
 		onsellfish: () => void;
+		/** The bars where the pilot has bought everyone a round. */
+		rounds: PilotHoldings['rounds'];
+		onround: () => void;
+		/** What the pilot goes by. */
+		me: string;
 		ongamble: (stake: number, table: number) => void;
 		/** The dice have stopped. */
 		onsettled: () => void;
@@ -139,6 +149,9 @@
 		onhire,
 		onjoin,
 		onsellfish,
+		rounds,
+		onround,
+		me,
 		ongamble,
 		onsettled,
 		onspot,
@@ -252,16 +265,47 @@
 	let talker = $state<number | null>(null);
 
 	/** What there is to see about something, which goes away by itself. */
-	let said = $state.raw<ComponentProps<typeof BarScene>['said']>(null);
+	let said = $state.raw<{ from: BarThing | number; line: string } | null>(null);
 	let order = Math.floor(Math.random() * 100);
+
+	/** The regular who does the talking when the pilot has bought a round. */
+	let regular = $derived(hashText(port.id));
+	/** The turn of the talk in which they last bought one here, or null if they never have. */
+	let bought = $derived(rounds.find((round) => round.port === port.id)?.turn ?? null);
+	let tip = $derived(bought === null ? null : roundTip(star, port, bought));
+	let tipKept = $derived(
+		bought !== null && notes.some(({ id }) => id === noteId(port, bought, ROUND_LINE))
+	);
+	let keep = $derived(
+		tip?.kind && said?.line === tip.text
+			? { kept: tipKept, write: () => onnote(bought!, ROUND_LINE) }
+			: undefined
+	);
+
+	/** The last round that a regular has said something about. */
+	let thanked = untrack(() => bought);
+	if (thanked !== null)
+		untrack(() =>
+			say(
+				regular,
+				HELLOS.map((line) => greet(line, me))
+			)
+		);
 	$effect(() => {
-		if (!said) return;
+		if (!tip || bought === thanked) return;
+		thanked = bought;
+		place = null;
+		said = { from: regular, line: tip.text };
+	});
+
+	$effect(() => {
+		if (!said || (keep && !keep.kept)) return;
 		const timer = setTimeout(() => (said = null), 5000);
 		return () => clearTimeout(timer);
 	});
 
 	/** Says the next of a few lines about something. */
-	function say(from: NonNullable<typeof said>['from'], lines: string[]) {
+	function say(from: BarThing | number, lines: string[]) {
 		said = { from, line: lines[order++ % lines.length] };
 	}
 
@@ -343,7 +387,7 @@
 		{spots}
 		{guests}
 		onguest={(challenge) => cards.onask({ challenge })}
-		{said}
+		said={said && { ...said, keep }}
 		onlook={(id) => say(id, BAR_THINGS[id].lines)}
 		dim={!!person || place === 'bartender'}
 		listening={place === 'talk'}
@@ -375,7 +419,15 @@
 					menu={menuAt(port)}
 					people={offers && people}
 					onmeet={meet}
-					tips={() => tipsNear(star, port, aboard)}
+					tips={() => [
+						...(tip && bought === turnAt(now) ? [tip.text] : []),
+						...tipsNear(star, port, aboard)
+					]}
+					round={roundAt(port)}
+					credits={pilot.credits}
+					regular={bought === null ? null : me}
+					served={bought === turnAt(now)}
+					{onround}
 					palette={look.palette}
 					{pixel}
 					{width}

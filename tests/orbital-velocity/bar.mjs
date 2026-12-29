@@ -1,11 +1,24 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { data, logic } from './game.mjs';
+import { setImmediate } from 'node:timers/promises';
+import { data, logic, server, ship, storage } from './game.mjs';
 
 const { count, houseAt, landingOf, settleDice, settleLate, throwDice, verdictsOf } =
 	await data('barDice');
-const { hearOut, newsAt, noteFrom, remembered, THINGS_HEARD, tonguesAt, turnAt } =
-	await data('barLife');
+const {
+	hearOut,
+	newsAt,
+	noteFrom,
+	remembered,
+	ROUND_LINE,
+	roundTip,
+	THINGS_HEARD,
+	tonguesAt,
+	turnAt
+} = await data('barLife');
+const { roundAt } = await data('barRounds');
+const { NEW_PILOT, readPilotSave } = await data('pilotSave');
+const { orbitalVelocity } = await server('orbitalVelocity');
 const { ageOf, labelOf, NOTES, placesIn, readNotes, textOf, toTranslate, withNote } =
 	await data('notes');
 const { LANGUAGES } = await data('languages');
@@ -154,6 +167,80 @@ describe('Talk in the bar', () => {
 		const port = star.objects.find(({ id }) => id === 'orb-station');
 		const useful = newsAt(star, port, 0).map(({ kind }) => !!kind);
 		assert.deepEqual([useful[0], useful[1], useful.at(-1)], [false, false, true]);
+	});
+});
+
+describe('A round for the bar', () => {
+	const star = findSystem('home');
+	const port = star.objects.find(({ id }) => id === 'orb-station');
+	const now = 50 * HOUR;
+	const turn = turnAt(now);
+
+	test('a regular tells of a trade run that isn’t in the talk', () => {
+		for (const star of SYSTEMS)
+			for (const port of star.objects.filter(({ landable, gateway }) => landable && !gateway)) {
+				const { text, kind, systems } = roundTip(star, port, turn);
+				assert.doesNotMatch(text, /undefined|NaN|[{}]/);
+				if (!kind) continue;
+				const numbers = (said) => said.match(/[\d,]+ cr/g).sort();
+				const told = newsAt(star, port, turn).at(-1);
+				assert.notDeepEqual([numbers(text), systems], [numbers(told.text), told.systems]);
+				for (const id of systems) assert.ok(text.includes(findSystem(id).name), text);
+			}
+		assert.equal(roundTip(star, port, turn).kind, 'run');
+	});
+	test('only whoever bought the round can write it down, for as long as the rest', () => {
+		const write = (rounds, at = turn) =>
+			noteFrom(star, port, { turn: at, line: ROUND_LINE }, now, rounds);
+		assert.equal(write([]), null);
+		assert.equal(write([{ port: 'market', turn }]), null);
+		assert.equal(write([{ port: port.id, turn: turn - 1 }]), null);
+		assert.equal(write([{ port: port.id, turn: turn - 50 }], turn - 50), null);
+		const note = write([{ port: port.id, turn }]);
+		assert.equal(note.text, roundTip(star, port, turn).text);
+		assert.equal(note.language, null);
+	});
+	test('a round costs the same every time, and saved ones are kept', () => {
+		assert.deepEqual(roundAt(port), roundAt(port));
+		assert.equal(roundAt(port).cost, roundAt(port).people * 10);
+		const rounds = [{ port: port.id, turn }];
+		assert.deepEqual(readPilotSave({ ...NEW_PILOT, rounds }).rounds, rounds);
+		assert.deepEqual(readPilotSave({ ...NEW_PILOT, rounds: undefined }).rounds, []);
+	});
+	test('is paid for once until the talk changes, and only by someone who can', async (t) => {
+		t.mock.method(Date, 'now', () => now);
+		const pilot = { id: 'one', name: 'One', connected: true, guest: false, rights: [] };
+		const { cost } = roundAt(port);
+		const buy = async (credits, landed = port.id) => {
+			storage.reset();
+			const save = { ...structuredClone(NEW_PILOT), introduced: true, credits };
+			storage.pilots.set(pilot.id, save);
+			const sent = [];
+			const room = orbitalVelocity.createRoom({
+				send: (_, message) => sent.push(message),
+				sendAll() {}
+			});
+			room.join(pilot);
+			await setImmediate();
+			room.message(pilot, {
+				type: 'ship',
+				system: save.system,
+				...ship({ shipClass: save.ship.shipClass, landed })
+			});
+			sent.length = 0;
+			room.message(pilot, { type: 'round' });
+			room.message(pilot, { type: 'round' });
+			return {
+				refused: sent.filter(({ type }) => type === 'refused').length,
+				pilot: sent.findLast(({ type }) => type === 'pilot')
+			};
+		};
+		const { refused, pilot: after } = await buy(1000);
+		assert.equal(after.credits, 1000 - cost);
+		assert.deepEqual(after.rounds, [{ port: port.id, turn }]);
+		assert.equal(refused, 1);
+		assert.equal((await buy(cost - 1)).refused, 2);
+		assert.equal((await buy(1000, null)).refused, 2);
 	});
 });
 

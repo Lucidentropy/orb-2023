@@ -1,6 +1,7 @@
 import { magazinesOf, readRounds } from '$lib/data/orbitalVelocity/ammo';
 import { GAMBLING, isStake, isTable, throwDice } from '$lib/data/orbitalVelocity/barDice';
-import { hearOut, noteFrom } from '$lib/data/orbitalVelocity/barLife';
+import { hearOut, noteFrom, turnAt } from '$lib/data/orbitalVelocity/barLife';
+import { roundAt, withRound } from '$lib/data/orbitalVelocity/barRounds';
 import { crewAfterDay, crewBonus, plunderedCredits } from '$lib/data/orbitalVelocity/crew';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { fishBuyerAt } from '$lib/data/orbitalVelocity/fishBuyers';
@@ -80,6 +81,7 @@ const DEALINGS = [
 	'scoop',
 	'fish',
 	'sell-fish',
+	'round',
 	'pay',
 	'robbed',
 	'tribute',
@@ -218,6 +220,8 @@ export class Dealings {
 				return this.fish(id, save);
 			case 'sell-fish':
 				return this.sellFish(id, save);
+			case 'round':
+				return this.round(id, save);
 			case 'pay':
 				return this.pay(id, save, update);
 			case 'robbed':
@@ -479,6 +483,23 @@ export class Dealings {
 		});
 	}
 
+	/** Buys everyone in the bar a drink, which they need until the talk moves on to finish. */
+	private round(id: string, save: PilotSave): void {
+		const port = this.room.placeOf(id)?.port;
+		if (!port) return this.room.refuse(id, 'There’s nobody here to buy a drink for');
+		const turn = turnAt(Date.now());
+		if (save.rounds.some((round) => round.port === port.id && round.turn === turn))
+			return this.room.refuse(id, 'They’re still on the last round');
+		const { cost } = roundAt(port);
+		if (!this.room.canPay(save.credits, cost))
+			return this.room.refuse(id, short(save.credits, cost));
+		this.room.keep(id, {
+			...save,
+			credits: afterPaying(save.credits, cost),
+			rounds: withRound(save.rounds, port.id, turn)
+		});
+	}
+
 	/** Pays a ship to break off, for a jump of fuel, or to patch the hull up. */
 	private pay(id: string, save: PilotSave, update: Record<string, unknown>): void {
 		const { ship, shipClass, why } = update;
@@ -641,7 +662,8 @@ export class Dealings {
 		if ('said' in update) return noteFromHail(update, system);
 		if (!port) return null;
 		const { letter, turn, line } = update;
-		if (letter === undefined) return noteFrom(system, port, { turn, line }, Date.now());
+		if (letter === undefined)
+			return noteFrom(system, port, { turn, line }, Date.now(), save.rounds);
 		const here = port.postOffice && !isDerelict(port);
 		return here && isLetter(letter) && save.mail.some((had) => had.id === letter)
 			? noteFromLetter(letter, port, system)
