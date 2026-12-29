@@ -53,7 +53,7 @@
 		<dt class="game-label">Your ship</dt>
 		<dd class="m-0 text-lg leading-tight text-white">{SHIPS[ship.shipClass].name}</dd>
 	</div>
-	{#each gauges as { label, text, share } (label)}
+	{#each gauges as { label, text, share }, index (label)}
 		<div class="flex w-full items-end gap-x-6 sm:contents">
 			<div class="flex min-w-24 flex-1 flex-col gap-1.5 sm:max-w-44">
 				<div class="flex items-baseline justify-between gap-2">
@@ -64,9 +64,9 @@
 				</div>
 				<Blocks lit={lit(share)} of={BLOCKS} />
 			</div>
-			{#if label === (seats ? 'Passengers' : 'Cargo')}
+			{#if index === gauges.length - 1}
 				<button
-					class="game-btn-secondary game-btn-icon"
+					class="game-btn-secondary game-btn-icon ml-auto"
 					aria-label="Radio"
 					title="Radio (Shift+M)"
 					onclick={onmusic}
