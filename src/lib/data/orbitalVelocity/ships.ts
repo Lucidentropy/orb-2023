@@ -8,6 +8,7 @@ import { ironSquall } from './ironSquall';
 import { piggyback } from './piggyback';
 import { blueSound } from './blueSound';
 import { roseArc } from './roseArc';
+import { gimcrack } from './gimcrack';
 import { reprieve } from './reprieve';
 import { sunStreak } from './sunStreak';
 import { lastWatch } from './lastWatch';
@@ -230,6 +231,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	'piggyback': shipClass(piggyback),
 	'blue-sound': shipClass(blueSound),
 	'rose-arc': shipClass(roseArc),
+	gimcrack: shipClass(gimcrack),
 	'reprieve': shipClass(reprieve),
 	'sun-streak': shipClass(sunStreak),
 	'last-watch': shipClass(lastWatch),

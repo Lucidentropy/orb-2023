@@ -2259,5 +2259,22 @@
 		"price": 420000,
 		"specialty": "valuables",
 		"specialtyRoom": 3
+	},
+	"gimcrack": {
+		"health": 900,
+		"healthRepair": 0,
+		"shield": 1200,
+		"shieldRecharge": 14,
+		"cargo": 320,
+		"passengers": 12,
+		"fuel": 12,
+		"mass": 900,
+		"upgradeSpace": 60,
+		"guns": 2,
+		"turrets": 4,
+		"secondaries": 2,
+		"price": 9600000,
+		"specialty": "valuables",
+		"specialtyRoom": 3
 	}
 }

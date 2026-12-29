@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { DEEDS, isDone, progressOf } from '$lib/data/orbitalVelocity/deeds';
+	import { canWear, COSMETICS } from '$lib/data/orbitalVelocity/cosmetics';
 	import { COUNTRIES, COUNTRY_IDS } from '$lib/data/orbitalVelocity/flags';
 	import {
 		HELMET_COLORS,
@@ -36,6 +37,8 @@
 	}
 
 	let { pilot, labels, holdings, refused, onhelmet, ontitle, oncountry }: Props = $props();
+
+	let curiosities = $derived(holdings.cosmetics.owned.filter((id) => !canWear(id)));
 
 	const TITLE_IDS = Object.keys(TITLES) as DeedId[];
 	let titles = $derived(TITLE_IDS.filter((id) => isDone(DEEDS[id], holdings)));
@@ -229,6 +232,14 @@
 					{#each labels as label (label)}<span class="game-tag">{FLAGS[label].label}</span>{/each}
 				</div>
 				<p class="m-0 text-sm text-orb-muted">These stay with you for good.</p>
+			</section>
+		{/if}
+		{#if curiosities.length}
+			<section class="m-0 flex flex-col gap-2">
+				<h3 class="game-heading m-0">From the travelling merchant</h3>
+				<p class="m-0 text-white">
+					{curiosities.map((id) => COSMETICS[id].name).join(', ')}
+				</p>
 			</section>
 		{/if}
 		<section class="m-0 flex flex-col gap-3">

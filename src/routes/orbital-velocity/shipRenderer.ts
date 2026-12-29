@@ -6,13 +6,17 @@ import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
 import { COLORS } from '$lib/data/orbitalVelocity/ships';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import {
+	dressedExhaust,
+	FLAKES,
 	exhaustSparks,
 	exhaustTrail,
 	RETRO_TRAIL,
 	WELDING_COLOR,
 	WELDING_SPARKS
 } from '$lib/data/orbitalVelocity/effects';
+import { exhaustOf, paintedLook, type FancyExhaust } from '$lib/data/orbitalVelocity/cosmetics';
 import type {
+	CosmeticId,
 	Hardpoint,
 	LinearColor,
 	ModelPart,
@@ -346,7 +350,10 @@ void main() {
 		base *= mix(1.0, surface.tone, uTexture);
 		base *= 1.0 - 0.75 * surface.seam * (material == 1 ? uTexture : uPanelLines);
 		gleam = mix(1.0, surface.shine, uTexture);
-		if (material == 0 && int(uFinish + 0.5) == 6) base = mix(base, vec3(0.85, 0.56, 0.14) * surface.tone, 0.85 * uTexture);
+		if (material == 0 && int(uFinish + 0.5) == 6) {
+			float value = clamp(dot(base, vec3(0.3, 0.6, 0.1)) * 1.8, 0.3, 1.1);
+			base = mix(base, vec3(0.95, 0.52, 0.1) * value, uTexture);
+		}
 		// Paint is worn off along the edges.
 		if (vFace.z > 0.0 && vFace.w > 0.0) {
 			vec2 worn = 1.0 - smoothstep(vec2(0.0), thin, rim);
@@ -397,9 +404,24 @@ void main() {
 		vec3 around = mix(vec3(0.015, 0.02, 0.03), vec3(0.16, 0.18, 0.24), 0.5 + 0.5 * seen.y);
 		around += uSunColor * pow(max(dot(seen, uSun), 0.0), 48.0) * 3.0;
 		around += uStarLight * pow(max(dot(seen, uStarFrom), 0.0), 24.0) * 2.5;
-		vec3 hue = base / max(max(base.r, base.g), max(base.b, 0.04));
-		vec3 tint = mirror.rgb * mix(vec3(1.0), hue, 0.4);
-		lit = mix(lit, around * tint * surface.tone, mirror.a * uTexture * (1.0 - matte) * (1.0 - inside));
+		if (int(uFinish + 0.5) == 6) {
+			float sweep = seen.y * 2.6 - seen.x * 1.7 + (vPoint.y * 0.9 - vPoint.x * 0.6);
+			float wave = 0.5 + 0.5 * sin(sweep * 2.4 + 0.6);
+			float streak = pow(wave, 9.0) + 0.45 * pow(0.5 + 0.5 * sin(sweep * 6.1 + 2.0), 14.0);
+			float up = clamp(0.35 + 0.75 * dot(normal, uSun), 0.0, 1.0);
+			float bright = (0.12 + 0.5 * smoothstep(0.0, 0.7, wave)) * (0.4 + 0.75 * up);
+			bright *= 0.4 + 0.9 * clamp(dot(base, vec3(0.45)), 0.0, 1.0);
+			vec3 gold = mix(vec3(0.05, 0.011, 0.0005), vec3(0.86, 0.41, 0.022), smoothstep(0.02, 0.62, bright));
+			gold += vec3(0.75, 0.55, 0.16) * streak * up * 0.8;
+			gold *= (0.3 + 0.9 * sun) * mix(vec3(0.7), uSunColor, 0.8);
+			gold += uSunColor * vec3(1.0, 0.85, 0.5) * pow(max(dot(seen, uSun), 0.0), 40.0) * sun * 1.4;
+			gold += uStarLight * vec3(1.0, 0.6, 0.18) * (0.5 * starlit + starShine);
+			lit = mix(lit, gold * surface.tone, mirror.a * uTexture * (1.0 - matte) * (1.0 - inside));
+		} else {
+			vec3 hue = base / max(max(base.r, base.g), max(base.b, 0.04));
+			vec3 tint = mirror.rgb * mix(vec3(1.0), hue, 0.4);
+			lit = mix(lit, around * tint * surface.tone, mirror.a * uTexture * (1.0 - matte) * (1.0 - inside));
+		}
 	}
 
 	if (uDeckShade && (uBellyShade || vObject.z > 0.0) && vObject.y > -0.92 && painted) {
@@ -704,6 +726,11 @@ export class ShipRenderer {
 	/** What's being built in the background, by the same keys. */
 	private building = new Map<string, Promise<void>>();
 	private looks = new Map<string, ShipLook>();
+	private worn = new Map<
+		string,
+		{ key: string; look: ShipLook; exhaust: FancyExhaust | undefined }
+	>();
+	private fancyStyles = new Map<FancyExhaust, Map<ShipExhaust, ExhaustStyles>>();
 	private fits = new Map<string, OutfitId[]>();
 	private empty!: WebGLVertexArrayObject;
 	private shields!: Shields;
@@ -910,6 +937,19 @@ export class ShipRenderer {
 	/** Gives one ship a look of its own, until it leaves. */
 	dress(id: string, look: ShipLook): void {
 		this.looks.set(id, look);
+	}
+
+	wear(id: string, shipClass: ShipClassId, worn: CosmeticId[]): void {
+		const { look } = this.ships[shipClass];
+		const key = worn.join();
+		const old = this.worn.get(id);
+		if (old?.key === key && old.look === look) return;
+		if (!old && !key) return;
+		const painted = paintedLook(look, worn);
+		if (painted) this.looks.set(id, painted);
+		else this.undress(id);
+		const exhaust = exhaustOf(worn);
+		this.worn.set(id, { key, look, exhaust });
 	}
 
 	lookOf(id: string, shipClass: ShipClassId): ShipLook {
@@ -1119,13 +1159,31 @@ export class ShipRenderer {
 	keep(ids: Set<string>): void {
 		for (const id of this.motions.keys()) if (!ids.has(id)) this.motions.delete(id);
 		for (const id of this.wrecks.keys()) if (!ids.has(id)) this.wrecks.delete(id);
-		for (const id of this.looks.keys()) {
-			if (ids.has(id)) continue;
-			this.looks.delete(id);
-			const built = this.built.get(id);
-			if (built) this.discard(built);
-			this.built.delete(id);
+		for (const id of this.worn.keys()) if (!ids.has(id)) this.worn.delete(id);
+		for (const id of this.looks.keys()) if (!ids.has(id)) this.undress(id);
+	}
+
+	private undress(id: string): void {
+		this.looks.delete(id);
+		const built = this.built.get(id);
+		if (built) this.discard(built);
+		this.built.delete(id);
+	}
+
+	private fancyFor({ exhaust }: ShipClass, fancy: FancyExhaust): ExhaustStyles {
+		const styles = this.fancyStyles.get(fancy) ?? new Map<ShipExhaust, ExhaustStyles>();
+		this.fancyStyles.set(fancy, styles);
+		let style = styles.get(exhaust);
+		if (!style) {
+			const dressed = dressedExhaust(exhaust, fancy);
+			style = {
+				exhaust: dressed,
+				trail: exhaustTrail(dressed),
+				sparks: { ...exhaustSparks(dressed), ...(fancy.flakes && FLAKES) }
+			};
+			styles.set(exhaust, style);
 		}
+		return style;
 	}
 
 	/** The effect styles for a class, made again when its exhaust is replaced. */
@@ -1146,10 +1204,12 @@ export class ShipRenderer {
 		if (this.state !== 'ready' || !effects.sees(ship.x, ship.y)) return;
 		if (this.wrecks.get(id)?.dark) return;
 		const shipClass = this.ships[ship.shipClass];
-		const { stats, exhaust } = shipClass;
+		const { stats } = shipClass;
 		const shape = this.builtYet(id, shipClass)?.shape;
 		if (!shape) return;
-		const styles = this.stylesFor(shipClass);
+		const fancy = this.worn.get(id)?.exhaust;
+		const styles = fancy ? this.fancyFor(shipClass, fancy) : this.stylesFor(shipClass);
+		const { exhaust } = styles;
 		const motion = this.move(id, ship, stats.turnRate);
 		if (motion.trailsFor !== shape) {
 			motion.trails = shape.engines.map(() => new Trail(styles.trail));
@@ -1176,13 +1236,18 @@ export class ShipRenderer {
 		const sparking =
 			sparks > 0 && !glowsOnly(ship) && Math.hypot(ship.vx, ship.vy) <= stats.maxSpeed * 1.8;
 
+		const sparkColor =
+			fancy?.flakes?.[Math.floor(Math.random() * fancy.flakes.length)] ??
+			fancy?.color(now) ??
+			exhaust.sparkColor;
 		shape.engines.forEach(({ at, radius }, i) => {
 			// Starts a little inside the engine, so no gap shows while turning.
 			const [x, y] = this.place([at[0], at[1] + radius * 0.8, at[2]]);
 			const trail = motion.trails[i];
 			trail.style = styles.trail;
 			trail.push(now, x * scale, -y * scale, backX, -backY, strength);
-			if (trail.lit) effects.trail(trail, ship.x, ship.y, radius * scale, exhaust.color);
+			if (trail.lit)
+				effects.trail(trail, ship.x, ship.y, radius * scale, fancy?.color ?? exhaust.color);
 			if (!sparking) return;
 			effects.burst(styles.sparks, {
 				x: ship.x + x * scale,
@@ -1190,7 +1255,7 @@ export class ShipRenderer {
 				vx: ship.vx,
 				vy: ship.vy,
 				heading: Math.atan2(backX, backY),
-				color: exhaust.sparkColor,
+				color: sparkColor,
 				count: sparks,
 				speed: Math.hypot(backX, backY),
 				size: Math.sqrt((radius * scale) / 2),
@@ -1456,7 +1521,8 @@ export class ShipRenderer {
 		gl.uniform1f(this.uniforms['hull.uPanels'], panelsFor(stats.length) * (shape.panels ?? 1));
 		gl.uniform3fv(this.uniforms['hull.uAccent'], accent);
 		gl.uniform3fv(this.uniforms['hull.uFaction'], faction);
-		gl.uniform3fv(this.uniforms['hull.uFlame'], exhaust.color);
+		const flame = this.worn.get(id)?.exhaust?.color(performance.now()) ?? exhaust.color;
+		gl.uniform3fv(this.uniforms['hull.uFlame'], flame);
 		gl.uniform1f(this.uniforms['hull.uThrottle'], throttle);
 		gl.uniform1f(this.uniforms['hull.uPower'], powered ? 1 : 0);
 		gl.uniform1f(this.uniforms['hull.uShine'], look.shine);
@@ -1577,7 +1643,7 @@ export class ShipRenderer {
 		}
 
 		if (!weaponsAlone && !wreck?.dark)
-			this.drawGlow(shape, reach, nudge, exhaust, throttle, powered, perspective);
+			this.drawGlow(shape, reach, nudge, exhaust, flame, throttle, powered, perspective);
 		if (shell) {
 			const seconds = isCalm() ? 0 : performance.now() / 1000;
 			motion.hits = this.shields.draw(
@@ -1661,6 +1727,7 @@ export class ShipRenderer {
 		reach: number,
 		nudge: [number, number],
 		exhaust: ShipExhaust,
+		flame: LinearColor,
 		throttle: number,
 		powered: boolean,
 		perspective: number
@@ -1671,7 +1738,7 @@ export class ShipRenderer {
 		gl.bindVertexArray(this.empty);
 		gl.enable(gl.BLEND);
 		gl.depthMask(false);
-		gl.uniform3fv(at('uFlame'), exhaust.color);
+		gl.uniform3fv(at('uFlame'), flame);
 		gl.uniform1f(at('uReach'), reach);
 		gl.uniform2fv(at('uNudge'), nudge);
 		gl.uniform1f(at('uPerspective'), perspective);

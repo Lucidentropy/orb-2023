@@ -5057,6 +5057,7 @@ export interface ParticleStyle extends EffectStyle {
 	/** Share of its speed lost each second, roughly. 0 keeps going. */
 	drag: number;
 	brightness: number;
+	twinkle?: number;
 }
 
 export type IssueKind = 'bug' | 'looks' | 'slow' | 'balance' | 'idea' | 'other';

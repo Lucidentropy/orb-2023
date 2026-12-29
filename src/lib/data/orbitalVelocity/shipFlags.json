@@ -1461,5 +1461,16 @@
 		"untargetable": false,
 		"allowRandomPalette": false,
 		"takesLivery": false
+	},
+	"gimcrack": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": false,
+		"takesLivery": false
 	}
 }

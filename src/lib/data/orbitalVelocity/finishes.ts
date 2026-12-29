@@ -8,7 +8,7 @@ export const FINISHES = [
 	'Brushed metal',
 	'Chrome',
 	'Carbon fiber',
-	'Gold foil',
+	'Gold',
 	'Ceramic tiles'
 ];
 

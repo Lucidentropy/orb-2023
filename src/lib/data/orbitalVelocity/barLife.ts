@@ -187,7 +187,9 @@ export function newsAt(system: StarSystem, port: SystemObject, turn: number): Sa
 	const close = near.flatMap(({ system, jumps }) => (jumps <= TRADE_REACH ? [system] : []));
 	const run = runsAt(system, port, turn).told;
 
-	const seen = roamersAt(now).filter(({ system }) => known.has(system.id));
+	const seen = roamersAt(now).filter(
+		({ roamer, system }) => !roamer.secretive && known.has(system.id)
+	);
 	const roamer = seen.length ? pick(seen) : null;
 
 	const events = eventsAt(now).filter((event) => known.has(event.system));

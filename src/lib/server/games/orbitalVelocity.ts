@@ -38,6 +38,7 @@ import {
 	renamed,
 	shipNameOf
 } from '$lib/data/orbitalVelocity/hangar';
+import { CONFETTI_GAP, MERCHANT } from '$lib/data/orbitalVelocity/cosmetics';
 import { FLAG_SECONDS, readCountry } from '$lib/data/orbitalVelocity/flags';
 import {
 	CREW,
@@ -647,12 +648,13 @@ export const orbitalVelocity = {
 
 		const shipsIn = (system: StarSystem): OvShipsMessage['ships'] => [
 			...inSystem(system).map(([id, { ship, at }]) => {
-				const { ship: own, title } = accounts.get(id)?.save ?? {};
+				const { ship: own, title, cosmetics } = accounts.get(id)?.save ?? {};
 				const fight = fights.of(id);
 				return {
 					id,
 					...(own?.name ? { shipName: own.name } : {}),
 					...(title ? { title } : {}),
+					...(cosmetics?.worn.length ? { worn: cosmetics.worn } : {}),
 					...(own && { fit: { mounts: own.mounts, outfits: own.outfits, editions: own.editions } }),
 					...(fight ? { fight } : {}),
 					...ship,
@@ -837,6 +839,7 @@ export const orbitalVelocity = {
 			helmet,
 			helmets,
 			title,
+			cosmetics,
 			deeds,
 			runs,
 			visited,
@@ -874,6 +877,7 @@ export const orbitalVelocity = {
 			helmet,
 			helmets,
 			title,
+			cosmetics,
 			deeds,
 			runs,
 			visited,
@@ -1068,6 +1072,16 @@ export const orbitalVelocity = {
 				return !!account && due(account, kind, gap);
 			},
 			canPay: (credits, cost) => canPay(credits, cost, rules()),
+			meetsMerchant(id) {
+				const { system, ship } = pilots.get(id) ?? {};
+				return (
+					!!system && !ship?.landed && tradersIn(system).some(({ pilot }) => pilot === MERCHANT)
+				);
+			},
+			restyled(id) {
+				const system = pilots.get(id)?.system;
+				if (system) changed.add(system);
+			},
 			jettison: putOverboard,
 			crate(id, which) {
 				const crate = adrift.find(pilots.get(id)?.system?.id ?? '', which);
@@ -1946,6 +1960,17 @@ export const orbitalVelocity = {
 			);
 		}
 
+		function fireConfetti(id: string, account: Account): void {
+			const pilot = pilots.get(id);
+			if (!account.save!.cosmetics.owned.includes('confetti-cannon')) return;
+			if (!pilot?.system || pilot.ship.landed || pilot.ship.jumping) return;
+			if (!due(account, 'confetti', CONFETTI_GAP)) return;
+			room.sendAll(
+				inSystem(pilot.system).map(([other]) => other),
+				{ type: 'confetti', id }
+			);
+		}
+
 		/** Tells everyone else in a pilot's system something. */
 		function tellOthers(id: string, message: OrbitalVelocityServerMessage): void {
 			const system = pilots.get(id)?.system;
@@ -2718,6 +2743,7 @@ export const orbitalVelocity = {
 					return;
 				}
 				if (update.type === 'flag') return raiseFlag(player.id, account);
+				if (update.type === 'confetti') return fireConfetti(player.id, account);
 				if (update.type === 'who') return room.send(player.id, online());
 				if (update.type === 'event') return answerEvent(player.id, account, update);
 				if (update.type === 'prison') return prison(player.id, account, update);

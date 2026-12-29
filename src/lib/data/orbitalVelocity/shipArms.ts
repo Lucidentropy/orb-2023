@@ -346,6 +346,11 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		turret: ['plasma-turret', 'flak-turret', 'point-defense', 'missile-turret', 'breach-turret'],
 		secondary: ['torpedo-tube', 'missile-launcher', 'mine-layer', 'repair-bot-bay']
 	},
+	gimcrack: {
+		gun: ['pulse-laser'],
+		turret: ['laser-turret'],
+		secondary: ['snare-launcher', 'repair-bot-bay']
+	},
 	'rose-arc': {
 		gun: ['pulse-laser'],
 		turret: ['laser-turret'],

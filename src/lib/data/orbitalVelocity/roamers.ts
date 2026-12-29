@@ -1,5 +1,6 @@
 import { between, hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import type { RoamerMove, StarSystem } from '$lib/types/orbitalVelocity';
+import { MERCHANT } from './cosmetics';
 import { regionOf } from './regions';
 import { SPECIAL_PILOTS, type SpecialPilot } from './specialPilots';
 import { findSystem, SYSTEMS } from './systems';
@@ -9,6 +10,7 @@ export interface Roamer {
 	pilot: SpecialPilot;
 	/** IDs of the regions they keep to. Anywhere if left out. */
 	regions?: string[];
+	secretive?: boolean;
 }
 
 /** Seconds a pilot stays in a system before moving on, shortest and longest. */
@@ -34,7 +36,8 @@ export const ROAMERS: Roamer[] = [
 	...travelling('the-commodore', ['cordon', 'inner']),
 	...travelling('doctor-lumen', ['shoals', 'inner']),
 	...travelling('two-penny-joe'),
-	...travelling('admiral-merrow')
+	...travelling('admiral-merrow'),
+	...travelling(MERCHANT).map((roamer) => ({ ...roamer, secretive: true }))
 ];
 
 export interface RoamerPlace {
@@ -84,6 +87,10 @@ export function setRoamers(changed: Record<string, RoamerMove>): void {
 }
 
 function onward(roamer: Roamer, random: Random, from: StarSystem, previous: StarSystem | null) {
+	if (roamer.secretive) {
+		const places = SYSTEMS.filter((to) => to !== from && allowed(roamer, to));
+		return places[Math.floor(random() * places.length)] ?? from;
+	}
 	const links = from.links.flatMap((id) => findSystem(id) ?? []);
 	const kept = links.filter((to) => allowed(roamer, to));
 	// Someone who was sent outside their regions wanders until they're back in them.

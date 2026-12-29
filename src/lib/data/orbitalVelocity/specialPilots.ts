@@ -524,6 +524,21 @@ export const SPECIAL_PILOTS: SpecialPilot[] = [
 			colors: { hull: [0.42, 0.24, 0.05], plating: [0.12, 0.08, 0.05], trim: [0.1, 0.5, 0.36] }
 		}
 	},
+	{
+		id: 'barnaby-plume',
+		helmet: {
+			id: 'tophat',
+			colors: { shell: '#4a1838', trim: '#e0a63c', visor: '#8ff0e2', suit: '#1f5a5c' }
+		},
+		greeting:
+			'Ah, a customer! Or a thief. Come closer either way. Nothing I sell is useful, and all of it is expensive.',
+		opener:
+			'{player}! Of all the places we could have run into each other. Do you like nice things?',
+		name: 'Barnaby Plume',
+		ship: 'gimcrack',
+		rarity: 'never',
+		look: {}
+	},
 	...SPECIAL_SHIP_PILOTS
 ];
 

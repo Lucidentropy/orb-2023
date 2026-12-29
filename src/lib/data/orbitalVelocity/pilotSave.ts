@@ -29,6 +29,7 @@ import { FLEET, readShipName, withStored } from './hangar';
 import { readRounds } from './ammo';
 import { readArtifacts } from './artifacts';
 import { readLog } from './captainsLog';
+import { NO_COSMETICS, readCosmetics } from './cosmetics';
 import { readCountry } from './flags';
 import { readDeeds } from './deeds';
 import { HELMETS, readEarned, readHelmet } from './helmets';
@@ -104,6 +105,7 @@ export const NEW_PILOT: PilotSave = {
 	helmet: null,
 	helmets: [],
 	title: null,
+	cosmetics: NO_COSMETICS,
 	deeds: [],
 	runs: {},
 	visited: [STARTING_SYSTEM.id],
@@ -176,6 +178,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		helmet: helmet && !HELMETS[helmet.id].reserved ? helmet : null,
 		helmets: readEarned(value.helmets),
 		title: readTitle(value.title),
+		cosmetics: readCosmetics(value.cosmetics),
 		deeds: [],
 		runs: {},
 		visited: [],

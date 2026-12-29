@@ -1,7 +1,7 @@
 import { afterPaint } from '$lib/client/afterPaint';
-import type { LinearColor, ParticleStyle } from '$lib/types/orbitalVelocity';
+import type { ParticleStyle } from '$lib/types/orbitalVelocity';
 import { Particles, type Burst } from './particles';
-import { Ribbons } from './ribbons';
+import { Ribbons, type TrailColor } from './ribbons';
 import type { EffectView } from './shared';
 import type { Trail } from './trail';
 import { finishGpu, startGpu } from '../gpuMeter';
@@ -56,7 +56,7 @@ export class Effects {
 	}
 
 	/** Shows a trail in this frame, around (`x`, `y`). It has to be added again for every frame. */
-	trail(trail: Trail, x: number, y: number, width: number, color: LinearColor): void {
+	trail(trail: Trail, x: number, y: number, width: number, color: TrailColor): void {
 		this.ribbons?.add(trail, this.now, x, y, width, color);
 	}
 

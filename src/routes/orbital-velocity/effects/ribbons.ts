@@ -3,6 +3,8 @@ import { compileProgram } from '../compileProgram';
 import { TONE_GLSL, type EffectView } from './shared';
 import type { Trail } from './trail';
 
+export type TrailColor = LinearColor | ((born: number) => LinearColor);
+
 /** Floats per vertex: place, across, light, core, opacity, color. */
 const LAYOUT = [2, 1, 3, 3];
 const FLOATS = 9;
@@ -70,7 +72,7 @@ export class Ribbons {
 	}
 
 	/** Adds a trail to this frame, drawn around (`x`, `y`) and `width` pixels to each side. */
-	add(trail: Trail, now: number, x: number, y: number, width: number, color: LinearColor): void {
+	add(trail: Trail, now: number, x: number, y: number, width: number, paint: TrailColor): void {
 		const { count, style } = trail;
 		if (count < 2) return;
 		// Two vertices per point, and one more at each end to step over to the next trail.
@@ -100,6 +102,7 @@ export class Ribbons {
 			const light = strength * style.brightness * (1 - age) ** style.falloff;
 			const core = light * style.heat * (1 - age) ** (style.falloff * 0.9);
 			const [px, py] = [x + point[0], y + point[1]];
+			const color = typeof paint === 'function' ? paint(now - age * style.life * 1000) : paint;
 			if (i === count - 1)
 				this.vertex(px + sideX, py + sideY, EDGE, light, core, style.opacity, color);
 			this.vertex(px + sideX, py + sideY, EDGE, light, core, style.opacity, color);

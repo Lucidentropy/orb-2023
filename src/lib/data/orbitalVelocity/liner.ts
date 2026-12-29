@@ -42,7 +42,7 @@ const POD: Span[] = [
 const POD_X = 0.292;
 const POD_Z = 0.165;
 const UP = 180 / Math.PI / 0.25;
-function scrollwork(hull: Form, [from, to]: Span, height: number, tall: number, waves: number) {
+export function scrollwork(hull: Form, [from, to]: Span, height: number, tall: number, waves: number) {
 	const ridge = (path: (at: number) => Span, count: number, wide: (at: number) => number) => ({
 		color: 'crates' as const,
 		gloss: 0.7,

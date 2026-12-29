@@ -7828,26 +7828,49 @@
 
 	function drawFitting(
 		ctx: CanvasRenderingContext2D,
-		width: number,
-		height: number,
+		size: number,
+		angle: number,
+		tilt: number,
 		worn: CosmeticId[]
 	) {
 		const ship = SHIPS[shipClass];
-		const { model, look } = ship;
-		const size = Math.min(width * 0.9, height * 0.62);
-		const at: [number, number] = [width / 2, height * 0.42];
+		const { model, look, stats } = ship;
 		ships.wear('fitting', shipClass, worn);
-		drawPreview(ctx, ship, size, 0, 'fitting', 0, at);
-		const scale = size * 0.4;
+		if (!drawPreview(ctx, ship, size, angle, 'fitting', tilt)) return [];
 		fittingEngines =
 			fittingEngines?.model === model
 				? fittingEngines
 				: { model, engines: model.build(look.details).engines };
-		return fittingEngines.engines.map(({ at: [x, y], radius }) => ({
-			x: at[0] + x * scale,
-			y: at[1] - y * scale,
-			radius: radius * scale
-		}));
+		ships.viewTilt = tilt;
+		ships.leaning = false;
+		const state: ShipState = { ...me, angle, thrust: false, boost: false };
+		const zoom = (size * 0.8) / stats.length;
+		const shown = fittingEngines.engines.map(({ at: [x, y, z], radius }) => {
+			const from = ships.spot('fitting', state, [x, y, z]);
+			const to = ships.spot('fitting', state, [x, y - 1, z]);
+			return {
+				x: size / 2 + from[0] * zoom,
+				y: size / 2 + from[1] * zoom,
+				backX: (to[0] - from[0]) * zoom,
+				backY: (to[1] - from[1]) * zoom,
+				radius: radius * size * 0.4
+			};
+		});
+		ships.viewTilt = VIEW_TILT;
+		ships.leaning = true;
+		return shown;
+	}
+
+	function drawDressed(
+		ctx: CanvasRenderingContext2D | null,
+		ship: ShipClass,
+		size: number,
+		angle?: number,
+		_id?: string,
+		tilt?: number
+	): boolean {
+		if (ships?.ready) ships.wear('dressed', ship.id, holdings.cosmetics.worn);
+		return drawPreview(ctx, ship, size, angle, 'dressed', tilt);
 	}
 	let fittingEngines: { model: ShipModel; engines: ShipEngine[] } | null = null;
 
@@ -10821,7 +10844,7 @@
 							onwear={(wear, on) => ask({ type: 'cosmetic', wear, on })}
 							onseat={(id) => ask({ type: 'crew', seat: id })}
 							onrest={(id) => ask({ type: 'crew', rest: id })}
-							preview={drawPreview}
+							preview={drawDressed}
 							diagram={drawDiagram}
 							ongift={giftCredits}
 							onclose={() => press(() => (panel = null))}
@@ -10887,6 +10910,7 @@
 						credits={holdings.credits}
 						freeShops={gameRules.freeShops}
 						{refused}
+						flown={shipClass}
 						picture={drawFitting}
 						onbuy={(buy) => ask({ type: 'cosmetic', buy })}
 						onwear={(wear, on) => ask({ type: 'cosmetic', wear, on })}

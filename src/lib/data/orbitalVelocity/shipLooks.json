@@ -460,5 +460,10 @@
 	"rose-arc": {
 		"wear": 0.12,
 		"panelLines": 0.54
+	},
+	"gimcrack": {
+		"wear": 0.06,
+		"panelLines": 0.5,
+		"shine": 1.5
 	}
 }

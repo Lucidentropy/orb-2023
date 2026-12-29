@@ -5,15 +5,15 @@ import { TONE_GLSL, type EffectView } from './shared';
 
 /** The most there can be at once. Past this, new ones replace the oldest. */
 export const MAX_PARTICLES = 16384;
-/** Place and velocity, birth, life, drag and opacity, color and heat, then sizes and brightness. */
-const LAYOUT = [4, 4, 4, 3];
+/** Place and velocity, birth, life, drag and opacity, color and heat, then sizes, brightness and twinkle. */
+const LAYOUT = [4, 4, 4, 4];
 const FLOATS = LAYOUT.reduce((sum, size) => sum + size, 0);
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec4 aMotion;
 layout(location = 1) in vec4 aTime;
 layout(location = 2) in vec4 aColor;
-layout(location = 3) in vec3 aSize;
+layout(location = 3) in vec4 aSize;
 uniform vec4 uView;
 uniform float uNow;
 out vec2 vPoint;
@@ -30,7 +30,8 @@ void main() {
 	vPoint = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
 	vLeft = 1.0 - age;
 	vColor = aColor;
-	vLook = vec2(aTime.w, aSize.z);
+	float glint = 0.5 + 0.5 * sin(seconds * aSize.w + aMotion.z * 1.7 + aMotion.w * 0.9);
+	vLook = vec2(aTime.w, aSize.z * (aSize.w > 0.0 ? 0.3 + 2.4 * pow(glint, 5.0) : 1.0));
 	float gone = aTime.z > 0.0 ? (1.0 - exp(-aTime.z * seconds)) / aTime.z : seconds;
 	vec2 place = aMotion.xy + aMotion.zw * gone + vPoint * mix(aSize.x, aSize.y, age);
 	gl_Position = vec4((place - uView.xy) * uView.zw, 0.0, 1.0);
@@ -131,6 +132,7 @@ export class Particles {
 			data[at + 12] = style.size[0] * size;
 			data[at + 13] = style.size[1] * size;
 			data[at + 14] = style.brightness;
+			data[at + 15] = (style.twinkle ?? 0) * (0.6 + Math.random() * 0.8);
 			expiry[slot] = born + life * 1000;
 			this.newest++;
 		}

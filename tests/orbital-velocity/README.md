@@ -65,6 +65,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `beacons.mjs`     | Message beacons: allowed text, limits, storage, who can remove one, who sees them and reading them out            |
 | `projects.mjs`    | Derelict stations, deliveries from different pilots adding up, what opens after the last one, and saving them      |
 | `world.mjs`       | What admins change: community goals, events and travelling pilots, what’s refused, and who hears about it            |
+| `merchant.mjs`    | The travelling merchant: random jumps, no gossip about him, buying from him, and what other pilots see              |
 | `questShip.mjs`   | Borrowed ships: what waits with the pilot’s own, getting it back, losing the borrowed one and leaving the game      |
 | `arena.mjs`       | The arena: getting in and out, counting waves, points and prizes, high scores, and dropping out of a bout            |
 | `towing.mjs`      | Ships to tow: what boards offer, attaching and letting go of the line, how it pulls, jumps, landing and losing one |

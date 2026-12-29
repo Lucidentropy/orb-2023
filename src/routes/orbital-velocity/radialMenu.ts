@@ -25,6 +25,8 @@ export const RADIAL_ICONS = {
 	escorts: 'M12 2l4 9-4-2-4 2zM5 12l4 9-4-2-4 2zM19 12l4 9-4-2-4 2z',
 	aim: 'M11 1h2v4.1A7 7 0 0 1 18.9 11H23v2h-4.1A7 7 0 0 1 13 18.9V23h-2v-4.1A7 7 0 0 1 5.1 13H1v-2h4.1A7 7 0 0 1 11 5.1zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
 	flag: 'M4 2h2v1h14l-3 5 3 5H6v9H4z',
+	confetti:
+		'M2 22l6-14 8 8zM13 2h2v5h-2zM17 9h5v2h-5zM8 2h2.5v2.5H8zM19.5 3H22v2.5h-2.5zM19.5 14H22v2.5h-2.5zM15.5 7L19 3.5 20.5 5 17 8.5z',
 	message: 'M3 4h18v12H11l-5 5v-5H3zM7 7.5v1.5h10V7.5zM7 11v1.5h7V11z',
 	social: 'M2 3h13v9H8l-4 4v-4H2zM17 7h5v9h-2v4l-4-4H9v-2h8z',
 	radio:

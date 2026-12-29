@@ -1,3 +1,4 @@
+import type { FancyExhaust } from './cosmetics';
 import type {
 	LinearColor,
 	ParticleStyle,
@@ -9,6 +10,48 @@ export function exhaustTrail(exhaust: ShipExhaust): TrailStyle {
 	const { life, width, endWidth, falloff, brightness, heat } = exhaust;
 	return { life, width: [width, endWidth], falloff, brightness, heat, opacity: 0.7 };
 }
+
+export const dressedExhaust = (exhaust: ShipExhaust, fancy: FancyExhaust): ShipExhaust => ({
+	...exhaust,
+	life: exhaust.life * fancy.lasts,
+	length: exhaust.length * fancy.lasts,
+	endWidth: Math.max(exhaust.endWidth, exhaust.width * fancy.endWidth),
+	falloff: exhaust.falloff * 0.5,
+	brightness: Math.max(1.5, exhaust.brightness) * (fancy.flakes ? 0.3 : 1),
+	heat: fancy.heat,
+	sparks: Math.max(18, exhaust.sparks) * fancy.sparks,
+	sparkLife: exhaust.sparkLife * fancy.lasts,
+	sparkSpread: exhaust.sparkSpread * 1.6,
+	sparkBrightness: Math.max(0.9, exhaust.sparkBrightness)
+});
+
+export const FLAKES: Partial<ParticleStyle> = {
+	size: [0.95, 0.7],
+	speed: [0.12, 1.05],
+	drag: 0.9,
+	brightness: 1.05,
+	heat: 0.16,
+	twinkle: 17
+};
+
+export const CONFETTI_COLORS: LinearColor[] = [
+	[1, 0.08, 0.32],
+	[0.03, 0.58, 1],
+	[1, 0.64, 0.05],
+	[0.28, 0.14, 1],
+	[0.08, 0.77, 0.15]
+];
+
+export const CONFETTI: ParticleStyle = {
+	life: [1.6, 3.6],
+	speed: [60, 520],
+	spread: Math.PI,
+	size: [1.5, 1.1],
+	drag: 2.6,
+	brightness: 2,
+	heat: 0.1,
+	opacity: 0.9
+};
 
 /** The short flame of a retro thruster. */
 export const RETRO_TRAIL: TrailStyle = {

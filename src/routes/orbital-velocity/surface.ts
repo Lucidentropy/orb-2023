@@ -51,12 +51,16 @@ Surface material(vec2 p, int finish) {
 		s.slope = (across ? vec2(cos(f.x * 3.14159), 0.0) : vec2(0.0, cos(f.y * 3.14159))) * 0.2 * fine;
 		s.shine = 1.8;
 	} else if (finish == 6) {
-		// Thin foil, crumpled where it was wrapped on.
-		vec3 q = vec3(p * 2.3, 1.0);
-		s.slope = (vec2(noise(q + 9.0), noise(q + 17.0)) - 0.5) * 1.8 * clear;
-		s.slope += (vec2(noise(q * 2.9 + 4.0), noise(q * 2.9 + 21.0)) - 0.5) * 0.7 * clear;
-		s.tone = 0.82 + noise(q * 1.7) * 0.36;
-		s.shine = 2.6;
+		vec2 at = p * 0.5;
+		vec2 cell = floor(at);
+		vec2 f = fract(at) - 0.5;
+		vec2 edge = 0.5 - abs(f);
+		vec2 wide = fwidth(at);
+		float fine = 1.0 - smoothstep(0.15, 0.5, max(wide.x, wide.y));
+		s.seam = (1.0 - smoothstep(0.008, 0.016 + max(wide.x, wide.y), min(edge.x, edge.y))) * fine;
+		s.slope = (vec2(hash(cell + 3.0), hash(cell + 7.0)) - 0.5) * 0.16 * fine - f * 0.1 * fine;
+		s.tone = 1.0 + streaks(p * 0.6, fwidth(p.x) * 0.6) * 0.09;
+		s.shine = 2.2;
 	} else {
 		// Small matte tiles, each fired a little differently.
 		vec2 at = p * 2.2;
@@ -75,7 +79,7 @@ Surface material(vec2 p, int finish) {
 /** How much a finish mirrors what's around it, and the tint it gives that. */
 vec4 mirrorOf(int finish) {
 	if (finish == 4) return vec4(1.0, 1.0, 1.0, 0.8);
-	if (finish == 6) return vec4(1.0, 0.74, 0.3, 0.35);
+	if (finish == 6) return vec4(1.0, 0.72, 0.28, 0.9);
 	return vec4(0.0);
 }
 

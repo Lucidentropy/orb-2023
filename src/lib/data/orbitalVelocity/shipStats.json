@@ -929,5 +929,12 @@
 		"turnRate": 2.9,
 		"lean": 0.4189,
 		"length": 112
+	},
+	"gimcrack": {
+		"maxSpeed": 420,
+		"acceleration": 170,
+		"turnRate": 1.4,
+		"lean": 0.2,
+		"length": 196
 	}
 }

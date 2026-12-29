@@ -58,6 +58,7 @@ import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { effectsOf, OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
 import { counted, feltBy } from '$lib/data/orbitalVelocity/record';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { canWear, COSMETICS, isCosmetic, withWorn } from '$lib/data/orbitalVelocity/cosmetics';
 import { cantDemand, TRIBUTE, tributeDue, wavesOf } from '$lib/data/orbitalVelocity/tribute';
 import type {
 	AdriftCrate,
@@ -91,7 +92,8 @@ const DEALINGS = [
 	'gamble',
 	'note',
 	'heard',
-	'translate'
+	'translate',
+	'cosmetic'
 ];
 
 export const isDealing = (type: unknown): boolean =>
@@ -126,6 +128,8 @@ export interface DealingRoom {
 	send(id: string, message: OrbitalVelocityServerMessage): void;
 	due(id: string, kind: string, gap: number): boolean;
 	canPay(credits: number, cost: number): boolean;
+	meetsMerchant(id: string): boolean;
+	restyled(id: string): void;
 	/** Sets cargo from a pilot's hold adrift behind their ship. */
 	jettison(id: string, good: GoodId, loads: number[]): void;
 	/** A crate adrift where the pilot is. */
@@ -242,6 +246,10 @@ export class Dealings {
 				return this.note(id, save, update);
 			case 'heard':
 				return this.heard(id, save, update.turn);
+			case 'cosmetic':
+				return 'buy' in update
+					? this.buyCosmetic(id, save, update.buy)
+					: this.wear(id, save, update.wear, update.on === true);
 		}
 	}
 
@@ -265,6 +273,32 @@ export class Dealings {
 			credits: afterPaying(save.credits, cost),
 			licenses: [...save.licenses, license]
 		});
+	}
+
+	private buyCosmetic(id: string, save: PilotSave, item: unknown): void {
+		const { owned, worn } = save.cosmetics;
+		if (!isCosmetic(item) || owned.includes(item)) return;
+		if (!this.room.meetsMerchant(id))
+			return this.room.refuse(id, 'The merchant isn’t here anymore');
+		const { price } = COSMETICS[item];
+		if (!this.room.canPay(save.credits, price))
+			return this.room.refuse(id, short(save.credits, price));
+		this.room.keep(id, {
+			...save,
+			credits: afterPaying(save.credits, price),
+			cosmetics: {
+				owned: [...owned, item],
+				worn: canWear(item) ? withWorn(worn, item, true) : worn
+			}
+		});
+		this.room.restyled(id);
+	}
+
+	private wear(id: string, save: PilotSave, item: unknown, on: boolean): void {
+		const { owned, worn } = save.cosmetics;
+		if (!isCosmetic(item) || !owned.includes(item) || !canWear(item)) return;
+		this.room.keep(id, { ...save, cosmetics: { owned, worn: withWorn(worn, item, on) } });
+		this.room.restyled(id);
 	}
 
 	private bribe(id: string, save: PilotSave, portId: unknown): void {

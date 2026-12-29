@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity';
+	import { COSMETICS, isCosmetic } from '$lib/data/orbitalVelocity/cosmetics';
 	import { crewedStats } from '$lib/data/orbitalVelocity/crew';
 	import { shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
@@ -21,7 +22,7 @@
 	import { sharesEnergy } from '$lib/orbitalVelocity/energy';
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import { PART_NAMES, partEffects, SHIP_PARTS, type ShipPart } from '$lib/orbitalVelocity/combat';
-	import type { PilotHoldings, SavedShip, ShipClass } from '$lib/types/orbitalVelocity';
+	import type { CosmeticId, PilotHoldings, SavedShip, ShipClass } from '$lib/types/orbitalVelocity';
 	import type { ShipNow } from './ShipStatus.svelte';
 	import Gauges, { type Gauge } from './ui/Gauges.svelte';
 	import MakerMark from './ui/MakerMark.svelte';
@@ -35,6 +36,7 @@
 		/** Whether ships that nobody is playing may hail the pilot. */
 		comms: boolean;
 		oncomms: (on: boolean) => void;
+		onwear: (id: CosmeticId, on: boolean) => void;
 		/** Draws a ship as the shipyard does, or straight onto the game's canvas without one. */
 		preview: (
 			ctx: CanvasRenderingContext2D | null,
@@ -46,7 +48,7 @@
 		) => boolean;
 	}
 
-	let { ship, holdings, now, comms, oncomms, preview }: Props = $props();
+	let { ship, holdings, now, comms, oncomms, preview, onwear }: Props = $props();
 
 	/** A part under this share is failing rather than only damaged. */
 	const FAILING = 0.4;
@@ -60,6 +62,17 @@
 	let stats = $derived(crewedStats(statsOf(ship), holdings.crew, ship.shipClass));
 	let effects = $derived(partEffects(now.parts));
 	let fuelMost = $derived(fuelCapacityOf(ship));
+	const WORN = [
+		{ kind: 'paint', name: 'Paint' },
+		{ kind: 'exhaust', name: 'Exhaust' }
+	] as const;
+	let wardrobe = $derived(
+		WORN.map((slot) => ({
+			...slot,
+			owned: holdings.cosmetics.owned.filter((id) => COSMETICS[id].kind === slot.kind),
+			worn: holdings.cosmetics.worn.find((id) => COSMETICS[id].kind === slot.kind)
+		})).filter(({ owned }) => owned.length)
+	);
 	let equipment = $derived(ship.outfits.map((id) => OUTFITS[id]));
 
 	/** On a phone the flight controls would show through a picture on the game's own canvas. */
@@ -116,6 +129,11 @@
 		['Jumps from', whole(jumpDistanceOf(ship)), 'm'],
 		['Free space', whole(spaceOf(ship.shipClass, ship) - spaceUsed(ship)), 't']
 	]);
+
+	function dress(id: string, worn?: CosmeticId) {
+		if (isCosmetic(id)) onwear(id, true);
+		else if (worn) onwear(worn, false);
+	}
 
 	/** What a part's damage does to the ship, or null while it's whole. */
 	function effectOf(part: ShipPart): string | null {
@@ -202,6 +220,26 @@
 			<h3 class="game-heading m-0">Condition</h3>
 			<Gauges gauges={condition} />
 		</section>
+		{#if wardrobe.length}
+			<section class="m-0 flex flex-col gap-3">
+				<h3 class="game-heading m-0">Paint and exhaust</h3>
+				{#each wardrobe as { kind, name, owned, worn } (kind)}
+					<label class="flex flex-col gap-1">
+						<span class="game-label">{name}</span>
+						<select
+							class="game-field w-full"
+							value={worn ?? ''}
+							onchange={(e) => dress(e.currentTarget.value, worn)}
+						>
+							<option value="">None</option>
+							{#each owned as id (id)}
+								<option value={id}>{COSMETICS[id].name}</option>
+							{/each}
+						</select>
+					</label>
+				{/each}
+			</section>
+		{/if}
 		<section class="m-0 flex flex-col gap-3">
 			<h3 class="game-heading m-0">Comms</h3>
 			<label class="game-readout flex-row! cursor-pointer items-center justify-between gap-3">

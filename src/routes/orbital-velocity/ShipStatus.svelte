@@ -42,6 +42,7 @@
 	import { titled } from '$lib/data/orbitalVelocity/titles';
 	import type { Flag } from '$lib/types/auth';
 	import type {
+		CosmeticId,
 		CountryId,
 		CrewId,
 		DeedId,
@@ -124,6 +125,7 @@
 		onhelmet: (helmet: PilotHelmet) => void;
 		ontitle: (title: DeedId | null) => void;
 		oncountry: (country: CountryId | null) => void;
+		onwear: (id: CosmeticId, on: boolean) => void;
 		/** Gives one of the crew a seat, or takes them out of it. */
 		onseat: (id: CrewId) => void;
 		onrest: (id: CrewId) => void;
@@ -175,6 +177,7 @@
 		onhelmet,
 		ontitle,
 		oncountry,
+		onwear,
 		onseat,
 		onrest,
 		preview,
@@ -292,7 +295,7 @@
 				{:else if tab === 'cards'}
 					<CardsTab {holdings} />
 				{:else if tab === 'ship'}
-					<ShipTab {ship} {holdings} {now} {comms} {oncomms} {preview} />
+					<ShipTab {ship} {holdings} {now} {comms} {oncomms} {preview} {onwear} />
 				{:else if tab === 'weapons'}
 					<WeaponsTab
 						{ship}

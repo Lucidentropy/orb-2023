@@ -80,6 +80,7 @@ export const SHIP_KINDS: Record<ShipClassId, readonly ShipPathId[]> = {
 	piggyback: ['passengers'],
 	'blue-sound': ['bounty-hunter'],
 	'rose-arc': ['passengers'],
+	gimcrack: ['trader'],
 	reprieve: ['explorer'],
 	'sun-streak': ['explorer'],
 	'last-watch': ['bounty-hunter'],
