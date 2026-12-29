@@ -168,8 +168,8 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 - **The pilot's credits** are always shown with `ui/Credits.svelte`, or `drawCredits` on the canvas. Both read the one `CreditCounter` that `GameCanvas` keeps (`creditCounter.svelte.ts`), so every change rolls to the new amount in green or red. With reduced motion the number jumps there and only the color shows. Prices and pay use `formatCredits`.
 - **A port is left, not closed:** its main action is Undock or Take off, so it has no ✕. Every screen of a port has `PortStats` in the footer: credits, the ship, and how full its hold, seats and magazines are. The note to the right of Passengers (Cargo if the ship has no seats) opens the same music player as in flight. It sits over the port window, which stays in place and waits until the player closes.
 - **Sizes:** there are three, set with `size`, and `GameWindow` gives each its width and height. Don't add others or override them.
-  - `small` (42rem wide) is only as high as what's inside, for something short that comes up while playing: a hail, a boarded ship, the ship being destroyed, a message beacon, who's online, reporting an issue, an event dialog.
-  - `medium` (64rem wide, 53rem high) is what a window is if nothing is set: ports, the bar, the status window, Options, How to Play. The height doesn't change with what's inside, so nothing jumps between tabs, and longer content scrolls.
+  - `small` (42rem wide) is only as high as what's inside, for something short that comes up while playing: a hail, a boarded ship, the ship being destroyed, a message beacon, who's online, an event dialog.
+  - `medium` (64rem wide, 53rem high) is what a window is if nothing is set: ports, the bar, the status window, Options, How to Play, reporting an issue. The height doesn't change with what's inside, so nothing jumps between tabs, and longer content scrolls.
   - `full` takes all the room there is, up to 112rem wide: the shipyard, the outfitter, the map, the Codex.
 - **Flying on:** `flying` is for a window the pilot uses while flying, which is only a hail so far. Clicks in it leave the keyboard to the game. With `calm` it looks like any other window. With `combat` it moves and scales into a narrower one (28rem) at the top left, or at the bottom in narrow views, and dims nothing behind it.
 - **Edges:** `flush` lets what's inside, such as a map, reach the edges and scroll by itself.
@@ -260,6 +260,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `PilotShot` | Someone talking over the radio: their `HelmetView` in a cockpit, seen by its camera |
 | `TargetIcon` | A kind of place in the target list, or a crate, in two shades of one color |
 | `StatusIcon` | Line pictures for the status window: its pages, kinds of cargo, the ship's systems and a lock |
+| `IssueIcon` | Line pictures for the kinds of issue reports and the parts of the game they’re about |
 | `RatingBadge` | The mark of a combat rating, by its level: chevrons, then stars |
 | `DieFace` | One of the 18 symbols on the dice in bars |
 | `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `image` gives the address of a ready-made picture and `picture` draws one. `tag` puts a few words over each picture, such as an outfit’s size. `large` gives the pictures most of the card, `corner` puts a letter in its bottom right corner, and `onmenu` hears a right-click |

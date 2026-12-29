@@ -20,6 +20,41 @@ export const ISSUE_KINDS: Choice<IssueKind>[] = [
 	{ id: 'other', label: 'Other' }
 ];
 
+/** What each kind of report is asked for, with examples. */
+export const ISSUE_PROMPTS: Record<IssueKind, { title: string; example: string; details: string }> =
+	{
+		bug: {
+			title: 'What happened',
+			example: 'The shuttle landed inside the station',
+			details: 'What you were doing, what you expected, how to make it happen again'
+		},
+		looks: {
+			title: 'What looks wrong',
+			example: 'The station’s shadow is on the wrong side',
+			details: 'Where you saw it, and what it looks like'
+		},
+		slow: {
+			title: 'When is it slow',
+			example: 'It stutters when I land on a planet',
+			details: 'What was on the screen, how long it lasted, whether it happens each time'
+		},
+		balance: {
+			title: 'What’s too much or too little',
+			example: 'Torpedoes take too long to reload',
+			details: 'What you were flying, and what would feel better'
+		},
+		idea: {
+			title: 'What’s the idea',
+			example: 'Let me name my ship',
+			details: 'How it would work, and what it would be good for'
+		},
+		other: {
+			title: 'What’s it about',
+			example: 'One line that sums it up',
+			details: 'Anything else that helps to understand it'
+		}
+	};
+
 export const ISSUE_AREAS: Choice<IssueArea>[] = [
 	{ id: 'flight', label: 'Flying' },
 	{ id: 'combat', label: 'Weapons and combat' },
