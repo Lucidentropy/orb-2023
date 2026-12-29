@@ -58,6 +58,7 @@
 		search: 'missions',
 		tour: 'passengers',
 		escort: 'escorts',
+		tow: 'engines',
 		story: 'notes'
 	};
 	const KINDS = Object.keys(ICONS);

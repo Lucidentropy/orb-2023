@@ -6,12 +6,14 @@
 		ESCORTS,
 		flyingOf,
 		missionEscorts,
+		missionTows,
 		reviveFee,
 		termsOf
 	} from '$lib/data/orbitalVelocity/hiredEscorts';
 	import { shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+	import { findSystem } from '$lib/data/orbitalVelocity/systems';
 	import type { EscortOrder, FormationId, Mission, SavedEscort } from '$lib/types/orbitalVelocity';
 	import FormationPicker from './FormationPicker.svelte';
 	import type { EscortNow } from './npcCombat';
@@ -59,7 +61,7 @@
 	const BLOCKS = 20;
 	const lit = (share: number) => (share > 0 ? Math.max(1, Math.round(share * BLOCKS)) : 0);
 	const percent = (share: number) => `${Math.round(share * 100)}%`;
-	let along = $derived(missions.filter((mission) => mission.escorts));
+	let along = $derived(missions.filter(({ escorts, tow }) => escorts || tow));
 </script>
 
 {#snippet bar(label: string, share: number, tone: string)}
@@ -92,7 +94,7 @@
 {/snippet}
 
 <div class="flex flex-col gap-5">
-	{#if flyingOf(escorts).length || along.length}
+	{#if flyingOf(escorts).length || along.some((mission) => mission.escorts)}
 		<section class="m-0 flex flex-col gap-2">
 			<h3 class="game-heading m-0">Orders</h3>
 			<ul class="orders m-0 grid list-none gap-2 p-0" aria-label="What your escorts do">
@@ -123,7 +125,7 @@
 		<section class="m-0 flex flex-col gap-2">
 			<h3 class="game-heading m-0">Mission: {mission.title}</h3>
 			<ul class="m-0 flex list-none flex-col gap-2 p-0">
-				{#each missionEscorts([mission]) as escort (escort.id)}
+				{#each [...missionEscorts([mission]), ...missionTows([mission])] as escort (escort.id)}
 					{@const ship = SHIPS[escort.shipClass]}
 					{@const state = now[escort.id]}
 					<li class="game-item game-item-on m-0 flex items-center gap-3">
@@ -135,11 +137,15 @@
 							<div class="min-w-0">
 								<div class="game-text text-lg leading-tight text-white">{escort.name}</div>
 								<div class="text-sm text-orb-highlight">
-									{ship.name}, {sizeClassOf(ship).name.toLowerCase()}{#if escort.broken}
+									{ship.name}, {sizeClassOf(ship).name.toLowerCase()}{#if escort.tow}
+										· {escort.tow.hooked
+											? 'on your tow line'
+											: `adrift in the ${findSystem(escort.tow.system)?.name} system`}
+									{:else if escort.broken}
 										· <span class="text-(--orb-danger)">badly damaged</span>{/if}
 								</div>
 							</div>
-							{#if state?.down}
+							{#if state?.down && !escort.tow}
 								{@render down()}
 							{:else if state}
 								{@render health(state)}
@@ -155,8 +161,14 @@
 				{/each}
 			</ul>
 			<p class="m-0 text-sm text-orb-muted">
-				They fly with you until the mission ends. Lose one, or leave one behind without power, and
-				it’s over.
+				{#if mission.tow}
+					Attach the tow line or let go of it by right-clicking the ship, or with
+					<kbd class="game-key">B</kbd> while it’s your target. If the ship is destroyed, the mission
+					is over.
+				{:else}
+					They fly with you until the mission ends. Lose one, or leave one behind without power, and
+					it’s over.
+				{/if}
 			</p>
 		</section>
 	{/each}

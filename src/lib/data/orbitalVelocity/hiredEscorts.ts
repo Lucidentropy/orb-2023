@@ -5,6 +5,7 @@ import type {
 	FactionId,
 	Mission,
 	MissionEscort,
+	MissionTow,
 	OutfitId,
 	SavedEscort,
 	ShipClassId,
@@ -144,6 +145,17 @@ const RESISTED = [
 	'No. And take your boots off next time.'
 ];
 
+const HAILED_ADRIFT = [
+	'Engines are dead and so is the coffee machine. Throw us a line.',
+	'Are you the tow? Please say you’re the tow.',
+	'We’ve been looking at the same star for two days. Get us out of here.'
+];
+const HAILED_TOWED = [
+	'Nice and steady. We’ll hold on back here.',
+	'Somebody’s seasick, but keep going.',
+	'Line’s holding. Mind the corners.'
+];
+
 const HAILED_MISSION = [
 	'Following you. We’re not much good at the other way around.',
 	'Still behind you. Let’s get this over with.',
@@ -156,10 +168,18 @@ const pick = <T>(random: Random, list: T[]): T => list[Math.floor(random() * lis
 export const resistedLine = () => pick(Math.random, RESISTED);
 
 /** What an escort says when its own pilot hails it. */
-export const escortGreeting = ({ kind }: Pick<SavedEscort, 'kind'>) =>
+export const escortGreeting = ({ kind, tow }: Pick<SavedEscort, 'kind' | 'tow'>) =>
 	pick(
 		Math.random,
-		kind === 'captured' ? HAILED_CAPTURED : kind === 'mission' ? HAILED_MISSION : HAILED
+		tow
+			? tow.hooked
+				? HAILED_TOWED
+				: HAILED_ADRIFT
+			: kind === 'captured'
+				? HAILED_CAPTURED
+				: kind === 'mission'
+					? HAILED_MISSION
+					: HAILED
 	);
 
 export const pilotName = (random: Random) => `${pick(random, FIRST)} ${pick(random, LAST)}`;
@@ -210,19 +230,36 @@ export const flyingOf = (escorts: SavedEscort[]): SavedEscort[] =>
 /** The ships that fly with a pilot for their missions. They aren't part of the wing, and are gone with the mission. */
 export const missionEscorts = (missions: Pick<Mission, 'id' | 'escorts'>[]): SavedEscort[] =>
 	missions
-		.flatMap(({ id, escorts }) =>
-			(escorts ?? []).map((ship, i) => {
-				const hash = hashText(`${id}:${i}`);
-				return {
-					...ship,
-					id: `mission${`${hash}`.replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)])}`,
-					look: `mission-${hash % 1_000_000}`,
-					kind: 'mission' as const,
-					jumps: null
-				};
-			})
-		)
+		.flatMap(({ id, escorts }) => (escorts ?? []).map((ship, i) => alongFor(ship, `${id}:${i}`)))
 		.slice(0, ESCORTS.forMissions);
+
+function alongFor(ship: MissionEscort, key: string): SavedEscort {
+	const hash = hashText(key);
+	return {
+		...ship,
+		id: `mission${`${hash}`.replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)])}`,
+		look: `mission-${hash % 1_000_000}`,
+		kind: 'mission',
+		jumps: null
+	};
+}
+
+/** The ships a pilot has to tow for their missions, whether or not they're hooked up yet. */
+export const missionTows = (missions: Pick<Mission, 'id' | 'tow' | 'towed'>[]): SavedEscort[] =>
+	missions.flatMap(({ id, tow, towed }) => {
+		if (!tow) return [];
+		const { system, name, shipClass } = tow;
+		const ship = alongFor({ shipClass, name, broken: true }, `${id}:tow`);
+		return [{ ...ship, tow: { mission: id, system, hooked: !!towed } }];
+	});
+
+/** Reads the ship a saved mission has to tow, or null if it's no longer in the game. */
+export function readTow(value: unknown): MissionTow | null {
+	if (!isObject(value) || typeof value.system !== 'string') return null;
+	if (!isShipClass(value.shipClass) || !canEscort(value.shipClass)) return null;
+	const { system, shipClass } = value;
+	return { system, name: cleanName(value.name) || SHIPS[shipClass].name, shipClass };
+}
 
 /** Reads the ships that come with a saved mission, leaving out any that are no longer in the game. */
 export function readMissionEscorts(value: unknown): MissionEscort[] {

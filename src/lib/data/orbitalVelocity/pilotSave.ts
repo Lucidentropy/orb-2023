@@ -32,7 +32,7 @@ import { readLog } from './captainsLog';
 import { readCountry } from './flags';
 import { readDeeds } from './deeds';
 import { HELMETS, readEarned, readHelmet } from './helmets';
-import { readEscorts, readMissionEscorts } from './hiredEscorts';
+import { readEscorts, readMissionEscorts, readTow } from './hiredEscorts';
 import { FACTIONS, STARTING_STANDING } from './factions';
 import { GOOD_IDS, GOODS, isGood, MARKET } from './goods';
 import { RECORD_IDS, STANDING_LIMIT } from './record';
@@ -343,6 +343,7 @@ export function readMissionParts(value: unknown): Mission[] {
 	const [pay, jumps] = [number(value.pay), number(value.jumps)];
 	if (!id || !title || description === null || done === null || !from) return [];
 	if (pay === null || jumps === null) return [];
+	if (value.tow && !readTow(value.tow)) return [];
 	const old = !('cargo' in value) && isGood(value.good) && wholeTons(value.tons) > 0;
 	const cargo: MissionCargo | null = old
 		? {
@@ -363,6 +364,7 @@ export function readMissionParts(value: unknown): Mission[] {
 	const patrol = readPatrol(value.patrol);
 	const search = readSearch(value.search);
 	const tour = readTour(value.tour);
+	const tow = readTow(value.tow);
 	const mission: Mission = {
 		id,
 		kind: Object.hasOwn(MISSION_KINDS, String(value.kind))
@@ -392,6 +394,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		...(patrol ? { patrol } : {}),
 		...(search ? { search } : {}),
 		...(tour ? { tour } : {}),
+		...(tow ? { tow } : {}),
 		pay: Math.max(0, Math.round(pay)),
 		favor: readFavor(value.favor),
 		...(isLicense(value.license) ? { license: value.license } : {}),
@@ -410,6 +413,7 @@ export function readMissionParts(value: unknown): Mission[] {
 			? { searched: value.searched.filter((id): id is string => typeof id === 'string') }
 			: {}),
 		...(value.patrolDone === true ? { patrolDone: true } : {}),
+		...(tow && value.towed === true ? { towed: true } : {}),
 		...(search && wholeTons(value.found) ? { found: wholeTons(value.found) } : {}),
 		...(tour && wholeTons(value.homeBy) ? { homeBy: wholeTons(value.homeBy) } : {}),
 		...(tour && Array.isArray(value.seen)

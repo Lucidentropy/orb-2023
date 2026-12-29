@@ -37,6 +37,7 @@ import {
 import { coldHeat, heatEffects, heatShare, warmByFiring } from '$lib/orbitalVelocity/heat';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { coast, keepInSystem, shortestTurn } from '$lib/orbitalVelocity/flight';
+import { drag, drift, trail } from '$lib/orbitalVelocity/tow';
 import {
 	comeAround,
 	layOut,
@@ -152,6 +153,8 @@ const LOST_LINES = 2;
 const TUMBLE = 0.5;
 /** How far behind their places the player's escorts drop out of hyperspace, in pixels. */
 const ESCORTS_ARRIVE = 500;
+/** Radians per second a stranded ship turns while nobody tows it. */
+const ADRIFT_SPIN = 0.05;
 /** The share of its shield under which an escort's counts as gone, the share of its hull under which it then pulls back, and the share of its shield it goes back in at. */
 const GONE = 0.05;
 const HURT = 0.5;
@@ -288,6 +291,9 @@ interface Fighter extends Toughness {
 	troubled: boolean;
 	/** Whether it has no shield or guns, and only part of its hull. */
 	broken: boolean;
+	/** For a ship without engines that a mission wants towed, whether it's on the player's tow line, and how long that is. */
+	tow: 'adrift' | 'hooked' | null;
+	line: number;
 	/** When it last hit the player, and the escort that last hit it and when, in seconds. */
 	hitPlayer: number;
 	hitBy: { id: string; at: number } | null;
@@ -729,6 +735,8 @@ export class NpcCombat {
 			hurt: false,
 			troubled: false,
 			broken: false,
+			tow: null,
+			line: 0,
 			hitPlayer: -Infinity,
 			hitBy: null,
 			post: null,
@@ -888,9 +896,14 @@ export class NpcCombat {
 	 * Keeps the ships the player hired or captured flying with them. In space, those that aren't
 	 * there yet turn up: out of hyperspace after a jump, in place of a derelict that was just
 	 * captured, or beside the player. In port they land too, and one that's no longer the player's
-	 * goes its own way.
+	 * goes its own way. One on a tow line is behind the player from the moment they come out of
+	 * hyperspace.
 	 */
-	follow(roster: SavedEscort[], leader: Leader, where: 'space' | 'port' | 'away'): void {
+	follow(
+		roster: SavedEscort[],
+		leader: Leader,
+		where: 'space' | 'port' | 'away' | 'arriving'
+	): void {
 		if (!this.leader || this.arriving || where !== 'space') this.heading = leader.ship.angle;
 		this.leader = leader;
 		const mine = new Set(roster.map(({ id }) => id));
@@ -904,26 +917,74 @@ export class NpcCombat {
 			const there = fighter.mood !== 'gone' && fighter.mood !== 'wrecked';
 			if (!mine.has(fighter.wingmate)) {
 				fighter.wingmate = null;
-				if (there && !isDown(fighter)) Object.assign(fighter, { mood: 'leaving', since: 0 });
-			} else if (where === 'port' && there) fighter.docking ??= 0;
+				if (fighter.tow) this.hook(fighter, false);
+				else if (there && !isDown(fighter)) Object.assign(fighter, { mood: 'leaving', since: 0 });
+			} else if (where === 'port' && there && fighter.tow !== 'adrift') fighter.docking ??= 0;
 		}
+		for (const mate of roster)
+			if (mate.tow && (where === 'space' || (where === 'arriving' && mate.tow.hooked)))
+				this.haul(mate, mate.tow.hooked);
 		if (where !== 'space') return;
+		const wing = roster.filter(({ tow }) => !tow);
 		const lengthOf = (shipClass: ShipClassId) => SHIPS[shipClass].stats.length;
 		const lead = lengthOf(leader.ship.shipClass);
-		const lengths = roster.map(({ shipClass }) => lengthOf(shipClass));
+		const lengths = wing.map(({ shipClass }) => lengthOf(shipClass));
 		this.places = layOut(this.formation, lead, lengths);
 		this.roam = roamOf(lead, lengths, this.discipline);
 		this.mostTurn = turnRateOf(
 			this.places,
-			roster.map(({ shipClass }) => SHIPS[shipClass].stats)
+			wing.map(({ shipClass }) => SHIPS[shipClass].stats)
 		);
-		roster.forEach((mate, slot) => {
+		wing.forEach((mate, slot) => {
 			if (this.lost.has(mate.id)) return;
 			const known = this.fighters.get(escortShipId(mate));
 			if (known?.wingmate && known.mood !== 'gone') known.slot = slot;
 			else this.join(mate, slot);
 		});
 		this.arriving = false;
+	}
+
+	/** Keeps a stranded ship in the system, on the player's tow line or adrift. */
+	private haul(mate: SavedEscort, hooked: boolean): void {
+		if (this.lost.has(mate.id)) return;
+		const id = escortShipId(mate);
+		const known = this.fighters.get(id);
+		if (!known?.wingmate || known.mood === 'gone') this.join(mate, -1);
+		const fighter = this.fighters.get(id);
+		if (fighter) this.hook(fighter, hooked);
+	}
+
+	private hook(fighter: Fighter, hooked: boolean): void {
+		const tow = hooked ? 'hooked' : 'adrift';
+		if (fighter.tow === tow || !this.leader) return;
+		fighter.tow = tow;
+		if (!isDown(fighter) && fighter.mood !== 'gone') fighter.mood = hooked ? 'fighting' : 'calm';
+		fighter.tumble = Math.random() < 0.5 ? ADRIFT_SPIN : -ADRIFT_SPIN;
+		const { ship } = this.leader;
+		if (fighter.flown)
+			fighter.line = Math.hypot(fighter.flown.x - ship.x, fighter.flown.y - ship.y);
+	}
+
+	/** Where a stranded ship turns up, for one `length` long. */
+	strandedAt: (length: number) => { x: number; y: number } = () => ({ x: 0, y: 0 });
+
+	/** Whether a ship has no engines and is on the player's tow line or waiting for one. */
+	towOf(id: string): 'adrift' | 'hooked' | null {
+		return this.fighters.get(id)?.tow ?? null;
+	}
+
+	private beTowed(fighter: Fighter, ship: ShipState, dt: number): void {
+		const leader = this.leader?.ship;
+		const { length } = SHIPS[fighter.shipClass].stats;
+		fighter.since += dt;
+		ship.thrust = false;
+		if (fighter.tow === 'hooked' && leader && fighter.mood !== 'wrecked') {
+			const lead = SHIPS[leader.shipClass].stats.length;
+			fighter.line = drag(ship, length, leader, lead, fighter.line, dt);
+			return;
+		}
+		drift(ship, fighter.tumble, dt);
+		keepInSystem(ship, this.systemRadius);
 	}
 
 	/** Puts one of the player's escorts in the system. */
@@ -960,6 +1021,12 @@ export class NpcCombat {
 			Object.assign(prize, { mood: 'gone', flown: null, pilot: null });
 			this.events.push({ kind: 'taken', id: prize.id });
 			this.dealtWith(prize);
+		} else if (mate.tow) {
+			const { length } = SHIPS[mate.shipClass].stats;
+			state = { ...leader, shipClass: mate.shipClass, vx: 0, vy: 0, thrust: false };
+			if (mate.tow.hooked) trail(state, length, leader, SHIPS[leader.shipClass].stats.length);
+			else Object.assign(state, this.strandedAt(length), { angle: Math.random() * Math.PI * 2 });
+			if (this.arriving) fighter.born = -Infinity;
 		} else {
 			const spot = this.spotOf(fighter, true) ?? leader;
 			const [fx, fy] = [Math.sin(leader.angle), -Math.cos(leader.angle)];
@@ -1034,6 +1101,11 @@ export class NpcCombat {
 
 	/** The player's escorts that are in the system, flying or not. */
 	private wingmates(): Fighter[] {
+		return this.along().filter(({ tow }) => !tow);
+	}
+
+	/** The same, with the ships that are towed. */
+	private along(): Fighter[] {
 		return [...this.fighters.values()].filter(
 			(one) => one.wingmate && one.mood !== 'gone' && one.mood !== 'wrecked'
 		);
@@ -1131,7 +1203,7 @@ export class NpcCombat {
 	/** How each of the player's escorts in the system is doing, by the escort's own ID. */
 	escortsNow(): Record<string, EscortNow> {
 		const now: Record<string, EscortNow> = {};
-		for (const one of this.wingmates()) {
+		for (const one of this.along()) {
 			const { shield, health } = SHIPS[one.shipClass].specs;
 			now[one.wingmate!] = {
 				shield: shield ? Math.max(0, one.shield) / shield : 0,
@@ -1172,8 +1244,8 @@ export class NpcCombat {
 
 	/** Notes how much hull each escort has left, to bring into the next system. */
 	private wear(): void {
-		for (const one of this.wingmates())
-			if (!isDown(one)) this.worn.set(one.wingmate!, Math.max(0, one.health) / one.hull);
+		for (const one of this.along())
+			if (!isDown(one) || one.tow) this.worn.set(one.wingmate!, Math.max(0, one.health) / one.hull);
 	}
 
 	/** The escorts that have no power as the player jumps away, by their own IDs. They're left behind. */
@@ -1416,7 +1488,8 @@ export class NpcCombat {
 			fighter.tumble = way * TUMBLE * (0.3 + 0.7 * Math.random()) * size;
 			Object.assign(fighter, { mood: 'derelict', pilot: null, shield: 0, grudge: 0, since: 0 });
 			const aside = fighter.feuding && fighter.spares && !fighter.credited;
-			this.events.push({ kind: 'disabled', id: fighter.id, ...(aside && { aside }) });
+			if (!fighter.tow)
+				this.events.push({ kind: 'disabled', id: fighter.id, ...(aside && { aside }) });
 			const { hitBy } = fighter;
 			const winner = hitBy?.at === this.time && this.fighters.get(hitBy.id);
 			if (winner) {
@@ -2178,6 +2251,7 @@ export class NpcCombat {
 			}
 			return;
 		}
+		if (ship && fighter.tow) return this.beTowed(fighter, ship, dt);
 		if (ship && isDown(fighter)) {
 			// Nobody is flying it, so it only slows to a stop and turns over.
 			fighter.since += dt;

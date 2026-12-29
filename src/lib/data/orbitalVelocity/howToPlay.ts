@@ -218,6 +218,10 @@ export const HOW_TO_PLAY: GuideSection[] = [
 				'Some factions rent you a ship with a contraband scanner. Target ships in the system they name and stay close to each for a few seconds, until you find one with something illegal aboard. Navy ships don’t count. Then take the ship back for the pay. Your own ship waits for you.'
 			],
 			[
+				'Towing',
+				'Some missions want you to fetch a ship that has lost its engines. Fly up to it in the system it’s adrift in, slow down and attach a tow line, by right-clicking it or with B while it’s your target. Then bring it to the port. You’re slower and turn less quickly with it behind you, and it can’t defend itself. If you let go of the line, it waits where you left it.'
+			],
+			[
 				'Searches',
 				'Someone or something has gone missing, and nothing marks where. You get a clue about the next port, such as what kind of world it is and which part of the map it’s in. Land there to hear where to go next, usually several jumps away. Your missions keep the newest clue, and people in ports close by may have heard something. The last port pays.'
 			],

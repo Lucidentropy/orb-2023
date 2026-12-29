@@ -1013,6 +1013,7 @@ function mission(scene: SandboxScene, command: Values): void {
 			back: here(offer.back),
 			scan: offer.scan && { ...offer.scan, system: SANDBOX_SYSTEM },
 			...(offer.patrol && { patrol: { ...offer.patrol, system: SANDBOX_SYSTEM } }),
+			...(offer.tow && { tow: { ...offer.tow, system: SANDBOX_SYSTEM } }),
 			...(offer.search && {
 				search: {
 					...offer.search,

@@ -18,6 +18,7 @@ export const RANDOM_MISSIONS = {
 	search: 'Search by clues',
 	scientists: 'Scientists to a survey',
 	tour: 'Sightseeing tour',
+	tow: 'Ship to tow',
 	breeds: 'Cargo that grows',
 	melts: 'Cargo that melts',
 	volatile: 'Volatile cargo',

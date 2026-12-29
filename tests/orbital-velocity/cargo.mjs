@@ -156,6 +156,7 @@ describe('The jobs on the board', () => {
 	test('every kind comes up, is the same for everyone and says what the catch is', () => {
 		const kinds = new Set();
 		for (const { offer } of special) {
+			if (offer.tow) continue;
 			kinds.add(offer.cargo.trait ?? (offer.seconds ? 'timed' : 'calm'));
 			assert.ok(!/[{}]|undefined/.test(offer.description + offer.title), offer.description);
 			assert.ok(factsOf(offer, 1).length > 3 && tagsOf(offer).length > 2);

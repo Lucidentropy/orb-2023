@@ -2,10 +2,12 @@ import { hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random
 import type {
 	MissionOffer,
 	MissionScan,
+	ShipClass,
 	SizeClassId,
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
+import { canEscort } from './hiredEscorts';
 import { CLASS_WORK } from './missionClasses';
 import {
 	boardTime,
@@ -22,7 +24,8 @@ import {
 	tonsFor,
 	type Reach
 } from './missions';
-import { SIZE_CLASSES } from './sizeClasses';
+import { SHIPS } from './ships';
+import { SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { canSurvey, SURVEY, surveyPay } from './survey';
 import { hasClass } from './systemClasses';
 import { findSystem, pathBetween, systemsWithin } from './systems';
@@ -56,6 +59,8 @@ export const SPECIAL = {
 	} satisfies Record<SizeClassId, [number, number]>,
 	/** Ports that go behind a planet or black hole, where nobody can land in time. */
 	hidden: ['orb-station', 'crown-observatory'],
+	/** How often a board has a ship to tow for each class, how often it's towed back to the same port, how far another one can be, and what towing pays next to other work. */
+	tow: { share: 0.3, home: 0.6, reach: 2, fee: 1.5, perJump: 1.3 },
 	/** What scientists add to their fare if there's no fighting, as a share of it. */
 	calm: 0.75
 };
@@ -330,6 +335,71 @@ function expedition(place: Place): MissionOffer | null {
 	});
 }
 
+const STRANDED = [
+	'Loose Change',
+	'Second Breakfast',
+	'Long Way Round',
+	'Maybe Tuesday',
+	'Patient Zero',
+	'Old Reliable',
+	'Borrowed Time',
+	'Plan C',
+	'Slight Detour',
+	'No Refunds'
+];
+const TOW_CALLS = [
+	'{Name} has lost its engines in the {system} system and is calling for a tow. It’s a {ship}. Fly up to it, attach a tow line and bring it to {to}.',
+	'The crew of {name} ran their {ship} dry in the {system} system, and would rather nobody asked how. Find them, attach a tow line and tow them to {to}.',
+	'{Name}, a {ship}, has been adrift in the {system} system for two days. The yard on {to} can fix it, but somebody has to get it there on a tow line.'
+];
+const TOW_ENDS = 'You’ll be slower and take longer to turn with it behind you.';
+const TOWED = [
+	'{Name} is in dock, and the crew has already asked where the bar is.',
+	'The yard takes {name} off your line and whistles at the engines. The pay comes through.',
+	'{Name} is tied up safely. The captain shakes your hand for slightly too long.'
+];
+
+/** Ships of a class that can be found adrift. */
+const canStrand = (ship: ShipClass) =>
+	!ship.special && !ship.escortOf && !ship.notSold && !ship.faction && canEscort(ship.id);
+
+/** A ship without engines, to tow to a port from a system nearby. */
+function rescue(place: Place, sizeClass: SizeClassId): MissionOffer | null {
+	const { random, id, system, port } = place;
+	const near = huntingGrounds(system).filter(
+		({ system: to, jumps }) => jumps > 0 && !regionOf(to.id)?.hostile
+	);
+	const ships = Object.values(SHIPS).filter(
+		(ship) => canStrand(ship) && sizeClassOf(ship).id === sizeClass
+	);
+	if (!near.length || !ships.length) return null;
+	const where = pick(random, near);
+	const others = portsWithin(where.system, port, SPECIAL.tow.reach).filter(({ system: to }) =>
+		isSafeTrip(system, to)
+	);
+	const home = random() < SPECIAL.tow.home || !others.length;
+	const to = home ? { system, port } : pick(random, others);
+	const ship = pick(random, ships);
+	const name = pick(random, STRANDED);
+	const jumps = where.jumps + jumpsBetween(where.system.id, to.system.id);
+	const work = CLASS_WORK[sizeClass];
+	const words = { name, ship: ship.name, system: where.system.name, to: to.port.name };
+	return offerOf({
+		id,
+		sizeClass,
+		kind: 'tow',
+		title: `Tow ${name} to ${to.port.name}`,
+		description: `${fill(pick(random, TOW_CALLS), words)} ${TOW_ENDS}`,
+		done: fill(pick(random, TOWED), words),
+		failed: `The crew of ${name} got to the escape pods in time. The ship didn’t make it.`,
+		from: placeAt({ system, port }),
+		to: placeAt(to),
+		tow: { system: where.system.id, name, shipClass: ship.id },
+		pay: rounded(work.fee * SPECIAL.tow.fee + jumps * work.perJump * SPECIAL.tow.perJump),
+		jumps
+	});
+}
+
 /** Passengers who want to be flown past a few sights and back. */
 function tour(place: Place, sizeClass: SizeClassId): MissionOffer | null {
 	const { random, id, system, port } = place;
@@ -390,11 +460,17 @@ export function specialOffersAt(
 		if (!hasClass(system, 'missions', id) || place.random() >= TOURS.share) return [];
 		return tour(place, id) ?? [];
 	});
+	const tows = SIZE_CLASSES.flatMap(({ id }) => {
+		const place = placeFor(`tow:${id}`);
+		if (!hasClass(system, 'missions', id) || place.random() >= SPECIAL.tow.share) return [];
+		return rescue(place, id) ?? [];
+	});
 	const scientists = placeFor('trip');
 	const science = placeFor('expedition');
 	return [
 		...hauls,
 		...tours,
+		...tows,
 		...(scientists.random() < SPECIAL.trips ? [trip(scientists)] : []).filter((offer) => !!offer),
 		...(science.random() < SPECIAL.expeditions ? [expedition(science)] : []).filter(
 			(offer) => !!offer

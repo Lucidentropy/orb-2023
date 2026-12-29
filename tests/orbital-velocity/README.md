@@ -67,6 +67,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `world.mjs`       | What admins change: community goals, events and travelling pilots, what’s refused, and who hears about it            |
 | `questShip.mjs`   | Borrowed ships: what waits with the pilot’s own, getting it back, losing the borrowed one and leaving the game      |
 | `arena.mjs`       | The arena: getting in and out, counting waves, points and prizes, high scores, and dropping out of a bout            |
+| `towing.mjs`      | Ships to tow: what boards offer, attaching and letting go of the line, how it pulls, jumps, landing and losing one |
 | `patrols.mjs`     | Patrol missions: who offers them, which ships carry contraband, counting searches and getting paid                |
 | `searches.mjs`    | Search missions: how far trails go, that nothing shows or names the next port, clues in turn, and getting paid     |
 | `tours.mjs`       | Sightseeing tours: which sights and groups come up, showing them, complaints, the tip, and saves                    |

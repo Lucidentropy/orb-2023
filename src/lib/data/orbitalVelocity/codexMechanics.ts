@@ -814,6 +814,18 @@ const JOBS: Record<MissionKind, () => Job> = {
 			['Tip', `Up to ${percent(TOURS.tip)} of the fare`]
 		]
 	}),
+	tow: () => ({
+		description: 'Find a ship that has lost its engines and tow it to a port.',
+		text: [
+			'It’s marked in yellow once you’re in its system. Get beside it, slow down and attach a tow line: right-click it, or press B while it’s your target.',
+			'It comes through hyperspace with you. You’re slower and turn less quickly until you let go, more so the heavier it is, and it can’t shoot back at anyone. If it’s destroyed, the mission fails.'
+		],
+		facts: [
+			['At once', 'One'],
+			['Ship to tow', 'The same size as the mission is for'],
+			['Pay', 'By the jumps to the ship and on to the port']
+		]
+	}),
 	escort: () => ({
 		description:
 			'Fly with a science ship while it visits what’s on its list, and get it home in one piece.',
@@ -860,6 +872,7 @@ const pieces = (): CodexEntry => ({
 				['Borrowed ship', 'The pilot flies something else until it’s over'],
 				['Survey', 'A planet to scan with probes'],
 				['Searching ships', 'Looking through holds until one has contraband'],
+				['Ship to tow', 'One without engines, to find, hook up and bring to a port'],
 				['Trail of clues', 'Ports to find without markers'],
 				['Sights', 'Things to fly past, with a tip for a calm trip'],
 				['No fighting', 'Extra pay if nobody shoots'],

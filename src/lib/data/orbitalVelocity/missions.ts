@@ -94,6 +94,7 @@ export const MISSION_KINDS: Record<MissionKind, string> = {
 	search: 'Search',
 	tour: 'Sightseeing',
 	escort: 'Escort',
+	tow: 'Tow',
 	story: 'Story',
 	project: 'Community goal'
 };
@@ -649,6 +650,7 @@ export function stillThere(mission: MissionOffer): boolean {
 	if (mission.back && !portAt(mission.back)) return false;
 	if (mission.scan && !planetAt(mission.scan)) return false;
 	if (mission.patrol && !findSystem(mission.patrol.system)) return false;
+	if (mission.tow && !findSystem(mission.tow.system)) return false;
 	if (mission.search && !mission.search.trail.every(portAt)) return false;
 	if (mission.tour && !mission.tour.stops.every(sightAt)) return false;
 	return !mission.ships || !!findSystem(mission.ships.system);
@@ -848,6 +850,8 @@ export function cantTake(
 	const along = missionEscorts(save.missions).length;
 	if (offer.escorts && along + offer.escorts.length > ESCORTS.forMissions)
 		return `No more than ${ESCORTS.forMissions} ships can follow you for missions, and you have ${along}`;
+	if (offer.tow && save.missions.some(({ tow }) => tow))
+		return 'You can only have one ship to tow at a time';
 	const ship = SHIPS[save.ship.shipClass];
 	if (offer.sizeClass && !bigEnough(ship, offer.sizeClass))
 		return `Needs a size ${sizeClassById(offer.sizeClass).letter} ship or bigger, and yours is size ${sizeClassOf(ship).letter}`;
@@ -924,7 +928,7 @@ export function landWith(
 	let next = mission;
 	const notes: string[] = [];
 	const { cargo } = mission;
-	if (!next.visited && samePlace(next.to, at)) {
+	if (!next.visited && samePlace(next.to, at) && (!next.tow || next.towed)) {
 		if (cargo?.pickup === 'travel' && !next.loaded) {
 			const short = shortOf(cargo, load);
 			if (short) {
@@ -996,6 +1000,10 @@ export function shipSearched(
 	return { mission: next, done: found && !endOf(next) };
 }
 
+/** A mission once its stranded ship is hooked to a tow line, or let go of in `system`. */
+export const towedFrom = (mission: Mission, system: string, hook: boolean): Mission =>
+	mission.tow ? { ...mission, tow: { ...mission.tow, system }, towed: hook } : mission;
+
 /** A tour once its passengers have had a good look at a sight. */
 export const sightSeen = (mission: Mission, object: string): Mission => ({
 	...mission,
@@ -1008,7 +1016,13 @@ export const namesOf = (escorts: { name: string }[]): string =>
 
 /** What a mission wants done next, and where. */
 export function nextStep(mission: Mission): { text: string; system: string | null; port: string | null } {
-	const { ships, cargo, escorts } = mission;
+	const { ships, cargo, escorts, tow } = mission;
+	if (tow && !mission.towed)
+		return {
+			text: `Find ${tow.name} adrift in the ${findSystem(tow.system)?.name ?? 'lost'} system and attach a tow line`,
+			system: tow.system,
+			port: null
+		};
 	if (ships && !mission.shipsDone) {
 		const system = findSystem(ships.system);
 		const where = system ? `the ${system.name} system` : 'a system that is gone';
@@ -1053,6 +1067,7 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 	const there = portAt(place);
 	if (!place || !there) return { text: 'Nothing left to do', system: null, port: null };
 	const where = `${there.port.name}, ${there.system.name} system`;
+	if (tow) return { text: `Tow ${tow.name} to ${where}`, ...place };
 	if (escorts) return { text: `Take ${namesOf(escorts)} to ${where}`, ...place };
 	const text = !going
 		? mission.back
@@ -1071,12 +1086,13 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 }
 
 /** The systems an offer says it would send the pilot to, for the map. */
-export const systemsOf = ({ to, back, ships, scan, patrol, tour }: MissionOffer): string[] => [
+export const systemsOf = ({ to, back, ships, scan, patrol, tour, tow }: MissionOffer): string[] => [
 	...new Set(
 		[
 			ships?.system,
 			scan?.system,
 			patrol?.system,
+			tow?.system,
 			...(tour?.stops ?? []).map(({ system }) => system),
 			to?.system,
 			back?.system
@@ -1093,6 +1109,7 @@ const whereOf = (place: MissionPlace | null) => {
 export function factsOf(mission: MissionOffer | Mission, day: number): [string, string][] {
 	const { to, back, cargo, ships, hunter, favor, project, patrol, search, tour, lends, escorts } =
 		mission;
+	const { tow } = mission;
 	const facts: [string, string][] = [];
 	if (ships)
 		facts.push([
@@ -1101,6 +1118,14 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 		]);
 	if (patrol)
 		facts.push(['Patrol', `${findSystem(patrol.system)?.name ?? 'An unknown'} system`]);
+	if (tow) {
+		const hooked = 'towed' in mission && mission.towed;
+		const where = `adrift in the ${findSystem(tow.system)?.name ?? 'lost'} system`;
+		facts.push([
+			'Tow',
+			`${tow.name}, ${SHIPS[tow.shipClass].name}, ${hooked ? 'on your tow line' : where}`
+		]);
+	}
 	if (search) {
 		const found = 'found' in mission ? (mission.found ?? 0) : 0;
 		if (found) facts.push(['Ports found', `${found}`]);

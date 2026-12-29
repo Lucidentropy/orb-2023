@@ -14,6 +14,7 @@ import {
 	readCapture,
 	reviveFee,
 	missionEscorts,
+	missionTows,
 	withLost
 } from '$lib/data/orbitalVelocity/hiredEscorts';
 import { ALLIES, allyEvent, allyWords, isAllyEvent } from '$lib/data/orbitalVelocity/allies';
@@ -73,6 +74,7 @@ import {
 	cargoText,
 	isLate,
 	landWith,
+	towedFrom,
 	lentShip,
 	pick,
 	roomFor,
@@ -1173,7 +1175,9 @@ export const orbitalVelocity = {
 				const released = save.escorts.find((one) => one.id === update.release);
 				if (!released) {
 					const failed = save.missions.filter((mission) =>
-						missionEscorts([mission]).some((one) => one.id === update.release)
+						[...missionEscorts([mission]), ...missionTows([mission])].some(
+							(one) => one.id === update.release
+						)
 					);
 					return update.lost === true ? fail(id, account, failed) : undefined;
 				}
@@ -1617,18 +1621,25 @@ export const orbitalVelocity = {
 			save: PilotSave,
 			event: CombatRecord,
 			killedBy: unknown
-		): Partial<Pick<PilotSave, 'loss' | 'internals' | 'credits' | 'cargo'>> {
+		): Partial<Pick<PilotSave, 'loss' | 'internals' | 'credits' | 'cargo' | 'missions'>> {
 			if (event === 'downed') return { internals: WRECKED_INTERNALS };
 			if (event !== 'lost') return {};
 			const pod = effectsOf(save.ship).escapePod;
 			const cost = costOfLoss(save, save.ship.shipClass, rules());
-			const { x, y } = pilots.get(id)?.ship ?? { x: 0, y: 0 };
+			const { system, ship } = pilots.get(id) ?? {};
+			const { x, y } = ship ?? { x: 0, y: 0 };
 			const loss = { pod, x, y, report: readDeathReport(killedBy), ...cost };
 			return {
 				loss,
 				internals: internalsAfter(pod),
 				credits: save.credits - cost.fee,
-				...(cost.tons && { cargo: {} })
+				...(cost.tons && { cargo: {} }),
+				...(system &&
+					save.missions.some(({ towed }) => towed) && {
+						missions: save.missions.map((mission) =>
+							mission.towed ? towedFrom(mission, system.id, false) : mission
+						)
+					})
 			};
 		}
 
@@ -1855,6 +1866,20 @@ export const orbitalVelocity = {
 			);
 			keep(id, account, settle({ ...save, missions }, news));
 			tell(id, news);
+		}
+
+		/** A pilot has hooked a stranded ship to a tow line, or let go of it where they are. */
+		function towing(id: string, account: Account, update: Record<string, unknown>): void {
+			const save = account.save!;
+			const { system, ship } = pilots.get(id) ?? {};
+			const mission = save.missions.find((mission) => mission.id === update.tow);
+			if (!system || !ship || ship.landed || !mission?.tow) return;
+			const hook = update.hook === true;
+			if (hook === !!mission.towed || (hook && mission.tow.system !== system.id)) return;
+			const missions = save.missions.map((other) =>
+				other === mission ? towedFrom(mission, system.id, hook) : other
+			);
+			keep(id, account, { ...save, missions });
 		}
 
 		/** Works out which hidden signals there are for a pilot in a system, and tells their game. */
@@ -2752,6 +2777,7 @@ export const orbitalVelocity = {
 							? shipsLost(id, account, update.ships)
 							: shipsDone(id, account, update.ships);
 					if ('searched' in update) return searchedShip(id, account, update);
+					if ('tow' in update) return towing(id, account, update);
 					if ('hunter' in update) return hunterDone(id, account, update.hunter);
 					if ('blown' in update) return blown(id, account);
 					if ('fought' in update) {
