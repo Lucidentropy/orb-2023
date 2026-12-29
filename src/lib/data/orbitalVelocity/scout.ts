@@ -1,12 +1,20 @@
-import type { ModelPart } from '$lib/types/orbitalVelocity';
+import type { BlockPart, ModelPart } from '$lib/types/orbitalVelocity';
 import { barrel, form, hose } from './hullForms';
 import { block, engineType, MIRROR, pair, plate, ROUND, type ShipDesign } from './shipParts';
-import { beam, fine, fineBoth, type Paint, type Point } from './solidParts';
+import { beam, fine, fineBoth, solid, type Paint, type Point } from './solidParts';
 import { yard } from './sund';
 
 const CAB_Y = 0.63;
 const CAB_Z = 0.05;
 const CAB_R = 0.27;
+/** The tub around the glass, which stands out from it a little. */
+const TUB_R = CAB_R + 0.006;
+const CAB_FLOOR = CAB_Z - 0.008;
+/** A real meter on a ship that's 20 m long, which is 2 units. People in the cab are 1.8 of these. */
+const METER = 0.1;
+/** How far ahead of the cab's middle the pilot sits, and the height of the step under them. */
+const PILOT_Y = 0.55;
+const STEP = 0.24;
 /** Half the width of the frame that everything is bolted to, and its rails above and below. */
 const RAIL = 0.075;
 const RAILS = [0.07, -0.08];
@@ -49,53 +57,250 @@ function frame(): ModelPart[] {
 	return parts;
 }
 
-/** The cab: a glass ball on a tub, with one seat, a stick and a small console inside. */
-function cab(): ModelPart[] {
-	const glass = form(ball(CAB_Y, CAB_Z, CAB_R));
-	const tub = form(ball(CAB_Y, CAB_Z, CAB_R + 0.006));
+/** Where something is in the cab, in meters right of its middle, ahead of it and above the floor. */
+const inCab = (x: number, y: number, z: number): Point => [
+	x * METER,
+	CAB_Y + y * METER,
+	CAB_FLOOR + z * METER
+];
+
+/** The same, by how far it is from the pilot's seat and at how many degrees from dead ahead. */
+const fromSeat = (away: number, degrees: number, z: number) => {
+	const angle = (degrees * Math.PI) / 180;
+	return inCab(Math.sin(angle) * away, PILOT_Y + Math.cos(angle) * away, z);
+};
+
+/** A box on the cab's floor or `z` above it, in meters. */
+const item = (
+	color: Paint,
+	[x, y, z]: Point,
+	[wide, long, high]: Point,
+	more: Partial<BlockPart> = {}
+) =>
+	block(color, inCab(x, y, z + high / 2), [wide * METER, long * METER, high * METER], {
+		closeUp: true,
+		...more
+	});
+
+/** A flat round piece on the cab's floor, in meters. */
+const disc = (color: Paint, y: number, r: number, [low, high]: [number, number], more = {}) =>
+	plate(
+		color,
+		Array.from({ length: 32 }, (_, i): [number, number] => {
+			const angle = (i / 32) * Math.PI * 2;
+			return [Math.cos(angle) * r * METER, CAB_Y + (y + Math.sin(angle) * r) * METER];
+		}),
+		[CAB_FLOOR + low * METER, CAB_FLOOR + high * METER],
+		more
+	);
+
+/** The pilot's seat, on a round step so they can see over the desk. */
+function pilotSeat(): ModelPart[] {
+	const foot = STEP;
+	const y = PILOT_Y;
+	return [
+		disc('trim', y, 0.86, [0, foot - 0.04]),
+		disc('plating', y, 0.82, [foot - 0.04, foot]),
+		item('nozzles', [0, y, foot], [0.44, 0.44, 0.05], { ...ROUND, segments: 16 }),
+		item('trim', [0, y, foot], [0.13, 0.13, 0.36], { bevel: 0.003 }),
+		item('plating', [0, y, foot + 0.34], [0.54, 0.52, 0.07], { bevel: 0.003 }),
+		item('crates', [0, y + 0.03, foot + 0.4], [0.5, 0.54, 0.12], { bevel: 0.005, closeUp: false }),
+		item('plating', [0, y - 0.3, foot + 0.42], [0.42, 0.06, 0.72], { bevel: 0.002 }),
+		item('crates', [0, y - 0.22, foot + 0.48], [0.5, 0.12, 0.66], { bevel: 0.005, closeUp: false }),
+		item('otherCrates', [0, y - 0.21, foot + 1.16], [0.28, 0.1, 0.18], { bevel: 0.004 }),
+		item('trim', [0, y - 0.24, foot + 1.12], [0.08, 0.04, 0.06]),
+		...[-1, 1].flatMap((side) => [
+			item('otherCrates', [side * 0.15, y - 0.155, foot + 0.52], [0.05, 0.02, 0.6]),
+			item('plating', [side * 0.31, y - 0.02, foot + 0.62], [0.08, 0.42, 0.05], { bevel: 0.002 }),
+			item('trim', [side * 0.31, y - 0.2, foot + 0.4], [0.05, 0.05, 0.24]),
+			item('nozzles', [side * 0.31, y + 0.13, foot + 0.66], [0.04, 0.04, 0.15], ROUND),
+			item('accent', [side * 0.31, y + 0.13, foot + 0.79], [0.055, 0.055, 0.04], ROUND)
+		])
+	];
+}
+
+/** A desk of dials that curves around the pilot, with screens along its far edge. */
+function pilotDesk(): ModelPart[] {
 	const parts: ModelPart[] = [];
-	const add = (color: Paint, at: Point, size: Point, more: object = {}) =>
-		parts.push(block(color, at, size, { closeUp: true, ...more }));
-	const [back, nose] = [CAB_Y - CAB_R * 0.98, CAB_Y + CAB_R * 0.98];
-	parts.push(
+	const wide = 27;
+	/** An upright or leaning slab along a stretch of the curve, from its near side to its far one. */
+	const arc = (
+		color: Paint,
+		[from, to]: [number, number],
+		[lowNear, lowFar, low]: Point,
+		[highNear, highFar, high, rise]: [number, number, number, number],
+		more: object = {}
+	) =>
+		solid(
+			color,
+			[
+				fromSeat(lowNear, from, low),
+				fromSeat(lowNear, to, low),
+				fromSeat(lowFar, to, low),
+				fromSeat(lowFar, from, low)
+			].reverse(),
+			[
+				fromSeat(highNear, from, high),
+				fromSeat(highNear, to, high),
+				fromSeat(highFar, to, high + rise),
+				fromSeat(highFar, from, high + rise)
+			].reverse(),
+			more
+		);
+	for (let i = -2; i <= 2; i++) {
+		const [from, to] = [(i - 0.5) * wide, (i + 0.5) * wide];
+		const middle = i * wide;
+		parts.push(
+			arc('plating', [from, to], [1.04, 1.36, 0], [1.04, 1.36, 0.82, 0.12]),
+			arc('hull', [from, to], [0.92, 1.42, 0.8], [0.92, 1.42, 0.86, 0.16]),
+			arc('nozzles', [from + 3, to - 3], [0.98, 1.3, 0.86], [0.98, 1.3, 0.885, 0.1], fine),
+			arc('accent', [from, to], [0.9, 0.93, 0.78], [0.9, 0.93, 0.87, 0], fine)
+		);
+		if (Math.abs(i) < 2)
+			parts.push(
+				arc('nozzles', [from + 2, to - 2], [1.34, 1.38, 1], [1.44, 1.48, 1.36, 0], fine),
+				arc('windows', [from + 4, to - 4], [1.325, 1.335, 1.05], [1.41, 1.42, 1.32, 0], {
+					...fine,
+					light: i ? 'blips' : 'steady'
+				})
+			);
+		for (let row = 0; row < 3; row++)
+			for (let n = -2; n <= 2; n++) {
+				const [x, y, z] = fromSeat(1.05 + row * 0.09, middle + n * 4.2, 0.925 + row * 0.028);
+				const lit = (row * 3 + n + i * 5 + 20) % 6;
+				parts.push(
+					block(
+						lit === 0 ? 'leftLight' : lit === 3 ? 'rightLight' : lit % 2 ? 'windows' : 'trim',
+						[x, y, z],
+						[0.0045, 0.0045, 0.003],
+						{ closeUp: true, ...(lit % 2 || lit % 3 === 0 ? { light: 'steady' as const } : {}) }
+					)
+				);
+			}
+	}
+	return parts;
+}
+
+/** A bunk down the left side, as trips take days. */
+function bunk(): ModelPart[] {
+	const [x, y] = [-1.7, 0.22];
+	return [
+		item('hull', [x, y, 0], [0.82, 1.98, 0.42], { bevel: 0.003, closeUp: false }),
+		...[-0.64, 0, 0.64].flatMap((along) => [
+			item('plating', [x + 0.41, y + along, 0.08], [0.03, 0.58, 0.27], { bevel: 0.001 }),
+			item('trim', [x + 0.43, y + along, 0.25], [0.03, 0.2, 0.03])
+		]),
+		item('trim', [x, y, 0.42], [0.8, 1.96, 0.12], { bevel: 0.004 }),
+		item('otherCrates', [x, y + 0.26, 0.46], [0.84, 1.42, 0.11], { bevel: 0.004, closeUp: false }),
+		item('crates', [x, y - 0.42, 0.47], [0.845, 0.16, 0.11], { bevel: 0.004 }),
+		item('hull', [x, y - 0.74, 0.52], [0.52, 0.32, 0.12], { bevel: 0.005 })
+	];
+}
+
+/** A bench for looking at what the dish finds, with a telescope that points out through the glass. */
+function surveyBench(): ModelPart[] {
+	const [x, y] = [1.74, -0.04];
+	return [
+		item('hull', [x, y, 0], [0.62, 1.5, 0.82], { bevel: 0.003, closeUp: false }),
+		item('plating', [x - 0.03, y, 0.82], [0.7, 1.56, 0.05], { bevel: 0.002, closeUp: false }),
+		...[-0.5, 0, 0.5].flatMap((along) => [
+			item('plating', [x - 0.31, y + along, 0.1], [0.03, 0.44, 0.3], { bevel: 0.001 }),
+			item('plating', [x - 0.31, y + along, 0.46], [0.03, 0.44, 0.28], { bevel: 0.001 }),
+			item('trim', [x - 0.33, y + along, 0.33], [0.03, 0.16, 0.03]),
+			item('trim', [x - 0.33, y + along, 0.67], [0.03, 0.16, 0.03])
+		]),
+		item('nozzles', [x + 0.12, y - 0.1, 0.87], [0.08, 0.6, 0.4], { bevel: 0.002 }),
+		item('windows', [x + 0.075, y - 0.1, 0.92], [0.02, 0.52, 0.3], { light: 'blips' }),
+		item('nozzles', [x - 0.16, y - 0.1, 0.87], [0.2, 0.46, 0.03]),
+		item('crates', [x, y - 0.6, 0.87], [0.26, 0.22, 0.2], { bevel: 0.003 }),
+		item('trim', [x - 0.02, y + 0.5, 0.87], [0.24, 0.24, 0.06], { ...ROUND, segments: 12 }),
+		item('trim', [x - 0.02, y + 0.5, 0.9], [0.07, 0.07, 0.34], fine),
+		beam('hull', inCab(1.56, 0.26, 1.12), inCab(1.72, 0.8, 1.42), 0.011, 0.013, fine),
+		beam('nozzles', inCab(1.72, 0.8, 1.42), inCab(1.745, 0.885, 1.467), 0.0155, 0.0155, fine),
+		beam('nozzles', inCab(1.52, 0.12, 1.04), inCab(1.56, 0.26, 1.12), 0.005, 0.007, fine)
+	];
+}
+
+/** The wall at the back of the cab, with a door to the frame between two lockers. */
+function bulkhead(): ModelPart[] {
+	const y = -1.26;
+	return [
+		block('hull', inCab(0, y, 0.08), [4.62 * METER, 0.06 * METER, 4.62 * METER], {
+			...ROUND,
+			segments: 32
+		}),
+		item('trim', [0, y + 0.04, 0], [0.98, 0.06, 1.98], { bevel: 0.003 }),
+		item('plating', [0, y + 0.07, 0.04], [0.8, 0.06, 1.86], { bevel: 0.004, closeUp: false }),
+		item('glass', [0, y + 0.105, 1.3], [0.34, 0.02, 0.34], { ...ROUND, segments: 16 }),
+		item('accent', [0, y + 0.105, 0.86], [0.8, 0.02, 0.1]),
+		item('trim', [0.29, y + 0.13, 1.02], [0.05, 0.06, 0.2]),
+		item('windows', [0, y + 0.06, 2.04], [0.7, 0.06, 0.05], { light: 'steady' }),
+		...[-1, 1].flatMap((side) => [
+			item('otherCrates', [side * 1.02, y + 0.24, 0], [0.92, 0.42, 1.66], {
+				bevel: 0.003,
+				closeUp: false
+			}),
+			...[-0.23, 0.23].flatMap((over) => [
+				item('plating', [side * 1.02 + over, y + 0.455, 0.06], [0.42, 0.025, 1.54], {
+					bevel: 0.001
+				}),
+				item('trim', [side * 1.02 + over * 0.35, y + 0.48, 0.8], [0.03, 0.03, 0.22]),
+				...[1.3, 1.37, 1.44].map((z) =>
+					item('nozzles', [side * 1.02 + over, y + 0.47, z], [0.26, 0.02, 0.03])
+				)
+			]),
+			item('crates', [side * 0.98, y + 0.24, 1.66], [0.5, 0.32, 0.2], { bevel: 0.004 })
+		])
+	];
+}
+
+/** The cab: a glass ball on a tub, with room for one person to live in. */
+function cab(): ModelPart[] {
+	const glass = form(ball(CAB_Y, CAB_Z, CAB_R), 0, 2);
+	const tub = form(ball(CAB_Y, CAB_Z, TUB_R), 0, 2);
+	const [back, nose] = [CAB_Y - CAB_R * 0.98, CAB_Y + TUB_R * 0.995];
+	/** Shorter stretches toward the nose, where it curves the most. */
+	const front = (
+		[
+			[-0.13, 0.12],
+			[0.12, 0.2],
+			[0.2, 0.24],
+			[0.24, TUB_R * 0.995]
+		] as const
+	).map(([from, to]): [number, number] => [CAB_Y + from, CAB_Y + to]);
+	const rail = Array.from({ length: 13 }, (_, i): Point => {
+		const angle = ((i / 12) * 54 * Math.PI) / 180;
+		return inCab(Math.sin(angle) * 2.42, Math.cos(angle) * 2.42, 0.86);
+	});
+	return [
 		tub.patch('hull', [back, nose], [180, 360], 0),
 		tub.patch('hull', [back, CAB_Y - 0.13], [0, 180], 0),
-		tub.patch('accent', [back, nose], [180, 192], 0.005),
-		tub.patch('accent', [back, nose], [348, 360], 0.005),
+		...[[back, CAB_Y - 0.13] as [number, number], ...front].flatMap((span) => [
+			tub.patch('accent', span, [180, 192], 0.005),
+			tub.patch('accent', span, [348, 360], 0.005)
+		]),
 		tub.hoop('plating', [CAB_Y - 0.142, CAB_Y - 0.122], 0.007),
-		tub.patch('plating', [CAB_Y - 0.13, nose], [87, 93], 0.006),
+		...front.map((span) => tub.patch('plating', span, [87, 93], 0.006)),
 		tub.patch('plating', [CAB_Y + 0.05, CAB_Y + 0.07], [0, 180], 0.006),
 		tub.patch('nozzles', [CAB_Y - 0.1, CAB_Y + 0.12], [285, 330], 0.003, MIRROR),
-		plate(
-			'plating',
-			Array.from({ length: 16 }, (_, i): [number, number] => {
-				const angle = (i / 16) * Math.PI * 2;
-				return [Math.cos(angle) * CAB_R * 0.97, CAB_Y + Math.sin(angle) * CAB_R * 0.97];
-			}),
-			[CAB_Z - 0.02, CAB_Z - 0.008]
+		block('plating', [0, nose, CAB_Z], [0.066, 0.02, 0.066], { ...ROUND, segments: 20 }),
+		block('trim', [0, nose + 0.012, CAB_Z], [0.034, 0.008, 0.034], { ...ROUND, ...fine }),
+		disc('plating', 0, 2.62, [-0.12, 0]),
+		...front.map((span) => ({ ...glass.patch('glass', span, [0, 180], 0), clear: true })),
+		item('nozzles', [0, -0.55, 0], [0.9, 1.2, 0.015]),
+		...Array.from({ length: 9 }, (_, i) =>
+			item('trim', [0, -1.07 + i * 0.13, 0.015], [0.82, 0.05, 0.02])
 		),
-		{ ...glass.patch('glass', [CAB_Y - 0.13, nose], [0, 180], 0), clear: true }
-	);
-	add('crates', [0, CAB_Y - 0.03, CAB_Z + 0.012], [0.13, 0.14, 0.035], {
-		bevel: 0.01,
-		closeUp: false
-	});
-	add('crates', [0, CAB_Y - 0.1, CAB_Z + 0.085], [0.13, 0.035, 0.16], {
-		bevel: 0.012,
-		closeUp: false
-	});
-	add('otherCrates', [0, CAB_Y - 0.1, CAB_Z + 0.18], [0.07, 0.03, 0.04], { bevel: 0.01 });
-	add('trim', [0, CAB_Y + 0.07, CAB_Z + 0.03], [0.01, 0.01, 0.07]);
-	add('nozzles', [0, CAB_Y + 0.07, CAB_Z + 0.07], [0.02, 0.02, 0.03]);
-	add('plating', [0, CAB_Y + 0.15, CAB_Z + 0.03], [0.2, 0.04, 0.06], { closeUp: false });
-	for (let i = 0; i < 5; i++)
-		add(
-			i === 3 ? 'rightLight' : i === 1 ? 'leftLight' : 'windows',
-			[-0.07 + i * 0.035, CAB_Y + 0.129, CAB_Z + 0.04],
-			[0.02, 0.004, 0.016],
-			{ light: i % 2 ? 'blips' : 'steady' }
-		);
-	return parts;
+		hose('trim', rail, 0.0035),
+		...rail
+			.filter((_, i) => i % 3 === 0)
+			.map(([x, y, z]) => beam('trim', [x, y, CAB_FLOOR], [x, y, z], 0.003, 0.003, fineBoth)),
+		...pilotSeat(),
+		...pilotDesk(),
+		...bunk(),
+		...surveyBench(),
+		...bulkhead()
+	];
 }
 
 export const SCOUT: ShipDesign = {
@@ -104,7 +309,7 @@ export const SCOUT: ShipDesign = {
 	maker: 'meridian',
 	tier: 2,
 	description:
-		'One seat in a glass ball, four fuel tanks and an engine meant for something bigger, all bolted to an open frame. There’s nothing else to it, so it’s cheap, it’s quick, and it can go a long way to look at something.',
+		'One seat and a bunk in a glass ball, four fuel tanks and an engine meant for something bigger, all bolted to an open frame. There’s nothing else to it, so it’s cheap, it’s quick, and it can go a long way to look at something.',
 	model: {
 		colors: { hull: [0.5, 0.47, 0.39], trim: [0.5, 0.49, 0.45], crates: [0.5, 0.16, 0.04] },
 		details: {

@@ -9,7 +9,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	shuttle:
 		'A used cargo van that flies: a square box with a two-seat cab, a sliding door from another van, a loaded roof rack, back doors with a step, and an engine bolted to each side. Hyper practical, a bit scuffed, and somebody’s first ship.',
 	scout:
-		'A one-seat runabout with nothing to spare: a glass ball of a cab, an open frame, four round fuel tanks (one of them off another ship), a dish on a post, landing skids and an engine far too big for it. Small, cheap and quick, and nothing like an airplane.',
+		'A one-seat runabout with nothing to spare: a glass ball of a cab with a bunk, lockers and a telescope around the seat, an open frame, four round fuel tanks (one of them off another ship), a dish on a post, landing skids and an engine far too big for it. Small, cheap and quick, and nothing like an airplane.',
 	courier:
 		'A plain, practical delivery ship: a blunt cab with a wide windscreen and two headlights, a square hold behind it, and a long row of parcel lockers built into each side with one mismatched orange door. No wings and no fins.',
 	fighter:
