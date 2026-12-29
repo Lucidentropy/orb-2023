@@ -8,7 +8,6 @@
 		SANDBOX_PATH,
 		screenAt,
 		screenPath,
-		SHIP_CREATOR_PATH,
 		type Screen
 	} from '$lib/data/orbitalVelocity/screens';
 	import { discord } from '$lib/stores/discord.svelte';
@@ -8489,7 +8488,6 @@
 			]
 		},
 		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
-		...(!started && rights.admin ? [{ label: 'Ship Creator', href: SHIP_CREATOR_PATH }] : []),
 		...(adminMenu.length ? [{ label: 'Admin', tone: 'admin' as const, items: adminMenu }] : []),
 		...(started
 			? [
