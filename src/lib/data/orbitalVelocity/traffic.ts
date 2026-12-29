@@ -79,8 +79,17 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	passengers: {
 		name: 'Passengers',
 		description: 'Liners and shuttles carrying people around.',
-		ships: { liner: 3, petrel: 3, shuttle: 2, clipper: 1, jitney: 2 },
-		fleets: ['liner', 'petrel']
+		ships: {
+			liner: 2,
+			belvedere: 2,
+			excursion: 2,
+			petrel: 3,
+			transit: 2,
+			jitney: 2,
+			shuttle: 2,
+			clipper: 1
+		},
+		fleets: ['liner', 'belvedere', 'petrel']
 	},
 	miners: {
 		name: 'Miners',
@@ -331,16 +340,8 @@ export const FLEETS: Fleet[] = [
 		share: 1,
 		discipline: 0.6
 	},
-	{ lead: 'liner', escorts: [{ ship: 'fighter', count: [2, 2] }], share: 1.5, discipline: 0.45 },
-	{
-		lead: 'perennial',
-		escorts: [
-			{ ship: 'pathfinder', count: [1, 1] },
-			{ ship: 'parallax', count: [1, 2] }
-		],
-		share: 0.4,
-		discipline: 0.6
-	},
+	{ lead: 'liner', escorts: [{ ship: 'fighter', count: [2, 2] }], share: 1, discipline: 0.45 },
+	{ lead: 'belvedere', escorts: [{ ship: 'fighter', count: [2, 2] }], share: 1, discipline: 0.45 },
 	{
 		lead: 'tanker',
 		escorts: [{ ship: 'light-freighter', count: [1, 2] }],
@@ -350,6 +351,15 @@ export const FLEETS: Fleet[] = [
 	{ lead: 'caravan', escorts: [{ ship: 'picket', count: [2, 4] }], share: 1.5, discipline: 0.75 },
 	{ lead: 'pathfinder', escorts: [{ ship: 'scout', count: [2, 3] }], share: 1.5, discipline: 0.35 },
 	{ lead: 'sounding', escorts: [{ ship: 'scout', count: [2, 2] }], share: 0.8, discipline: 0.5 },
+	{
+		lead: 'perennial',
+		escorts: [
+			{ ship: 'pathfinder', count: [1, 1] },
+			{ ship: 'parallax', count: [1, 2] }
+		],
+		share: 0.4,
+		discipline: 0.6
+	},
 	{
 		lead: 'light-freighter',
 		escorts: [{ ship: 'miner', count: [2, 2] }],

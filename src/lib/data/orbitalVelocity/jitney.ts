@@ -1,5 +1,6 @@
 import { design } from './catalogKit';
 import { cockpit } from './catalogParts';
+import { PASSENGER_PAINT } from './passengerLook';
 import { prismHull, stationAt, type Station } from './prismHull';
 import { block, MIRROR, plate } from './shipParts';
 
@@ -119,6 +120,7 @@ export const jitney = design(
 		);
 		parts.push(
 			pod.band('crates', [-0.46, -0.42], 0.004),
+			pod.band('faction', [-0.79, -0.775], 0.005),
 			pod.band('plating', [-0.84, -0.8], 0.006),
 			...pod.ribs('nozzles', 8, [-0.74, -0.5], 0, [0.15, 0.85], 0.01, 0.008),
 			pod.panel('plating', [-0.76, -0.48], 4, [0.1, 0.9], 0.004),
@@ -138,3 +140,5 @@ export const jitney = design(
 		);
 	}
 );
+
+jitney.model.colors = { ...jitney.model.colors, ...PASSENGER_PAINT };

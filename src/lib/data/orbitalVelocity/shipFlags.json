@@ -219,6 +219,28 @@
 		"allowRandomPalette": true,
 		"takesLivery": true
 	},
+	"excursion": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": true
+	},
+	"belvedere": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": true
+	},
 	"liner": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,

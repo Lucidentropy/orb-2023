@@ -125,6 +125,12 @@
 		"petrel": {
 			"purpose": "Mid-size passenger ship"
 		},
+		"excursion": {
+			"purpose": "Small cruise ship"
+		},
+		"belvedere": {
+			"purpose": "Twin-hulled cruise ship"
+		},
 		"liner": {
 			"purpose": "Luxury cruise ship"
 		},
@@ -222,7 +228,7 @@
 			"purpose": "Customs and patrol cutter"
 		},
 		"transit": {
-			"purpose": "All-rounder"
+			"purpose": "Small, quick passenger ship"
 		},
 		"sextant": {
 			"purpose": "Bounty hunter gunship"

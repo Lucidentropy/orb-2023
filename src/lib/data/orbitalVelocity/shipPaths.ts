@@ -137,12 +137,15 @@ export const SHIP_PATHS: ShipPath[] = [
 		ships: [
 			['shuttle', `It already seats ${shuttle.specs.passengers}, so you can start right away.`],
 			['jitney', 'A stretched shuttle. Cabins from an outfitter make room for more.'],
+			['transit', 'The quickest of these, with twice the seats and a gun on each wingtip.'],
+			['petrel', 'Room for two or three groups at once, and still fairly quick.'],
+			['excursion', 'A small cruise ship, and the biggest of these that needs no license.'],
 			[
-				'petrel',
-				'Room for two or three groups at once. It’s still fairly quick and doesn’t need a license.'
+				'belvedere',
+				'Two hulls full of cabins. It’s slow, but it takes several big groups at once.'
 			],
-			['liner', 'A cruise ship, for the biggest groups there are.']
+			['liner', 'The biggest cruise ship there is, for the biggest groups there are.']
 		],
-		after: `The ${SHIPS.liner.name} needs a license, so look into that while you save up. More cabins fit in any of these.`
+		after: `The ${SHIPS.belvedere.name} and the ${SHIPS.liner.name} need a license, so look into that while you save up. More cabins fit in any of these.`
 	}
 ];

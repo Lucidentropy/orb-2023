@@ -26,6 +26,7 @@ import {
 import { tower } from './escorts';
 import { emitters, EXPLORER_PAINT, sensorBall } from './explorerParts';
 import { capitalDrive } from './capitalParts';
+import { cabinDeck, PASSENGER_PAINT } from './passengerLook';
 import { beam, solid, type Point, type Paint } from './solidParts';
 
 type Span = [number, number];
@@ -664,6 +665,9 @@ function sternGallery(): ModelPart[] {
 	];
 }
 
+/** How many meters a unit of the Petrel's model is. */
+const PETREL_UNIT = 55;
+
 export const albatross = design(
 	'petrel',
 	'Petrel',
@@ -686,18 +690,9 @@ export const albatross = design(
 			0.81
 		);
 		parts.push(
-			...flightDeck(h, 0.912, 380),
-			...[34, 30.5, 27].flatMap((angle, i) =>
-				h.windows(110, [-0.5, 0.84], [angle, angle + 2.4], { ...MIRROR, closeUp: i > 0 })
-			),
-			...[17, 13.5, 10].flatMap((angle, i) =>
-				h.windows(36, [0.42, 0.84], [angle, angle + 2.4], { ...MIRROR, closeUp: i > 0 })
-			),
-			// A door on each side for every deck.
-			...[7, 24].map((angle) =>
-				h.plate('plating', [0.856, 0.863], [angle, angle + 7], 0.004, MIRROR)
-			),
-			...h.windows(9, [0.872, 0.908], [40, 44], MIRROR),
+			...flightDeck(h, 0.912, 200),
+			...cabinDeck(h, PETREL_UNIT, 0.018, [-0.5, 0.82], 341),
+			...cabinDeck(h, PETREL_UNIT, -0.075, [-0.3, 0.8], 343),
 			// Aerials and hatches along the back.
 			mast([0, 0.8, 0.096], 0.05),
 			...h.works(659, 14, [-0.7, -0.3], [78, 102], 0.012),
@@ -777,6 +772,9 @@ export const albatross = design(
 		);
 	}
 );
+
+albatross.model.finish = 2;
+albatross.model.colors = { ...albatross.model.colors, ...PASSENGER_PAINT };
 
 export const mantle = design(
 	'mantle',

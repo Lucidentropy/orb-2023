@@ -42,9 +42,13 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	nacre:
 		'An explorer built around five pearl-like sensor balls in hoops: the largest held in an open shell at the bow, the rest in a lit trench along its back, with foil-wrapped drives and radiator wings, pale and watchful.',
 	petrel:
-		'A mid-size passenger ship: a long pale cabin with rows of small windows and a garden under a glass roof along its back, twin intakes on its shoulders, wide wings and a broad tail stabilizer.',
+		'A mid-size passenger ship: a long white cabin with framed windows and a garden under a glass roof along its back, twin intakes on its shoulders, wide wings and a broad tail stabilizer.',
+	excursion:
+		'A small cruise ship: a long white tube with a tapered nose full of framed navy windows, a glass hall with two pools joined on by open trusses, and a big wheel of lit cabins that turns around the hull ahead of its engines.',
+	belvedere:
+		'A twin-hulled cruise ship: two long, thin white hulls of lit cabins in sections joined by open trusses, with a straight glass hall full of lodges and trees between them and a glazed nose at its front.',
 	liner:
-		'A fat, stately luxury cruise ship in pale grey with a smooth round nose, a stepped bridge behind it, decks of lit windows, fine gold scrollwork, a small town under a long glass roof, and four huge pods around one enormous engine.',
+		'A big, stately luxury cruise ship in white with a tapered nose of navy glass, a stepped bridge behind it, decks of lit windows, fine gold scrollwork, a small town under a long glass roof, and four open-fronted pods with gold bands around one enormous engine.',
 	tanker:
 		'A long central pipe threaded through rings of round pressure tanks, with a faceted stern, three shrouded engines and radiator fins: hazardous and careful.',
 	'heavy-freighter':
@@ -88,7 +92,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	onesie:
 		'One person in a white spacesuit with a gold visor and a small jet pack, standing upright with both arms straight out to the sides.',
 	jitney:
-		'A stretched passenger shuttle with a long row of windows down both sides and a smooth roof with a skylight, like a bus that learned to fly.',
+		'A stretched white passenger shuttle with red stripes, a long row of windows down both sides and a smooth roof with a skylight, like a bus that learned to fly.',
 	handcart:
 		'A cab, a bare spine and six plain cargo boxes clamped along it: about as simple as a working ship gets.',
 	doorstop:
@@ -104,7 +108,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	bailiff:
 		'A crisp patrol cutter in navy colors, with a forward cabin, side lights and a gun mount, official-looking and slightly smug.',
 	transit:
-		'The middle Burch ship: a white all-rounder with a round cabin and five big windows a side, an open truss behind it, and wings that bend down at the ends, painted red and blue with a gun on each tip.',
+		'A small, quick passenger ship: a round white cabin with five big windows a side, an open truss behind it, and wings that bend down at the ends, painted red and blue with a gun on each tip.',
 	sextant:
 		'The top of the Burch catalog: the same rounded lines with a long gun boom along each side of the bow, a bounty hunter’s gunship.',
 	chandler:

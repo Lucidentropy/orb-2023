@@ -235,7 +235,11 @@ const TOURISTS: { most: number; who: string[] }[] = [
 		who: ['a few honeymooners', 'a family on holiday', 'a photography club']
 	},
 	{ most: 30, who: ['a school class', 'a retired bowling team', 'a birdwatching society'] },
-	{ most: Infinity, who: ['a holiday cruise', 'an entire village on its day out', 'a travel club'] }
+	{ most: 999, who: ['a holiday cruise', 'an entire village on its day out', 'a travel club'] },
+	{
+		most: Infinity,
+		who: ['a whole town on holiday', 'a sold-out grand tour', 'a very large family reunion']
+	}
 ];
 const OUTINGS = [
 	'{Who} would like to see {sights}, and then come back to {port}. Any order will do. Take them close to each one and stay for a few seconds.',

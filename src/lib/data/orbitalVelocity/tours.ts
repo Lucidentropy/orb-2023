@@ -34,7 +34,10 @@ export const TOURS = {
 		],
 		light: [[6, 18]],
 		medium: [[50, 150]],
-		heavy: [[120, 400]]
+		heavy: [
+			[120, 400],
+			[1200, 4800]
+		]
 	} as Partial<Record<SizeClassId, [number, number][]>>
 };
 

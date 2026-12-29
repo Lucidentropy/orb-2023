@@ -34,6 +34,8 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 	jitney: 'passengers',
 	transit: 'passengers',
 	petrel: 'passengers',
+	excursion: 'passengers',
+	belvedere: 'passengers',
 	liner: 'passengers',
 
 	scout: 'explorer',
@@ -100,8 +102,10 @@ export const SHIP_RATINGS: Partial<Record<ShipClassId, number>> = {
 	longhaul: 6,
 
 	jitney: 1,
+	transit: 2,
 	petrel: 3,
-	transit: 1,
+	excursion: 4,
+	belvedere: 5,
 	liner: 6,
 
 	scout: 1,

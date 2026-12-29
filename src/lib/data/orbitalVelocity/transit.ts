@@ -29,9 +29,9 @@ export const transit = design(
 	'transit',
 	'Transit',
 	'meridian',
-	4,
+	3,
 	'Drums',
-	'The middle of the Burch catalog and its best seller. The front half is a cabin with big windows for people who charge their fuel to someone else. The back half is engines, and there’s a gun on each wingtip for the bad neighborhoods.',
+	'Seats sixty and gets them there first. The front half is a cabin with big windows, for people who charge their fuel to someone else. The back half is engines, and there’s a gun on each wingtip for the bad neighborhoods.',
 	(k, e) => {
 		const { parts, station, finish } = k;
 		const cabin = form(CABIN);

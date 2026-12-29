@@ -95,6 +95,8 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		}
 	},
 	petrel: { turret: ['point-defense'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
+	excursion: { turret: ['point-defense'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
+	belvedere: { turret: ['point-defense'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
 	liner: { turret: ['point-defense'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
 	tanker: {
 		turret: ['point-defense', 'laser-turret'],

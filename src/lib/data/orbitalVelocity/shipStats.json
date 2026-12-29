@@ -133,11 +133,25 @@
 		"length": 150
 	},
 	"petrel": {
-		"maxSpeed": 370,
-		"acceleration": 125,
+		"maxSpeed": 400,
+		"acceleration": 135,
 		"turnRate": 0.9599,
 		"lean": 0.12,
 		"length": 204
+	},
+	"excursion": {
+		"maxSpeed": 380,
+		"acceleration": 120,
+		"turnRate": 0.8727,
+		"lean": 0.13,
+		"length": 300
+	},
+	"belvedere": {
+		"maxSpeed": 355,
+		"acceleration": 105,
+		"turnRate": 0.7679,
+		"lean": 0.14,
+		"length": 460
 	},
 	"liner": {
 		"maxSpeed": 340,
@@ -294,9 +308,9 @@
 		"length": 10
 	},
 	"jitney": {
-		"maxSpeed": 380,
-		"acceleration": 130,
-		"turnRate": 1.6581,
+		"maxSpeed": 430,
+		"acceleration": 140,
+		"turnRate": 1.7453,
 		"lean": 0.15,
 		"length": 56
 	},
@@ -351,10 +365,10 @@
 	},
 	"transit": {
 		"maxSpeed": 480,
-		"acceleration": 240,
+		"acceleration": 230,
 		"turnRate": 1.9199,
 		"lean": 0.45,
-		"length": 124
+		"length": 112
 	},
 	"sextant": {
 		"maxSpeed": 480,

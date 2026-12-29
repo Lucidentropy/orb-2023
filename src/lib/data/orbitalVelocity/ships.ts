@@ -49,6 +49,8 @@ import { JAWBONE } from './jawbone';
 import { NUTCRACKER } from './nutcracker';
 import { TRUNCHEON } from './truncheon';
 import { BELLWETHER } from './bellwether';
+import { BELVEDERE } from './belvedere';
+import { EXCURSION } from './excursion';
 import { NACRE } from './nacre';
 import { PARALLAX } from './parallax';
 import { PERENNIAL } from './perennial';
@@ -169,6 +171,8 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	parallax: shipClass(PARALLAX),
 	nacre: shipClass({ ...NACRE, faction: 'white' }),
 	petrel: shipClass(sund.albatross),
+	excursion: shipClass(EXCURSION),
+	belvedere: shipClass(BELVEDERE),
 	liner: shipClass(LINER),
 	tanker: shipClass(TANKER),
 	'heavy-freighter': shipClass(HEAVY_FREIGHTER),

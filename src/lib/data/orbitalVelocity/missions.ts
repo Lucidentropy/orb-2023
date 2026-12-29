@@ -139,8 +139,12 @@ const TRAVELLERS: { most: number; who: string[] }[] = [
 	{ most: 7, who: ['a survey team', 'a band on tour', 'a repair crew going home'] },
 	{ most: 30, who: ['a school trip', 'a wedding party', 'a mining shift', 'a football team'] },
 	{
-		most: Infinity,
+		most: 999,
 		who: ['a tour group', 'a company of settlers', 'a festival crowd', 'a work camp going home']
+	},
+	{
+		most: Infinity,
+		who: ['a town that’s moving', 'a stadium’s worth of fans', 'a colony’s first settlers']
 	}
 ];
 const FARES = [
@@ -396,7 +400,7 @@ function passengers(board: ClassBoard): MissionOffer | null {
 		id,
 		sizeClass,
 		kind: 'passengers',
-		title: `${count === 1 ? 'A passenger' : `${count} passengers`} to ${to.port.name}`,
+		title: `${count === 1 ? 'A passenger' : `${count.toLocaleString('en-US')} passengers`} to ${to.port.name}`,
 		description: fill(pick(random, rush ? FARES_RUSH : FARES), words),
 		done: pick(random, count === 1 ? FARES_DONE_ONE : count === 2 ? FARES_DONE_TWO : FARES_DONE),
 		failed: 'They found another ship in the end, and they’re not paying for this one.',
@@ -678,7 +682,7 @@ function askedAround({ search }: Mission, next: SearchStop, at: MissionPlace): s
 /** A mission's cargo in a few words: "12 t of ore", "3 passengers". */
 export function cargoText(cargo: MissionCargo): string {
 	if (cargo.kind === 'goods') return `${cargo.tons} t of ${cargo.name}`;
-	return cargo.count === 1 ? '1 passenger' : `${cargo.count} passengers`;
+	return cargo.count === 1 ? '1 passenger' : `${cargo.count.toLocaleString('en-US')} passengers`;
 }
 
 /** How many passengers are aboard. */
@@ -1119,7 +1123,7 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 	if (cargo)
 		facts.push(
 			cargo.kind === 'passengers'
-				? ['Passengers', cargo.count === 1 ? cargo.name : `${cargo.count}, ${cargo.name}`]
+				? ['Passengers', cargo.count === 1 ? cargo.name : `${cargo.count.toLocaleString('en-US')}, ${cargo.name}`]
 				: ['Cargo', cargoText(cargo)]
 		);
 	if (project && PROJECTS[project])

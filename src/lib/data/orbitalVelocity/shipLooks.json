@@ -66,10 +66,21 @@
 		"wear": 0.06
 	},
 	"petrel": {
-		"panelLines": 0.58,
-		"wear": 0.12
+		"panelLines": 0.4,
+		"wear": 0.05
 	},
-	"liner": {},
+	"excursion": {
+		"panelLines": 0.2,
+		"wear": 0.05
+	},
+	"belvedere": {
+		"panelLines": 0.2,
+		"wear": 0.05
+	},
+	"liner": {
+		"panelLines": 0.2,
+		"wear": 0.05
+	},
 	"tanker": {},
 	"heavy-freighter": {},
 	"grizzly": {
@@ -135,8 +146,8 @@
 		}
 	},
 	"jitney": {
-		"panelLines": 0.55,
-		"wear": 0.12
+		"panelLines": 0.4,
+		"wear": 0.05
 	},
 	"handcart": {
 		"panelLines": 0.55,

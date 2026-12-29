@@ -1,25 +1,28 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { capitalDrive } from './capitalParts';
 import { dice, drum, form, lamps, LIT, near, nearBoth, steps, type Form } from './hullForms';
+import { framedGlass, PASSENGER_PAINT } from './passengerLook';
 import { block, engineType, mast, MIRROR, pair, retroDrive, type ShipDesign } from './shipParts';
 import { beam, solid, type Point } from './solidParts';
 import { panes } from './structures';
 import { sunDeck } from './sunDeck';
 
 type Span = [number, number];
-const NOSE = steps(12).map((at) => {
-	const [out, along] = [Math.sin((at * Math.PI) / 2), Math.cos((at * Math.PI) / 2)];
-	return [0.67 + 0.325 * along, 0.21 * out, 0.126 * out, 0, -0.203 * out, 1 - 0.16 * at];
-});
+const NOSE = [
+	[0.995, 0.012, -0.04, -0.05, -0.062, 1],
+	[0.985, 0.038, -0.02, -0.05, -0.08, 1],
+	[0.94, 0.076, 0.016, -0.036, -0.112, 1],
+	[0.87, 0.122, 0.06, -0.022, -0.148, 0.96],
+	[0.77, 0.176, 0.104, -0.008, -0.186, 0.9],
+	[0.67, 0.218, 0.128, 0, -0.21, 0.85]
+];
 const BODY = [
 	NOSE[NOSE.length - 1],
-	[0.56, 0.226, 0.131, 0, -0.215, 0.82],
-	[0.4, 0.242, 0.135, 0, -0.226, 0.8],
-	[0.1, 0.256, 0.138, 0, -0.234, 0.78],
-	[-0.2, 0.25, 0.138, 0, -0.228, 0.78],
-	[-0.42, 0.226, 0.134, 0, -0.206, 0.82],
-	[-0.58, 0.19, 0.126, 0, -0.176, 0.9],
-	[-0.66, 0.16, 0.118, 0, -0.15, 0.95]
+	[0.56, 0.234, 0.134, 0, -0.218, 0.82],
+	[0.46, 0.24, 0.136, 0, -0.222, 0.8],
+	[-0.44, 0.24, 0.136, 0, -0.222, 0.8],
+	[-0.56, 0.222, 0.132, 0, -0.206, 0.84],
+	[-0.66, 0.18, 0.122, 0, -0.166, 0.92]
 ];
 const STERN = [
 	[-0.62, 0.15, 0.12, 0, -0.14],
@@ -27,17 +30,14 @@ const STERN = [
 	[-0.82, 0.108, 0.108, 0, -0.108]
 ];
 const POD: Span[] = [
-	[-0.27, 0.004],
-	[-0.278, 0.032],
-	[-0.3, 0.06],
-	[-0.34, 0.08],
-	[-0.4, 0.088],
-	[-0.56, 0.088],
-	[-0.72, 0.078],
-	[-0.84, 0.058],
-	[-0.845, 0.043],
-	[-0.93, 0.026],
-	[-0.935, 0.004]
+	[-0.3, 0.07],
+	[-0.315, 0.08],
+	[-0.38, 0.08],
+	[-0.386, 0.072],
+	[-0.5, 0.072],
+	[-0.506, 0.08],
+	[-0.86, 0.08],
+	[-0.935, 0.066]
 ];
 const POD_X = 0.292;
 const POD_Z = 0.165;
@@ -323,15 +323,7 @@ export const LINER: ShipDesign = {
 	description: 'Three decks, a pool, and a glass roof over the good seats. Fly it gently.',
 	model: {
 		finish: 2,
-		colors: {
-			hull: [0.4, 0.4, 0.41],
-			plating: [0.15, 0.15, 0.155],
-			trim: [0.1, 0.1, 0.108],
-			glass: [0.015, 0.11, 0.15],
-			crates: [0.5, 0.26, 0.04],
-			nozzles: [0.07, 0.07, 0.075],
-			otherCrates: [0.05, 0.2, 0.05]
-		},
+		colors: { ...PASSENGER_PAINT, crates: [0.5, 0.26, 0.04], nozzles: [0.05, 0.05, 0.055] },
 		details: {
 			engine: engineType('Bells'),
 			dome: { label: 'Glass roof length', min: 0.5, max: 1.1, step: 0.05, start: 1 },
@@ -360,30 +352,31 @@ export const LINER: ShipDesign = {
 				);
 				const at = (y: number) => -0.935 + (y + 0.935) * pods;
 				return [
-					...pod.body('hull'),
-					pod.hoop('crates', [at(-0.352), at(-0.332)], 0.005, gold),
-					pod.hoop('crates', [at(-0.366), at(-0.36)], 0.004, gold),
-					pod.plate(
-						'crates',
-						[at(-0.42), at(-0.35)],
-						[z > 0 ? 8 : -28, z > 0 ? 28 : -8],
-						0.006,
-						gold
+					...pod.body('hull', { front: 0.84, back: 0.84, depth: 0.1 }),
+					pod.hoop('crates', [at(-0.496), at(-0.39)], 0.002, gold),
+					pod.hoop('faction', [at(-0.535), at(-0.522)], 0.003),
+					...[-0.66, -0.74, -0.8, -0.86].map((y) =>
+						pod.hoop('trim', [at(y - 0.007), at(y + 0.007)], 0.004)
 					),
-					pod.hoop('faction', [at(-0.8), at(-0.785)], 0.003),
-					...[-0.48, -0.6, -0.72].map((y) => pod.seam(at(y), [0, 360])),
-					pod.plate('plating', [at(-0.7), at(-0.64)], [60, 90], 0.004),
-					pod.patch('plating', [at(-0.932), at(-0.85)], [0, 360], 0.0015),
-					beam('plating', [0.13, -0.5, z * 0.45], [POD_X, -0.52, z], 0.04, 0.03, MIRROR, 0.6),
-					beam('plating', [0.12, -0.64, z * 0.45], [POD_X, -0.65, z], 0.03, 0.024, MIRROR, 0.6),
+					pod.seam(at(-0.6), [0, 360]),
+					...pod.louvre(6, [at(-0.73), at(-0.67)], [60, 120], near),
+					pod.line(z > 0 ? 34 : -34, [at(-0.65), at(-0.54)]),
+					beam('plating', [0.13, -0.5, z * 0.45], [POD_X, -0.56, z], 0.026, 0.02, MIRROR, 0.6),
+					beam('plating', [0.12, -0.64, z * 0.45], [POD_X, -0.65, z], 0.022, 0.018, MIRROR, 0.6),
+					beam('trim', [0.13, -0.5, z * 0.45], [POD_X, -0.65, z], 0.007, 0.007, nearBoth),
 					beam('trim', [0.1, -0.76, z * 0.4], [POD_X - 0.02, -0.7, z], 0.007, 0.007, nearBoth)
 				];
 			};
 			const [from, to] = [0.14 - 0.35 * dome, 0.14 + 0.35 * dome];
 			return {
 				parts: [
-					...form(NOSE).body('hull', {}, { gloss: 0.5 }),
-					...form(BODY).body('hull'),
+					...hull.body('hull'),
+					...framedGlass(hull, [0.9, 0.955], [34, 85], [4, 5], { edge: 0.004 }),
+					...framedGlass(hull, [0.82, 0.885], [18, 85], [5, 8], { edge: 0.004 }),
+					...framedGlass(hull, [0.73, 0.8], [12, 40], [5, 5], { edge: 0.004 }),
+					...[0.81, 0.89].map((y) => hull.seam(y, [-90, 270])),
+					hull.line(4, [0.68, 0.94], MIRROR),
+					hull.plate('hull', [0.74, 0.8], [-30, -6], 0.005, MIRROR),
 					hull.patch('plating', [-0.6, 0.65], [246, 294], 0.002),
 					...[0.52, 0.24, -0.04, -0.3, -0.52].map((y) => hull.seam(y, [-90, 270])),
 					...[37, -39].map((angle) => hull.line(angle, [-0.6, 0.65], MIRROR)),
@@ -416,12 +409,23 @@ export const LINER: ShipDesign = {
 						],
 						0.222
 					).body('hull'),
-					...form([
-						[from - 0.08, 0.03, 0.15, 0.09, 0, 0.8],
-						[from - 0.15, 0.1, 0.184, 0.09, 0, 0.7],
-						[-0.5, 0.1, 0.18, 0.08, 0, 0.7],
-						[-0.64, 0.05, 0.13, 0.05, 0, 0.8]
-					]).body('hull'),
+					...(
+						[
+							[-0.44, 0.3, 0.26, 0.14],
+							[-0.44, 0.24, 0.21, 0.162],
+							[-0.45, 0.17, 0.16, 0.182]
+						] as const
+					).flatMap(([y, w, l, top]) => [
+						block('hull', [0, y, top - 0.02], [w, l, 0.04], { bevel: 0.004 }),
+						block('windows', [0, y, top - 0.008], [w + 0.001, l * 0.86, 0.007], {
+							...LIT,
+							surface: 'ports'
+						}),
+						block('windows', [0, y, top - 0.008], [w * 0.86, l + 0.001, 0.007], {
+							...LIT,
+							surface: 'ports'
+						})
+					]),
 					block('plating', [0, -0.44, 0.182], [0.12, 0.13, 0.012], { bevel: 0.003 }),
 					...form([
 						[-0.4, 0.04, 0.198, 0.18, 0.17, 0.6],
