@@ -406,8 +406,8 @@
 			}
 		},
 		"battlecruiser": {
-			"key": "1havzx6",
-			"version": "1lxoq1u",
+			"key": "j74crr",
+			"version": "1nju82v",
 			"reach": {
 				"left": 218.4,
 				"right": 199.19999999999993,
@@ -415,7 +415,7 @@
 				"bottom": 114
 			},
 			"stand": {
-				"around": 243.06773244895646,
+				"around": 242.9218235906721,
 				"above": 72,
 				"below": 42
 			}

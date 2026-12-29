@@ -64,7 +64,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	longhaul:
 		'A long, black armed freighter with a sloped split nose, seven cargo bays with big doors along its back, gun decks down each side and its engines set into an armored recess.',
 	battlecruiser:
-		'A fast capital warship that is mostly engine: a long hull lined with turrets, ending in a massive drive block, lean and dangerous.',
+		'The patrol fleet’s largest ship, fast and mostly engine: a hooked prow with a dark visor, two rows of pale armored blocks along a bare spine, blue and thin red patrol stripes, and a massive drive block with a bridge and a light bar on top.',
 	cruiser:
 		'A long grey wedge of a line warship, covered in turrets, with stepped decks and a bridge tower, the kind of ship others make way for.',
 	sounding:

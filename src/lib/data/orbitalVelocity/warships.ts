@@ -3,6 +3,8 @@ import { dreadnoughtBelly } from './dreadnoughtBelly';
 import { cruiserBelly } from './cruiserBelly';
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { lightBar, PATROL_PAINT } from './patrolLook';
+import { tilesOver } from './platedHull';
+import { prismHull } from './prismHull';
 import {
 	band,
 	block,
@@ -39,8 +41,8 @@ export const BATTLECRUISER: ShipDesign = {
 	model: {
 		colors: {
 			hull: [0.33, 0.33, 0.315],
-			plating: [0.1, 0.103, 0.112],
-			trim: [0.3, 0.295, 0.28]
+			trim: [0.3, 0.295, 0.28],
+			...PATROL_PAINT
 		},
 		finish: 1,
 		details: {
@@ -56,6 +58,34 @@ export const BATTLECRUISER: ShipDesign = {
 				front: [0.86, 0.84],
 				bevel: 0.05
 			});
+			const sternHull = prismHull([
+				[-0.45, 0.129, 0.111, -0.091, 0.36],
+				[-0.91, 0.15, 0.13, -0.11, 0.36]
+			]);
+			// A hooked prow that hangs below the rest.
+			const prow = prismHull([
+				[0.97, 0.034, 0.045, -0.048, 0.4],
+				[0.88, 0.087, 0.05, -0.05, 0.36],
+				[0.7, 0.102, 0.05, -0.05, 0.36],
+				[0.6, 0.058, 0.048, -0.05, 0.36]
+			]);
+			const roof = 0.145 + 0.07 * tower;
+			/** A band around the prow and the raised deck on it, between two distances along them. */
+			const prowBand = (color: ModelPart['color'], aft: number, fore: number) => {
+				const over = (y: number) => 0.053 - ((y - 0.82) / 0.08) * 0.03;
+				return [
+					prow.band(color, [aft, fore], 0.004),
+					plate(
+						color,
+						bothSides([
+							[over(fore), fore],
+							[over(aft), aft]
+						]),
+						[0.044, 0.069],
+						{ top: 0.87 }
+					)
+				];
+			};
 			const main = capitalDrive(engine, [
 				[0.075, -0.92, 0.01, 0.05],
 				[0.2, -0.88, -0.01, 0.034]
@@ -66,18 +96,25 @@ export const BATTLECRUISER: ShipDesign = {
 			]);
 			return {
 				parts: [
-					// A hooked prow that hangs below the rest.
-					plate(
-						'plating',
-						bothSides([
-							[0.035, 0.97],
-							[0.09, 0.88],
-							[0.105, 0.7],
-							[0.06, 0.6]
-						]),
-						[-0.05, 0.05],
-						{ top: 0.86 }
+					...prow.body('hull'),
+					...tilesOver(prow.panel)(
+						593,
+						[0.615, 0.795],
+						{ 0: 6, 1: 1, 2: 2, 3: 1, 5: 1, 6: 2, 7: 1 },
+						'hull',
+						0.03
 					),
+					...tilesOver(prow.panel)(
+						599,
+						[0.885, 0.965],
+						{ 1: 1, 2: 2, 3: 1, 5: 1, 6: 2, 7: 1 },
+						'hull',
+						0.027
+					),
+					prow.panel('plating', [0.9, 0.968], 0, [0.04, 0.96], 0.002),
+					prow.panel('glass', [0.906, 0.961], 0, [0.1, 0.9], 0.004, { gloss: 1 }),
+					prow.panel('windows', [0.963, 0.9665], 0, [0.1, 0.9], 0.004, { light: 'steady' }),
+					...prow.ribs('plating', 3, [0.92, 0.948], 0, [0.08, 0.92], 0.003, 0.005),
 					slab(
 						'plating',
 						[
@@ -90,7 +127,7 @@ export const BATTLECRUISER: ShipDesign = {
 						0.1
 					),
 					plate(
-						'hull',
+						'plating',
 						bothSides([
 							[0.02, 0.9],
 							[0.05, 0.82],
@@ -99,12 +136,9 @@ export const BATTLECRUISER: ShipDesign = {
 						[0.045, 0.066],
 						{ top: 0.85 }
 					),
-					block('faction', [0.077, 0.79, 0.044], [0.02, 0.11, 0.02], MIRROR),
-					block('windows', [0.028, 0.955, 0.03], [0.016, 0.02, 0.014], {
-						light: 'steady',
-						mirror: true
-					}),
-					...windows(5, 0.1, [0.71, 0.86], 0.0, 0.008),
+					...prowBand('faction', 0.826, 0.876),
+					...prowBand('otherCrates', 0.802, 0.812),
+					...windows(4, 0.1, [0.69, 0.79], 0.0, 0.008),
 
 					// The spine, showing between the segments.
 					block('trim', [0, 0.06, 0], [0.07, 1.14, 0.07], ROUND),
@@ -112,20 +146,38 @@ export const BATTLECRUISER: ShipDesign = {
 					...Array.from({ length: segments }, (_, i): ModelPart[] => {
 						const y = 0.5 - pitch * (i + 0.5);
 						const wide = i % 2 ? 1 : 0.86;
-						const marked = i % 3 === 1;
-						const armor = block('plating', [x * wide, y, 0], [0.12 * width, pitch * 0.82, 0.15], {
-							bevel: 0.025,
-							mirror: true
-						});
+						const striped = i === 1;
+						const half = pitch * 0.41;
+						const armor = prismHull(
+							[
+								[y + half, 0.054 * width, 0.069, -0.069, 0.42],
+								[y + half - 0.007, 0.06 * width, 0.075, -0.075, 0.42],
+								[y - half + 0.007, 0.06 * width, 0.075, -0.075, 0.42],
+								[y - half, 0.054 * width, 0.069, -0.069, 0.42]
+							],
+							x * wide
+						);
 						return [
-							armor,
-							band(armor, [0.42, 0.58], 'nozzles', 0.006),
+							...armor.body('hull'),
+							...tilesOver(armor.panel)(
+								601 + i,
+								[y - half + 0.008, y + half - 0.008],
+								{ 0: 4, 1: 1, 2: 3, 3: 1, 7: 1 },
+								'hull',
+								0.03
+							),
+							...(striped
+								? [
+										armor.band('faction', [y - pitch * 0.13, y + pitch * 0.33], 0.0045),
+										armor.band('otherCrates', [y - pitch * 0.25, y - pitch * 0.18], 0.0045)
+									]
+								: [armor.band('plating', [y - pitch * 0.4, y - pitch * 0.3], 0.004)]),
 							block('hull', [x * wide, y, 0.083], [0.08 * width, pitch * 0.6, 0.024], {
 								front: [0.9, 0.8],
 								mirror: true
 							}),
 							block(
-								marked ? 'faction' : 'hull',
+								striped ? 'faction' : 'plating',
 								[x * wide + 0.068 * width, y + pitch * 0.1, 0.0],
 								[0.03, pitch * 0.46, 0.09],
 								{ bevel: 0.01, mirror: true }
@@ -134,8 +186,25 @@ export const BATTLECRUISER: ShipDesign = {
 							...capacitor(x * wide, y, pitch, width, i)
 						];
 					}).flat(),
-					stern,
-					band(stern, [0.84, 0.9], 'accent', 0.008),
+					...sternHull.body('hull'),
+					...tilesOver(sternHull.panel)(
+						617,
+						[-0.9, -0.55],
+						{ 0: 6, 1: 1, 2: 4, 3: 1, 5: 1, 6: 4, 7: 1 },
+						'hull',
+						0.034
+					),
+					...tilesOver(sternHull.panel)(619, [-0.488, -0.452], {
+						0: 5,
+						1: 1,
+						2: 4,
+						3: 1,
+						5: 1,
+						6: 4,
+						7: 1
+					}),
+					sternHull.band('faction', [-0.53, -0.49], 0.004),
+					sternHull.band('otherCrates', [-0.548, -0.54], 0.004),
 					band(stern, [0.06, 0.12], 'trim', 0.01),
 					plate(
 						'plating',
@@ -148,6 +217,24 @@ export const BATTLECRUISER: ShipDesign = {
 						{ top: 0.92 }
 					),
 					...bridge([0, -0.58, 0.145], [0.11, 0.12, 0.1 * tower]),
+					// The bridge glass: a dark band across the front and sides, over a thin light.
+					block('glass', [0, -0.586, roof + 0.002], [0.097, 0.084, 0.017], {
+						front: [0.93, 0.9],
+						gloss: 1
+					}),
+					block('windows', [0, -0.586, roof - 0.0075], [0.0975, 0.0845, 0.002], {
+						front: [0.93, 1],
+						light: 'steady'
+					}),
+					...[0, 0.012, 0.024, 0.036].map((at) =>
+						block('plating', [at, -0.5435, roof + 0.002], [0.002, 0.003, 0.0175], {
+							mirror: at > 0
+						})
+					),
+					...[-0.62, -0.608, -0.596, -0.584, -0.572, -0.56].map((y) =>
+						block('plating', [0, y, roof + 0.002], [0.0965, 0.002, 0.018])
+					),
+					...lightBar(-0.562, roof + 0.012, 0.05),
 					...vents(7, [0, 0.1], [-0.86, -0.7], 0.153),
 
 					...deckWindows(stern, 15, 0.012, 0.05, 0.006),

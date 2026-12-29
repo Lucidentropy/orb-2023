@@ -13,7 +13,8 @@ export const CHANGELOG: Release[] = [
 		changes: [
 			'Names in space stand upright now, and planets, stations, moons and crates have the same kind as ships. Your target’s name is on the top edge of its box when there’s room for it.',
 			'Right-click the target panel to clear your target.',
-			'Right-click the Hyperspace panel to open the map, jump or cancel a jump.'
+			'Right-click the Hyperspace panel to open the map, jump or cancel a jump.',
+			'The Battlecruiser is the top Patrol captain ship now, above the Cruiser. It has the same stripes, light bar and bridge glass as the rest of them.'
 		]
 	},
 	{
