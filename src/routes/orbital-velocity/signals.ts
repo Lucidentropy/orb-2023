@@ -3,6 +3,7 @@ import { SIGNAL_KINDS, SIGNALS } from '$lib/data/orbitalVelocity/signals';
 import { distanceText } from '$lib/orbitalVelocity/units';
 import type { LinearColor, PingStats, Signal } from '$lib/types/orbitalVelocity';
 import type { HudPalette } from './hud';
+import { traceRing, type Placing } from './radarScale';
 import type { Stage } from './stage';
 
 /** The size of one in pixels, and the least of it there is on screen however far out the view is. */
@@ -199,25 +200,26 @@ export class SignalTracker {
 	}
 }
 
-/** Draws echo rings on a map `scale` pixels wide for each of the system's, with the system's middle at 0, 0. */
+/** Draws echo rings on a radar or map. */
 export function drawEchoes(
 	ctx: CanvasRenderingContext2D,
 	rings: EchoRing[],
-	scale: number,
+	placing: Placing,
 	color: string
 ): void {
 	if (!rings.length) return;
 	ctx.save();
 	ctx.fillStyle = ctx.strokeStyle = color;
-	for (const { x, y, near, far } of rings) {
+	for (const ring of rings) {
+		const { near, far } = ring;
 		ctx.beginPath();
-		ctx.arc(x * scale, y * scale, far * scale, 0, Math.PI * 2);
-		ctx.arc(x * scale, y * scale, near * scale, 0, Math.PI * 2, true);
+		traceRing(ctx, placing, ring, far);
+		traceRing(ctx, placing, ring, near);
 		ctx.globalAlpha = 0.22;
-		ctx.fill();
+		ctx.fill('evenodd');
 		ctx.globalAlpha = 0.6;
 		ctx.beginPath();
-		ctx.arc(x * scale, y * scale, ((near + far) / 2) * scale, 0, Math.PI * 2);
+		traceRing(ctx, placing, ring, (near + far) / 2);
 		ctx.stroke();
 	}
 	ctx.restore();

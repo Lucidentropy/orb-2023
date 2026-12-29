@@ -240,8 +240,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'mass-scanner',
 		group: 'electronics',
 		name: 'Mass scanner',
-		description:
-			'After a ping (R), shows heavy ships as larger dots on the radar, and light ones as smaller dots.',
+		description: 'Shows heavy ships as larger dots on the radar, and light ones as smaller dots.',
 		mass: 1,
 		price: 9000,
 		mount: null,
@@ -252,7 +251,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'faction-scanner',
 		group: 'electronics',
 		name: 'Faction scanner',
-		description: 'After a ping (R), colors ships on the radar by who they fly for.',
+		description: 'Colors ships on the radar by who they fly for.',
 		mass: 1,
 		price: 16000,
 		mount: null,
@@ -1454,7 +1453,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'electronics',
 		name: 'Ping amplifier',
 		description:
-			'Makes your radar ping half again as strong. It reads ships from further away and finds cloaked ones from further still. Everyone else gets a better look at it too.',
+			'Makes your radar ping half again as strong. It finds cloaked ships and hidden signals from further away. Everyone else gets a better look at it too.',
 		mass: 3,
 		price: 26000,
 		mount: null,

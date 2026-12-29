@@ -15,6 +15,7 @@ import {
 	type RadarView
 } from './radar';
 import { PING_SQUASH } from './pings';
+import type { Placing } from './radarScale';
 import { drawEchoes, drawSignalMark } from './signals';
 import { drawBrackets } from './targeting';
 
@@ -104,6 +105,7 @@ export function drawLocalMap(
 	const { objects, target, jobPorts, me, ships, course, crates = [], crate, beacons = [] } = view;
 	const { highlight, line, ink, muted, outline } = palette;
 	const scale = mapScale(size, view.systemRadius);
+	const placing: Placing = ({ x, y }) => [x * scale, y * scale];
 	const radius = size / 2 - EDGE;
 	const flicker = view.calm ? 0 : (view.interference ?? 0);
 	const noise = staticNoise();
@@ -142,7 +144,7 @@ export function drawLocalMap(
 
 	if (course) {
 		ctx.strokeStyle = highlight;
-		drawJumpEdge(ctx, course.blockers, scale, 3, 5);
+		drawJumpEdge(ctx, course.blockers, placing, scale, 3, 5);
 		ctx.save();
 		ctx.rotate(course.bearing);
 		ctx.fillStyle = palette.course;
@@ -191,7 +193,7 @@ export function drawLocalMap(
 	ctx.beginPath();
 	ctx.arc(0, 0, radius, 0, Math.PI * 2);
 	ctx.clip();
-	drawEchoes(ctx, view.echoes ?? [], scale, highlight);
+	drawEchoes(ctx, view.echoes ?? [], placing, highlight);
 	ctx.restore();
 	ctx.lineWidth = 2;
 	for (const { x, y } of view.signals ?? []) drawSignalMark(ctx, x * scale, y * scale, 7);

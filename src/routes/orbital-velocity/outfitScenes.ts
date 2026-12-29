@@ -101,6 +101,18 @@ const CONTACTS = [
 
 type Contact = (typeof CONTACTS)[number];
 
+/** Everything around the ship, drifting a little. */
+function contacts(sketch: Sketch, show: (contact: Contact, x: number, y: number) => void) {
+	const { w, h, t } = sketch;
+	CONTACTS.forEach((contact, index) =>
+		show(
+			contact,
+			w / 2 + contact.x * w + Math.sin(t * 0.5 + index) * 8,
+			h / 2 + contact.y * h + Math.cos(t * 0.4 + index * 2) * 8
+		)
+	);
+}
+
 /** A ping going out from the ship, and what it finds, which `show` draws once the ping has passed it. */
 function ping(
 	sketch: Sketch,
@@ -462,11 +474,9 @@ const SCENES: Record<keyof OutfitEffects, Scene> = {
 	cloak: { kind: 'hide', quick: false, escorts: false },
 	cloakEscorts: { kind: 'hide', quick: false, escorts: true },
 	fade: { kind: 'hide', quick: true, escorts: false },
-	scanMass: sketch((s) =>
-		ping(s, ({ mass }, x, y, alpha) => dot(s, x, y, 3 + mass * 11, s.ink, alpha))
-	),
+	scanMass: sketch((s) => contacts(s, ({ mass }, x, y) => dot(s, x, y, 3 + mass * 11, s.ink))),
 	scanFaction: sketch((s) =>
-		ping(s, ({ faction }, x, y, alpha) => dot(s, x, y, 6, toHex(FACTIONS[faction].color), alpha))
+		contacts(s, ({ faction }, x, y) => dot(s, x, y, 6, toHex(FACTIONS[faction].color)))
 	),
 	scanCargo: sketch((s) => {
 		const at = CONTACTS[Math.floor(s.t / 1.8) % CONTACTS.length];

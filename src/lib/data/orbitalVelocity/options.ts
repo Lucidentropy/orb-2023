@@ -1,4 +1,4 @@
-import type { GameOptions, GraphicsQuality } from '$lib/types/orbitalVelocity';
+import type { GameOptions, GraphicsQuality, RadarRange } from '$lib/types/orbitalVelocity';
 import { STATIONS } from './flightMusic';
 import { isDiscipline, isFormation } from './formations';
 import { isAllowed, type NumberControl } from './tuning';
@@ -57,6 +57,9 @@ export const matchingPreset = (options: GameOptions) =>
 		Object.entries(quality).every(([key, value]) => options[key as keyof GameOptions] === value)
 	) ?? null;
 
+/** The order that the radar's button goes through its ranges in. */
+export const RADAR_RANGE_ORDER: RadarRange[] = ['auto', 'close', 'wide'];
+
 export const DEFAULT_OPTIONS: GameOptions = {
 	...HIGH,
 	pixelated: false,
@@ -66,6 +69,7 @@ export const DEFAULT_OPTIONS: GameOptions = {
 	hudSize: 1,
 	ownRing: false,
 	shipFlipped: false,
+	radarRange: 'auto',
 	autoLoad: false,
 	reducedMotion: null,
 	flightMusic: 40,
@@ -157,6 +161,7 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	hudSize: oneOf(HUD_SIZES),
 	ownRing: flag,
 	shipFlipped: flag,
+	radarRange: (value) => RADAR_RANGE_ORDER.some((range) => range === value),
 	autoLoad: flag,
 	reducedMotion: (value) => value === null || flag(value),
 	formation: isFormation,

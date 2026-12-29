@@ -6,6 +6,7 @@ import {
 	type ShieldStrain
 } from '$lib/orbitalVelocity/shieldStrain';
 import { distanceText, speedText } from '$lib/orbitalVelocity/units';
+import type { RadarRange } from '$lib/types/orbitalVelocity';
 import { garbleText, writeApart, type Garbling } from './garble';
 import { nameColor, type Known } from './names';
 import { drawTopView, drawWire } from './wireframe';
@@ -173,6 +174,7 @@ export type HudPart =
 	| 'system'
 	| 'radar'
 	| 'pilots'
+	| 'range'
 	| 'bars'
 	| 'course'
 	| 'target'
@@ -396,6 +398,52 @@ export function drawPilots(
 	ctx.fillText(text, middle, y + 13, PILOTS_WIDTH - 4);
 	ctx.restore();
 	return { x: middle - PILOTS_WIDTH / 2, y, width: PILOTS_WIDTH, height: PILOTS_HEIGHT };
+}
+
+/** Around the middle of the button for the radar's range, so that it's easier to hit. */
+const RANGE_ROOM = 3;
+
+/** The button in the radar's bottom left corner for how far it looks: an A, a plus or a minus. Returns where it is. */
+export function drawRange(
+	ctx: CanvasRenderingContext2D,
+	range: RadarRange,
+	radar: Place,
+	size: number,
+	{ highlight, well, ink }: HudPalette
+): Omit<HudBox, 'part'> {
+	const radius = size * 0.06;
+	const cx = radar.x + (radar.width - size) / 2 + radius + 4;
+	const cy = radar.y + size - radius - 4;
+	const arm = radius * 0.5;
+	ctx.save();
+	ctx.lineWidth = 2;
+	ctx.fillStyle = well;
+	ctx.strokeStyle = highlight;
+	ctx.beginPath();
+	ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.stroke();
+	ctx.lineWidth = 1.5;
+	ctx.strokeStyle = ink;
+	ctx.beginPath();
+	if (range === 'auto') {
+		ctx.moveTo(cx - arm * 0.9, cy + arm);
+		ctx.lineTo(cx, cy - arm);
+		ctx.lineTo(cx + arm * 0.9, cy + arm);
+		ctx.moveTo(cx - arm * 0.5, cy + arm * 0.3);
+		ctx.lineTo(cx + arm * 0.5, cy + arm * 0.3);
+	} else {
+		ctx.moveTo(cx - arm, cy);
+		ctx.lineTo(cx + arm, cy);
+	}
+	if (range === 'close') {
+		ctx.moveTo(cx, cy - arm);
+		ctx.lineTo(cx, cy + arm);
+	}
+	ctx.stroke();
+	ctx.restore();
+	const half = radius + RANGE_ROOM;
+	return { x: cx - half, y: cy - half, width: half * 2, height: half * 2 };
 }
 
 const COURSE_ROW = 17;

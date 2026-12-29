@@ -19,7 +19,7 @@
 			<button
 				class={[
 					'game-instrument pointer-events-auto absolute!',
-					part === 'pilots' && 'border-transparent!'
+					(part === 'pilots' || part === 'range') && 'border-transparent!'
 				]}
 				aria-label={titles[part]}
 				title={titles[part]}

@@ -74,8 +74,11 @@ export const SYSTEM_EDGE = {
 /** Generated planets, asteroids and hidden signals are placed within this distance of the middle. */
 export const WORLDS_RADIUS = 5000;
 
-/** How far from the ship the radar shows things. */
+/** The farthest from the ship that the radar shows things. */
 export const RADAR_REACH = 5000;
+
+/** How far it shows things on close range, and by itself while standing still. From the speed `fast` on it shows all it can. */
+export const RADAR_RANGES = { close: 1500, still: 2500, fast: 700 };
 
 /** From this far out, an arrow at the edge of the view points back to the middle of the system. */
 export const CENTER_ARROW_FROM = 4000;

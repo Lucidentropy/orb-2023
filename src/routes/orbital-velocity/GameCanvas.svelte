@@ -73,7 +73,7 @@
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
 	import { crewOf, SHIP_ACCENTS, SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
-	import { matchingPreset, PRESETS } from '$lib/data/orbitalVelocity/options';
+	import { matchingPreset, PRESETS, RADAR_RANGE_ORDER } from '$lib/data/orbitalVelocity/options';
 	import {
 		motionOf,
 		moveObjects,
@@ -107,7 +107,7 @@
 		sandboxSystem
 	} from '$lib/data/orbitalVelocity/sandbox';
 	import { shipFor } from '$lib/data/orbitalVelocity/sandboxMissions';
-	import { CENTER_ARROW_FROM, SYSTEM_EDGE } from '$lib/data/orbitalVelocity/space';
+	import { CENTER_ARROW_FROM, RADAR_RANGES, SYSTEM_EDGE } from '$lib/data/orbitalVelocity/space';
 	import { systemRadius } from '$lib/data/orbitalVelocity/systemEdge';
 	import { specialLook } from '$lib/data/orbitalVelocity/specialPilots';
 	import {
@@ -308,6 +308,7 @@
 		drawPilot,
 		drawPilots,
 		drawPing,
+		drawRange,
 		drawSystemName,
 		drawTarget,
 		HUD_NAME_HEIGHT,
@@ -518,6 +519,7 @@
 	import { EdgeGrid } from './edgeGrid';
 	import { drawEdgeMarkers, type Box, type EdgeMark } from './edgeMarkers';
 	import { drawRadar, placeOnRadar, radarSize } from './radar';
+	import { radarReachAt } from './radarScale';
 	import {
 		clicksThrough,
 		closestLandable,
@@ -1332,8 +1334,7 @@
 	const pings = new Pings();
 	/** Seconds until the own ship can ping again. */
 	let pingRest = 0;
-	/** The ships a ping has read, the cloaked ones it showed, and the rocks it found ore in, by their phase. */
-	const pingRead = new Found<string>();
+	/** The cloaked ships a ping showed, and the rocks it found ore in, by their phase. */
 	const pingShown = new Found<string>();
 	const pingLodes = new Found<number>();
 	let lodes: Asteroid[] = [];
@@ -1507,6 +1508,11 @@
 			about: `${text} in the ${system.name} system. Everyone online and where they are (U)`
 		};
 	});
+	const RANGE_TITLES = {
+		auto: 'Radar range goes by your speed. Click for close range',
+		close: 'Radar on close range. Click for wide range',
+		wide: 'Radar on wide range. Click to have it go by your speed'
+	};
 	/** What clicking each instrument does. */
 	let hudTitles = $derived.by((): Partial<Record<HudPart, string>> => {
 		if (inHyperspace || intro) return {};
@@ -1530,6 +1536,7 @@
 				? {}
 				: {
 						radar: 'Open a map of this system',
+						range: RANGE_TITLES[options.current.radarRange],
 						target: 'Pick a target (K), or right-click for what you can do with it'
 					})
 		};
@@ -4730,8 +4737,12 @@
 		focusGame();
 	}
 
+	/** How far the radar shows things just now, on its way to what its range and the ship's speed ask for. */
+	let radarReach = RADAR_RANGES.still;
 	/** Pixels from something on the radar that a click still counts as on it. */
 	const RADAR_CLICK = 5;
+	/** How fast the radar's range follows, per second. */
+	const RADAR_EASE = 2;
 
 	function toggleLocalMap() {
 		localMapOpen = !localMapOpen && mayOpenRadial();
@@ -4752,19 +4763,25 @@
 			[from(clientX, box.left), from(clientY, box.top)],
 			size,
 			eye(),
-			RADAR_CLICK
+			radarReach
 		);
 		if (!spot) return openTargets();
-		offerSpot(spot, event);
+		offerSpot({ ...spot, reach: RADAR_CLICK }, event);
 	}
 
-	/** Opens a menu of what can be done with a spot in the system. */
+	/** Opens a menu of what can be done with a spot in the system. `reach` is in whatever `awayFrom` measures, or pixels. */
 	function offerSpot(
-		spot: { x: number; y: number; reach: number },
+		spot: {
+			x: number;
+			y: number;
+			reach: number;
+			awayFrom?: (place: { x: number; y: number }) => number;
+		},
 		{ clientX, clientY }: MouseEvent
 	) {
 		if (jump || malfunctions.down('radar')) return;
-		const away = ({ x, y }: TargetEntry) => Math.hypot(x - spot.x, y - spot.y);
+		const away = (entry: TargetEntry) =>
+			spot.awayFrom?.(entry) ?? Math.hypot(entry.x - spot.x, entry.y - spot.y);
 		const [near] = targetables()
 			.filter((entry) => away(entry) <= spot.reach)
 			.toSorted((a, b) => away(a) - away(b));
@@ -4848,6 +4865,12 @@
 
 	function pressInstrument(part: HudPart, event: MouseEvent & { currentTarget: HTMLElement }) {
 		if (part === 'radar') return pressRadar(event);
+		if (part === 'range') {
+			const next = RADAR_RANGE_ORDER.indexOf(options.current.radarRange) + 1;
+			return press(() =>
+				options.change({ radarRange: RADAR_RANGE_ORDER[next % RADAR_RANGE_ORDER.length] }, false)
+			);
+		}
 		if (part === 'target')
 			return event.type === 'contextmenu' ? offerTargeted(event) : openTargets();
 		if (part === 'course' && event.type === 'contextmenu') return offerCourse(event);
@@ -6654,7 +6677,6 @@
 				continue;
 			}
 			for (const [id, ship] of shown) {
-				if (passes(wave, ship, wave.reach)) pingRead.add(id, PING.reads);
 				if (!npcCloaks.unseen(id, cloakScanner) || !passes(wave, ship, wave.finds)) continue;
 				pingShown.add(id, PING.reveals);
 				notify(`The ping found a cloaked ship: ${nameOf(id)}`, 'alert');
@@ -7111,7 +7133,6 @@
 		npcCloaks.clear();
 		outOfTouch.clear();
 		pings.clear();
-		pingRead.clear();
 		pingShown.clear();
 		pingLodes.clear();
 		searching.clear();
@@ -9193,8 +9214,10 @@
 			);
 		add('system', HUD_NAME_HEIGHT);
 		const count = inHyperspace ? null : drawPilots(ctx, pilotCount, place, size, palette);
+		const range = !inHyperspace && drawRange(ctx, options.current.radarRange, place, size, palette);
 		add('radar', size);
 		if (count) boxes.push({ part: 'pilots', ...count });
+		if (range) boxes.push({ part: 'range', ...range });
 		const seconds = isCalm() ? 0 : now / 1000;
 		if (own) add('own', drawOwnShip(ctx, describeOwnShip(meters), place, palette, ownPicture));
 		else add('bars', drawBars(ctx, bars, place, palette));
@@ -9394,7 +9417,10 @@
 		};
 	}
 
-	function showRadar(ctx: CanvasRenderingContext2D, palette: HudPalette, w: number) {
+	function showRadar(ctx: CanvasRenderingContext2D, palette: HudPalette, w: number, dt: number) {
+		const { vx, vy } = eye();
+		const wanted = radarReachAt(options.current.radarRange, Math.hypot(vx, vy));
+		radarReach += (wanted - radarReach) * (1 - Math.exp(-dt * RADAR_EASE));
 		const size = radarSize(w);
 		drawRadar(
 			ctx,
@@ -9425,6 +9451,7 @@
 			target,
 			jobPorts,
 			me: eye(),
+			reach: radarReach,
 			interference:
 				Math.max(
 					Math.max(interferenceIn(system, Date.now()), malfunctions.distortion) *
@@ -9444,8 +9471,7 @@
 						hostile: combat.isHostile(id),
 						disabled: !!combat.downOf(id),
 						job: isMissionShip(id),
-						name: id === targetShip || !traders.has(id) || isMissionShip(id) ? nameOf(id) : undefined,
-						read: pingRead.has(id) || !!combat.wingmateOf(id)
+						name: id === targetShip || !traders.has(id) || isMissionShip(id) ? nameOf(id) : undefined
 					})),
 				...dissonance.contacts
 			],
@@ -10580,7 +10606,7 @@
 			marks.translate(w, 0);
 			marks.scale(hudSize, hudSize);
 			marks.translate(-w, 0);
-			if (!inHyperspace && !inPort) showRadar(marks, palette, w);
+			if (!inHyperspace && !inPort) showRadar(marks, palette, w, dt);
 			const hud = drawHud(marks, palette, w, now, bars, meters, layout, inPort);
 			marks.restore();
 			const right = Math.round((w - hud.left) * hudSize);

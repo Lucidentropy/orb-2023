@@ -3668,6 +3668,7 @@ export interface GameOptions {
 	ownRing: boolean;
 	/** Shows the pilot's own ship among the instruments with its nose down. */
 	shipFlipped: boolean;
+	radarRange: RadarRange;
 	/** Loads the game as soon as the page opens, rather than when it's started. */
 	autoLoad: boolean;
 	/** Null follows the device. */
@@ -3686,6 +3687,9 @@ export interface GameOptions {
 	comms: boolean;
 }
 
+/** How far the radar looks: by the ship's speed, or always close by or as far as it can. */
+export type RadarRange = 'auto' | 'close' | 'wide';
+
 /** The options that a quality preset decides. */
 export type GraphicsQuality = Omit<
 	GameOptions,
@@ -3698,6 +3702,7 @@ export type GraphicsQuality = Omit<
 	| 'hudSize'
 	| 'ownRing'
 	| 'shipFlipped'
+	| 'radarRange'
 	| 'autoLoad'
 	| 'reducedMotion'
 	| 'flightMusic'

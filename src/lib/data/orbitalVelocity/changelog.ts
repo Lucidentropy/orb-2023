@@ -13,6 +13,9 @@ export const CHANGELOG: Release[] = [
 		changes: [
 			'Names in space stand upright now, and planets, stations, moons and crates have the same kind as ships. Your target’s name is on the top edge of its box when there’s room for it.',
 			'Right-click the target panel to clear your target.',
+			'The radar gives more room to what’s close to you, so a fight nearby isn’t a clump of dots anymore. Moving ships have a tail that shows which way they’re going.',
+			'The radar looks farther the faster you fly. Click the button in its bottom left corner to keep it close or wide instead. Hostile ships just past its edge show as an arrow.',
+			'Mass and faction scanners work all the time now, without a ping. Pings still find cloaked ships, hidden signals and, with an ore pinger, ore.',
 			'Right-click the Hyperspace panel to open the map, jump or cancel a jump.',
 			'The Battlecruiser is the top Patrol captain ship now, above the Cruiser. It has the same stripes, light bar and bridge glass as the rest of them.'
 		]

@@ -8,6 +8,7 @@ import type { JumpBlocker } from '$lib/orbitalVelocity/jump';
 import { drawBox, type HudPalette } from './hud';
 import { nameColor, type Known } from './names';
 import { PING_SQUASH } from './pings';
+import { radarPlacing, traceRing, unbend, type Placing } from './radarScale';
 import { drawEchoes, drawSignalMark, type EchoRing } from './signals';
 import { drawBrackets } from './targeting';
 
@@ -18,6 +19,8 @@ const DOT_SIZES = [1, 5];
 const EDGE = 7;
 /** From the point of the arrow for a player out of the radar's reach to its back. */
 const ARROW = 7;
+/** Seconds of flight that a ship's tail shows, and its least and most length in pixels. */
+const TAIL = { seconds: 1.5, least: 2, most: 12 };
 /** How long static holds still before it changes, in milliseconds. */
 const STATIC_MS = 50;
 /** How far interference throws a contact off at most, in pixels. */
@@ -37,8 +40,6 @@ export interface RadarShip {
 	hostile?: boolean;
 	/** It has lost power. */
 	disabled?: boolean;
-	/** A ping has read it, so the scanners know what it is. */
-	read: boolean;
 }
 
 export interface RadarView {
@@ -47,6 +48,8 @@ export interface RadarView {
 	/** The places that missions want the pilot at, by ID. */
 	jobPorts?: ReadonlySet<string>;
 	me: ShipState;
+	/** How far from the ship the radar shows things just now. */
+	reach: number;
 	ships: RadarShip[];
 	/** What the ship's scanners show. */
 	scanMass: boolean;
@@ -79,21 +82,29 @@ export interface RadarView {
 
 export const radarSize = (viewWidth: number) => (viewWidth < 640 ? 110 : 150);
 
-const radarScale = (size: number) => (size / 2 - EDGE) / RADAR_REACH;
-
 /**
  * What a point of the radar stands for, as pixels from its middle: the place in the system, and how
- * far `reach` pixels of the radar go there. Null outside its circle.
+ * far from it others are on the radar, in pixels. Null outside its circle.
  */
 export function placeOnRadar(
 	[dx, dy]: [number, number],
 	size: number,
 	me: { x: number; y: number },
 	reach: number
-): { x: number; y: number; reach: number } | null {
-	if (Math.hypot(dx, dy) > size / 2 - EDGE) return null;
-	const scale = radarScale(size);
-	return { x: me.x + dx / scale, y: me.y + dy / scale, reach: reach / scale };
+): { x: number; y: number; awayFrom: (place: { x: number; y: number }) => number } | null {
+	const radius = size / 2 - EDGE;
+	const out = Math.hypot(dx, dy);
+	if (out > radius) return null;
+	const scale = out ? (unbend(out / radius) * reach) / out : 0;
+	const placing = radarPlacing(me, radius, reach);
+	return {
+		x: me.x + dx * scale,
+		y: me.y + dy * scale,
+		awayFrom(place) {
+			const [x, y] = placing(place);
+			return Math.hypot(x - dx, y - dy);
+		}
+	};
 }
 
 /** A star: a disc in its own color with four rays, where other places are squares. */
@@ -153,22 +164,26 @@ function dotSize({ shipClass }: ShipState): number {
 
 /** The color of a ship's square and half its size, going by what the scanners can tell about it. */
 export function contactLook(
-	{ ship, known, faction, hostile, read }: RadarShip,
+	{ ship, known, faction, hostile }: RadarShip,
 	{ scanMass, scanFaction }: Pick<RadarView, 'scanMass' | 'scanFaction'>,
 	palette: HudPalette
 ): { color: string; half: number } {
-	const half = scanMass && read ? dotSize(ship) : DOT_SIZE;
+	const half = scanMass ? dotSize(ship) : DOT_SIZE;
 	if (hostile) return { color: palette.low, half };
 	const named = nameColor(palette, known);
 	if (named) return { color: named, half };
-	const scanned = scanFaction && read && faction;
+	const scanned = scanFaction && faction;
 	return { color: scanned ? toHex(FACTIONS[faction].color) : palette.radarShip, half };
 }
 
-/** Dashes around everywhere ships can't jump from, leaving out those inside another part of it. */
+/**
+ * Dashes around everywhere ships can't jump from, leaving out those inside another part of it. `scale`
+ * is about how many pixels each of the system's takes up, which sets how many dashes there are.
+ */
 export function drawJumpEdge(
 	ctx: CanvasRenderingContext2D,
 	blockers: JumpBlocker[],
+	placing: Placing,
 	scale: number,
 	dash: number,
 	gap: number
@@ -188,19 +203,25 @@ export function drawJumpEdge(
 			const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
 			const [x, y] = [blocker.x + dx * blocker.reach, blocker.y + dy * blocker.reach];
 			if (near.some((other) => Math.hypot(other.x - x, other.y - y) < other.reach)) continue;
-			ctx.moveTo(x * scale, y * scale);
 			const end = angle + (step * dash) / (dash + gap);
-			ctx.arc(blocker.x * scale, blocker.y * scale, reach, angle, end);
+			ctx.moveTo(...placing({ x, y }));
+			ctx.lineTo(
+				...placing({
+					x: blocker.x + Math.cos(end) * blocker.reach,
+					y: blocker.y + Math.sin(end) * blocker.reach
+				})
+			);
 		}
 	}
 	ctx.stroke();
 }
 
 /**
- * Draws the radar around (`rx`, `ry`), with the ship in the middle and everything within
- * `RADAR_REACH` around it. Other players and special captains always have their own colors, and players an
- * arrow at the edge when they're out of its reach. Every other ship is the same square until a ping has
- * read it and a scanner can tell what it is.
+ * Draws the radar around (`rx`, `ry`), with the ship in the middle and everything within `reach`
+ * around it. What's close by gets more room than what's far off (`radarPlacing`). Ships on the move have a tail
+ * behind them. Other players and special captains always have their own colors. Out of its reach,
+ * players are an arrow at the edge, and so are hostile and targeted ships up to `RADAR_REACH`. Every
+ * other ship is the same square until a scanner can tell what it is.
  */
 export function drawRadar(
 	ctx: CanvasRenderingContext2D,
@@ -213,6 +234,7 @@ export function drawRadar(
 		target,
 		jobPorts,
 		me,
+		reach,
 		ships,
 		scanMass,
 		scanFaction,
@@ -232,7 +254,7 @@ export function drawRadar(
 ): void {
 	const { highlight, muted, line, ink, radarObject } = palette;
 	const radius = size / 2 - EDGE;
-	const scale = radarScale(size);
+	const placing = radarPlacing(me, radius, reach);
 	ctx.save();
 	drawBox(ctx, { x: rx - size / 2, y: ry - size / 2, width: size }, size, palette);
 	ctx.translate(rx, ry);
@@ -262,43 +284,52 @@ export function drawRadar(
 		ctx.restore();
 		return;
 	}
-	ctx.translate(-me.x * scale, -me.y * scale);
 	if (course) {
 		ctx.strokeStyle = highlight;
-		drawJumpEdge(ctx, course.blockers, scale, 2, 3);
+		drawJumpEdge(ctx, course.blockers, placing, (radius / reach) * 1.5, 2, 3);
 	}
 	if (ping) {
 		ctx.strokeStyle = highlight;
 		ctx.globalAlpha = Math.max(0, 1 - ping.radius / ping.reach);
 		ctx.beginPath();
-		const out = ping.radius * scale;
-		ctx.ellipse(ping.x * scale, ping.y * scale, out, out * PING_SQUASH, 0, 0, Math.PI * 2);
+		traceRing(ctx, placing, ping, ping.radius, ping.radius * PING_SQUASH);
 		ctx.stroke();
 		ctx.globalAlpha = 1;
 	}
 	ctx.fillStyle = palette.fuel;
-	for (const { x, y } of lodes) ctx.fillRect(x * scale - 0.5, y * scale - 0.5, 1, 1);
+	for (const lode of lodes) {
+		const [x, y] = placing(lode);
+		ctx.fillRect(x - 0.5, y - 0.5, 1, 1);
+	}
 	ctx.fillStyle = muted;
-	for (const { x, y } of crates) ctx.fillRect(x * scale - 0.75, y * scale - 0.75, 1.5, 1.5);
+	for (const one of crates) {
+		const [x, y] = placing(one);
+		ctx.fillRect(x - 0.75, y - 0.75, 1.5, 1.5);
+	}
 	ctx.strokeStyle = highlight;
-	if (crate) drawBrackets(ctx, crate.x * scale, crate.y * scale, 5, 3);
-	for (const { x, y } of beacons) {
+	if (crate) drawBrackets(ctx, ...placing(crate), 5, 3);
+	for (const beacon of beacons) {
+		const [x, y] = placing(beacon);
 		ctx.beginPath();
-		ctx.moveTo(x * scale - 2.5, y * scale);
-		ctx.lineTo(x * scale + 2.5, y * scale);
-		ctx.moveTo(x * scale, y * scale - 2.5);
-		ctx.lineTo(x * scale, y * scale + 2.5);
+		ctx.moveTo(x - 2.5, y);
+		ctx.lineTo(x + 2.5, y);
+		ctx.moveTo(x, y - 2.5);
+		ctx.lineTo(x, y + 2.5);
 		ctx.stroke();
 	}
-	drawEchoes(ctx, echoes, scale, highlight);
-	for (const { x, y } of signals) drawSignalMark(ctx, x * scale, y * scale, 4);
+	drawEchoes(ctx, echoes, placing, highlight);
+	for (const signal of signals) drawSignalMark(ctx, ...placing(signal), 4);
 	const flicker = calm ? 0 : interference;
 	const noise = staticNoise();
 	const wander = () => (noise() * 2 - 1) * flicker * WANDER;
+	const seen = (place: { x: number; y: number }): [number, number] => {
+		const [x, y] = placing(place);
+		return [x + wander(), y + wander()];
+	};
 	ctx.fillStyle = radarObject;
 	ctx.strokeStyle = highlight;
 	for (const object of objects) {
-		const [x, y] = [object.x * scale + wander(), object.y * scale + wander()];
+		const [x, y] = seen(object);
 		const lost = noise() < flicker * 0.4;
 		const half = object.kind === 'planet' ? 3.5 : 2;
 		const wanted = jobPorts?.has(object.id);
@@ -312,7 +343,7 @@ export function drawRadar(
 	}
 	if (whale) {
 		ctx.save();
-		ctx.translate(whale.x * scale + wander(), whale.y * scale + wander());
+		ctx.translate(...seen(whale));
 		ctx.rotate(whale.heading);
 		ctx.globalAlpha = whale.shown;
 		ctx.beginPath();
@@ -322,14 +353,17 @@ export function drawRadar(
 	}
 	for (const contact of ships) {
 		const { ship, targeted, disabled, job } = contact;
-		const [x, y] = [ship.x * scale + wander(), ship.y * scale + wander()];
+		const [x, y] = seen(ship);
 		if (noise() < flicker * 0.5 && !targeted && contact.trader) continue;
 		const { color, half } = contactLook(contact, { scanMass, scanFaction }, palette);
 		ctx.fillStyle = color;
-		if (!contact.trader && Math.hypot(ship.x - me.x, ship.y - me.y) * scale > radius) {
-			drawArrow(ctx, me, ship, scale, radius);
+		const away = Math.hypot(ship.x - me.x, ship.y - me.y);
+		if (away > reach) {
+			const matters = (contact.hostile || targeted) && away <= RADAR_REACH;
+			if (!contact.trader || matters) drawArrow(ctx, me, ship, radius);
 			continue;
 		}
+		drawTail(ctx, ship, placing, [x, y], color);
 		ctx.fillRect(x - half, y - half, half * 2, half * 2);
 		if (!targeted && !job) continue;
 		const usual = disabled ? palette.disabled : highlight;
@@ -365,17 +399,41 @@ function drawArrow(
 	ctx: CanvasRenderingContext2D,
 	me: { x: number; y: number },
 	ship: { x: number; y: number },
-	scale: number,
 	radius: number
 ): void {
 	ctx.save();
-	ctx.translate(me.x * scale, me.y * scale);
 	ctx.rotate(Math.atan2(ship.y - me.y, ship.x - me.x));
 	ctx.beginPath();
 	ctx.moveTo(radius - 1, 0);
 	ctx.lineTo(radius - 1 - ARROW, ARROW * 0.6);
 	ctx.lineTo(radius - 1 - ARROW, -ARROW * 0.6);
 	ctx.fill();
+	ctx.restore();
+}
+
+/** A line behind a ship at (`x`, `y`) on the radar, back to where it was a moment ago. */
+function drawTail(
+	ctx: CanvasRenderingContext2D,
+	ship: ShipState,
+	placing: Placing,
+	[x, y]: [number, number],
+	color: string
+): void {
+	const [toX, toY] = placing(ship);
+	const [fromX, fromY] = placing({
+		x: ship.x - ship.vx * TAIL.seconds,
+		y: ship.y - ship.vy * TAIL.seconds
+	});
+	const long = Math.hypot(fromX - toX, fromY - toY);
+	if (long < TAIL.least) return;
+	const share = Math.min(1, TAIL.most / long);
+	ctx.save();
+	ctx.strokeStyle = color;
+	ctx.globalAlpha = 0.55;
+	ctx.beginPath();
+	ctx.moveTo(x, y);
+	ctx.lineTo(x + (fromX - toX) * share, y + (fromY - toY) * share);
+	ctx.stroke();
 	ctx.restore();
 }
 

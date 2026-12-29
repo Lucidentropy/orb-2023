@@ -166,8 +166,7 @@ export class Dissonance {
 			},
 			trader: true,
 			faction: undefined,
-			targeted: false,
-			read: false
+			targeted: false
 		}));
 	}
 

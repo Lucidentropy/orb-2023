@@ -15,8 +15,7 @@ export const PING = {
 	strengths: [0.4, 2] as [number, number],
 	/** The share of its reach in which a ping of strength 1 or more finds cloaked ships. Weaker ones find them closer in still. */
 	cloaked: 0.5,
-	/** Seconds the scanners show what a ping read, that a cloaked ship stays in sight, and that ore stays marked. */
-	reads: 20,
+	/** Seconds that a cloaked ship stays in sight, and that ore stays marked. */
 	reveals: 5,
 	marks: 40,
 	/** Seconds that ships go on looking for a pilot who cloaked on them. */
