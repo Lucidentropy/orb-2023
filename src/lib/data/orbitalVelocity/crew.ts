@@ -491,13 +491,42 @@ export const crewInBar = (port: string, pilot: Seeker): { id: CrewId; ready: boo
 			: [];
 	});
 
+/** Tons of a good that are the pilot's, with what waits in their own ship while they fly another. */
+export const tonsOwned = ({ cargo, quest }: Pick<PilotSave, 'cargo' | 'quest'>, good: GoodId) =>
+	(cargo[good] ?? 0) + (quest?.kept.cargo[good] ?? 0);
+
+/** What the pilot paid for some of a good, where each ton they have cost the average. */
+export const costOf = (paid: CrewBook['paid'], good: GoodId, sold: number, held: number): number =>
+	Math.ceil(((paid[good] ?? 0) * sold) / held);
+
+/**
+ * A pilot's save after a change to it, without what they paid for goods that were lost. Trades and
+ * spoiling change what was paid themselves, so those goods are left alone.
+ */
+export function withoutLost(before: PilotSave, next: PilotSave): PilotSave {
+	const paid = { ...next.crew.paid };
+	let lost = false;
+	for (const good of GOOD_IDS) {
+		const cost = paid[good];
+		if (!cost || cost !== before.crew.paid[good]) continue;
+		const held = tonsOwned(next, good);
+		const had = tonsOwned(before, good);
+		if (held && held >= had) continue;
+		const left = held ? Math.round((cost * held) / had) : 0;
+		if (left) paid[good] = left;
+		else delete paid[good];
+		lost = true;
+	}
+	return lost ? { ...next, crew: { ...next.crew, paid } } : next;
+}
+
 /** What selling some of a good made over what the pilot paid for it, and what's left of what they paid. */
 export function profitOn(
 	paid: CrewBook['paid'],
 	good: GoodId,
 	{ sold, held, credits }: { sold: number; held: number; credits: number }
 ): { profit: number; paid: CrewBook['paid'] } {
-	const cost = Math.ceil(((paid[good] ?? 0) * sold) / held);
+	const cost = costOf(paid, good, sold, held);
 	const left = { ...paid, [good]: (paid[good] ?? 0) - cost };
 	if (sold >= held || left[good]! <= 0) delete left[good];
 	return { profit: Math.max(0, credits - cost), paid: left };

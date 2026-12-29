@@ -19,7 +19,7 @@
 		ShipClassId
 	} from '$lib/types/orbitalVelocity';
 	import { turnsText } from '$lib/data/orbitalVelocity/cargoTraits';
-	import { aboard, bonusText, CREW } from '$lib/data/orbitalVelocity/crew';
+	import { aboard, bonusText, costOf, CREW, tonsOwned } from '$lib/data/orbitalVelocity/crew';
 	import Segmented from './ui/Segmented.svelte';
 
 	const AMOUNTS = [
@@ -80,6 +80,11 @@
 		const held = holdings.cargo[price.good] ?? 0;
 		return amount ? Math.min(amount, held) : held;
 	}
+
+	/** What selling tons brings in over what the pilot paid for them, below 0 for a loss. */
+	const profitFrom = (price: MarketPrice, tons: number) =>
+		tradeAt(price, -tons).credits -
+		costOf(holdings.crew.paid, price.good, tons, tonsOwned(holdings, price.good));
 
 	/** How far a price is from what the good usually costs, as a share. */
 	const changeOf = ({ good, price }: MarketPrice) => price / GOODS[good].base - 1;
@@ -339,6 +344,15 @@
 				{#if sell}<span class="cost">{formatCredits(tradeAt(price, -sell).credits)}</span>{/if}
 			</button>
 		</div>
+		{#if sell}
+			{@const profit = profitFrom(price, sell)}
+			<p class="m-0 flex justify-between gap-2 text-orb-muted">
+				<span>{profit < 0 ? 'Loss' : 'Profit'} on {sell} t</span>
+				<span class={['tabular-nums', profit > 0 ? 'up' : profit < 0 ? 'down' : 'flat']}>
+					{profit > 0 ? '+' : profit < 0 ? '−' : ''}{formatCredits(Math.abs(profit))}
+				</span>
+			</p>
+		{/if}
 		{#if onlyBought(good.id)}
 			<p class="m-0 text-orb-muted">They buy this here, but don’t sell it.</p>
 		{:else if !buy}

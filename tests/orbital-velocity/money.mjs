@@ -311,6 +311,14 @@ describe('Trading', () => {
 		assert.deepEqual([save.credits, save.cargo], [5000 - bought + sold, {}]);
 		assert.deepEqual([save.record.tradeSpent, save.record.tradeEarned], [bought, sold]);
 	});
+	test('goods thrown out take what they cost along', async () => {
+		const { say, saved } = await join({ credits: 5000, landed: prime.id });
+		say('trade', { good, tons: 10 });
+		say('jettison', { good, tons: 5 });
+		const { cargo, credits, crew } = saved();
+		assert.deepEqual(cargo, { [good]: 5 });
+		assert.deepEqual(crew.paid, { [good]: Math.round((5000 - credits) / 2) });
+	});
 	test('selling straight back never earns anything', async () => {
 		const { say, saved } = await join({ credits: 5000, landed: prime.id });
 		for (let i = 0; i < 5; i++) {

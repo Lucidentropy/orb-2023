@@ -45,7 +45,9 @@ import {
 	crewedStats,
 	newCrew,
 	profitOn,
-	withFound
+	tonsOwned,
+	withFound,
+	withoutLost
 } from '$lib/data/orbitalVelocity/crew';
 import { newCards, withHalfTheCards, withStrays } from '$lib/data/orbitalVelocity/arcadian';
 import { DEEDS, isDone, withDeeds } from '$lib/data/orbitalVelocity/deeds';
@@ -979,7 +981,7 @@ export const orbitalVelocity = {
 				account.tests
 			);
 			const over = questOver(reached);
-			const save = over ? leaveQuestShip(reached) : reached;
+			const save = withoutLost(before, over ? leaveQuestShip(reached) : reached);
 			account.save = save;
 			account.changed = account.keeps;
 			room.send(id, holdings(save));
@@ -1481,7 +1483,11 @@ export const orbitalVelocity = {
 				const paid = { ...crew.paid, [good]: (crew.paid[good] ?? 0) + credits };
 				crew = { ...crew, paid };
 			} else {
-				const { profit, paid } = profitOn(crew.paid, good, { sold: -tons, held, credits });
+				const { profit, paid } = profitOn(crew.paid, good, {
+					sold: -tons,
+					held: tonsOwned(save, good),
+					credits
+				});
 				credits += Math.round(profit * crewBonus(crew, save.ship.shipClass, 'profit'));
 				crew = { ...crew, paid };
 			}

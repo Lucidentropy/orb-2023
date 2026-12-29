@@ -16,6 +16,7 @@ export const CHANGELOG: Release[] = [
 			'Shipyards sell the Nacre again. It’s an Explorer class ship now, with a new look, and goes 14 jumps instead of 7. It costs a lot less, but it has less hull and shield and starts with lighter weapons.',
 			'Explorers go up in even steps from the Scout to the Perennial, and the bigger ones share the same white and gold look. The Pathfinder has a bigger ring and a bit more hull and shield. The Sounding is larger, a little faster, has two more turrets and goes 18 jumps instead of 14.',
 			'There’s a new Freight baron class ship, the Hinterland from Hallam Yards. It’s 1,300 m long and holds 5,000 t, or 15,000 t of food and textiles, more than twice as much as anything else. Barges tie up along its sides.',
+			'The market shows how much profit or loss you’d make on what you’re selling, going by what you paid for it. Cargo you lose or throw out no longer counts toward what the rest cost you.',
 			'The bartender’s label is always up now, so you can tell there’s someone to talk to.',
 			'There are two new passenger ships: the Excursion, a small cruise ship with 260 seats, two pools and a turning wheel of cabins, and the Belvedere, which has 420 seats in two hulls with a park between them.',
 			'The Jitney, Petrel and Liner are painted like the Transit now, in white with navy glass. The Liner has a longer nose with windows in it, and new engine pods.',

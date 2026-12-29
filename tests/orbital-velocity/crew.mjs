@@ -23,10 +23,12 @@ const {
 	readCrew,
 	SEASONED,
 	seatsOn,
-	withCrew
+	withCrew,
+	withoutLost
 } = await data('crew');
 const { NEW_PILOT, newShip, readPilotSave, statsOf } = await data('pilotSave');
 const { HELMETS } = await data('helmets');
+const { boardQuestShip } = await data('questShip');
 const { MISSION_KINDS } = await data('missions');
 const { isDerelict } = await data('projects');
 const { RECORD_IDS } = await data('record');
@@ -117,6 +119,20 @@ describe('Crew', () => {
 			profit: 0,
 			paid: {}
 		});
+	});
+	test('lost goods take what was paid for them along', () => {
+		const holding = (cargo, paid) => ({ ...NEW_PILOT, cargo, crew: { ...NEW_CREW, paid } });
+		const paidAfter = (before, next) => withoutLost(before, next).crew.paid;
+		const before = holding({ food: 10, ore: 4 }, { food: 1000, ore: 80 });
+		assert.deepEqual(paidAfter(before, { ...before, cargo: { food: 5 } }), { food: 500 });
+		assert.deepEqual(paidAfter(before, { ...before, cargo: { food: 20, ore: 4 } }), {
+			food: 1000,
+			ore: 80
+		});
+		const sold = holding({ food: 5, ore: 4 }, { food: 500, ore: 80 });
+		assert.equal(withoutLost(before, sold), sold, 'a sale has already taken its share');
+		const lent = boardQuestShip(before, newShip('corvette'), 'patrol', 1);
+		assert.equal(withoutLost(before, lent), lent, 'goods in the pilot’s own ship aren’t lost');
 	});
 	test('saves keep the crew, and leave out what makes no sense', () => {
 		assert.deepEqual(readPilotSave({}).crew, NEW_CREW);
