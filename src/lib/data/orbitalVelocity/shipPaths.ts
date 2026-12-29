@@ -71,7 +71,11 @@ export const SHIP_PATHS: ShipPath[] = [
 			['light-freighter', 'The first real freighter, with a couple of turrets for company.'],
 			['moth', 'Twice the hold again, and it goes further before it needs fuel.'],
 			['heavy-freighter', 'Slow to turn, so start braking early.'],
-			['bulk-hauler', 'A hold this size moves prices by itself, so spread a load over a few ports.']
+			['bulk-hauler', 'A hold this size moves prices by itself, so spread a load over a few ports.'],
+			[
+				'vise',
+				'Holds about a third more, and three times that in ore and metals. It hardly turns, so start braking early.'
+			]
 		],
 		after: `The ${tanker.name} makes ${tanker.specs.fuel} jumps on full tanks. The ${drover.name} gives up some room to be much faster, and the ${chandler.name} and ${longhaul.name} are armed for dangerous routes.`
 	},

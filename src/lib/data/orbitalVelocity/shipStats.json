@@ -251,6 +251,13 @@
 		"lean": 0.05,
 		"length": 560
 	},
+	"vise": {
+		"maxSpeed": 150,
+		"acceleration": 34,
+		"turnRate": 0.2182,
+		"lean": 0.04,
+		"length": 720
+	},
 	"mantle": {
 		"maxSpeed": 260,
 		"acceleration": 80,

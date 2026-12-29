@@ -79,6 +79,7 @@ export type ShipClassId =
 	| 'perennial'
 	| 'waybill'
 	| 'hinterland'
+	| 'vise'
 	| 'lancet'
 	| 'breakwater'
 	| 'moth'

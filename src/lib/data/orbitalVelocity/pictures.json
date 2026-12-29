@@ -1964,6 +1964,21 @@
 				"above": 171,
 				"below": 171
 			}
+		},
+		"vise": {
+			"key": "1t0j4lh",
+			"version": "mn0ruf",
+			"reach": {
+				"left": 369,
+				"right": 369,
+				"top": 194.40000000000003,
+				"bottom": 225
+			},
+			"stand": {
+				"around": 381.22872848533757,
+				"above": 120.60000000000002,
+				"below": 91.79999999999995
+			}
 		}
 	},
 	"weapons": {

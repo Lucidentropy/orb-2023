@@ -41,6 +41,7 @@ export const SHIP_METERS: Record<ShipClassId, number> = {
 	perennial: 900,
 	waybill: 320,
 	overburden: 520,
+	vise: 560,
 	mantle: 380,
 	caliper: 240,
 	dreadnought: 1000,

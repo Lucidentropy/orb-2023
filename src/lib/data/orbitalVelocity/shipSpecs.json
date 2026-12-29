@@ -611,6 +611,23 @@
 		"specialty": "minerals",
 		"specialtyRoom": 3
 	},
+	"vise": {
+		"health": 2700,
+		"healthRepair": 1,
+		"shield": 1500,
+		"shieldRecharge": 13,
+		"cargo": 2600,
+		"passengers": 85,
+		"fuel": 10,
+		"mass": 3600,
+		"upgradeSpace": 270,
+		"guns": 0,
+		"turrets": 12,
+		"secondaries": 4,
+		"price": 7600000,
+		"specialty": "minerals",
+		"specialtyRoom": 3
+	},
 	"mantle": {
 		"health": 2900,
 		"healthRepair": 2,

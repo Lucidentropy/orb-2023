@@ -16,6 +16,7 @@ export const CHANGELOG: Release[] = [
 			'Shipyards sell the Nacre again. It’s an Explorer class ship now, with a new look, and goes 14 jumps instead of 7. It costs a lot less, but it has less hull and shield and starts with lighter weapons.',
 			'Explorers go up in even steps from the Scout to the Perennial, and the bigger ones share the same white and gold look. The Pathfinder has a bigger ring and a bit more hull and shield. The Sounding is larger, a little faster, has two more turrets and goes 18 jumps instead of 14.',
 			'There’s a new Freight baron class ship, the Hinterland from Hallam Yards. It’s 1,300 m long and holds 5,000 t, or 15,000 t of food and textiles, more than twice as much as anything else. Barges tie up along its sides.',
+			'Harrow Forge sells its first freighter, the Vise. It’s 560 m long and holds five enormous vaults between two jaws. It carries 2,600 t, or 7,800 t of ore and metals, which puts it between the Longhaul and the Hinterland.',
 			'The market shows how much profit or loss you’d make on what you’re selling, going by what you paid for it. Cargo you lose or throw out no longer counts toward what the rest cost you.',
 			'The bartender’s label is always up now, so you can tell there’s someone to talk to.',
 			'Eight ports scattered around the map each sell a rare good that you can’t get anywhere else. There are only a few tons of each, shared by everyone, and it sells for more the farther you take it. Once it’s sold out, it takes a day to fill up again.',

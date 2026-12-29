@@ -395,6 +395,17 @@
 		"allowRandomPalette": false,
 		"takesLivery": true
 	},
+	"vise": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": true
+	},
 	"mantle": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,

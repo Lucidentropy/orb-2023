@@ -81,6 +81,7 @@ import {
 	MINER,
 	TANKER
 } from './traderShips';
+import { VISE } from './vise';
 import { WAYBILL } from './waybill';
 import { BATTLECRUISER, CORVETTE, CRUISER, DESTROYER, DREADNOUGHT, SPEARHEAD } from './warships';
 import { BRICK, DEFENSE_PLATFORM, THRESHOLD, WREN } from './specialShips';
@@ -187,6 +188,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	perennial: shipClass(PERENNIAL),
 	waybill: shipClass(WAYBILL),
 	overburden: shipClass(OVERBURDEN),
+	vise: shipClass(VISE),
 	mantle: shipClass({ ...sund.mantle, faction: 'white' }),
 	caliper: shipClass(CALIPER),
 	dreadnought: shipClass({ ...DREADNOUGHT, faction: 'blue' }),

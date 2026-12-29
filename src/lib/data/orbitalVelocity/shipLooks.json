@@ -109,6 +109,11 @@
 		"panelLines": 0.55,
 		"wear": 0.4
 	},
+	"vise": {
+		"finish": 2,
+		"panelLines": 0,
+		"wear": 0.3
+	},
 	"mantle": {
 		"panelLines": 0.58,
 		"wear": 0.12
