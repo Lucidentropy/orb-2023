@@ -10,6 +10,7 @@ describe('Orbital Velocity', async () => {
 	await import('./orbital-velocity/gravity.mjs');
 	await import('./orbital-velocity/stars.mjs');
 	await import('./orbital-velocity/ships.mjs');
+	await import('./orbital-velocity/shipCreator.mjs');
 	await import('./orbital-velocity/systems.mjs');
 	await import('./orbital-velocity/galaxy.mjs');
 	await import('./orbital-velocity/combat.mjs');

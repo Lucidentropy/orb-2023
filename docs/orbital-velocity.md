@@ -1139,18 +1139,24 @@ A pilot who's arrested on landing reads why, clicks OK, and wakes up at a penal 
 
 Ship Creator opens from the title screen for OV admins. It previews procedural models with the
 usual ship renderer. The preview owns its ship class and fitting data for the duration of the page.
-Generate ship rolls a new seed. Keep overrides carries the current slider edits to the next ship.
-Use seed applies a typed seed. Dragging the preview changes its azimuth and elevation, and scrolling
-zooms in or out.
+New ship rolls a new seed. Keep overrides carries the current slider edits to the next ship. Copy
+copies the seed text. Press Enter to apply a typed seed. The controls use the same tabs, sliders and shuffle buttons as Planet
+Creator. The Randomize footer rolls the entire ship or one group at a time. Undo covers slider
+gestures and rolls. Dragging the preview changes its azimuth and elevation, and scrolling zooms.
 
 - `shipCreator/settings.ts` resolves the seed and overrides into a ship plan. It uses OV's size classes,
-  Shuttlecraft and Spearhead lengths, and catalog turret limits. A copied link includes the generator
-  version, seed and overrides. Version 1 links keep their original shapes and finish. Generation
-  starts at version 2, which adds the twin-boom hull and supports width, depth, and wingspan controls.
+  Shuttlecraft and Spearhead lengths, and catalog turret limits. The address bar records the
+  generator version, seed, overrides and group rolls. Each group roll replaces its own overrides
+  and gets a reproducible seed. Earlier version links retain their original geometry. Refit with new
+  parts upgrades one using its resolved hull, proportions, fittings, and paint settings.
 - `shipCreator/hull.ts` defines the silhouettes and positions attached parts using hull cross sections.
   `shipCreator/systems.ts` builds the drives, role equipment and hardpoints. `shipCreator/yard.ts`
-  defines the role-specific upperworks and freight bays. Each section rolls its own labeled random
-  stream so unrelated controls preserve their seeded choices.
+  defines the role-specific upperworks and freight bays. `shipCreator/details.ts` fits equipment
+  packages, service panels and markings to individual hull faces. Version 3 adds the cab-over, twin
+  hull and needle profiles, and controls for deck profile, equipment, detail density and weathering.
+- Version 4 builds airfoils from spar sections in `shipCreator/wings.ts` and glazed flight decks
+  in `shipCreator/cockpit.ts`. `shipCreator/thrusters.ts` fits housings and actual exhaust positions to
+  the drive sockets. `shipCreator/intakes.ts` samples the upper hull faces to fit inlet mouths and ducts.
 - `shipCreator/index.ts` assembles native `ShipModel`, `ShipShape` and `ShipLook` data. The page supplies
   preview-only stats in its private renderer registry. The preview discards its cached hull when a
   design changes so the renderer rebuilds the geometry the sliders control.

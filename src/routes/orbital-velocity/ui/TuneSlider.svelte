@@ -15,9 +15,23 @@
 		start?: number;
 		/** Picks its random values, when the whole range is too much. */
 		random?: () => number;
+		/** Shows a range with this amount in place of the exact number field. */
+		display?: string;
+		disabled?: boolean;
 	}
 
-	let { id, control, value, onchange, onrelease, note, start, random }: Props = $props();
+	let {
+		id,
+		control,
+		value,
+		onchange,
+		onrelease,
+		note,
+		start,
+		random,
+		display,
+		disabled = false
+	}: Props = $props();
 
 	const roll = (thrown: Throw) => onchange(random?.() ?? thrown.number(control, value, start));
 	const dice = joinDice(roll);
@@ -31,16 +45,17 @@
 </script>
 
 {#snippet randomButton()}
-	{#if dice}<RandomButton {label} onclick={() => dice.one(roll)} />{/if}
+	{#if dice && !disabled}<RandomButton {label} onclick={() => dice.one(roll)} />{/if}
 {/snippet}
 
-{#if control.names}
+{#if control.names && display === undefined}
 	<div class="game-row">
 		<label class="mr-auto text-orb-muted" for={id}>{control.label}</label>
 		<select
 			{id}
 			class="game-field w-40"
 			{value}
+			{disabled}
 			onchange={(e) => {
 				onchange(Number(e.currentTarget.value));
 				onrelease();
@@ -67,26 +82,33 @@
 					max={control.max}
 					step={control.step}
 					value={shown}
+					{disabled}
+					aria-valuetext={display}
 					oninput={(e) => onchange(toStored(control, e.currentTarget.valueAsNumber))}
 					onpointerup={onrelease}
 				/>
-				<span class="amount">
-					<input
-						type="number"
-						aria-label="{control.label}, exact"
-						min={control.min}
-						max={control.max}
-						step={control.step}
-						value={shown}
-						onfocus={(e) => e.currentTarget.select()}
-						onchange={(e) => {
-							const { valueAsNumber } = e.currentTarget;
-							if (Number.isFinite(valueAsNumber)) onchange(toStored(control, valueAsNumber));
-							e.currentTarget.value = String(shown);
-						}}
-					/>
-					<span class="unit">{unit ?? ''}</span>
-				</span>
+				{#if display !== undefined}
+					<output for={id} class="amount text-sm text-white">{display}</output>
+				{:else}
+					<span class="amount">
+						<input
+							type="number"
+							aria-label="{control.label}, exact"
+							min={control.min}
+							max={control.max}
+							step={control.step}
+							value={shown}
+							{disabled}
+							onfocus={(e) => e.currentTarget.select()}
+							onchange={(e) => {
+								const { valueAsNumber } = e.currentTarget;
+								if (Number.isFinite(valueAsNumber)) onchange(toStored(control, valueAsNumber));
+								e.currentTarget.value = String(shown);
+							}}
+						/>
+						<span class="unit">{unit ?? ''}</span>
+					</span>
+				{/if}
 			</div>
 		</div>
 		{@render randomButton()}
@@ -115,6 +137,10 @@
 
 	.slider:is(:hover, :focus-within) label {
 		color: white;
+	}
+
+	.slider:has(input:disabled) {
+		opacity: 0.54;
 	}
 
 	.note {
