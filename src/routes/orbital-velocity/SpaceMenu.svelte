@@ -7,6 +7,13 @@
 		tone?: Tone;
 		action: () => void;
 	}
+
+	export interface SpaceMenuSection {
+		title?: string;
+		/** Whose ship it's about, when that gives its name a color. */
+		known?: Known;
+		items: SpaceMenuItem[];
+	}
 </script>
 
 <script lang="ts">
@@ -18,11 +25,13 @@
 		/** Whose ship it's about, when that gives its name a color. */
 		known?: Known;
 		items: SpaceMenuItem[];
+		/** What else is there, each under its own title. */
+		more?: SpaceMenuSection[];
 		/** Also called before an item's action. */
 		onclose: () => void;
 	}
 
-	let { x, y, title, known, items, onclose }: Props = $props();
+	let { x, y, title, known, items, more = [], onclose }: Props = $props();
 
 	const id = $props.id();
 	let roomWidth = $state(0);
@@ -30,6 +39,7 @@
 	let width = $state(0);
 	let height = $state(0);
 	let left = $derived(Math.max(8, Math.min(x, roomWidth - width - 8)));
+	let sections = $derived<SpaceMenuSection[]>([{ title, known, items }, ...more]);
 	let top = $derived(Math.max(8, Math.min(y, roomHeight - height - 8)));
 
 	function takeFocus(menu: HTMLElement) {
@@ -52,7 +62,7 @@
 		}[event.key];
 		if (next === undefined) return;
 		event.preventDefault();
-		buttons[next % buttons.length].focus({ preventScroll: true });
+		buttons[next % buttons.length].focus();
 	}
 </script>
 
@@ -69,9 +79,10 @@
 >
 	<div
 		class="game-frame game-menu absolute!"
+		style:max-height="{roomHeight - 16}px"
 		role="menu"
 		tabindex="-1"
-		aria-labelledby={id}
+		aria-labelledby="{id}-0"
 		style:left="{left}px"
 		style:top="{top}px"
 		bind:offsetWidth={width}
@@ -79,21 +90,39 @@
 		{onkeydown}
 		{@attach takeFocus}
 	>
-		<p {id} class="game-label px-3 pt-2 pb-1" style:color={known && NAME_TOKENS[known]}>{title}</p>
-		{#each items as { label, tone, action }, at (at)}
-			<button
-				class={['game-menu-item', toneClass(tone)]}
-				role="menuitem"
-				tabindex="-1"
-				onclick={(event) => {
-					event.stopPropagation();
-					onclose();
-					action();
-				}}
-				onpointerenter={(event) => event.currentTarget.focus({ preventScroll: true })}
-			>
-				{label}
-			</button>
-		{/each}
+		<div class="min-h-0 overflow-y-auto">
+			{#each sections as section, part (part)}
+				<div
+					class={[part > 0 && 'mt-1 border-t border-border-faint pt-1']}
+					role="group"
+					aria-labelledby={section.title && `${id}-${part}`}
+				>
+					{#if section.title}
+						<p
+							id="{id}-{part}"
+							class="game-label px-3 pt-2 pb-1"
+							style:color={section.known && NAME_TOKENS[section.known]}
+						>
+							{section.title}
+						</p>
+					{/if}
+					{#each section.items as { label, tone, action }, at (at)}
+						<button
+							class={['game-menu-item', toneClass(tone)]}
+							role="menuitem"
+							tabindex="-1"
+							onclick={(event) => {
+								event.stopPropagation();
+								onclose();
+								action();
+							}}
+							onpointerenter={(event) => event.currentTarget.focus({ preventScroll: true })}
+						>
+							{label}
+						</button>
+					{/each}
+				</div>
+			{/each}
+		</div>
 	</div>
 </div>
