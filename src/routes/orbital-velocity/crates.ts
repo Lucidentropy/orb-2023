@@ -309,14 +309,15 @@ export class Crates {
 		}
 	}
 
-	/** Draws the lumps out of rocks over the game, and what's in the `named` crates and rare finds under them. */
+	/** Draws the lumps out of rocks over the game, and what's in the `named` crates and rare finds under them, except the `targeted` one. */
 	draw(
 		ctx: CanvasRenderingContext2D,
 		onScreen: (place: { x: number; y: number }) => [number, number],
 		scaleAt: (place: { x: number; y: number }) => number,
 		color: string,
 		letters: string,
-		named: ReadonlySet<Crate | null>
+		named: ReadonlySet<Crate | null>,
+		targeted: Crate | null
 	): void {
 		if (!this.drifting.length) return;
 		ctx.save();
@@ -324,7 +325,7 @@ export class Crates {
 		ctx.font = `12px ${letters}`;
 		ctx.textAlign = 'center';
 		for (const crate of this.drifting) {
-			if (!crate.loose && !crate.find && !named.has(crate)) continue;
+			if (!crate.loose && (crate === targeted || (!crate.find && !named.has(crate)))) continue;
 			const [x, y] = onScreen(crate);
 			if (x < -40 || y < -40 || x > ctx.canvas.width + 40 || y > ctx.canvas.height + 40) continue;
 			const near = scaleAt(crate);

@@ -8,6 +8,15 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.78',
+		date: '2026-12-29',
+		changes: [
+			'Names in space stand upright now, and planets, stations, moons and crates have the same kind as ships. Your target’s name is on the top edge of its box when there’s room for it.',
+			'Right-click the target panel to clear your target.',
+			'Right-click the Hyperspace panel to open the map, jump or cancel a jump.'
+		]
+	},
+	{
 		version: 'v0.004.77',
 		date: '2026-12-29',
 		changes: [

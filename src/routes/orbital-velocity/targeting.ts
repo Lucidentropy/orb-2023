@@ -105,6 +105,8 @@ export class TargetFlare {
 	}
 }
 
+const targetArm = (half: number) => Math.min(14, half * 0.45);
+
 /** Brackets that glow in their color, for whatever is targeted. */
 export function drawTargetBrackets(
 	ctx: CanvasRenderingContext2D,
@@ -115,7 +117,7 @@ export function drawTargetBrackets(
 	{ outline }: Pick<HudPalette, 'outline'>,
 	flare: number
 ): void {
-	const arm = Math.min(14, half * 0.45);
+	const arm = targetArm(half);
 	ctx.save();
 	ctx.strokeStyle = color;
 	ctx.lineCap = 'round';
@@ -143,12 +145,23 @@ export function drawTargetBrackets(
 	ctx.restore();
 }
 
-/** How far a ship's name leans, as the tangent of 12 degrees, like the titles of windows. */
-const LEAN = 0.2126;
-const STREAK = 56;
+const NAME_SIZE = { targeted: 17, other: 14 };
 
-/** A ship's name over it. The target's is larger and glows, between two lines that fade out. */
-export function drawShipName(
+/** Sets the font for a name in space and gives the name's width. */
+function measureName(
+	ctx: CanvasRenderingContext2D,
+	name: string,
+	letters: string,
+	targeted: boolean
+): number {
+	const spacing = targeted ? 2 : 1;
+	ctx.font = `600 ${targeted ? NAME_SIZE.targeted : NAME_SIZE.other}px ${letters}`;
+	ctx.letterSpacing = `${spacing}px`;
+	return ctx.measureText(name.toUpperCase()).width - spacing;
+}
+
+/** The name over a ship, place or crate. The target's is larger and glows. */
+export function drawName(
 	ctx: CanvasRenderingContext2D,
 	name: string,
 	x: number,
@@ -159,16 +172,12 @@ export function drawShipName(
 	{ targeted, within }: { targeted: boolean; within?: number }
 ): void {
 	const text = name.toUpperCase();
-	const spacing = targeted ? 2 : 1;
 	ctx.save();
-	ctx.font = `600 ${targeted ? 17 : 14}px ${letters}`;
-	ctx.letterSpacing = `${spacing}px`;
 	ctx.textAlign = 'left';
-	const width = ctx.measureText(text).width - spacing;
+	const width = measureName(ctx, name, letters, targeted);
 	const half = width / 2 + 8;
 	const middle = within ? Math.max(half, Math.min(within - half, x)) : x;
 	ctx.translate(middle, y);
-	ctx.transform(1, 0, -LEAN, 1, 0, 0);
 	ctx.lineJoin = 'round';
 	ctx.strokeStyle = color;
 	if (targeted) {
@@ -181,15 +190,6 @@ export function drawShipName(
 			ctx.strokeText(text, -width / 2, 0);
 		}
 		ctx.globalAlpha = 1;
-		for (const side of [-1, 1]) {
-			const from = side * (width / 2 + 10);
-			const to = from + side * STREAK;
-			const fade = ctx.createLinearGradient(from, 0, to, 0);
-			fade.addColorStop(0, color);
-			fade.addColorStop(1, 'transparent');
-			ctx.fillStyle = fade;
-			ctx.fillRect(Math.min(from, to), -7, STREAK, 2);
-		}
 	}
 	ctx.lineWidth = 3;
 	ctx.strokeStyle = outline;
@@ -197,6 +197,52 @@ export function drawShipName(
 	ctx.fillStyle = color;
 	ctx.fillText(text, -width / 2, 0);
 	ctx.restore();
+}
+
+/** Highest that a name in space can be, in pixels from the top of the view. */
+export const NAME_TOP = 26;
+
+export interface Mark {
+	name: string;
+	x: number;
+	y: number;
+	/** From the middle to a side of the brackets. */
+	half: number;
+	/** From the middle up to the name, for when something else is in its usual place. */
+	above?: number;
+}
+
+/**
+ * Brackets and a name for anything that gets them. The name is on the brackets' top line, or over it
+ * if it doesn't fit between the corners, and stays in view while part of the thing is. The target's
+ * glow and flare. `flare` is null for what's marked without being the target.
+ */
+export function drawMark(
+	ctx: CanvasRenderingContext2D,
+	{ name, x, y, half, above }: Mark,
+	color: string,
+	palette: Pick<HudPalette, 'letters' | 'outline'>,
+	view: { width: number; height: number },
+	flare: number | null
+): void {
+	if (x + half < 0 || y + half < 0 || x - half > view.width || y - half > view.height) return;
+	const targeted = flare !== null;
+	if (targeted) drawTargetBrackets(ctx, x, y, half, color, palette, flare);
+	else {
+		ctx.save();
+		ctx.strokeStyle = color;
+		ctx.lineWidth = 2;
+		drawBrackets(ctx, x, y, half, 13);
+		ctx.restore();
+	}
+	ctx.save();
+	const width = measureName(ctx, name, palette.letters, targeted);
+	ctx.restore();
+	const arm = targeted ? targetArm(half) : 13;
+	const onLine = half - (targeted ? NAME_SIZE.targeted : NAME_SIZE.other) * 0.35;
+	const fits = width / 2 + 8 <= half - arm;
+	const top = Math.max(NAME_TOP, y - (above ?? (fits ? onLine : Math.max(38, half + 14))));
+	drawName(ctx, name, x, top, color, palette, { targeted, within: view.width });
 }
 
 /** A ring around the own ship, `reach` pixels from its middle to its nose, with a notch where it's pointing. */

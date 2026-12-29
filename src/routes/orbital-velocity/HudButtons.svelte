@@ -31,7 +31,7 @@
 				onclick={(event) => onpress(part, event)}
 				oncontextmenu={(event) => {
 					event.preventDefault();
-					if (part === 'radar' || part === 'target' || part === 'own' || part === 'performance')
+					if (['radar', 'target', 'own', 'performance', 'course'].includes(part))
 						onpress(part, event);
 				}}
 			></button>

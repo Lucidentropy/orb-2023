@@ -521,12 +521,12 @@
 	import {
 		clicksThrough,
 		closestLandable,
-		drawBrackets,
-		drawShipName,
-		drawTargetBrackets,
+		drawMark,
+		drawName,
 		TargetFlare,
 		drawOwnRing,
 		isOccluded,
+		NAME_TOP,
 		objectAt,
 		OCCLUDED,
 		targetHint
@@ -1522,7 +1522,10 @@
 			own: 'How your ship is doing (C), or right-click to flip it',
 			...(sandbox
 				? {}
-				: { system: 'Look this system up in the Codex', course: 'Open the map (M)' }),
+				: {
+						system: 'Look this system up in the Codex',
+						course: 'Open the map (M), or right-click to jump'
+					}),
 			...(port
 				? {}
 				: {
@@ -1650,6 +1653,10 @@
 	function aimAtShip(id: string) {
 		target = null;
 		targetShip = id;
+	}
+
+	function clearTarget() {
+		target = targetShip = targetCrate = null;
 	}
 
 	function aimAtCrate(crate: Crate) {
@@ -4814,9 +4821,28 @@
 			known: targetShip ? knownAs(targetShip) : undefined,
 			items: [
 				...items.filter(({ label }) => label !== 'Target'),
+				...(targetName() ? [{ label: 'Clear target', action: clearTarget }] : []),
 				{ label: 'Pick from list', action: () => void tick().then(openTargets) },
 				...radialEntry()
 			]
+		};
+	}
+
+	/** Opens a menu for the course, with only what can be done right now. */
+	function offerCourse({ clientX, clientY }: MouseEvent) {
+		const items: SpaceMenuItem[] = [];
+		if (!mapOpen && !mapHeld && !inArena)
+			items.push({ label: 'Open map', action: () => !mapOpen && toggleMap() });
+		if (onward || jump?.preparing) items.push({ label: 'Cancel jump', action: cancelJump });
+		else if (course && !jump && !port && !inArena)
+			items.push({ label: 'Jump', action: () => !jump && !onward && startJump() });
+		if (!items.length) return;
+		const edge = canvas.getBoundingClientRect();
+		spaceMenu = {
+			x: clientX - edge.left,
+			y: clientY - edge.top,
+			title: 'Hyperspace',
+			items
 		};
 	}
 
@@ -4824,6 +4850,7 @@
 		if (part === 'radar') return pressRadar(event);
 		if (part === 'target')
 			return event.type === 'contextmenu' ? offerTargeted(event) : openTargets();
+		if (part === 'course' && event.type === 'contextmenu') return offerCourse(event);
 		if (part === 'own' && event.type === 'contextmenu')
 			return offerOne(event, 'Your ship', 'Flip Direction', () =>
 				options.change({ shipFlipped: !options.current.shipFlipped }, false)
@@ -6921,12 +6948,7 @@
 		if (inArena) return reply('You can’t jump out of the arena. Leave it first');
 		if (onward) return stopOnward();
 		follow = null;
-		if (jump) {
-			if (!jump.cancel()) return;
-			jump = null;
-			reply('Jump called off');
-			return;
-		}
+		if (jump) return cancelJump();
 		if (condition.derelict) return reply(NO_POWER);
 		if (shuttle && !shuttle.up) return reply('Your shuttle is on its way down');
 		if (ailing(condition).grounded)
@@ -6941,6 +6963,14 @@
 			return;
 		}
 		beginJump(course);
+	}
+
+	/** Calls off a jump until the ship launches, and the jumps that the hyperspace computer would make after it. */
+	function cancelJump() {
+		if (onward) return stopOnward();
+		if (!jump?.cancel()) return;
+		jump = follow = null;
+		reply('Jump called off');
 	}
 
 	/** Skips the rest of the course, from wherever the ship is, for testers. */
@@ -9441,7 +9471,7 @@
 		};
 	}
 
-	/** Says what's in the crate that's targeted, pointed at or closest to the ship, and marks the target. */
+	/** Says what's in the crates that are pointed at or closest to the ship. The target has its own name. */
 	function nameCrates(
 		ctx: CanvasRenderingContext2D,
 		onScreen: (place: { x: number; y: number }) => [number, number],
@@ -9450,14 +9480,8 @@
 	) {
 		if (!crates.count) return;
 		const under = pointer && crateAt(pointer.x, pointer.y);
-		const named = new Set([targetCrate, under, crates.nearest(me, lengthOf(me) / 2 + 250)]);
-		crates.draw(ctx, onScreen, scaleAt, highlight, letters, named);
-		if (!targetCrate) return;
-		ctx.save();
-		ctx.strokeStyle = highlight;
-		ctx.lineWidth = 2;
-		drawBrackets(ctx, ...onScreen(targetCrate), Math.max(11, 13 * scaleAt(targetCrate)), 5);
-		ctx.restore();
+		const named = new Set([under, crates.nearest(me, lengthOf(me) / 2 + 250)]);
+		crates.draw(ctx, onScreen, scaleAt, highlight, letters, named, targetCrate);
 	}
 
 	/** Arrows at the edges of the view toward hostile ships, players and the target, and to the middle of the system from far out. */
@@ -10119,21 +10143,28 @@
 			marks.font = `16px ${palette.letters}`;
 			marks.textAlign = 'center';
 			const distorted = !isCalm() && !inPort && malfunctions.distortion > 0;
-			if (distorted) garble(marks);
-			for (const object of inHyperspace || inPort ? [] : system.objects) {
+			const view = { width: w, height: h };
+			const heard = (name: string) => (distorted ? malfunctions.scramble(name) : name);
+			const markOf = (object: SystemObject) => {
 				const [x, y] = onScreen(object);
-				const radius = object.radius * 1.1 * scaleAt(object);
-				const wanted = jobPorts.has(object.id);
-				marks.fillStyle = wanted ? palette.job : palette.highlight;
-				marks.fillText(object.name, x, y + radius + 18);
-				if (!wanted || object === target) continue;
-				marks.strokeStyle = palette.job;
-				marks.lineWidth = 2;
-				drawBrackets(marks, x, y, radius + 8, 13);
-				marks.lineWidth = 1;
+				const half = object.radius * 1.1 * scaleAt(object) + 8;
+				return { name: heard(object.name), x, y, half };
+			};
+			const wantedToo: SystemObject[] = [];
+			for (const object of inHyperspace || inPort ? [] : system.objects) {
+				if (object === target) continue;
+				if (jobPorts.has(object.id)) {
+					wantedToo.push(object);
+					continue;
+				}
+				const [x, y] = onScreen(object);
+				const under = y + object.radius * 1.1 * scaleAt(object) + 18;
+				drawName(marks, heard(object.name), x, under, palette.highlight, palette, {
+					targeted: false
+				});
 			}
-			ungarble(marks);
-			marks.fillStyle = palette.highlight;
+			for (const object of wantedToo)
+				drawMark(marks, markOf(object), palette.job, palette, view, null);
 
 			if (!inHyperspace && !inPort) nameCrates(marks, onScreen, scaleAt, palette);
 			const orbit = panel === 'system' && !inHyperspace && target?.orbit;
@@ -10145,11 +10176,16 @@
 			}
 			marks.strokeStyle = palette.highlight;
 			if (!inPort) drawDestination(marks, onScreen, now);
-			if (target && !inPort) {
+			if (target && !inPort && !inHyperspace) {
 				const color = jobPorts.has(target.id) ? palette.job : palette.highlight;
-				const half = target.radius * 1.1 * scaleAt(target) + 8;
 				const flare = targetFlare.of(target.id, color, now);
-				drawTargetBrackets(marks, ...onScreen(target), half, color, palette, flare);
+				drawMark(marks, markOf(target), color, palette, view, flare);
+			} else if (targetCrate && !targetShip && !inPort && !inHyperspace) {
+				const [x, y] = onScreen(targetCrate);
+				const half = Math.max(11, 13 * scaleAt(targetCrate));
+				const crate = { name: heard(crateText(targetCrate)), x, y, half };
+				const flare = targetFlare.of(targetCrate, palette.highlight, now);
+				drawMark(marks, crate, palette.highlight, palette, view, flare);
 			}
 
 			const late = connection?.overdue ? Math.min(connection.latest, now - heardAt) / 1000 : 0;
@@ -10361,20 +10397,24 @@
 					combat.wingmateOf(id)
 				) {
 					const lift = length * (camera ? 0.3 : 0.6) * shipZoom;
-					const clear = id === targetShip ? Math.max(lift, half + 14) : lift;
-					const above = Math.max(38, clear) + flags.heightOf(id, shipZoom);
+					const flag = flags.heightOf(id, shipZoom);
 					const name = player ? playerLabel(id) : nameOf(id);
 					const state = down ? DOWN_LABELS[down] : towState(id);
 					const text = state ? `${name} · ${state}` : name;
-					const ty = player ? Math.max(HUD_GAP + 16, sy - above) : sy - above;
-					drawShipName(marks, text, sx, ty, mood, palette, {
-						targeted: id === targetShip,
+					if (id === targetShip) {
+						const flare = targetFlare.of(id, mood, now);
+						const above = flag ? Math.max(38, lift, half + 14) + flag : undefined;
+						const mark = { name: text, x: sx, y: sy, half, above };
+						drawMark(marks, mark, mood, palette, view, flare);
+						continue;
+					}
+					const over = sy - Math.max(38, lift) - flag;
+					const ty = player ? Math.max(NAME_TOP, over) : over;
+					drawName(marks, text, sx, ty, mood, palette, {
+						targeted: false,
 						within: player ? w : undefined
 					});
 				}
-				if (id !== targetShip) continue;
-				const flare = targetFlare.of(id, mood, now);
-				drawTargetBrackets(marks, sx, sy, half, mood, palette, flare);
 			}
 			for (const [id, ship] of inPort ? [] : wrecks.remains()) {
 				const paint = id === myId ? ownPaint() : paintOf(id);
