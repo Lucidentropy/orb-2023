@@ -1,4 +1,9 @@
-import type { Planet, PlanetSurface, SystemObject } from '$lib/types/orbitalVelocity';
+import type {
+	Planet,
+	PlanetSurface,
+	StationClassId,
+	SystemObject
+} from '$lib/types/orbitalVelocity';
 import { isCloud, shiningRadius } from '../phenomena';
 import { ownRadius, reachWithCompanion, sizeOf } from '../planets';
 
@@ -18,6 +23,11 @@ const SIZES: Record<Exclude<PlanetSurface['type'], 'star'>, { picked: Range; sho
 };
 /** The same for moons, as a share of their planet's size. */
 const MOONS: { picked: Range; share: Range } = { picked: [14, 30], share: [0.17, 0.23] };
+/** Stations that go around their planet's moon, if it has one, and how big they can be next to it. */
+const MOON_STATIONS: { kinds: StationClassId[]; share: number } = {
+	kinds: ['ring', 'outpost', 'depot', 'observatory', 'relay'],
+	share: 0.8
+};
 /** How many times the size they're picked at the rocks around a planet are. */
 const MOONLET_GROWTH = 3;
 
@@ -102,7 +112,7 @@ export function spaceOut(
 	const reachOf = (object: SystemObject): number =>
 		Math.max(
 			edgeOf(object) / flat,
-			...around(object.id).map((one) => one.orbit!.distance + ownRadius(one) / flat)
+			...around(object.id).map((one) => one.orbit!.distance + reachOf(one))
 		);
 	const neverMeet = (one: SystemObject, distance: number, other: SystemObject) => {
 		const [a, b] = [one.orbit!, other.orbit!];
@@ -155,13 +165,23 @@ export function spaceOut(
 	}
 	for (const moon of worlds) {
 		const host = hostOf(moon);
-		if (host) resize(moon, ownRadius(host) * mapped(ownRadius(moon), MOONS.picked, MOONS.share));
+		if (!host) continue;
+		resize(moon, ownRadius(host) * mapped(ownRadius(moon), MOONS.picked, MOONS.share));
+		const station = around(host.id).find(
+			(one) => one.kind === 'station' && MOON_STATIONS.kinds.includes(one.stationClass)
+		);
+		if (!station) continue;
+		station.orbit!.parent = moon.id;
+		station.radius = Math.min(station.radius, Math.round(moon.radius * MOON_STATIONS.share));
 	}
-	for (const world of worlds)
-		place(around(world.id), (item) =>
+	const moonsFirst = worlds.toSorted((one, other) => +!hostOf(one) - +!hostOf(other));
+	for (const world of moonsFirst)
+		place(around(world.id), (item, reach) =>
 			Math.max(
-				edgeOf(world) + ownRadius(item) + NEAR_GAP,
-				(ownRadius(world) + (isWorld(item) ? ownRadius(item) + MOON_GAP : NEAR_GAP)) / flat
+				edgeOf(world) + (around(item.id).length ? reach : ownRadius(item)) + NEAR_GAP,
+				isWorld(item)
+					? reach + (ownRadius(world) + MOON_GAP) / flat
+					: (ownRadius(world) + NEAR_GAP) / flat
 			)
 		);
 

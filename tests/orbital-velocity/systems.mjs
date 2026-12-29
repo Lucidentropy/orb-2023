@@ -163,6 +163,21 @@ describe('System map and generation', () => {
 			});
 		}
 	});
+	test('small stations go around moons in some systems, one to a moon and smaller than it', () => {
+		const taken = SYSTEMS.flatMap(({ objects }) => {
+			const parentOf = ({ orbit }) => objects.find(({ id }) => id === orbit?.parent);
+			return objects.flatMap((station) => {
+				const moon = parentOf(station);
+				const planet = moon && parentOf(moon);
+				if (station.kind !== 'station' || planet?.kind !== 'planet') return [];
+				if (planet.surface.type === 'star') return [];
+				assert.ok(station.radius < moon.radius, station.id);
+				return [moon.id];
+			});
+		});
+		assert.ok(taken.length >= 10 && taken.length < SYSTEMS.length / 4, `${taken.length}`);
+		assert.equal(new Set(taken).size, taken.length);
+	});
 	test('seeded systems reproduce object layouts and apply saved changes without rerolling neighbors', () => {
 		const recipe = {
 			id: 'test',
