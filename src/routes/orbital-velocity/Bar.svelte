@@ -1,6 +1,8 @@
 <script lang="ts" module>
 	/** How much of the talk the pilot had heard when they last left a bar, so it carries on from there. */
 	let left: { port: string; turn: number; heard: number } | null = null;
+	/** The last card game with another player that they were brought to the table for. */
+	let seated = 0;
 </script>
 
 <script lang="ts">
@@ -56,6 +58,7 @@
 	import BarScene from './BarScene.svelte';
 	import Bartender from './Bartender.svelte';
 	import BarTalk from './BarTalk.svelte';
+	import CardAsks from './CardAsks.svelte';
 	import Hires from './Hires.svelte';
 	import type Missions from './Missions.svelte';
 
@@ -76,7 +79,7 @@
 			Pick<PilotHoldings, 'cards' | 'crew' | 'fish' | 'record' | 'languages'>;
 		cards: Omit<
 			ComponentProps<typeof ArcadianStars>,
-			'star' | 'port' | 'holdings' | 'shipClass' | 'now' | 'onleave' | 'sorting'
+			'star' | 'port' | 'holdings' | 'shipClass' | 'now' | 'onleave' | 'sorting' | 'guests'
 		>;
 		languages: PilotHoldings['languages'];
 		/** The pilot overheard a language. */
@@ -158,13 +161,21 @@
 		others.flatMap(({ id, name, at, spot, sandbox, helmet }): BarGuest[] => {
 			const stand = spot && STANDS[spot];
 			if (!stand || sandbox || at?.system !== star.id || at.landed !== port.id) return [];
-			return [{ id, name, stand, helmet: helmetOf(helmet, name), doing: PORT_SPOTS[spot] }];
+			const busy = spot === 'cards';
+			return [{ id, name, stand, helmet: helmetOf(helmet, name), doing: PORT_SPOTS[spot], busy }];
 		})
 	);
 
 	const TITLES = { dice: 'Space dice', cards: CARD_GAME };
 
 	$effect(() => () => (place = null));
+
+	$effect(() => {
+		const view = cards.table?.view;
+		if (!view?.rival || view.id === seated) return;
+		seated = view.id;
+		place = 'cards';
+	});
 
 	/** How much of a turn of the talk the pilot has heard already. */
 	function heardOf(turn: number): number {
@@ -319,6 +330,11 @@
 	</header>
 {/snippet}
 
+<CardAsks
+	asks={cards.asks}
+	onanswer={(answer, yes) => cards.onask({ answer, yes })}
+	onwithdraw={() => cards.onask({ withdraw: true })}
+/>
 {#if place !== 'dice' && place !== 'cards'}
 	<BarScene
 		{look}
@@ -326,6 +342,7 @@
 		seed={stepped ? `${port.id}:${stepped}` : port.id}
 		{spots}
 		{guests}
+		onguest={(challenge) => cards.onask({ challenge })}
 		{said}
 		onlook={(id) => say(id, BAR_THINGS[id].lines)}
 		dim={!!person || place === 'bartender'}
@@ -481,6 +498,7 @@
 				holdings={pilot}
 				shipClass={pilot.ship.shipClass}
 				{now}
+				{guests}
 				onleave={() => (place = null)}
 				bind:sorting
 				{...cards}

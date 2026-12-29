@@ -42,7 +42,7 @@
 		starKind,
 		sunshineAt
 	} from '$lib/data/orbitalVelocity/stars';
-	import type { CardInvite, CardTable } from '$lib/types/ovArcadian';
+	import type { CardAsk, CardInvite, CardTable, DuelClock } from '$lib/types/ovArcadian';
 	import type { LanguageId, Voice } from '$lib/types/ovLanguages';
 	import { between } from '$lib/orbitalVelocity/random';
 	import { ActiveEffects } from './activeEffects';
@@ -118,11 +118,11 @@
 	import {
 		CAPTAIN_CARD_IDS,
 		cardNote,
-		OPPONENTS,
 		playerOf,
 		SHARKS,
 		tableOf
 	} from '$lib/data/orbitalVelocity/arcadian';
+	import { opponentIn } from '$lib/orbitalVelocity/arcadian';
 	import { CARD_GAME, CARDS } from '$lib/data/orbitalVelocity/arcadianCards';
 	import { ARENA, ARENA_SYSTEM, waveAt, waveSquad } from '$lib/data/orbitalVelocity/arena';
 	import { backInGame } from '$lib/data/orbitalVelocity/questShip';
@@ -864,6 +864,10 @@
 	let cardTable = $state.raw<CardTable | null>(null);
 	/** Who said they'd meet the pilot in a bar for a game. */
 	let cardInvites = $state.raw<CardInvite[]>([]);
+	/** Challenges to a card game between the pilot and other players in the bar. */
+	let cardAsks = $state.raw<CardAsk[]>([]);
+	/** How far the turn is in a card game with another player. */
+	let cardDuel = $state.raw<DuelClock | null>(null);
 	let inArena = $derived(system === ARENA_SYSTEM);
 	/** What waits in port during a bout. */
 	let waiting: {
@@ -5108,9 +5112,10 @@
 	function leaveTable() {
 		if (cardTable?.view?.turn)
 			notify(
-				`You left your card game with ${OPPONENTS[cardTable.view.opponent].name}, so you lose it`
+				`You left your card game with ${opponentIn(cardTable.view).name}, so you lose it`
 			);
-		cardTable = null;
+		cardTable = cardDuel = null;
+		cardAsks = [];
 	}
 
 	/** Flies into a gateway, once the system on its other side has loaded. */
@@ -5351,6 +5356,12 @@
 			arenaNews(data);
 		} else if (data.type === 'battle') {
 			cardTable = 'off' in data ? null : data;
+			if (!cardTable?.view?.rival) cardDuel = null;
+		} else if (data.type === 'duel') {
+			const { left, ...duel } = data.duel;
+			cardDuel = { ...duel, until: left === null ? null : Date.now() + left };
+		} else if (data.type === 'card-asks') {
+			cardAsks = data.asks;
 		} else if (data.type === 'meet') {
 			meetingFor(data);
 		} else if (data.type === 'found') {
@@ -10793,6 +10804,8 @@
 								cards={{
 									table: cardTable,
 									invites: cardInvites,
+									asks: cardAsks,
+									duel: cardDuel,
 									helmet: helmetOf(holdings.helmet, nameOf(myId)),
 									onask: (change) => ask({ type: 'cards', ...change }),
 									ondone: () => (cardTable = null)

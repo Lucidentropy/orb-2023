@@ -112,6 +112,8 @@ export interface ForecastRound {
 	danger: Danger;
 	opening: boolean;
 	gun: boolean;
+	/** The other player has a target lock then. */
+	exposed?: boolean;
 }
 
 export type BattleSide = 'me' | 'foe';
@@ -183,10 +185,40 @@ export interface BattleEvent {
 
 export type ManeuverId = 'behind' | 'close' | 'away';
 
+/** Another player across the table. */
+export type CardRival = Pick<Opponent, 'id' | 'name' | 'helmet' | 'shipClass'>;
+
+/** A challenge to a game that hasn't been answered, with who it's to or from. */
+export interface CardAsk {
+	id: string;
+	name: string;
+	helmet: PilotHelmet;
+	/** It's the pilot's own. */
+	mine: boolean;
+}
+
+/** Where a game between two players is at, apart from the table. */
+export interface DuelState {
+	/** Who has ended their turn. */
+	done: Record<BattleSide, boolean>;
+	/** Milliseconds until the game goes on without whoever it's waiting for, or null while there's no hurry. */
+	left: number | null;
+	/** The other player has lost their connection. */
+	away: boolean;
+}
+
+/** The same in the browser, with when the time runs out by its own clock. */
+export type DuelClock = Omit<DuelState, 'left'> & { until: number | null };
+
+/** How a game between two players ended early: whoever lost gave up, left, lost their connection or stopped playing. */
+export type DuelEnd = 'forfeit' | 'left' | 'gone' | 'idle';
+
 /** A battle as its player sees it, without what the other captain has planned. */
 export interface BattleView {
 	id: number;
 	opponent: string;
+	/** Set when that's another player. */
+	rival?: CardRival;
 	turn: number;
 	hull: Record<BattleSide, number>;
 	most: Record<BattleSide, number>;
@@ -211,7 +243,11 @@ export interface BattleView {
 
 export interface BattleResult {
 	opponent: string;
+	rival?: CardRival;
 	won: boolean;
+	/** Nobody won, which only happens between two players. */
+	even?: boolean;
+	why?: DuelEnd;
 	turns: number;
 	/** The card the player got for it. */
 	card: CardId | null;

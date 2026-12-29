@@ -48,6 +48,7 @@ For consistent automatic enforcement, put the test command in CI before the buil
 | `bar.mjs`         | Dice odds under any house rules, dice that land on the thrown faces, five different things to overhear, how long heard talk lasts, and notes |
 | `music.mjs`       | Radio credits, stations, shuffle, repeat, pausing in bars, volume and unavailable tracks                          |
 | `arcadian.mjs`    | Arcadian Stars: battle rules, what each kind of card does, decks, opponents, where cards come from, and saves     |
+| `duels.mjs`       | Arcadian Stars between two players: both sides alike, hidden hands, challenges, the turn clock, and leaving         |
 | `helmets.mjs`     | Random, saved and named pilots' helmets, who sees them, and models that are whole and fit the picture              |
 | `crew.mjs`        | Crew: finding people, seats, how bonuses grow and what they do, profit on goods, and saves                         |
 | `codex.mjs`       | The Codex: a page for everything, its + and − lines, what players may not see, and changes made in it             |

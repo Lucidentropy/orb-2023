@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-	import { chanceOf, OPPONENTS } from '$lib/data/orbitalVelocity/arcadian';
+	import { chanceOf } from '$lib/data/orbitalVelocity/arcadian';
 	import { ACES, CARDS, HURTS, STANDING } from '$lib/data/orbitalVelocity/arcadianCards';
 	import { aboard, CREW } from '$lib/data/orbitalVelocity/crew';
 	import {
@@ -16,6 +16,7 @@
 		forecastWith,
 		jammedIn,
 		MANEUVERS,
+		opponentIn,
 		POSTS,
 		problemWith,
 		suits,
@@ -32,6 +33,8 @@
 		BattleView,
 		CardId,
 		CardTable,
+		DuelClock,
+		DuelEnd,
 		ForecastRound,
 		Lasting,
 		LastingKind,
@@ -57,20 +60,38 @@
 		shipClass: ShipClassId;
 		helmet: PilotHelmet;
 		refused: string;
+		/** How far the turn is in a game with another player. */
+		duel: DuelClock | null;
+		now: number;
+		/** Whether the pilot is waiting for another player's answer to a challenge. */
+		asking: (id: string) => boolean;
 		onask: (
 			change:
 				| { orders: BattleOrder[]; discard?: number[] }
 				| { maneuver: ManeuverId }
 				| { concede: true }
 				| { play: string }
+				| { challenge: string }
 		) => void;
 		ondone: () => void;
 		onleave: () => void;
 		canRepeat: (opponent: string) => boolean;
 	}
 
-	let { table, holdings, shipClass, helmet, refused, onask, ondone, onleave, canRepeat }: Props =
-		$props();
+	let {
+		table,
+		holdings,
+		shipClass,
+		helmet,
+		refused,
+		duel,
+		now,
+		asking,
+		onask,
+		ondone,
+		onleave,
+		canRepeat
+	}: Props = $props();
 
 	/** How long each part of a turn is shown, in ms. */
 	const PACE = { orders: 900, quiet: 450, landing: 1200, other: 700, captain: 2600, down: 1900 };
@@ -110,13 +131,15 @@
 		};
 	});
 
-	let opponent = $derived(OPPONENTS[over?.opponent ?? view!.opponent]);
+	let opponent = $derived(opponentIn(over ?? view!));
+	/** The opponent is another player. */
+	let versus = $derived(!!(over ?? view!).rival);
 	let chance = $derived(chanceOf(holdings, opponent));
 	let last = $derived(playing?.events.at(-1));
 	let hull = $derived(last?.hull ?? view?.hull ?? { me: 0, foe: 0 });
 	let shield = $derived(last?.shield ?? view?.shield ?? { me: 0, foe: 0 });
 	let round = $derived(playing ? playing.events[0].round : null);
-	let busy = $derived(sent || !!playing);
+	let busy = $derived(sent || !!playing || !!duel?.done.me);
 	let choosing = $derived(!!view?.tell && !playing);
 	let locked = $derived(busy || !!view?.tell);
 	let forecast = $derived(view ? forecastWith(view, orders) : []);
@@ -474,6 +497,27 @@
 		onask(tossed.length ? { orders, discard: tossed } : { orders });
 	}
 
+	/** Seconds until the game goes on without whoever it's waiting for, or null while there's no hurry. */
+	let clock = $derived(
+		duel && duel.until !== null ? Math.max(0, Math.floor((duel.until - now) / 1000)) : null
+	);
+	let hurried = $derived.by(() => {
+		if (!duel || clock === null || playing) return '';
+		if (duel.away) return `${opponent.name} lost the connection, and has ${clock} s to come back.`;
+		return duel.done.me
+			? `They have ${clock} s left.`
+			: `${opponent.name} has ended their turn. You have ${clock} s.`;
+	});
+	/** Orders that are on the board as the time runs out still count. */
+	const LAST_CALL = 2;
+	$effect(() => {
+		if (!duel?.done.foe || duel.done.me || duel.away || clock === null || clock > LAST_CALL) return;
+		untrack(() => {
+			letGo();
+			if (orders.length) send();
+		});
+	});
+
 	const wait = (ms: number) =>
 		new Promise<void>((resolve) => {
 			if (hurry) return resolve();
@@ -522,7 +566,15 @@
 		return events.every((event) => event.what === 'charge') ? PACE.quiet : PACE.orders;
 	}
 
+	let showing = 0;
 	async function show(next: CardTable) {
+		const own = ++showing;
+		const again = next.view?.rival && !next.events && !playing && view;
+		if (again && next.view!.id === again.id && next.view!.turn === again.turn) {
+			view = next.view!;
+			sent = false;
+			return;
+		}
 		if (next.events?.length && view) {
 			hurry = false;
 			let key = 0;
@@ -530,7 +582,7 @@
 				before = charge;
 				playing = { key: ++key, events };
 				await wait(paceOf(events));
-				if (gone) return;
+				if (gone || own !== showing) return;
 			}
 		}
 		playing = null;
@@ -658,7 +710,8 @@
 
 	let told = $derived.by(() => {
 		if (playing) return playing.events.map(say).join('. ');
-		if (sent) return 'Waiting for the other captain';
+		if (sent || duel?.done.me)
+			return `Waiting for ${versus ? opponent.name : 'the other captain'}`;
 		if (!view) return '';
 		if (setting) return 'Setting up the table';
 		if (view.tell) return 'Time for a maneuver';
@@ -696,17 +749,23 @@
 		medium: { tone: 'var(--orb-warning)', says: 'Some fire is coming at you.' },
 		heavy: { tone: 'var(--orb-danger)', says: 'Heavy fire is coming at you.' }
 	};
+	/** Without anyone's plans to go by, a square only tells what's known of another player. */
+	const COMING = 'Nothing is on its way to you yet.';
+	const EXPOSED =
+		'They have a target lock on you: whatever they land then always hits, for half as much again.';
+	const dangerAt = ({ danger, exposed }: ForecastRound) =>
+		exposed ? EXPOSED : versus && danger === 'quiet' ? COMING : DANGER[danger].says;
 	const LOCK = 'Target lock: your shots that land now always hit, for half as much again.';
 	const GUN = 'Your big guns can fire.';
 
 	const roundName = (at: number) =>
 		at < BATTLE.rounds ? `Round ${at + 1}` : `Round ${at - BATTLE.rounds + 1} of the next turn`;
 
-	const about = (at: number, { danger, opening, gun }: ForecastRound) =>
+	const about = (at: number, round: ForecastRound) =>
 		[
-			DANGER[danger].says,
-			opening && LOCK,
-			gun && GUN,
+			dangerAt(round),
+			round.opening && LOCK,
+			round.gun && GUN,
 			incoming[at].length && 'A torpedo reaches you.'
 		]
 			.filter(Boolean)
@@ -868,6 +927,13 @@
 		},
 		pin: { icon: 'pin', text: 'Held', about: () => 'Can’t dodge anything' }
 	};
+	/** Why a game with another player ended before its time, for whoever won and whoever lost. */
+	const ENDED: Record<DuelEnd, [won: string, lost: string]> = {
+		forfeit: ['They gave up.', 'You gave up.'],
+		left: ['They left the port.', 'You left the port.'],
+		gone: ['They lost the connection and didn’t come back.', 'You lost the connection for too long.'],
+		idle: ['They let two turns in a row go by.', 'You let two turns in a row go by.']
+	};
 	const ACE_ICONS: Record<AceId, StatusIconId> = {
 		chaff: 'flares',
 		thief: 'valuables',
@@ -997,7 +1063,7 @@
 
 {#snippet plate(side: BattleSide, name: string)}
 	<div class={['plate', side]}>
-		{#if side === 'foe'}<Difficulty level={opponent.level} short />{/if}
+		{#if side === 'foe' && !versus}<Difficulty level={opponent.level} short />{/if}
 		<p class="game-text m-0 truncate pb-0.5 text-lg leading-tight text-white" title={name}>
 			{name}
 		</p>
@@ -1058,16 +1124,22 @@
 {/snippet}
 
 {#if over && !playing}
-	{@const { won, card, turns } = over}
+	{@const { won, card, turns, even, why } = over}
 	<div
 		class="game-well relative flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center"
 	>
-		<h4 class="game-title mx-auto">{won ? 'You won' : 'You lost'}</h4>
+		<h4 class="game-title mx-auto">{even ? 'Nobody won' : won ? 'You won' : 'You lost'}</h4>
 		<div class="flex items-center gap-4 text-left">
 			<HelmetView helmet={opponent.helmet} class="size-28 shrink-0" />
 			<div class="max-w-md">
 				<p class="game-label m-0">{opponent.name}</p>
-				<p class="m-0 text-xl leading-snug text-white">“{won ? opponent.loses : opponent.wins}”</p>
+				{#if !versus}
+					<p class="m-0 text-xl leading-snug text-white">“{won ? opponent.loses : opponent.wins}”</p>
+				{:else if even}
+					<p class="m-0 text-xl leading-snug text-white">Both ships have as much hull left.</p>
+				{:else if why}
+					<p class="m-0 text-xl leading-snug text-white">{ENDED[why][won ? 0 : 1]}</p>
+				{/if}
 				<p class="m-0 mt-1 text-orb-muted">
 					{turns}
 					{turns === 1 ? 'turn' : 'turns'}
@@ -1081,12 +1153,21 @@
 			</div>
 		{/if}
 		<div class="flex flex-wrap justify-center gap-2">
-			{#if canRepeat(opponent.id)}
+			{#if versus}
+				<button
+					class="game-btn-secondary"
+					disabled={asking(opponent.id)}
+					onclick={() => onask({ challenge: opponent.id })}
+				>
+					Ask for another game
+				</button>
+			{:else if canRepeat(opponent.id)}
 				<button class="game-btn-secondary" onclick={() => onask({ play: opponent.id })}>
 					Play again
 				</button>
 			{/if}
 		</div>
+		{#if versus && refused}<p class="m-0 text-(--orb-warning)" role="alert">{refused}</p>{/if}
 		<button class="game-btn-primary absolute right-4 bottom-4" onclick={ondone}
 			>Back to card game</button
 		>
@@ -1206,7 +1287,7 @@
 						>
 							<p class="m-0 text-white">{roundName(at)}</p>
 							{#if noted}<p class="m-0 text-white">{ended(noted)}</p>{/if}
-							<p class="key-line"><i class={danger}></i>{DANGER[danger].says}</p>
+							<p class="key-line"><i class={danger}></i>{dangerAt(forecast[at])}</p>
 							{#if incoming[at].length}
 								<p class="key-line"><i class="coming">▼</i>A torpedo reaches you.</p>
 							{/if}
@@ -1224,6 +1305,7 @@
 				<span class="game-label">Turn {view.turn + 1} of {BATTLE.turns}</span>
 				<span role="status">{ended(told)}</span>
 				{#if distance}<span class="text-(--orb-warning)">{distance}</span>{/if}
+				{#if hurried}<span class="text-(--orb-warning) tabular-nums">{hurried}</span>{/if}
 			</p>
 			<div class="lower" inert={choosing}>
 				<div
@@ -1351,7 +1433,7 @@
 						>
 						<button
 							class="game-btn-secondary game-btn-small"
-							disabled={sent}
+							disabled={sent && !versus}
 							onclick={() => (giving = true)}>Forfeit game</button
 						>
 					{/if}
@@ -1359,7 +1441,10 @@
 						<button class="game-btn-secondary game-btn-small" onclick={() => (learning = true)}
 							>How to play</button
 						>
-						<button class="game-btn-secondary" title="Your game waits for you." onclick={onleave}
+						<button
+							class="game-btn-secondary"
+							title={versus ? 'The game goes on, so don’t be long.' : 'Your game waits for you.'}
+							onclick={onleave}
 							>Back to bar</button
 						>
 					{/if}

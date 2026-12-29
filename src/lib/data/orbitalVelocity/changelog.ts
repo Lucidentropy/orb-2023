@@ -11,7 +11,19 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.76',
 		date: '2026-12-28',
 		changes: [
+			'You can play Arcadian Stars against other players now. Click someone who’s in the same bar to ask them for a game. You both use your own deck, and nothing is at stake.',
+			'There are two new Explorer class ships. The Parallax is a small telescope ship with a big gold mirror. The Perennial is a 900 m colony ship with six glasshouses and a town in a turning drum, and goes 22 jumps on a full tank.',
+			'Shipyards sell the Nacre again. It’s an Explorer class ship now, with a new look, and goes 14 jumps instead of 7. It costs a lot less, but it has less hull and shield and starts with lighter weapons.',
+			'Explorers go up in even steps from the Scout to the Perennial, and the bigger ones share the same white and gold look. The Pathfinder has a bigger ring and a bit more hull and shield. The Sounding is larger, a little faster, has two more turrets and goes 18 jumps instead of 14.',
+			'There’s a new Freight baron class ship, the Hinterland from Hallam Yards. It’s 1,300 m long and holds 5,000 t, or 15,000 t of food and textiles, more than twice as much as anything else. Barges tie up along its sides.',
 			'The bartender’s label is always up now, so you can tell there’s someone to talk to.',
+			'There are two new passenger ships: the Excursion, a small cruise ship with 260 seats, two pools and a turning wheel of cabins, and the Belvedere, which has 420 seats in two hulls with a park between them.',
+			'The Jitney, Petrel and Liner are painted like the Transit now, in white with navy glass. The Liner has a longer nose with windows in it, and new engine pods.',
+			'Passenger ships go up in steps from the Jitney to the Liner. The Liner has 5,000 seats instead of 400 and costs 12,000,000 cr, up from 700,000.',
+			'Mission boards have trips and sightseeing tours for thousands of people at once, which only the Liner has room for.',
+			'The Transit is a small passenger ship now. It seats 60 instead of 18 and costs 90,000 cr instead of 600,000, but it has less hull, shield and cargo space.',
+			'The music button at ports is at the end of the bar at the bottom now, next to the button for going back or leaving.',
+			'The arrow on the radar that points to your next system is green now, like your course on the map, so it’s easier to spot.',
 			'Jobs with only one or two passengers no longer talk about them like a crowd when they’re done.'
 		]
 	},

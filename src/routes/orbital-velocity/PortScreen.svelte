@@ -13,7 +13,7 @@
 
 <script lang="ts">
 	import { magazinesOf, rearmOf, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
-	import { OPPONENTS } from '$lib/data/orbitalVelocity/arcadian';
+	import { opponentIn } from '$lib/orbitalVelocity/arcadian';
 	import { ARENA } from '$lib/data/orbitalVelocity/arena';
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { crewInBar } from '$lib/data/orbitalVelocity/crew';
@@ -242,7 +242,7 @@
 	let sorting = $state(false);
 	let battling = $derived(view === 'bar' && place === 'cards' && !!cards.table);
 	/** Who's waiting for the pilot's turn in a card game. */
-	let rival = $derived(cards.table?.view && OPPONENTS[cards.table.view.opponent].name);
+	let rival = $derived(cards.table?.view && opponentIn(cards.table.view).name);
 	/** The shared project that's still rebuilding this station. */
 	let rebuilding = $derived(isDerelict(port) ? projectAt(port) : null);
 	/** Somewhere to land, and nothing else. */

@@ -48,6 +48,8 @@ export interface BarGuest {
 	stand: BarStand;
 	/** What they're up to, in a few words. */
 	doing: string;
+	/** They're in a card game already. */
+	busy: boolean;
 }
 
 /** Where the pilot is in a bar: at one of its spots or with someone at the table, by their ID, or null for the room. */

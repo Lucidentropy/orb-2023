@@ -285,7 +285,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Arcadian Stars',
-				'A turn-based card game of actions and reactions, about two ships shooting at each other, played in every bar. The usual guns are always ready, and your cards are special moves on top. You start with a full deck, and cards you find are yours for good. More turn up on missions, in wrecks and with artifacts. A few captains have a card of their own, which you get by hailing them or beating them at a table, and each of those has a rule nobody else’s has. The Cards tab of your status shows what every card does and where to look for the ones you’re missing.'
+				'A turn-based card game of actions and reactions, about two ships shooting at each other, played in every bar. You can play the people there, or click another player who’s in the same bar to ask them for a game. The usual guns are always ready, and your cards are special moves on top. You start with a full deck, and cards you find are yours for good. More turn up on missions, in wrecks and with artifacts. A few captains have a card of their own, which you get by hailing them or beating them at a table, and each of those has a rule nobody else’s has. The Cards tab of your status shows what every card does and where to look for the ones you’re missing.'
 			],
 			[
 				'The arena',

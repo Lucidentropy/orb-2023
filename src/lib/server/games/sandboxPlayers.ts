@@ -1,10 +1,12 @@
 import { WebSocket } from 'ws';
+import { CARDS, STANDING } from '$lib/data/orbitalVelocity/arcadianCards';
 import { motionOf, moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { jumpDistanceOf } from '$lib/data/orbitalVelocity/outfits';
 import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 import { sandboxGame } from '$lib/data/orbitalVelocity/sandbox';
 import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { landingRoom } from '$lib/data/orbitalVelocity/sizeClasses';
+import { BATTLE, problemWith, shuffled, WINDOW } from '$lib/orbitalVelocity/arcadian';
 import { Autopilot } from '$lib/orbitalVelocity/autopilot';
 import { brake, fly, shortestTurn } from '$lib/orbitalVelocity/flight';
 import { Jump } from '$lib/orbitalVelocity/jump';
@@ -21,6 +23,7 @@ import type {
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
+import type { BattleOrder, BattleView } from '$lib/types/ovArcadian';
 import type { HubClientMessage, HubServerMessage } from '$lib/types/games';
 import { ownAddress } from './ownAddress';
 
@@ -47,6 +50,36 @@ const PING_MS = 8000;
 const CLOSE_IN = 1.5;
 /** How far from their spot they still jump from, in pixels. */
 const JUMP_ROOM = 400;
+
+/** How long they take to answer a challenge and to end a turn, in ms. */
+const ANSWER: [number, number] = [1000, 3000];
+const THINK: [number, number] = [2000, 6000];
+
+/** Gives each gunner something that fits, without much of a plan. */
+function ordersFor(view: BattleView): BattleOrder[] {
+	const orders: BattleOrder[] = [];
+	const rounds = Array.from({ length: BATTLE.rounds }, (_, at) => at);
+	for (let row = 0; row < BATTLE.rows; row++) {
+		const choices = [
+			...shuffled([...view.hand.keys()], Math.random),
+			...shuffled<BattleOrder['card']>([...STANDING, 'brace'], Math.random)
+		];
+		const order = choices
+			.flatMap((card) => {
+				const id = typeof card === 'number' ? view.hand[card] : card;
+				const reach = CARDS[id]?.reach;
+				return shuffled(rounds, Math.random).map((round): BattleOrder => ({
+					row,
+					round,
+					card,
+					...(reach ? { lands: round + reach[0] } : {})
+				}));
+			})
+			.find((one) => (one.lands ?? 0) < WINDOW && !problemWith(view, orders, one));
+		if (order) orders.push(order);
+	}
+	return orders;
+}
 
 const between = ([min, max]: [number, number]) => min + Math.random() * (max - min);
 
@@ -79,6 +112,8 @@ class SimulatedPlayer {
 	/** The person being followed, as the server last said. */
 	private leader: { ship: ShipState; at: number } | null = null;
 	private roster: OvShipsMessage | null = null;
+	/** What they'll do in the bar, once they've thought about it. */
+	private chores: { at: number; message: OrbitalVelocityClientMessage }[] = [];
 
 	constructor(
 		public who: SandboxPlayer,
@@ -125,6 +160,9 @@ class SimulatedPlayer {
 		for (let left = dt; left > 0; left -= FLIGHT_STEP)
 			this.advance(now, Math.min(left, FLIGHT_STEP));
 		this.report(now);
+		const due = this.chores.filter(({ at }) => at <= now);
+		this.chores = this.chores.filter(({ at }) => at > now);
+		for (const { message } of due) this.send(now, message);
 		while (this.queue.length && this.queue[0].at <= now) this.ws?.send(this.queue.shift()!.text);
 	}
 
@@ -193,6 +231,7 @@ class SimulatedPlayer {
 		} else if (message.type === 'error') this.ws?.close();
 		else if (message.type === 'game') {
 			const data = message.data as OrbitalVelocityServerMessage;
+			this.play(data);
 			if (data.type === 'ships') {
 				this.roster = data;
 				this.leader = null;
@@ -200,6 +239,19 @@ class SimulatedPlayer {
 			const ships = data.type === 'ships' ? data.ships : withMoves(this.roster!.ships, data);
 			const person = ships.find(({ id, name }) => name === undefined && this.isPerson(id));
 			if (person) this.leader = { ship: person, at: Date.now() };
+		}
+	}
+
+	/** Plays cards with whoever asks. */
+	private play(data: OrbitalVelocityServerMessage): void {
+		const later = (span: [number, number], message: OrbitalVelocityClientMessage) =>
+			this.chores.push({ at: Date.now() + between(span), message });
+		if (data.type === 'card-asks') {
+			for (const { id, mine } of data.asks)
+				if (!mine) later(ANSWER, { type: 'cards', answer: id, yes: true });
+		} else if (data.type === 'battle') {
+			this.chores = [];
+			if ('view' in data) later(THINK, { type: 'cards', orders: ordersFor(data.view) });
 		}
 	}
 
@@ -225,6 +277,11 @@ class SimulatedPlayer {
 			const name = SHIP_NAMES[this.index % SHIP_NAMES.length];
 			this.send(now, { type: 'hangar', rename: 'flown', name });
 		}
+		if (changed)
+			this.send(now, {
+				type: 'spot',
+				spot: ship.landed && this.who.doing === 'cards' ? 'deck' : null
+			});
 		if (!this.who.pings || !system || ship.landed || now < this.pingAt) return;
 		this.pingAt = now + PING_MS * between([0.8, 1.2]);
 		this.send(now, { type: 'ping' });
@@ -252,12 +309,16 @@ class SimulatedPlayer {
 			return;
 		}
 		if (plan?.kind === 'docked') {
-			const { port, until } = plan;
+			const { port } = plan;
+			const { doing } = this.who;
+			const theirs = this.leader?.ship.landed;
+			const stays = doing === 'cards' && (!theirs || theirs === port.id);
+			const until = stays ? Infinity : doing === 'cards' ? 0 : plan.until;
 			const gone = !this.system.objects.includes(port);
 			if (!gone) Object.assign(ship, { x: port.x, y: port.y, ...motionOf(port) });
 			if (now < until && !gone) return;
 			ship.landed = null;
-			this.plan = this.wander();
+			this.plan = doing === 'cards' ? null : this.wander();
 			return;
 		}
 		if (plan?.kind === 'fly') return this.flyOn(plan, now, dt);
@@ -289,9 +350,11 @@ class SimulatedPlayer {
 				},
 				dt
 			);
-		} else if (who.doing === 'dock') {
+		} else if (who.doing === 'dock' || who.doing === 'cards') {
 			const ports = this.system.objects.filter(({ landable }) => landable);
-			const port = ports[Math.floor(Math.random() * ports.length)];
+			const theirs =
+				who.doing === 'cards' && ports.find(({ id }) => id === leader?.ship.landed);
+			const port = theirs || ports[Math.floor(Math.random() * ports.length)];
 			if (!port) this.plan = this.wander();
 			else {
 				const pilot = new Autopilot(port, true, landingRoom(SHIPS[ship.shipClass], port));

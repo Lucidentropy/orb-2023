@@ -73,6 +73,7 @@ export const SANDBOX_DOINGS: Record<SandboxDoing, string> = {
 	follow: 'Follow you',
 	wander: 'Wander around',
 	dock: 'Dock and take off',
+	cards: 'Play cards in your bar',
 	jump: 'Jump out and back',
 	wait: 'Stay put'
 };

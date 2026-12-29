@@ -37,6 +37,7 @@ describe('Orbital Velocity', async () => {
 	await import('./orbital-velocity/bar.mjs');
 	await import('./orbital-velocity/music.mjs');
 	await import('./orbital-velocity/arcadian.mjs');
+	await import('./orbital-velocity/duels.mjs');
 	await import('./orbital-velocity/helmets.mjs');
 	await import('./orbital-velocity/deeds.mjs');
 	await import('./orbital-velocity/stamps.mjs');

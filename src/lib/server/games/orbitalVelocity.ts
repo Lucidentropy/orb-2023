@@ -50,7 +50,7 @@ import {
 import { newCards, withHalfTheCards, withStrays } from '$lib/data/orbitalVelocity/arcadian';
 import { DEEDS, isDone, withDeeds } from '$lib/data/orbitalVelocity/deeds';
 import { isLetter, LETTERS, newMail, withLetter, withMail } from '$lib/data/orbitalVelocity/mail';
-import { mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
+import { helmetOf, mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import {
 	isFriendlyPort,
@@ -162,7 +162,7 @@ import {
 } from '$lib/data/orbitalVelocity/shipLoss';
 import { cratesOf, bootyOf, PLUNDER, spillOf } from '$lib/data/orbitalVelocity/plunder';
 import { findIn } from '$lib/data/orbitalVelocity/rockFinds';
-import { readSpot } from '$lib/data/orbitalVelocity/portSpots';
+import { isInBar, readSpot } from '$lib/data/orbitalVelocity/portSpots';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { systemRadius } from '$lib/data/orbitalVelocity/systemEdge';
 import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
@@ -1081,6 +1081,16 @@ export const orbitalVelocity = {
 				const port = pilot && portOf(pilot);
 				return pilot?.system && port ? { system: pilot.system, port } : null;
 			},
+			playerOf(id) {
+				const { name, connected } = room.players.get(id) ?? {};
+				const { save } = accounts.get(id) ?? {};
+				const pilot = pilots.get(id);
+				if (!name || !connected || !save || !pilot) return null;
+				const { shipClass } = pilot.ship;
+				return { id, name, helmet: helmetOf(save.helmet, name), shipClass };
+			},
+			inBar: (id) =>
+				!!pilots.get(id)?.ship.landed && !arena.fighting(id) && isInBar(accounts.get(id)?.spot),
 			flierOf(id, ship) {
 				const { system } = pilots.get(id) ?? {};
 				const trader = system && traffic.get(system)?.traders.find((one) => one.id === ship);
@@ -2803,6 +2813,7 @@ export const orbitalVelocity = {
 				moveTraffic();
 				rollAnomalies();
 				fights.step();
+				tables.step(Date.now());
 				elites.step();
 				for (const system of changed) sendShips(system);
 				changed.clear();

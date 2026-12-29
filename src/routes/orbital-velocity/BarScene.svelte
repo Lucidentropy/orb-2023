@@ -25,6 +25,8 @@
 		spots: Record<BarSpot, { label: string; note?: string; news?: boolean; visit: () => void }>;
 		/** The other players who are here. */
 		guests: BarGuest[];
+		/** Asks another player for a card game. */
+		onguest: (id: string) => void;
 		/** Takes a look at one of the things that are only in some bars. */
 		onlook: (id: BarThing) => void;
 		/** What there is to see about one of the things. */
@@ -59,6 +61,7 @@
 		seed,
 		spots,
 		guests,
+		onguest,
 		onlook,
 		said,
 		dim,
@@ -233,9 +236,11 @@
 						{@render spot(id, bar.spots[id as BarSpot], label, visit, note, news)}
 					{/each}
 				{/if}
-				{#each placed as { id, name, helmet, doing, place: [x, y], sitting } (id)}
-					<div
+				{#each placed as { id, name, helmet, doing, busy, place: [x, y], sitting } (id)}
+					<button
 						class="guest"
+						disabled={busy || listening}
+						onclick={() => onguest(id)}
 						style:left="{(x - GUEST.width / 2) * pixel}px"
 						style:top="{(y - GUEST.height) * pixel}px"
 						style:z-index={y}
@@ -244,8 +249,11 @@
 						<span class="tag" style:bottom="{(sitting ? GUEST.bust : GUEST.height) * pixel}px">
 							<span class="game-text text-(--game-pilot)">{name}</span>
 							<span class="doing text-orb-highlight">{doing}</span>
+							{#if !busy && !listening}
+								<span class="doing text-white">Click to ask for a card game</span>
+							{/if}
 						</span>
-					</div>
+					</button>
 				{/each}
 				{#if heard}
 					<div
@@ -360,22 +368,26 @@
 
 	.guest {
 		position: absolute;
+		padding: 0;
+		border: 0;
+		background: none;
+		opacity: 1;
 	}
 
 	.guest .tag {
 		padding-inline: 0.375rem;
 	}
 
-	.guest:hover {
+	.guest:is(:hover, :focus-visible) {
 		z-index: 400 !important;
 	}
 
-	.guest:hover .tag {
+	.guest:is(:hover, :focus-visible) .tag {
 		border-color: var(--game-pilot);
 		background: var(--orb-bg-deep);
 	}
 
-	.guest:not(:hover) .doing {
+	.guest:not(:hover, :focus-visible) .doing {
 		position: absolute;
 		clip-path: inset(50%);
 	}

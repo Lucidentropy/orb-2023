@@ -27,7 +27,8 @@
 		StarSystem,
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
-	import type { CardInvite, CardTable } from '$lib/types/ovArcadian';
+	import type { CardAsk, CardInvite, CardTable, DuelClock } from '$lib/types/ovArcadian';
+	import type { BarGuest } from '$lib/types/ovBars';
 	import ArcadianBattle from './ArcadianBattle.svelte';
 	import ArcadianDeck from './ArcadianDeck.svelte';
 	import Difficulty from './ui/Difficulty.svelte';
@@ -48,6 +49,12 @@
 		table: CardTable | null;
 		/** Who said they'd come to a bar for a game. */
 		invites: CardInvite[];
+		/** Challenges between the pilot and other players here. */
+		asks: CardAsk[];
+		/** How far the turn is in a game with another player. */
+		duel: DuelClock | null;
+		/** The other players in the bar. */
+		guests: BarGuest[];
 		/** Why the last thing the pilot tried didn't work. */
 		refused: string;
 		onask: (change: Ask) => void;
@@ -68,6 +75,9 @@
 		helmet,
 		table,
 		invites,
+		asks,
+		duel,
+		guests,
 		refused,
 		onask,
 		ondone,
@@ -89,7 +99,7 @@
 	const gameOf = (id: string) => `${port.id}:${turn}:${id}`;
 
 	$effect(() => {
-		if (table?.over?.won) beaten.add(gameOf(table.over.opponent));
+		if (table?.over?.won && !table.over.rival) beaten.add(gameOf(table.over.opponent));
 	});
 </script>
 
@@ -100,6 +110,9 @@
 		{shipClass}
 		{helmet}
 		{refused}
+		{duel}
+		{now}
+		asking={(id) => asks.some((ask) => ask.mine && ask.id === id)}
 		{onask}
 		{ondone}
 		{onleave}
@@ -130,6 +143,30 @@
 			</button>
 		</div>
 	</div>
+	{#if guests.length}
+		<section>
+			<h4 class="game-heading">Other players here</h4>
+			<ul class="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
+				{#each guests as { id, name, helmet, doing, busy } (id)}
+					{@const asked = asks.some((ask) => ask.mine && ask.id === id)}
+					<li class="game-item m-0 flex items-center gap-3">
+						<HelmetView {helmet} class="size-16 shrink-0" />
+						<div class="min-w-0 flex-1">
+							<p class="game-text m-0 truncate text-xl leading-tight text-(--game-pilot)">{name}</p>
+							<p class="m-0 text-orb-muted">{doing}</p>
+						</div>
+						<button
+							class="game-btn-secondary"
+							disabled={busy || asked}
+							onclick={() => onask({ challenge: id })}
+						>
+							{asked ? 'Asked' : busy ? 'In a game' : 'Ask to play'}
+						</button>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 	{#if !players.length}
 		<p class="game-empty">There’s nobody here to play with.</p>
 	{:else}
@@ -284,6 +321,12 @@
 			<li class="m-0">
 				<span class="text-white">You can ask people to play.</span> Hail a captain who plays, and they’ll
 				meet you at a bar in the same system.
+			</li>
+			<li class="m-0">
+				<span class="text-white">Other players can play you too.</span> Click one who’s in the same bar
+				to ask. You both use your own deck, and nobody wins or loses anything but the game. A yellow square
+				is then also where they have a target lock on you, and there are no maneuvers. Once one of you ends
+				the turn, the other has a minute and a half to do the same.
 			</li>
 		</ul>
 	</section>

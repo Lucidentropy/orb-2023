@@ -1,3 +1,4 @@
+import { OPPONENTS } from '$lib/data/orbitalVelocity/arcadian';
 import { ACES, CARDS, HURTS, isStanding } from '$lib/data/orbitalVelocity/arcadianCards';
 import type {
 	AceId,
@@ -9,6 +10,7 @@ import type {
 	BattleView,
 	CardEffect,
 	CardId,
+	CardRival,
 	ForecastRound,
 	HurtKind,
 	Lasting,
@@ -98,6 +100,8 @@ interface Planned {
 export interface Battle {
 	id: number;
 	opponent: Opponent;
+	/** Who `me` is to the other side, in a game between two players. */
+	host?: Opponent;
 	turn: number;
 	me: Fighter;
 	foe: Fighter;
@@ -236,8 +240,14 @@ function layOut(battle: Battle, turn: number, random: Random): void {
 	const found = [opening];
 	if (random() < 0.3) found.push(pick());
 	battle.openings = [...new Set([...battle.openings, ...found])];
+	if (battle.host) {
+		const theirs = [pick(), ...(random() < 0.3 ? [pick()] : [])];
+		battle.exposed = [...new Set([...battle.exposed, ...theirs])];
+	}
 	if (turn && random() < 0.6)
-		battle.guns = [...new Set([...battle.guns, random() < 0.5 ? opening : pick()])];
+		battle.guns = [
+			...new Set([...battle.guns, !battle.host && random() < 0.5 ? opening : pick()])
+		];
 }
 
 interface Spending {
@@ -460,6 +470,56 @@ export function startBattle(
 	return battle;
 }
 
+/** Another player as an opponent, who has the same ship and charge as anyone. */
+export const playerAcross = (rival: CardRival, deck: CardId[] = []): Opponent => ({
+	...rival,
+	about: '',
+	level: 0,
+	hull: BATTLE.hull,
+	reactor: BATTLE.charge.turn,
+	deck,
+	opener: '',
+	wins: '',
+	loses: ''
+});
+
+/** Who a game is or was against. */
+export const opponentIn = ({ opponent, rival }: Pick<BattleView, 'opponent' | 'rival'>): Opponent =>
+	rival ? playerAcross(rival) : OPPONENTS[opponent];
+
+/** Starts a game between two players, where `host` is `me` and the other one is `foe`. */
+export function startDuel(id: number, host: Opponent, opponent: Opponent, random: Random): Battle {
+	const battle: Battle = {
+		id,
+		opponent,
+		host,
+		turn: 0,
+		me: fighterOf(host.deck, host.hull, random),
+		foe: fighterOf(opponent.deck, opponent.hull, random),
+		plans: [],
+		openings: [],
+		exposed: [],
+		guns: [],
+		tell: null,
+		stance: null,
+		said: null
+	};
+	for (const fighter of [battle.me, battle.foe]) draw(fighter, BATTLE.hand, random);
+	for (const turn of [0, 1]) layOut(battle, turn, random);
+	return battle;
+}
+
+/** A game between two players from the other one's side, to read their orders with or show it to them. */
+export const fromAcross = (battle: Battle): Battle => ({
+	...battle,
+	opponent: battle.host!,
+	host: battle.opponent,
+	me: battle.foe,
+	foe: battle.me,
+	openings: battle.exposed,
+	exposed: battle.openings
+});
+
 export function maneuver(battle: Battle, choice: ManeuverId, random: Random): boolean {
 	if (battle.tell === null) return false;
 	const { open } = TELLS[battle.tell];
@@ -555,25 +615,69 @@ export interface Played {
 	events: BattleEvent[];
 	/** Whether the player won, once it's over. */
 	won: boolean | null;
+	/** Neither of two players did better by the last turn. */
+	even?: boolean;
+	/** The other side's charge after each event. */
+	charges: number[];
 }
 
-/** Plays a turn out, and sets the next one up unless it was the last. */
+/** What one player did for a turn. */
+export interface Move {
+	orders: Planned[];
+	discarded: CardId[];
+}
+
+const swapped = <T>({ me, foe }: Record<BattleSide, T>): Record<BattleSide, T> => ({
+	me: foe,
+	foe: me
+});
+
+/** What happened in a turn between two players as one of them may see it, without cards that stayed in the other's hand. */
+export function eventsFor(
+	side: BattleSide,
+	{ events, charges }: Pick<Played, 'events' | 'charges'>
+): BattleEvent[] {
+	return events.map((event, at) => {
+		const seen =
+			side === 'me'
+				? { ...event }
+				: {
+						...event,
+						side: other(event.side),
+						hull: swapped(event.hull),
+						shield: swapped(event.shield),
+						lasting: swapped(event.lasting),
+						charge: charges[at]
+					};
+		if (seen.side === 'foe' && (seen.what === 'jammed' || seen.what === 'spent')) {
+			delete seen.card;
+			delete seen.row;
+		}
+		return seen;
+	});
+}
+
+/** Plays a turn out, and sets the next one up unless it was the last. `theirs` is what the other player did, if there is one. */
 export function playTurn(
 	battle: Battle,
 	orders: Planned[],
 	random: Random,
-	discarded: CardId[] = []
+	discarded: CardId[] = [],
+	theirs?: Move
 ): Played {
 	const { me, foe } = battle;
+	const duel = !!battle.host;
+	if (theirs) battle.plans = theirs.orders;
 	const first = battle.turn * BATTLE.rounds;
 	const events: BattleEvent[] = [];
+	const charges: number[] = [];
 	const sides = { me, foe };
 	/** The share of a hit that a brace stops, or 0 without one. */
 	const bracing: Record<BattleSide, number> = { me: 0, foe: 0 };
 	/** Who has been hit in the round that's on. */
 	const struck: Record<BattleSide, boolean> = { me: false, foe: false };
 	const careBy = (side: BattleSide, row: number) =>
-		side === 'me' ? careOf(me.trained, row) : 1 + foe.trained[row].care;
+		side === 'me' || duel ? careOf(sides[side].trained, row) : 1 + foe.trained[row].care;
 	battle.said = null;
 	battle.tell = null;
 
@@ -582,7 +686,8 @@ export function playTurn(
 		side: BattleSide,
 		what: BattleEvent['what'],
 		more: Partial<BattleEvent> = {}
-	) =>
+	) => {
+		charges.push(foe.charge);
 		events.push({
 			round: round - first,
 			side,
@@ -593,6 +698,7 @@ export function playTurn(
 			shield: { me: me.shield, foe: foe.shield },
 			lasting: lastingIn(round)
 		});
+	};
 	const lastingIn = (round: number) => ({
 		me: since(me.lasting, first).filter(({ until }) => until >= round - first),
 		foe: since(foe.lasting, first).filter(({ until }) => until >= round - first)
@@ -796,10 +902,10 @@ export function playTurn(
 		note(round, side, CARDS[id].kind === 'torpedo' ? 'launch' : 'fire', { card: id, row });
 	}
 
-	/** Puts a card back in the pilot's hand, for an order that came to nothing. */
+	/** Puts a card back in a player's hand, for an order that came to nothing. */
 	function takeBack(side: BattleSide, id: CardId) {
-		if (side === 'foe' || isStanding(id)) return;
-		me.hand.push(id);
+		if ((side === 'foe' && !duel) || isStanding(id)) return;
+		sides[side].hand.push(id);
 	}
 
 	function carryOut(side: BattleSide, order: Planned | undefined, round: number, jammed: boolean) {
@@ -820,7 +926,8 @@ export function playTurn(
 		}
 		const { card: id, row, rounds, lands } = order;
 		const card = CARDS[id];
-		const off = side === 'me' ? discountOf(me.trained, row, id) : foe.trained[row].thrift;
+		const off =
+			side === 'me' || duel ? discountOf(fighter.trained, row, id) : foe.trained[row].thrift;
 		const cost = costOf(card, rounds, off);
 		if (cost > fighter.charge) {
 			takeBack(side, id);
@@ -832,8 +939,10 @@ export function playTurn(
 		if (!card.power) {
 			note(round, side, 'play', { card: id, row });
 			const played = events.at(-1)!;
+			const place = events.length - 1;
 			for (let at = 0; at < times; at++) apply(side, id, round, lands, row);
 			played.charge = me.charge;
+			charges[place] = foe.charge;
 			played.shield = { me: me.shield, foe: foe.shield };
 			played.lasting = lastingIn(round);
 			return;
@@ -879,7 +988,7 @@ export function playTurn(
 		struck[other(side)] = true;
 		amount *= 1 + holds(own.lasting, 'boost', round);
 		amount *=
-			1 + own.trained[row].power + (side === 'me' && shootsWell(row) ? BATTLE.posts.power : 0);
+			1 + own.trained[row].power + ((side === 'me' || duel) && shootsWell(row) ? BATTLE.posts.power : 0);
 		if (opening) amount *= BATTLE.opening;
 		if (homing && side === 'foe') amount *= 1 + aceOf(battle.opponent, 'warheads');
 		if (card.power! < BATTLE.small && !card.pierces) amount *= 1 - against('plates');
@@ -935,10 +1044,14 @@ export function playTurn(
 		return isDown(other(side), round);
 	}
 
-	for (const { card } of orders) {
-		if (card === 'charge' || card === 'brace' || isStanding(card)) continue;
-		me.hand.splice(me.hand.indexOf(card), 1);
-	}
+	for (const [{ hand }, given] of [
+		[me, orders],
+		[foe, theirs?.orders ?? []]
+	] as const)
+		for (const { card } of given) {
+			if (card === 'charge' || card === 'brace' || isStanding(card)) continue;
+			hand.splice(hand.indexOf(card), 1);
+		}
 
 	for (let round = first; round < first + BATTLE.rounds; round++) {
 		bracing.me = bracing.foe = 0;
@@ -947,18 +1060,15 @@ export function playTurn(
 			me: !!holds(me.lasting, 'jam', round),
 			foe: !!holds(foe.lasting, 'jam', round)
 		};
-		carryOut(
-			'me',
-			orders.find((one) => one.round === round),
-			round,
-			jammed.me
-		);
-		carryOut(
-			'foe',
-			battle.plans.find((one) => one.round === round),
-			round,
-			jammed.foe
-		);
+		// Between two players, chance decides who's a moment quicker in each round.
+		const going: BattleSide[] = duel && random() < 0.5 ? ['foe', 'me'] : ['me', 'foe'];
+		for (const side of going)
+			carryOut(
+				side,
+				(side === 'me' ? orders : battle.plans).find((one) => one.round === round),
+				round,
+				jammed[side]
+			);
 		for (const side of ['me', 'foe'] as const) {
 			const mend = holds(sides[side].lasting, 'mend', round);
 			if (mend) mended(round, side, mend);
@@ -973,61 +1083,72 @@ export function playTurn(
 				if (shot.lands === round) shot.lands = late.until + 1;
 		}
 		const spoiled = rule('squawk', round) ? (random() < 0.5 ? 'me' : 'foe') : null;
-		for (const side of ['me', 'foe'] as const) {
+		for (const side of going) {
 			const fighter = sides[side];
 			const landing = fighter.shots.filter(({ lands }) => lands === round);
 			fighter.shots = fighter.shots.filter(({ lands }) => lands > round);
 			for (const shot of landing)
-				if (land(side, shot, round, spoiled === side)) return { events, won: side === 'me' };
+				if (land(side, shot, round, spoiled === side))
+					return { events, charges, won: side === 'me' };
 		}
 		for (const side of ['me', 'foe'] as const)
 			for (const { kind, by, until } of sides[side].lasting)
 				if (kind === 'calm' && until === round) mended(round, side, by);
-		for (const side of ['foe', 'me'] as const) {
+		for (const side of going.toReversed()) {
 			const fighter = sides[side];
 			for (const { twist, until, card } of fighter.lasting) {
 				if (twist !== 'parcel' || until !== round) continue;
 				const amount = Math.min(fighter.hull, BATTLE.twist.parcel);
 				fighter.hull -= amount;
 				note(round, other(side), 'hit', { card, row: 0, amount });
-				if (isDown(side, round)) return { events, won: side === 'foe' };
+				if (isDown(side, round)) return { events, charges, won: side === 'foe' };
 			}
 		}
-		for (const side of ['foe', 'me'] as const) {
+		for (const side of going.toReversed()) {
 			const fighter = sides[side];
 			const amount = Math.min(fighter.hull, holds(fighter.lasting, 'burn', round));
 			if (!amount) continue;
 			fighter.hull -= amount;
 			note(round, side, 'burn', { amount });
 			if (!isDown(side, round)) continue;
-			return { events, won: side === 'foe' };
+			return { events, charges, won: side === 'foe' };
 		}
 	}
 
 	battle.turn++;
 	battle.stance = null;
-	if (battle.turn >= BATTLE.turns) return { events, won: me.hull / me.most > foe.hull / foe.most };
+	if (battle.turn >= BATTLE.turns) {
+		const [own, rival] = [me.hull / me.most, foe.hull / foe.most];
+		return { events, charges, won: own > rival, ...(duel && own === rival ? { even: true } : {}) };
+	}
 	const next = battle.turn * BATTLE.rounds;
 	for (const fighter of [me, foe]) {
 		fighter.lasting = fighter.lasting.filter(({ until }) => until >= next);
 	}
 	gain(me, BATTLE.charge.turn);
 	gain(foe, battle.opponent.reactor);
-	for (const card of discarded)
-		if (me.hand.includes(card)) me.hand.splice(me.hand.indexOf(card), 1);
-	draw(me, Math.min(BATTLE.hand, me.hand.length + BATTLE.draw), random);
+	const drawAgain = (fighter: Fighter, thrown: CardId[]) => {
+		const { hand } = fighter;
+		for (const card of thrown) if (hand.includes(card)) hand.splice(hand.indexOf(card), 1);
+		draw(fighter, Math.min(BATTLE.hand, hand.length + BATTLE.draw), random);
+	};
+	drawAgain(me, discarded);
+	if (duel) drawAgain(foe, theirs?.discarded ?? []);
 	battle.plans = battle.plans.filter(({ round }) => round >= next);
 	layOut(battle, battle.turn + 1, random);
+	if (duel) return { events, charges, won: null };
 	battle.plans = [...battle.plans, ...plan(battle, battle.turn + 1, random)];
 	react(battle, random);
 	if (battle.turn % BATTLE.maneuver === 1) battle.tell = Math.floor(random() * TELLS.length);
-	return { events, won: null };
+	return { events, charges, won: null };
 }
 
 export function forecastOf(battle: Battle): ForecastRound[] {
 	const first = battle.turn * BATTLE.rounds;
 	const { foe, me, plans, openings, exposed, guns, stance } = battle;
 	const damage = Array<number>(WINDOW).fill(0);
+	/** Nobody can say what another player will do, only when they'd hit hardest. */
+	const isLockedOn = (at: number) => !!battle.host && exposed.includes(first + at);
 	const add = (id: CardId, lands: number) => {
 		const { kind, power = 0, hits = 1, aim = 1 } = CARDS[id];
 		if (lands >= first && lands < first + WINDOW)
@@ -1046,11 +1167,12 @@ export function forecastOf(battle: Battle): ForecastRound[] {
 		danger:
 			amount >= me.most * BATTLE.danger.heavy
 				? 'heavy'
-				: amount >= me.most * BATTLE.danger.medium
+				: amount >= me.most * BATTLE.danger.medium || isLockedOn(at)
 					? 'medium'
 					: 'quiet',
 		opening: openings.includes(first + at),
-		gun: guns.includes(first + at)
+		gun: guns.includes(first + at),
+		...(isLockedOn(at) ? { exposed: true } : {})
 	}));
 }
 
@@ -1058,12 +1180,20 @@ export function forecastOf(battle: Battle): ForecastRound[] {
 const since = (lasting: Lasting[], first: number): Lasting[] =>
 	lasting.map((one) => ({ ...one, from: one.from - first, until: one.until - first }));
 
+export const rivalOf = ({ id, name, helmet, shipClass }: Opponent): CardRival => ({
+	id,
+	name,
+	helmet,
+	shipClass
+});
+
 export function viewOf(battle: Battle): BattleView {
-	const { id, opponent, turn, me, foe, tell, stance, said } = battle;
+	const { id, opponent, host, turn, me, foe, tell, stance, said } = battle;
 	const first = turn * BATTLE.rounds;
 	return {
 		id,
 		opponent: opponent.id,
+		...(host ? { rival: rivalOf(opponent) } : {}),
 		turn,
 		hull: { me: me.hull, foe: foe.hull },
 		most: { me: me.most, foe: foe.most },

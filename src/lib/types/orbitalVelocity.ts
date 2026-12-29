@@ -5,9 +5,11 @@ import type {
 	BattleOrder,
 	BattleResult,
 	BattleView,
+	CardAsk,
 	CardBook,
 	CardId,
 	CardInvite,
+	DuelState,
 	ManeuverId
 } from './ovArcadian';
 import type { LanguageId, Voice } from './ovLanguages';
@@ -73,7 +75,10 @@ export type ShipClassId =
 	| 'hazard-pay'
 	| 'lighter'
 	| 'sounding'
+	| 'parallax'
+	| 'perennial'
 	| 'waybill'
+	| 'hinterland'
 	| 'lancet'
 	| 'breakwater'
 	| 'moth'
@@ -95,6 +100,8 @@ export type ShipClassId =
 	| 'gunboat'
 	| 'clipper'
 	| 'blockade-runner'
+	| 'excursion'
+	| 'belvedere'
 	| 'liner'
 	| 'tanker'
 	| 'corvette'
@@ -373,6 +380,11 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'cards'; hailed: string }
 	/** Asks the named pilot of a ship to a game in the nearest bar. */
 	| { type: 'cards'; meet: string }
+	/** Asks another player in the same bar for a game, by their ID, or answers one who asked. */
+	| { type: 'cards'; challenge: string }
+	| { type: 'cards'; answer: string; yes: boolean }
+	/** Takes the pilot's own challenge back. */
+	| { type: 'cards'; withdraw: true }
 	| OvDealing;
 
 /** A ship the arena lends, and what it's like to fight in. */
@@ -716,6 +728,10 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'battle'; view: BattleView; events?: BattleEvent[] }
 	| { type: 'battle'; over: BattleResult; events: BattleEvent[] }
 	| { type: 'battle'; off: true }
+	/** How far the turn is in a game between two players. */
+	| { type: 'duel'; duel: DuelState }
+	/** Every challenge to a card game that's waiting for an answer, from the pilot or to them. */
+	| { type: 'card-asks'; asks: CardAsk[] }
 	/** What a named pilot said to a game: where they'll be, or null if there's no bar for it. */
 	| { type: 'meet'; ship: string; invite: CardInvite | null }
 	/** Cards the pilot has just got. */
@@ -4528,7 +4544,7 @@ export interface SandboxShip {
 }
 
 /** What a simulated player does with their time. */
-export type SandboxDoing = 'circle' | 'follow' | 'wander' | 'dock' | 'jump' | 'wait';
+export type SandboxDoing = 'circle' | 'follow' | 'wander' | 'dock' | 'cards' | 'jump' | 'wait';
 
 /** Someone in the Sandbox who isn't there, but plays over a connection like anyone else. */
 export interface SandboxPlayer {
