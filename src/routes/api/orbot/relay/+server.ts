@@ -36,7 +36,7 @@ export const GET = async (event) => {
 	return answer(await relayHistory(ctx, { since, limit, before, thread }));
 };
 
-/** Posts `text` as Orbot, or as the change notes of `version` when that's given. */
+/** Posts `text` as Orbot, or as the change notes of `version`, with `pictures`, when that's given. */
 export const POST = async (event) => {
 	if (!(await allowed(event))) return notFound(event);
 	const body = await jsonObject(event.request);
@@ -44,12 +44,15 @@ export const POST = async (event) => {
 	const thread = snowflake(body.thread);
 	if (typeof body.text !== 'string' || replyTo === undefined || thread === undefined)
 		return refuse('Needs text, and replyTo and thread must be IDs.', 400);
+	const pictures = body.pictures ?? [];
+	if (!Array.isArray(pictures) || !pictures.every((name) => typeof name === 'string'))
+		return refuse('The pictures must be a list of names.', 400);
 	if (!canPost('relay')) return refuse('Too many posts for now.', 429);
 	const ctx = orbotContext();
 	if (!ctx) return refuse(OFFLINE, 503);
 	return answer(
 		body.version === undefined
 			? await relayPost(ctx, { text: body.text, replyTo, thread })
-			: await relayNotes(ctx, String(body.version), body.text)
+			: await relayNotes(ctx, String(body.version), body.text, pictures)
 	);
 };

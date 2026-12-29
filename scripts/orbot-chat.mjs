@@ -144,8 +144,12 @@ async function say(options) {
 }
 
 /** Posts the pushed version's notes once the live site is running it. */
-async function notes() {
+async function notes(options) {
 	const text = await stdin();
+	const pictures = options.pictures
+		?.split(',')
+		.map((name) => name.trim())
+		.filter(Boolean);
 	const source = execFileSync('git', ['show', `origin/main:${VERSION_FILE}`], { encoding: 'utf8' });
 	const version =
 		source.match(/VERSION = '([\d.]+)/)?.[1] ?? stop(`No version in ${VERSION_FILE}.`);
@@ -162,7 +166,7 @@ async function notes() {
 		if (Date.now() > deadline) stop(`Not posted. v${version} isn't up on ${SITE}: ${problem}`);
 		await new Promise((done) => setTimeout(done, 5000));
 	}
-	const { link, parts } = await call('', { text, version });
+	const { link, parts } = await call('', { text, version, pictures });
 	console.log(`Posted the notes for v${version}${inParts(parts)}: ${link}`);
 }
 
@@ -247,6 +251,7 @@ const { positionals, values } = parseArgs({
 		thread: { type: 'string' },
 		files: { type: 'string' },
 		reply: { type: 'string' },
+		pictures: { type: 'string' },
 		ticket: { type: 'string' },
 		hours: { type: 'string' },
 		count: { type: 'boolean' }

@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import {
 	ApplicationFlags,
 	ChannelType,
@@ -30,10 +31,15 @@ const KEY = /^orbot_[\w-]{43}$/;
 const PAGE = 100;
 const QUOTE_LENGTH = 120;
 const MAX_PARTS = 10;
+/** The most files Discord takes on one message. */
+const MAX_PICTURES = 10;
+const PICTURES = 'static/images/orbital-velocity/pictures';
+const PICTURE = /^(ships|weapons|helmets|objects)\/[\w-]+$/;
 const NEEDS = [
 	['View Channel', PermissionFlagsBits.ViewChannel],
 	['Read Message History', PermissionFlagsBits.ReadMessageHistory],
-	['Send Messages', PermissionFlagsBits.SendMessages]
+	['Send Messages', PermissionFlagsBits.SendMessages],
+	['Attach Files', PermissionFlagsBits.AttachFiles]
 ] as const;
 const CONTENT_FLAGS =
 	ApplicationFlags.GatewayMessageContent | ApplicationFlags.GatewayMessageContentLimited;
@@ -278,7 +284,11 @@ export async function relayHistory(
 async function sendParts(
 	ctx: OrbotContext,
 	parts: string[],
-	{ replyTo, thread }: { replyTo: string | null; thread: string | null },
+	{
+		replyTo,
+		thread,
+		files = []
+	}: { replyTo: string | null; thread: string | null; files?: string[] },
 	poster: string
 ): Promise<RelayPosted | (RelayRefusal & { rest: string[] })> {
 	const channel = await target(ctx, thread);
@@ -297,6 +307,7 @@ async function sendParts(
 			const sent = await channel.send({
 				content,
 				allowedMentions: { parse: [], repliedUser: false },
+				...(files.length && i === 0 ? { files } : {}),
 				...(replyTo && i === 0
 					? { reply: { messageReference: replyTo, failIfNotExists: true } }
 					: {})
@@ -354,11 +365,26 @@ export async function relayPost(
 	};
 }
 
-/** Posts a version's change notes, once, and only when this copy of the site runs that version. */
+/** Finds the game's ready-made pictures by names such as `ships/scout`. */
+function pictureFiles(names: string[]): string[] | RelayRefusal {
+	if (names.length > MAX_PICTURES)
+		return { refused: `${MAX_PICTURES} pictures is the most.`, status: 400 };
+	const files = names.map((name) => `${PICTURES}/${name}.webp`);
+	const missing = names.filter((name, i) => !PICTURE.test(name) || !existsSync(files[i]));
+	return missing.length
+		? { refused: `No such picture: ${missing.join(', ')}.`, status: 400 }
+		: files;
+}
+
+/**
+ * Posts a version's change notes, once, and only when this copy of the site runs that version.
+ * Pictures go on the first message.
+ */
 export async function relayNotes(
 	ctx: OrbotContext,
 	version: string,
-	text: string
+	text: string,
+	pictures: string[] = []
 ): Promise<RelayPosted | RelayRefusal> {
 	if (version !== liveVersion)
 		return { refused: `The site is running v${liveVersion}, not v${version}.`, status: 409 };
@@ -369,7 +395,9 @@ export async function relayNotes(
 		return { refused: `The notes for v${version} are already posted.`, status: 409 };
 	const parts = unsent ?? toParts(`**Orbital Velocity v${version}**\n${text.trim()}`);
 	if ('refused' in parts) return parts;
-	const posted = await sendParts(ctx, parts, { replyTo: null, thread: null }, 'Claude');
+	const files = unsent ? [] : pictureFiles(pictures);
+	if ('refused' in files) return files;
+	const posted = await sendParts(ctx, parts, { replyTo: null, thread: null, files }, 'Claude');
 	const at = new Date().toISOString();
 	if (!('refused' in posted)) {
 		await save('relay_notes', { version, at });

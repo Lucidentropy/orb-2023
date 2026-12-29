@@ -80,13 +80,18 @@ EOF
 When a push the user asked for raises the game's `VERSION`, post its notes:
 
 ```bash
-node --env-file=.env scripts/orbot-chat.mjs notes <<'EOF'
+node --env-file=.env scripts/orbot-chat.mjs notes --pictures ships/scout,weapons/railgun <<'EOF'
 - First note
 - Second note
 EOF
 ```
 
 - Post every player-facing change in that version's entry in `src/lib/data/orbitalVelocity/changelog.ts` as it was pushed (`git show origin/main:<path>`), one line each. Leave none out, however long the list gets: it's split into several messages. Wording can be tightened, but add nothing that isn't in the entry. The heading with the version is added for you.
+- When the notes mention something new that there's a flat picture of, attach its picture with `--pictures`: always for new ships and weapons, and also for helmets, planets, stations and the like. Something redrawn counts too when the notes say it has a new look. Leave the option out when nothing fits.
+  - Names are `<folder>/<id>`, separated by commas, from `static/images/orbital-velocity/pictures` (`ships`, `weapons`, `helmets`, `objects`), without `.webp`. Use the plain thumbnail, not `-large` or `-sheet`.
+  - Open each one with Read first. If it's missing or shows an old look, tell the user before the push: **Rebuild pictures** in the Ship catalog makes them again, and they have to be committed and pushed to be attached.
+  - They go under the first message, 10 at most, so put what's new at the top of the notes. With more than 10, take ships first, then weapons.
+  - Never attach one that gives away something the notes leave out, such as a secret.
 - It waits up to five minutes for the live site to run the new version, so give the command a longer timeout than that. Each version's notes can only be posted once. If they stop partway, run the same command again: it sends only the rest.
 - If it says the version isn't up, the deploy may have failed: tell the user instead of posting with `say`.
-- Show the user what was posted.
+- Show the user what was posted, and which pictures went with it.

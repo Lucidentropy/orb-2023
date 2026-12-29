@@ -240,6 +240,27 @@ test('change notes go out once, for the version that is live', async () => {
 	assert.equal(sent.length, 1);
 });
 
+test('pictures go on the first message of the notes, and a wrong name posts nothing', async () => {
+	const key = await setUp();
+	const { version } = await (await GET(request({ key, query: '?status' }))).json();
+	const post = (pictures) =>
+		POST(request({ key, body: { text: bullets.join('\n'), version, pictures } }));
+	const wrong = ['ships/no-such-ship', '../../../../.env', 'ships/../ships/scout', 'scout'];
+	const refused = await post(['ships/scout', ...wrong]);
+	assert.equal(refused.status, 400);
+	assert.equal((await refused.json()).message, `No such picture: ${wrong.join(', ')}.`);
+	assert.equal((await post(Array(11).fill('ships/scout'))).status, 400);
+	assert.equal((await post('ships/scout')).status, 400);
+	assert.equal(sent.length, 0);
+	assert.equal((await post(['ships/scout', 'weapons/railgun'])).status, 200);
+	assert.ok(sent.length > 1);
+	assert.deepEqual(
+		sent[0].options.files?.map((file) => path.basename(file)),
+		['scout.webp', 'railgun.webp']
+	);
+	assert.ok(sent.slice(1).every(({ options }) => !options.files));
+});
+
 const bullets = Array.from({ length: 60 }, (_, i) => `- Note ${i} ${'word '.repeat(15)}end`);
 const contents = () => sent.map(({ options }) => options.content);
 
