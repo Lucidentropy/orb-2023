@@ -17,7 +17,10 @@
 	{#each boxes as { part, x, y, width, height } (part)}
 		{#if titles[part]}
 			<button
-				class="game-instrument pointer-events-auto absolute!"
+				class={[
+					'game-instrument pointer-events-auto absolute!',
+					part === 'pilots' && 'border-transparent!'
+				]}
 				aria-label={titles[part]}
 				title={titles[part]}
 				style:left="{x}px"

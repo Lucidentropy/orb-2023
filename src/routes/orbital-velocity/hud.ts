@@ -167,13 +167,15 @@ export interface HudCourse {
 export type HudPart =
 	| 'system'
 	| 'radar'
+	| 'pilots'
 	| 'bars'
 	| 'course'
 	| 'target'
 	| 'own'
 	| 'music'
 	| 'performance'
-	| 'credits';
+	| 'credits'
+	| 'pilot';
 
 /** Where an instrument was drawn. */
 export interface HudBox {
@@ -347,7 +349,52 @@ export function drawCredits(
 	return SHORT_HEIGHT;
 }
 
+/** Who is flying. Returns how tall it is. */
+export function drawPilot(
+	ctx: CanvasRenderingContext2D,
+	name: string,
+	place: Place,
+	palette: HudPalette
+): number {
+	const { x, y, width } = place;
+	ctx.save();
+	drawBox(ctx, place, SHORT_HEIGHT, palette);
+	caption(ctx, 'Pilot', x + PAD, y + 17, palette);
+	ctx.textAlign = 'right';
+	ctx.font = `14px ${palette.letters}`;
+	ctx.fillStyle = palette.ink;
+	ctx.fillText(name, x + width - PAD, y + 17, width - PAD * 2 - 44);
+	ctx.restore();
+	return SHORT_HEIGHT;
+}
+
+const PILOTS_WIDTH = 66;
+const PILOTS_HEIGHT = 17;
+
+/** How many pilots are in the system, or what's wrong with the connection, at the bottom of the radar. Returns where it is. */
+export function drawPilots(
+	ctx: CanvasRenderingContext2D,
+	{ text, offline }: { text: string; offline: boolean },
+	radar: Place,
+	size: number,
+	palette: HudPalette
+): Omit<HudBox, 'part'> {
+	const middle = radar.x + radar.width / 2;
+	const y = radar.y + size - PILOTS_HEIGHT - 4;
+	ctx.save();
+	ctx.font = `12px ${palette.letters}`;
+	ctx.textAlign = 'center';
+	const wide = Math.min(PILOTS_WIDTH, ctx.measureText(text).width + 10);
+	ctx.fillStyle = palette.well;
+	ctx.fillRect(middle - wide / 2, y, wide, PILOTS_HEIGHT);
+	ctx.fillStyle = offline ? palette.low : palette.ink;
+	ctx.fillText(text, middle, y + 13, PILOTS_WIDTH - 4);
+	ctx.restore();
+	return { x: middle - PILOTS_WIDTH / 2, y, width: PILOTS_WIDTH, height: PILOTS_HEIGHT };
+}
+
 const COURSE_ROW = 17;
+const COURSE_HEIGHT = 71;
 /** The most jumps that are each marked on the course's line. */
 const MOST_STOPS = 14;
 
@@ -388,37 +435,36 @@ export function drawCourse(
 ): number {
 	const { x, y, width } = place;
 	const { highlight, letters, ink } = palette;
-	const height = COURSE_ROW * 4 + 12;
-	const line = (text: string, row: number, color: string, size = 14) => {
+	const line = (text: string, baseline: number, color: string, size = 12) => {
 		ctx.fillStyle = color;
 		ctx.font = `${size}px ${letters}`;
-		ctx.fillText(text, x + PAD, y + 2 + row * COURSE_ROW, width - PAD * 2);
+		ctx.fillText(text, x + PAD, y + baseline, width - PAD * 2);
 	};
 	ctx.save();
-	drawBox(ctx, place, height, palette);
-	caption(ctx, 'Hyperspace', x + PAD, y + 2 + COURSE_ROW, palette);
+	drawBox(ctx, place, COURSE_HEIGHT, palette);
+	caption(ctx, 'Hyperspace', x + PAD, y + COURSE_ROW, palette);
 	ctx.textAlign = 'left';
 	if (course) {
 		const { destination, jumps, next, status, mood } = course;
 		ctx.textAlign = 'right';
 		ctx.fillStyle = ink;
 		ctx.font = `14px ${letters}`;
-		ctx.fillText(`${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`, x + width - PAD, y + 2 + COURSE_ROW);
+		ctx.fillText(`${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`, x + width - PAD, y + COURSE_ROW);
 		ctx.textAlign = 'left';
-		line(destination, 2.05, ink, 17);
-		drawRoute(ctx, jumps, x + PAD, y + 45, width - PAD * 2, palette);
-		line(next ? `Next: ${next}` : 'Straight there', 3.42, highlight);
+		line(destination, 33, ink, 17);
+		drawRoute(ctx, jumps, x + PAD, y + 40, width - PAD * 2, palette);
+		line(next ? `Next: ${next}` : 'Straight there', 54, highlight);
 		line(
 			status,
-			4.32,
+			66,
 			mood === 'ready' ? palette.gain : mood === 'stuck' ? palette.low : highlight
 		);
 	} else {
-		line('No course set', 2.15, ink, 17);
-		line('M for the map', 3.2, highlight);
+		line('No course set', 37, ink, 17);
+		line('M for the map', 54, highlight, 14);
 	}
 	ctx.restore();
-	return height;
+	return COURSE_HEIGHT;
 }
 
 /** A box with a ship or place in it, without its picture. */
@@ -483,8 +529,8 @@ export function layoutHud(
 	{ bars, meters }: { bars: number; meters: number },
 	{ gap, seam, own, facts }: { gap: number; seam: number; own: boolean; facts: boolean }
 ): HudLayout {
-	const instruments = HUD_NAME_HEIGHT + radar + SHORT_HEIGHT * 3 + COURSE_ROW * 4 + 12;
-	const above = gap * 2 + instruments + seam * 7;
+	const instruments = HUD_NAME_HEIGHT + radar + SHORT_HEIGHT * 4 + COURSE_HEIGHT;
+	const above = gap * 2 + instruments + seam * 8;
 	const boxes = own ? 2 : 1;
 	const fixed =
 		above +

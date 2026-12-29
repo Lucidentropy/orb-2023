@@ -291,6 +291,8 @@
 		drawMusic,
 		drawPerformance,
 		drawOwnShip,
+		drawPilot,
+		drawPilots,
 		drawPing,
 		drawSystemName,
 		drawTarget,
@@ -1407,6 +1409,19 @@
 	let hudRight = $state(0);
 	/** Where each instrument is, in pixels of the view. */
 	let hudBoxes = $state.raw<HudBox[]>([]);
+	/** The line at the bottom of the radar, and what its tooltip says. */
+	let pilotCount = $derived.by(() => {
+		if (status === 'connecting')
+			return { text: 'Connecting…', offline: false, about: 'Connecting…' };
+		if (status !== 'open')
+			return { text: 'Offline', offline: true, about: `Offline: ${statusReason}` };
+		const text = `${pilots} ${pilots === 1 ? 'pilot' : 'pilots'}`;
+		return {
+			text,
+			offline: false,
+			about: `${text} in the ${system.name} system. Everyone online and where they are (U)`
+		};
+	});
 	/** What clicking each instrument does. */
 	let hudTitles = $derived.by((): Partial<Record<HudPart, string>> => {
 		if (inHyperspace || intro) return {};
@@ -1417,6 +1432,8 @@
 				? 'Hide the performance numbers'
 				: 'Show the performance numbers',
 			credits: 'Your pilot',
+			pilot: 'Your pilot',
+			pilots: pilotCount.about,
 			own: 'How your ship is doing (C), or right-click to flip it',
 			...(sandbox
 				? {}
@@ -4521,8 +4538,9 @@
 			if (part === 'system' && !inArena) openCodex({ tab: 'systems', id: system.id });
 			else if (part === 'course') toggleMap();
 			else if (part === 'music') togglePanel('music');
+			else if (part === 'pilots') togglePanel('online');
 			else if (part === 'performance') options.change({ metrics: !options.current.metrics });
-			else toggleStatus(part === 'credits' ? 'pilot' : 'ship');
+			else toggleStatus(part === 'credits' || part === 'pilot' ? 'pilot' : 'ship');
 		});
 	}
 
@@ -8511,7 +8529,9 @@
 		};
 		if (!inHyperspace) drawSystemName(ctx, system.name, place, palette);
 		add('system', HUD_NAME_HEIGHT);
+		const count = inHyperspace ? null : drawPilots(ctx, pilotCount, place, size, palette);
 		add('radar', size);
+		if (count) boxes.push({ part: 'pilots', ...count });
 		const seconds = isCalm() ? 0 : now / 1000;
 		if (own) add('own', drawOwnShip(ctx, describeOwnShip(meters), place, palette, ownPicture));
 		else add('bars', drawBars(ctx, bars, place, palette));
@@ -8521,6 +8541,7 @@
 			add('target', drawTarget(ctx, aimed, place, palette, seconds, picture, facts));
 		add('music', drawMusic(ctx, music, place, palette));
 		add('performance', drawPerformance(ctx, { fps, latency }, place, palette));
+		add('pilot', drawPilot(ctx, account?.name ?? 'Guest', place, palette));
 		add('credits', drawCredits(ctx, counter, place, palette));
 		place.y += HUD_GAP - HUD_SEAM;
 		return { left: place.x, bottom: place.y, boxes };
@@ -10766,7 +10787,7 @@
 			{@render savingNotice(true)}
 		{/if}
 		<div class="game-text text-base text-orb-subtle">
-			{#if account}
+			{#if account && (port || menuOpen || trial)}
 				<div class="truncate text-white">
 					Pilot: {account.name}{trial ? ' (new player start, not saved)' : ''}
 				</div>
@@ -10775,6 +10796,8 @@
 				{status === 'open'
 					? `${session ? `Sandbox session “${session}”` : 'Sandbox'}, not part of the game${timeNote}${players.length > 1 ? ` · ${players.length} players` : ''}`
 					: 'Sandbox, connecting…'}
+			{:else if !port && !menuOpen}
+				{timeNote.slice(3)}
 			{:else if status === 'open'}
 				<button
 					class="border-0 bg-transparent p-0 text-left text-base text-orb-subtle underline decoration-dotted underline-offset-4 hover:bg-transparent"

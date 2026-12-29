@@ -47,7 +47,8 @@ export const CHANGELOG: Release[] = [
 			'The Truncheon has a new look. It has the same shape with a lot more detail, in patrol gray with a blue and a red stripe and a light bar on its back. The small cockpit on top is gone, and the whole nose is glass now. It’s made for chasing: it’s faster and quicker to turn, its shield is stronger and comes back twice as fast, and it goes 7 jumps instead of 5. Its hull is thinner, though, and it costs 90,000 cr more.',
 			'The Corvette, Chandler, Warden, Destroyer and Cruiser have patrol stripes, light bars and glass bridges to match the Truncheon, and the Cruiser is a Patrol captain ship now. The Corvette and the Destroyer are a little bigger, too.',
 			'Each Patrol captain ship is good at something else now. The Corvette is quicker and has a tougher hull. The Chandler holds 320 t and goes 7 jumps. The Warden goes 11 jumps and has a strong shield that comes back fast, but less hull. The Destroyer has more hull and a little less shield, and goes 5 jumps. The Cruiser is a bit faster. The Corvette costs 50,000 cr more, the Chandler 100,000 and the Warden 200,000.',
-			'Lefty the Dingo has a new helmet: a sleek fox in flame colors, with teeth that line up and two matching ears.'
+			'Lefty the Dingo has a new helmet: a sleek fox in flame colors, with teeth that line up and two matching ears.',
+			'Your name is in a box over your credits now, and how many pilots are in the system is at the bottom of the radar, instead of at the bottom left. Click the number to see who’s online. The hyperspace box is a little shorter to make room.'
 		]
 	},
 	{
