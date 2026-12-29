@@ -472,6 +472,8 @@ function addBlock(
 	});
 }
 
+const sidesOf = ({ mirror }: ModelPart) => (mirror === 'only' ? [-1] : mirror ? [1, -1] : [1]);
+
 const span = (values: number[]) => Math.max(...values) - Math.min(...values);
 
 /** The second largest side of a piece, as one that's narrow in two directions can't be seen from afar. */
@@ -520,8 +522,7 @@ export function buildShipMesh(
 		if (part.closeUp && detail.least > 0) continue;
 		// Lights stand out even when they're tiny.
 		if (breadth(part) < detail.least * (part.light ? 0.5 : 1)) continue;
-		addPart(out, part, 1, colors, detail);
-		if (part.mirror) addPart(out, part, -1, colors, detail);
+		for (const side of sidesOf(part)) addPart(out, part, side, colors, detail);
 	}
 	for (const { at, radius, segments } of engines) {
 		const disc = circle(roundSteps(detail, segments)).map(
@@ -540,7 +541,7 @@ export function buildShipMesh(
 		}
 	}
 	for (const part of seeThrough)
-		for (const side of part.mirror ? [1, -1] : [1]) addPart(out, part, side, colors, detail);
+		for (const side of sidesOf(part)) addPart(out, part, side, colors, detail);
 	return new Float32Array(out);
 }
 

@@ -132,6 +132,7 @@ export interface DealingRoom {
 	restyled(id: string): void;
 	/** Sets cargo from a pilot's hold adrift behind their ship. */
 	jettison(id: string, good: GoodId, loads: number[]): void;
+	empty(ship: string): void;
 	/** A crate adrift where the pilot is. */
 	crate(id: string, crate: unknown): AdriftCrate | null;
 	/** Takes a crate away for everyone, or shows it again to a pilot who couldn't take it. */
@@ -365,13 +366,13 @@ export class Dealings {
 		if (taken.has(key)) return this.room.refuse(id, 'There’s nothing more of that aboard');
 		const first = ![...taken].some((key) => key.startsWith(`${ship}:`));
 		const booty = bootyOf(ship, shipClass, faction);
-		const say = (text: string, fuel?: number) =>
+		const say = (text: string, more: { fuel?: number; emptied?: boolean } = {}) =>
 			this.room.send(id, {
 				type: 'plundered',
 				ship,
 				take: take as 'credits',
 				text,
-				...(fuel ? { fuel } : {}),
+				...more,
 				...(piece === undefined ? {} : { piece })
 			});
 		let next = save;
@@ -395,13 +396,13 @@ export class Dealings {
 				record: counted(save.record, { tonsScooped: tons })
 			};
 			const name = GOODS[good].name.toLowerCase();
-			say(
-				tons < booty.cargo.tons
-					? `Took ${tons} t of ${name}. There wasn’t room for the rest`
-					: `Took ${tons} t of ${name}`
-			);
+			if (tons < booty.cargo.tons) say(`Took ${tons} t of ${name}. There wasn’t room for the rest`);
+			else {
+				this.room.empty(ship);
+				say(`Took ${tons} t of ${name}`, { emptied: true });
+			}
 		} else if (take === 'fuel') {
-			say(`Pumped ${booty.fuel / 100} jumps of fuel across`, booty.fuel);
+			say(`Pumped ${booty.fuel / 100} jumps of fuel across`, { fuel: booty.fuel });
 		} else if (take === 'ammo') {
 			const magazines = magazinesOf(save.ship);
 			if (!booty.rounds || !magazines.some(({ left, most }) => left < most))

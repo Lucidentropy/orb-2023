@@ -1,10 +1,11 @@
 import { capitalDrive, haulerDeck, freightRing } from './capitalParts';
-import type { ModelPart, RingPart } from '$lib/types/orbitalVelocity';
+import type { BlockPart, ModelPart, RingPart } from '$lib/types/orbitalVelocity';
 import {
 	band,
 	block,
 	bridge,
 	engineType,
+	lathe,
 	mast,
 	MIRROR,
 	pair,
@@ -16,6 +17,8 @@ import {
 	type ShipDesign
 } from './shipParts';
 import { clutter } from './kitParts';
+import { CARGO, manifest, type Slot } from './loads';
+import { beam, solid, type Paint, type Point } from './solidParts';
 import { house, panes } from './structures';
 import { yard } from './sund';
 
@@ -46,11 +49,17 @@ function haulerCab(): ModelPart[] {
 		}),
 		// Cabins along the sides, which close in toward the nose.
 		...[0.018, 0.0085, -0.001, -0.0105, -0.02].flatMap((z, i) =>
-			panes([0.1012, 0.715, z + 0.012], [0.0535, 0.978, z * 0.55 - 0.008], [0, 0, 0.0068], [46, 1], {
-				seed: 105 + i,
-				dark: 0.35,
-				mirror: true
-			})
+			panes(
+				[0.1012, 0.715, z + 0.012],
+				[0.0535, 0.978, z * 0.55 - 0.008],
+				[0, 0, 0.0068],
+				[46, 1],
+				{
+					seed: 105 + i,
+					dark: 0.35,
+					mirror: true
+				}
+			)
 		),
 		...panes([0.03, 0.9915, -0.03], [-0.03, 0.9915, -0.03], [0, 0, 0.014], [11, 2], {
 			seed: 111,
@@ -75,6 +84,170 @@ function haulerCab(): ModelPart[] {
 	return parts;
 }
 
+function pressureRing(
+	y: number,
+	row: number,
+	r: number,
+	thick: number,
+	pitch: number
+): ModelPart[] {
+	const edge = r + thick / 2;
+	return [
+		hoop('crates', y, r, [thick, pitch * 0.94], { round: true }),
+		...[-1, 1].flatMap((side) =>
+			Array.from({ length: 24 }, (_, i) => {
+				const start = (i + (side > 0 ? 0.5 : 0)) / 24;
+				const paint =
+					row % 2 === 0 && i % 6 === 2 ? 'faction' : i % 5 === 3 ? 'plating' : 'otherCrates';
+				return hoop(paint, y + side * pitch * 0.12, edge - 0.004, [0.026, pitch * 0.22], {
+					arc: [start + 0.003, start + 1 / 24 - 0.003]
+				});
+			})
+		),
+		hoop('nozzles', y, edge + 0.004, [0.008, pitch * 0.03]),
+		...Array.from({ length: 64 }, (_, i) =>
+			hoop('windows', y, edge + 0.007, [0.004, pitch * 0.018], {
+				arc: [(i + 0.2) / 64, (i + 0.7) / 64],
+				light: 'steady',
+				closeUp: true
+			})
+		),
+		...[-1, 1].flatMap((side) =>
+			Array.from({ length: 16 }, (_, i) =>
+				hoop('plating', y + side * pitch * 0.33, edge - 0.03, [0.03, pitch * 0.1], {
+					arc: [(i + 0.15) / 16, (i + 0.85) / 16],
+					closeUp: true
+				})
+			)
+		),
+		...[-1, 1].flatMap((side): ModelPart[] => {
+			const face = y + side * pitch * 0.44;
+			return [
+				hoop('plating', face, r + thick * 0.18, [thick * 0.22, 0.012]),
+				hoop('trim', face + side * 0.004, r - thick * 0.2, [thick * 0.08, 0.01]),
+				hoop('nozzles', face + side * 0.003, r + thick * 0.34, [0.006, 0.01], {
+					closeUp: true
+				}),
+				...Array.from({ length: 32 }, (_, i) =>
+					hoop('trim', face + side * 0.006, r + thick * 0.05, [thick * 0.56, 0.008], {
+						arc: [i / 32 - 0.0025, i / 32 + 0.0025],
+						closeUp: true
+					})
+				),
+				...Array.from({ length: 12 }, (_, i) =>
+					hoop('windows', face + side * 0.008, r - thick * 0.02, [0.008, 0.006], {
+						arc: [(i + 0.4) / 12, (i + 0.6) / 12],
+						light: 'steady',
+						closeUp: true
+					})
+				)
+			];
+		})
+	];
+}
+
+function openRing(y: number, r: number, edge: number, pitch: number): ModelPart[] {
+	return [-1, 1].flatMap((side) => {
+		const at = y + side * pitch * 0.42;
+		return [
+			hoop('trim', at, edge - 0.004, [0.02, 0.014]),
+			hoop('plating', at, r * 0.5, [0.03, 0.02]),
+			...Array.from({ length: 8 }, (_, i) => {
+				const turn = ((i + 0.5) / 8) * Math.PI * 2;
+				const [c, s] = [Math.cos(turn), Math.sin(turn)];
+				return beam('plating', [c * 0.1, at, s * 0.1], [c * edge, at, s * edge], 0.009, 0.006);
+			})
+		];
+	});
+}
+
+function wheel(slot: Slot, y: number, r: number, thick: number, pitch: number): ModelPart[] {
+	const { kind, paint, random } = slot;
+	const count = 14;
+	const half = Math.min(thick * 0.46, r * Math.sin(Math.PI / count) * 0.94);
+	const long = pitch * 0.38;
+	const second: Paint = paint === 'crates' ? 'hull' : 'trim';
+	return Array.from({ length: count }, (_, i): ModelPart[] => {
+		const turn = ((i + 0.5) / count) * Math.PI * 2;
+		const [c, s] = [Math.cos(turn), Math.sin(turn)];
+		const [x, z] = [c * r, s * r];
+		const color = random() < 0.65 ? paint : second;
+		const belt = (
+			paint: Paint,
+			along: number,
+			out: number,
+			long: number,
+			more: Partial<BlockPart> = {}
+		) =>
+			block(paint, [x, y + along, z], [half * 2 * out, long, half * 2 * out], {
+				...ROUND,
+				segments: 18,
+				...more
+			});
+		if (kind === 'tank' || kind === 'spheres') {
+			const [balls, size] = kind === 'spheres' ? [2, Math.min(half, long * 0.5)] : [1, half];
+			const reach = kind === 'spheres' ? size : long;
+			const cap = kind === 'spheres' ? size : size * 0.7;
+			return Array.from({ length: balls }, (_, n): ModelPart[] => {
+				const off = (n + 0.5 - balls / 2) * long;
+				const ends = [0, 0.13, 0.37, 0.66, 1].map((share): [number, number] => [
+					cap * share,
+					size * Math.sqrt(1 - (1 - share) ** 2)
+				]);
+				return [
+					lathe(
+						color,
+						[x, z],
+						[
+							...ends.map(([a, wide]): [number, number] => [y + off - reach + a, wide]),
+							...ends.toReversed().map(([a, wide]): [number, number] => [y + off + reach - a, wide])
+						]
+					),
+					belt('plating', off, size / half + 0.02, long * 0.1),
+					belt('crates', off + long * 0.12, size / half + 0.03, long * 0.03, {
+						closeUp: true
+					}),
+					...(balls > 1
+						? []
+						: [-0.55, 0.55].map((at) => belt('trim', at * long, 1.02, long * 0.05)))
+				];
+			}).flat();
+		}
+		const loop = (along: number, wide: number, tall: number, out = 0): Point[] =>
+			[
+				[-1, -1],
+				[1, -1],
+				[1, 1],
+				[-1, 1]
+			].map(([a, b]) => {
+				const [across, up] = [a * wide, b * tall + out];
+				return [x - s * across + c * up, y + along, z + c * across + s * up];
+			});
+		const [wide, tall] = [half * 0.94, half * 0.98];
+		const bar = (paint: Paint, from: number, to: number, grow: number, more = {}) =>
+			solid(paint, loop(from, wide * grow, tall * grow), loop(to, wide * grow, tall * grow), {
+				surface: undefined,
+				...more
+			});
+		return [
+			bar(color, -long, long, 0.97),
+			...[-1, 1].map((end) => bar('plating', end * long - 0.004, end * long + 0.004, 1.01)),
+			bar('plating', -0.003, 0.003, 1),
+			...[-0.8, -0.6, -0.4, -0.2, 0.2, 0.4, 0.6, 0.8].map((at) =>
+				bar(color, at * long - 0.004, at * long + 0.004, 0.995, { closeUp: true })
+			),
+			solid(
+				'nozzles',
+				loop(long * 0.55, wide * 0.5, 0.001, tall),
+				loop(long * 0.75, wide * 0.5, 0.001, tall),
+				{
+					closeUp: true
+				}
+			)
+		];
+	}).flat();
+}
+
 export const BULK_HAULER: ShipDesign = {
 	id: 'bulk-hauler',
 	name: 'Bulk hauler',
@@ -92,9 +265,15 @@ export const BULK_HAULER: ShipDesign = {
 		details: {
 			engine: engineType('Drums'),
 			rings: { label: 'Cargo rings', min: 2, max: 7, step: 1, start: 5 },
-			size: { label: 'Ring size', min: 0.75, max: 1.15, step: 0.05, start: 1 }
+			size: { label: 'Ring size', min: 0.75, max: 1.15, step: 0.05, start: 1 },
+			...CARGO.details
 		},
-		build: ({ engine, rings, size }) => {
+		capacity: CARGO.capacity,
+		build: ({ engine, rings, size, load, seed }) => {
+			const cargo = manifest({ load, seed }, rings, {
+				own: 0.5,
+				kinds: ['tank', 'spheres', 'container']
+			});
 			const pitch = 1.14 / Math.max(4, rings);
 			const r = 0.27 * size;
 			const thick = 0.2 * size;
@@ -123,60 +302,12 @@ export const BULK_HAULER: ShipDesign = {
 					block('plating', [0, -0.06, 0], [0.22, 1.36, 0.22], ROUND),
 					...ys.flatMap((y, row): ModelPart[] => [
 						...freightRing(y, edge, pitch),
-						hoop('crates', y, r, [thick, pitch * 0.94], { round: true }),
-						// Armor over the outside: two staggered rows of plates with narrow gaps.
-						...[-1, 1].flatMap((side) =>
-							Array.from({ length: 24 }, (_, i) => {
-								const start = (i + (side > 0 ? 0.5 : 0)) / 24;
-								const paint =
-									row % 2 === 0 && i % 6 === 2 ? 'faction' : i % 5 === 3 ? 'plating' : 'otherCrates';
-								return hoop(paint, y + side * pitch * 0.12, edge - 0.004, [0.026, pitch * 0.22], {
-									arc: [start + 0.003, start + 1 / 24 - 0.003]
-								});
-							})
-						),
-						// A belt of small lit windows between the rows of plates.
-						hoop('nozzles', y, edge + 0.004, [0.008, pitch * 0.03]),
-						...Array.from({ length: 64 }, (_, i) =>
-							hoop('windows', y, edge + 0.007, [0.004, pitch * 0.018], {
-								arc: [(i + 0.2) / 64, (i + 0.7) / 64],
-								light: 'steady',
-								closeUp: true
-							})
-						),
-						// Pads along the outer edges of each ring.
-						...[-1, 1].flatMap((side) =>
-							Array.from({ length: 16 }, (_, i) =>
-								hoop('plating', y + side * pitch * 0.33, edge - 0.03, [0.03, pitch * 0.1], {
-									arc: [(i + 0.15) / 16, (i + 0.85) / 16],
-									closeUp: true
-								})
-							)
-						),
-						// Bands and ribs on both faces, so each ring reads as a built structure.
-						...[-1, 1].flatMap((side): ModelPart[] => {
-							const face = y + side * pitch * 0.44;
-							return [
-								hoop('plating', face, r + thick * 0.18, [thick * 0.22, 0.012]),
-								hoop('trim', face + side * 0.004, r - thick * 0.2, [thick * 0.08, 0.01]),
-								hoop('nozzles', face + side * 0.003, r + thick * 0.34, [0.006, 0.01], {
-									closeUp: true
-								}),
-								...Array.from({ length: 32 }, (_, i) =>
-									hoop('trim', face + side * 0.006, r + thick * 0.05, [thick * 0.56, 0.008], {
-										arc: [i / 32 - 0.0025, i / 32 + 0.0025],
-										closeUp: true
-									})
-								),
-								...Array.from({ length: 12 }, (_, i) =>
-									hoop('windows', face + side * 0.008, r - thick * 0.02, [0.008, 0.006], {
-										arc: [(i + 0.4) / 12, (i + 0.6) / 12],
-										light: 'steady',
-										closeUp: true
-									})
-								)
-							];
-						})
+						...(cargo[row].aboard && cargo[row].kind === 'own'
+							? pressureRing(y, row, r, thick, pitch)
+							: [
+									...openRing(y, r, edge, pitch),
+									...(cargo[row].aboard ? wheel(cargo[row], y, r, thick, pitch) : [])
+								])
 					]),
 					...ys.slice(1).flatMap((y) => [
 						hoop('trim', y + pitch / 2, r + 0.02, [0.05, 0.018]),

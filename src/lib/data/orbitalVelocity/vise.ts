@@ -3,6 +3,7 @@ import { capitalDrive } from './capitalParts';
 import { design } from './catalogKit';
 import { dice, hose, LIT, near, nearBoth, steps } from './hullForms';
 import { belly, type Span } from './kitParts';
+import { CARGO, manifest, stow, type Slot } from './loads';
 import { block, mast, MIRROR, type ShipDesign } from './shipParts';
 import { beam, blend, solid, type More, type Paint, type Point } from './solidParts';
 import { panes, sectionAt, type Section } from './structures';
@@ -393,11 +394,10 @@ const VAULT = { first: 0.105, pitch: 0.176, long: 0.166, wide: 0.205, low: -0.16
 const VAULTS = 5;
 
 /** One of the vaults in the jaws, cast like an ingot. A hot one still glows through its lid. */
-function vault(i: number): ModelPart[] {
+function vault(i: number, paint?: Paint, hot = i === 1 || i === 4): ModelPart[] {
 	const y = VAULT.first + i * VAULT.pitch;
 	const { long, wide, low, high } = VAULT;
-	const color: Paint = i % 2 ? 'otherCrates' : 'crates';
-	const hot = i === 1 || i === 4;
+	const color: Paint = paint ?? (i % 2 ? 'otherCrates' : 'crates');
 	const half = long / 2;
 	/** Its outline from above at some height, with cut corners. */
 	const loop = (w: number, l: number, z: number, cut = 0.022): Point[] => [
@@ -584,6 +584,26 @@ function vault(i: number): ModelPart[] {
 	];
 }
 
+function stacks(slot: Slot, i: number): ModelPart[] {
+	const y = VAULT.first + i * VAULT.pitch;
+	const { long, wide, low, high } = VAULT;
+	const [columns, tiers] = slot.kind === 'hopper' ? [2, 1] : slot.random() < 0.4 ? [3, 2] : [4, 2];
+	const [across, tall] = [(wide * 2) / columns, (high - low + 0.01) / tiers];
+	return [
+		block('plating', [0, y, low - 0.01], [wide * 1.98, long * 0.96, 0.018], { bevel: 0.003 }),
+		...Array.from({ length: columns * tiers }, (_, n): ModelPart[] => {
+			const [column, tier] = [n % columns, Math.floor(n / columns)];
+			const paint = slot.random() < 0.6 ? slot.paint : tier ? 'hull' : 'otherCrates';
+			if (tier === 1 && slot.random() < 0.18) return [];
+			return stow(
+				{ ...slot, paint },
+				[(column + 0.5) * across - wide, y, low + (tier + 0.5) * tall],
+				[across * 0.95, long * 0.94, tall * 0.96]
+			);
+		}).flat()
+	];
+}
+
 const base = design(
 	'vise',
 	'Vise',
@@ -591,7 +611,7 @@ const base = design(
 	5,
 	'Slots',
 	'Two jaws with a ship behind them. Anything that fits in between is cargo, and Harrow has a loose idea of what fits. It was built to move furnaces from one side of Slagheap to the other without waiting for them to cool.',
-	(k, e) => {
+	(k, e, _length, details) => {
 		const { parts, box, link, station, grille, finish } = k;
 		const jaw = hulk(JAW, [0.1, 0.42, 0.34, 0.2]);
 		const body = hulk(BODY, [0.16, 0.16, 0.34, 0.3]);
@@ -771,9 +791,13 @@ const base = design(
 		);
 
 		// The load, and the rams that hold it.
+		const load = manifest(details, VAULTS, { own: 0.45 });
 		for (let i = 0; i < VAULTS; i++) {
 			const y = VAULT.first + i * VAULT.pitch;
-			parts.push(...vault(i));
+			const slot = load[i];
+			if (slot.aboard && slot.kind !== 'own') parts.push(...stacks(slot, i));
+			else if (slot.aboard)
+				parts.push(...(details.seed ? vault(i, slot.paint, slot.random() < 0.4) : vault(i)));
 			for (const off of [-0.045, 0.045]) {
 				const at: Point = [0.236, y + off, 0.0];
 				parts.push(
@@ -1168,7 +1192,8 @@ const base = design(
 			bellyShade: true,
 			panels: 2
 		};
-	}
+	},
+	CARGO
 );
 
 export const VISE: ShipDesign = {

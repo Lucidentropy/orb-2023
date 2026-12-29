@@ -675,6 +675,7 @@ export type PilotHoldings = Pick<
 	| 'deeds'
 	| 'runs'
 	| 'visited'
+	| 'dissonant'
 	| 'country'
 	| 'crew'
 	| 'cards'
@@ -1063,7 +1064,8 @@ export type RunId =
 	| 'escorts-home'
 	| 'solo-tribute'
 	| 'big-sale'
-	| 'card-streak';
+	| 'card-streak'
+	| 'porch-light';
 
 /** Achievements are hard to pull off, however long someone plays. */
 export type AchievementId = RunId | 'polyglot' | 'both-sides' | 'card-sharks' | 'captain-cards';
@@ -1128,6 +1130,7 @@ export type OvOutcome =
 			take: PlunderKind;
 			text: string;
 			fuel?: number;
+			emptied?: boolean;
 			piece?: number;
 	  }
 	/** What came of a lesson: the pilot's skill in the language now, and a word they learned with what it is in it. */
@@ -1200,6 +1203,7 @@ export type OvShipsMessage = {
 		behaviorClass?: BehaviorClassId;
 		/** What's on a player's ship. */
 		fit?: ShipFit;
+		full?: number;
 		/** The ships a player's browser runs. Null ones are run by someone else already. */
 		fight?: { list: number; ships: (FightShip | null)[] };
 	})[];
@@ -1331,8 +1335,8 @@ export type LinearColor = [number, number, number];
 interface PartBase {
 	/** The accent tells your own ship from everyone else's, and the faction is who it flies for. */
 	color: keyof ShipColors | 'accent' | 'faction';
-	/** Adds the same piece on the other side. */
-	mirror?: boolean;
+	/** Adds the same piece on the other side, or has it `only` there. */
+	mirror?: boolean | 'only';
 	/**
 	 * Glows on its own, like a navigation light. On a weapon, `pulse` swells and fades as a charge
 	 * does, `flow` runs toward the muzzle in bands, and `fired` is dark until the weapon fires.
@@ -2345,6 +2349,15 @@ export interface ShipDetail {
 	start: number;
 	/** What each value is called, from 0 up, for a detail that's a choice rather than an amount. */
 	names?: string[];
+	usual?: number[];
+}
+
+export type Capacity = 'cargo' | 'passengers' | 'fuel';
+
+export interface CapacityGraphic {
+	of: Capacity;
+	detail: string;
+	mix?: string;
 }
 
 export interface ShipModel {
@@ -2353,6 +2366,7 @@ export interface ShipModel {
 	/** Index into `FINISHES`. 0 if left out. */
 	finish?: number;
 	details: Record<string, ShipDetail>;
+	capacity?: CapacityGraphic;
 	/** Called with a value for each of the details. */
 	build: (details: Record<string, number>) => ShipShape;
 }
@@ -2635,6 +2649,8 @@ export interface PilotSave {
 	runs: Partial<Record<RunId, number>>;
 	/** The IDs of the systems the pilot has been to. */
 	visited: string[];
+	/** The IDs of the first systems past the ways into dissonant space that the pilot has been to, and whether they've been told where they are. */
+	dissonant: { found: string[]; told: boolean };
 	/** The country the player is from, or null if they haven't said. Others only see it when they raise its flag. */
 	country: CountryId | null;
 	crew: CrewBook;
@@ -2675,6 +2691,7 @@ export type StoryEventId =
 	| 'escaped-barge'
 	| 'artifact-found'
 	| 'recorder-found'
+	| 'dissonant-space'
 	| AllyEventId
 	| EncounterEventId;
 
@@ -4112,6 +4129,8 @@ interface SystemObjectBase {
 	postOffice: boolean;
 	/** Nobody's around, so there's no bar and no mission board. */
 	quiet?: boolean;
+	/** Someone lives here and sees to fuel and repairs, though there's nothing else. */
+	waystation?: boolean;
 	/** How much it trades: many goods, a few that suit the kind of place it is, or none. Many if left out. */
 	market?: MarketSize;
 	/** Contraband this port has for sale on top of what its kind of place sells. */
@@ -4165,6 +4184,7 @@ export type ObjectProps = Omit<
 	| 'gateway'
 	| 'gates'
 	| 'adrift'
+	| 'waystation'
 	| 'standing'
 	| 'turn'
 	| 'sells'
@@ -4531,6 +4551,17 @@ export interface Fleet {
 	/** The shape they fly in, a vee if left out. */
 	formation?: FormationId;
 }
+
+/** The parts of dissonant space, which each have a look and an effect of their own. */
+export type SectorId =
+	| 'null'
+	| 'barren'
+	| 'abyss'
+	| 'absent'
+	| 'void'
+	| 'forsaken'
+	| 'lacuna'
+	| 'blank';
 
 export interface StarSystem {
 	id: string;

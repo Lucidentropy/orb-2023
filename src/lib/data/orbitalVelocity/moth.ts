@@ -1,12 +1,15 @@
 import { frameKit } from './facetShips';
 import { drum } from './hullForms';
 import { belly, canopy, clutter, funnel, ribs } from './kitParts';
+import { CARGO, manifest, onSide, STAGES, stow, taken } from './loads';
 import { block, mast, MIRROR, plate } from './shipParts';
-import { chain } from './solidParts';
+import { chain, type Paint } from './solidParts';
 import { armored, husk, truss, type Section } from './structures';
 import { design } from './sund';
 
 const POD = 0.335;
+const AFT = -0.2;
+const FIFTH = 0.212;
 
 export const MOTH = design(
 	'moth',
@@ -14,7 +17,7 @@ export const MOTH = design(
 	3,
 	'Two long pressure bottles ride ahead of a tiny tug. The pilot looks forward through the gap in the truss.',
 	'Bells',
-	(_kit, engine) => {
+	(_kit, engine, { load, seed }) => {
 		const k = frameKit(173);
 		const { parts, box, link, battery, station } = k;
 		const fine = { ...MIRROR, closeUp: true };
@@ -71,22 +74,69 @@ export const MOTH = design(
 		);
 
 		// The bottles, held by straps with a ratchet on each, in a cage of rails.
+		const fore = AFT + FIFTH * load;
 		const bottle = drum(
 			[POD, 0],
 			[
-				[0.95, 0.094],
-				[0.915, 0.13],
-				[0.86, 0.134],
+				[fore + 0.09, 0.094],
+				[fore + 0.055, 0.13],
+				[fore, 0.134],
 				[-0.19, 0.134],
 				[-0.27, 0.1]
 			]
 		);
-		parts.push(...bottle.body('otherCrates'));
-		for (const y of [0.84, 0.62, 0.4, 0.18, -0.04, -0.18]) {
-			parts.push(
-				bottle.hoop('nozzles', [y - 0.018, y + 0.018], 0.007),
-				bottle.hoop('trim', [y - 0.007, y + 0.007], 0.011)
+		const cages = [1, -1].map((side) => {
+			const slots = manifest({ load, seed: seed && seed * 2 + (side > 0 ? 1 : 0) }, STAGES, {
+				own: 0
+			});
+			return { side, slots, bottled: !seed || slots[0].random() < 0.45 };
+		});
+		const patches = (
+			[
+				[0.68, 0.78, 58, 92, 'hull'],
+				[0.44, 0.52, 20, 48, 'trim'],
+				[0.25, 0.35, 78, 124, 'plating'],
+				[0.04, 0.1, 40, 66, 'crates'],
+				[0.5, 0.58, 214, 250, 'hull'],
+				[0.1, 0.16, 280, 320, 'trim']
+			] as [number, number, number, number, Paint][]
+		)
+			.filter(([, to]) => to < fore)
+			.map(([from, to, right, left, color]) =>
+				bottle.plate(color, [from, to], [right, left], 0.0045)
 			);
+		for (const { side, slots, bottled } of cages) {
+			if (!load) continue;
+			if (bottled) {
+				const paint = seed ? slots[0].paint : 'otherCrates';
+				parts.push(...onSide([...bottle.body(paint), ...patches], side));
+				for (const y of [0.84, 0.62, 0.4, 0.18, -0.04, -0.18])
+					if (y < fore)
+						parts.push(
+							...onSide(
+								[
+									bottle.hoop('nozzles', [y - 0.018, y + 0.018], 0.007),
+									bottle.hoop('trim', [y - 0.007, y + 0.007], 0.011)
+								],
+								side
+							)
+						);
+				continue;
+			}
+			for (const [i, slot] of slots.entries())
+				if (slot.aboard)
+					parts.push(
+						...stow(slot, [POD * side, AFT + FIFTH * (i + 0.5), 0], [0.222, FIFTH * 0.92, 0.222])
+					);
+		}
+		for (const y of [0.84, 0.62, 0.4, 0.18, -0.04, -0.18]) {
+			const frame = taken(parts, () => {
+				for (const z of [0.128, -0.128]) box('plating', POD, y, z, 0.27, 0.014, 0.012, 0.002);
+				for (const x of [POD - 0.128, POD + 0.128])
+					box('plating', x, y, 0, 0.012, 0.014, 0.262, 0.002);
+			});
+			for (const { side, bottled } of cages)
+				if (y > fore || !load || !bottled) parts.push(...onSide(frame, side));
 			box('plating', POD, y, 0.142, 0.05, 0.05, 0.022, 0.003);
 			box('crates', POD, y, 0.156, 0.022, 0.034, 0.012, 0.002);
 			box('plating', POD + 0.14, y, 0, 0.022, 0.05, 0.05, 0.003);
@@ -121,16 +171,6 @@ export const MOTH = design(
 				)
 			);
 		}
-		// Patches where the bottles have been holed and mended, none of them quite matching.
-		for (const [from, to, right, left, color] of [
-			[0.68, 0.78, 58, 92, 'hull'],
-			[0.44, 0.52, 20, 48, 'trim'],
-			[0.25, 0.35, 78, 124, 'plating'],
-			[0.04, 0.1, 40, 66, 'crates'],
-			[0.5, 0.58, 214, 250, 'hull'],
-			[0.1, 0.16, 280, 320, 'trim']
-		] as const)
-			parts.push(bottle.plate(color, [from, to], [right, left], 0.0045));
 
 		// The spine between them: an open frame with cross braces and a pipe run.
 		truss(k, 0, [0.04, 0.6], 0, [0.036, 0.032], 7, 0.0075);
@@ -226,5 +266,7 @@ export const MOTH = design(
 			[0.486, 0.811, 0]
 		);
 	},
-	true
+	true,
+	0,
+	CARGO
 );

@@ -1,5 +1,6 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { capitalDrive } from './capitalParts';
+import { CARGO, manifest, onSide, stow, UNLIT, type Slot } from './loads';
 import {
 	block,
 	bothSides,
@@ -267,9 +268,25 @@ const container = (x: number, y: number, z: number, r: number): ModelPart[] => [
 	block('otherCrates', [x + r * 1.5, y, z], [r * 0.1, r * 1.1, r * 0.5], { ...MIRROR, ...LIT })
 ];
 
+const rack = (y: number): ModelPart[] => [
+	...[-0.043, 0.043].flatMap((off) => [
+		block('nozzles', [0.216, y + off, -0.1], [0.094, 0.01, 0.01], MIRROR),
+		beam('plating', [0.17, y + off, -0.074], [0.24, y + off, -0.1], 0.004, 0.004, fineBoth)
+	]),
+	block('crates', [0.262, y, -0.1], [0.006, 0.1, 0.012], MIRROR)
+];
+
+function outboard(slot: Slot, y: number, side: number, i: number, mixed: boolean): ModelPart[] {
+	if (!slot.aboard) return [];
+	const paint = mixed ? slot.paint : (['hull', 'crates', 'trim'] as const)[i % 3];
+	return stow({ ...slot, paint }, [0.218 * side, y, -0.064], [0.08, 0.1, 0.062]);
+}
+
 /** The rows of cargo pods under the hold, three to a length, and more in the two bays below. */
-function cargo(kind: number): ModelPart[] {
+function cargo(kind: number, load: number, seed: number): ModelPart[] {
 	const pod = kind ? container : sphere;
+	const pods = manifest({ load, seed }, SEGMENTS * 6);
+	const slung = manifest({ load, seed }, SEGMENTS * 2, { own: 0.25, paints: UNLIT });
 	const end: Span[] = [
 		[0.09, -0.21],
 		[0.084, -0.232]
@@ -279,9 +296,18 @@ function cargo(kind: number): ModelPart[] {
 		[0.092, -0.262]
 	];
 	return [
-		...segments.flatMap((back) =>
-			[0.2, 0.5, 0.8].flatMap((share) => pod(0.155, back + PITCH * share, -0.196, 0.0245))
+		...segments.flatMap((back, i) =>
+			[0.2, 0.5, 0.8].flatMap((share, j) => {
+				const parts = pod(0.155, back + PITCH * share, -0.196, 0.0245);
+				return [1, -1].flatMap((side, n) =>
+					pods[(i * 3 + j) * 2 + n].aboard ? onSide(parts, side) : []
+				);
+			})
 		),
+		...segments.flatMap((back, i) => [
+			...rack(back + PITCH / 2),
+			...[1, -1].flatMap((side, n) => outboard(slung[i * 2 + n], back + PITCH / 2, side, i, !!seed))
+		]),
 		...[0.1, -0.47].flatMap((y) => [
 			...loft('hull', [
 				[y - 0.15, end],
@@ -330,13 +356,11 @@ function pane(y: number, root: Span, slope: number, size = 1): ModelPart[] {
 				[along[1], across[0]],
 				[along[1], across[1]],
 				[along[0], across[1]]
-			].map(
-				([at, share]): Point => [
-					root[0] + share * reach * out + off * down,
-					y + (at * 2 - 1) * half,
-					root[1] - share * reach * down + off * out
-				]
-			);
+			].map(([at, share]): Point => [
+				root[0] + share * reach * out + off * down,
+				y + (at * 2 - 1) * half,
+				root[1] - share * reach * down + off * out
+			]);
 		return solid(color, face(-thick), face(thick), { ...both, ...more });
 	};
 	const [columns, rows] = [3, 4];
@@ -590,7 +614,12 @@ const STERN_END = -0.95;
  * A wall along the stern's outline from `back` to `front`, between `outer` and `inner`, measured
  * inward from the outline.
  */
-function rim(color: Paint, [back, front]: Span, [outer, inner]: Span, more: More = {}): ModelPart[] {
+function rim(
+	color: Paint,
+	[back, front]: Span,
+	[outer, inner]: Span,
+	more: More = {}
+): ModelPart[] {
 	return STERN.slice(1).map((b, i) => {
 		const a = STERN[i];
 		const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
@@ -635,9 +664,11 @@ function stern(): ModelPart[] {
 	];
 	/** Bright lines on the side of the upper block, through places given as y and z. */
 	const line = (points: Span[], wide: number): ModelPart[] => {
-		const spots = points.map(
-			([y, z]): Point => [blend(0.12, 0.166, (0.206 - z) / 0.176) + 0.0015, y, z]
-		);
+		const spots = points.map(([y, z]): Point => [
+			blend(0.12, 0.166, (0.206 - z) / 0.176) + 0.0015,
+			y,
+			z
+		]);
 		return spots.slice(1).map((spot, i) => beam('crates', spots[i], spot, wide, wide, PAINTED));
 	};
 	const triangle = (x: number): Point[] => [
@@ -750,9 +781,11 @@ export const LONGHAUL: ShipDesign = {
 				names: ['Spheres', 'Containers']
 			},
 			panes: { label: 'Solar panes', min: 0.6, max: 1.4, step: 0.05, start: 1 },
-			keel: { label: 'Keel fin', min: 0.6, max: 1.3, step: 0.05, start: 1 }
+			keel: { label: 'Keel fin', min: 0.6, max: 1.3, step: 0.05, start: 1 },
+			...CARGO.details
 		},
-		build: ({ engine, cargo: pods, panes, keel }) => {
+		capacity: CARGO.capacity,
+		build: ({ engine, cargo: pods, panes, keel, load, seed }) => {
 			// Each drive's mount meets the stern's back wall, inside the rim.
 			const main = capitalDrive(
 				engine,
@@ -766,7 +799,12 @@ export const LONGHAUL: ShipDesign = {
 						[0.085, -0.125, 0.021],
 						[0.055, -0.19, 0.019]
 					] as const
-				).map(([x, z, r]): [number, number, number, number] => [x, STERN_WALL - 0.004 - r * 0.5, z, r])
+				).map(([x, z, r]): [number, number, number, number] => [
+					x,
+					STERN_WALL - 0.004 - r * 0.5,
+					z,
+					r
+				])
 			);
 			const slowing = retroDrive([
 				[0.1, 0.772, -0.13, 0.007],
@@ -817,7 +855,7 @@ export const LONGHAUL: ShipDesign = {
 					block('windows', [0.186, 0.655, 0.002], [0.006, 0.008, 0.028], { ...LIT, ...MIRROR }),
 					plate('crates', octagon(0.17, 0.628, 0.017), [0.02, 0.043], { ...MIRROR, top: 0.94 }),
 					...bow(keel, panes),
-					...cargo(pods),
+					...cargo(pods, load, seed),
 					...segments.slice(1).flatMap((y) => pane(y, [0.21, 0.004], 0.4, panes)),
 					...stern(),
 

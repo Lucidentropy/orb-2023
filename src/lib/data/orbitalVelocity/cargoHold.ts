@@ -1,6 +1,7 @@
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import type { BlockPart, ModelPart } from '$lib/types/orbitalVelocity';
 import { hallamPaint } from './hallam';
+import { manifest, stow, UNLIT, type Kind, type Slot } from './loads';
 import { block, MIRROR, plate } from './shipParts';
 
 type Paint = ModelPart['color'];
@@ -36,6 +37,8 @@ const glow = { light: 'steady' } as const;
 const reachAt = (bay: number) => (bay ? FULL : NARROW);
 const heightAt = (bay: number, layers: number) => (layers * TALL + 0.04) * (bay ? 1 : 0.86);
 const middleOf = (bay: number) => FRONT - BAY * (bay + 0.5);
+
+const FREIGHT: Kind[] = ['tank', 'spheres', 'pipes', 'hopper', 'tarp', 'drums', 'machine', 'rover'];
 
 /** A sealed cell with tapered ends. One that's buried under others is only a plain shell. */
 function cell(
@@ -89,9 +92,9 @@ function stackUnder(column: number, bay: number, layers: number): number {
 }
 const raised = (column: number) => (column % 2 ? TALL / 2 : 0);
 
-/** A bay of cells nested like honeycomb. `half` leaves its back half empty. */
-function honeycomb(bay: number, layers: number, half: boolean): ModelPart[] {
-	const random = seededRandom(311 + bay * 17);
+/** A bay of cells nested like honeycomb. */
+function honeycomb(bay: number, layers: number, seed: number): ModelPart[] {
+	const random = seededRandom(311 + bay * 17 + seed * 101);
 	const middle = middleOf(bay);
 	const paints: Paint[] = ['hull', 'hull', 'hull', 'hull', 'trim', 'crates'];
 	const ends = [0.5, -0.5].map((end) => middle + end * (SHORT + 0.004));
@@ -104,12 +107,26 @@ function honeycomb(bay: number, layers: number, half: boolean): ModelPart[] {
 			const open = tier === count - 1 || Math.abs(column) === 4;
 			const paint = () => paints[Math.floor(random() * paints.length)];
 			const split = random() < 0.3;
-			if (half) parts.push(...cell(paint(), [x, ends[0], z], SHORT, open));
-			else if (split) for (const y of ends) parts.push(...cell(paint(), [x, y, z], SHORT, open));
+			if (split) for (const y of ends) parts.push(...cell(paint(), [x, y, z], SHORT, open));
 			else parts.push(...cell(paint(), [x, middle, z], LONG, open));
 		}
 	}
 	return parts;
+}
+
+function deckLoad(bay: number, layers: number, slot: Slot): ModelPart[] {
+	const reach = reachAt(bay);
+	const wide = 0.146;
+	const columns = bay ? [-2, -1, 0, 1, 2] : [-1, 0, 1];
+	return columns.flatMap((column) => {
+		const share = (Math.abs(column) * wide + wide * 0.42) / reach;
+		const tall = Math.min(0.24, heightAt(bay, layers) * Math.sqrt(1 - share * share) - 0.012);
+		return stow(
+			slot,
+			[column * wide, middleOf(bay), DECK + tall / 2],
+			[wide * 0.94, LONG * 0.98, tall]
+		);
+	});
 }
 
 /** Pressure spheres in cradles, each with a belt around it and a valve on top. */
@@ -212,7 +229,7 @@ function beams(layers: number): ModelPart[] {
 }
 
 /** The narrow deck under the cargo, with cradles where nothing is loaded. */
-function deck(slots: number): ModelPart[] {
+function deck(loaded: boolean[]): ModelPart[] {
 	const waist = FRONT - BAY;
 	const [middle, length] = [(waist + BACK) / 2, waist - BACK];
 	const outline = (inset: number): [number, number][] => [
@@ -223,8 +240,8 @@ function deck(slots: number): ModelPart[] {
 		[0, FRONT]
 	];
 	const cradles = Array.from({ length: BAYS * 2 }, (_, slot) => {
-		if (slot < slots) return [];
 		const bay = Math.floor(slot / 2);
+		if (loaded[bay]) return [];
 		const y = middleOf(bay) + (slot % 2 ? -0.5 : 0.5) * (SHORT + 0.004);
 		return [0, 1, 2, 3]
 			.filter((column) => stackUnder(column, bay, 2))
@@ -259,17 +276,19 @@ function deck(slots: number): ModelPart[] {
 }
 
 /**
- * Sealed cells and pressure spheres held under curved ribs. `slots` is how many half bays are loaded
- * from the bow back, and `layers` how many cells high it is in the middle.
+ * Sealed cells, pressure spheres and other freight held under curved ribs. `load` is how many bays
+ * are full, and `layers` how many cells high it is in the middle.
  */
-export function cargoHold(slots: number, layers: number): ModelPart[] {
-	const bays = Array.from({ length: Math.ceil(slots / 2) }, (_, bay) => {
-		const half = slots - bay * 2 === 1;
-		return TANKS.includes(bay) && !half ? spheres(bay, layers) : honeycomb(bay, layers, half);
-	});
+export function cargoHold(load: number, layers: number, seed: number): ModelPart[] {
+	const bays = manifest({ load, seed }, BAYS, { own: 0.45, kinds: FREIGHT, paints: UNLIT });
 	return [
-		...deck(slots),
-		...bays.flat(),
+		...deck(bays.map(({ aboard }) => aboard)),
+		...bays.flatMap((slot, bay) => {
+			if (!slot.aboard) return [];
+			const round = seed ? slot.kind === 'spheres' : TANKS.includes(bay);
+			if (round) return spheres(bay, layers);
+			return slot.kind === 'own' ? honeycomb(bay, layers, seed) : deckLoad(bay, layers, slot);
+		}),
 		...rib(FRONT - 0.008, NARROW, heightAt(0, layers)),
 		...Array.from({ length: BAYS }, (_, i) =>
 			rib(FRONT - BAY * (i + 1), FULL, heightAt(1, layers))

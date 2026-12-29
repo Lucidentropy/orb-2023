@@ -67,7 +67,8 @@ export function bins(
 	[aft, fore]: Span,
 	[floor, top]: Span,
 	wall: number,
-	size: number
+	size: number,
+	fill: Span = [1, 1]
 ): void {
 	const [x, y] = [(inner + outer) / 2, (aft + fore) / 2];
 	const [w, l, h] = [outer - inner, fore - aft, top - floor];
@@ -85,17 +86,29 @@ export function bins(
 	ribs(k, 'plating', outer + wall * 0.7, [aft, fore], z, wall, h * 0.96, 4, wall * 0.9);
 	const area = (w * l) / (size * size);
 	for (const [n, side] of [1, -1].entries())
-		k.parts.push(
-			...heap(
-				seed + n * 7,
-				side > 0 ? [inner + wall, outer - wall] : [wall - outer, -inner - wall],
-				[aft + wall, fore - wall],
-				floor + h * 0.55,
-				h * 0.5,
-				size,
-				Math.round(area * 0.85)
-			)
-		);
+		if (!fill[n])
+			k.parts.push(
+				...[0.2, 0.4, 0.6, 0.8].map((share) =>
+					block(
+						'plating',
+						[x * side, aft + l * share, floor + h * 0.42],
+						[w - wall, wall * 0.8, h * 0.05],
+						{ closeUp: true }
+					)
+				)
+			);
+		else
+			k.parts.push(
+				...heap(
+					seed + n * 7,
+					side > 0 ? [inner + wall, outer - wall] : [wall - outer, -inner - wall],
+					[aft + wall, fore - wall],
+					floor + h * (0.1 + 0.45 * fill[n]),
+					h * (0.1 + 0.4 * fill[n]),
+					size,
+					Math.round(area * 0.85 * (0.4 + 0.6 * fill[n]))
+				)
+			);
 }
 
 export function roller(
@@ -135,7 +148,8 @@ export function conveyor(
 	[aft, fore]: Span,
 	z: number,
 	half: number,
-	size: number
+	size: number,
+	loaded = true
 ): void {
 	const [y, l] = [(aft + fore) / 2, fore - aft];
 	k.box('plating', 0, y, z - half * 0.5, half * 2.1, l, half * 0.8);
@@ -152,17 +166,18 @@ export function conveyor(
 		14,
 		half * 0.25
 	);
-	k.parts.push(
-		...heap(
-			seed,
-			[-half * 0.8, half * 0.8],
-			[aft, fore],
-			z + half * 0.25,
-			0,
-			size,
-			Math.round((half * l) / size ** 2 / 1.6)
-		)
-	);
+	if (loaded)
+		k.parts.push(
+			...heap(
+				seed,
+				[-half * 0.8, half * 0.8],
+				[aft, fore],
+				z + half * 0.25,
+				0,
+				size,
+				Math.round((half * l) / size ** 2 / 1.6)
+			)
+		);
 }
 
 export function lookout(

@@ -1,4 +1,4 @@
-import type { ShipClassId, ShipColors, ShipMakerId } from '$lib/types/orbitalVelocity';
+import type { ShipClassId, ShipColors, ShipMakerId, ShipModel } from '$lib/types/orbitalVelocity';
 import { frameKit } from './facetShips';
 import { engineType, MIRROR, slab, type ShipDesign } from './shipParts';
 import shipStats from './shipStats.json';
@@ -58,7 +58,13 @@ export function design(
 	tier: number,
 	style: Parameters<typeof engineType>[0],
 	description: string,
-	build: (kit: Kit, engine: number, length: number) => ReturnType<Kit['finish']>
+	build: (
+		kit: Kit,
+		engine: number,
+		length: number,
+		details: Record<string, number>
+	) => ReturnType<Kit['finish']>,
+	{ details, capacity }: Partial<Pick<ShipModel, 'details' | 'capacity'>> = {}
 ): ShipDesign {
 	return {
 		id,
@@ -72,11 +78,12 @@ export function design(
 				glass: [0.012, 0.045, 0.07],
 				...LIVERY[maker]
 			},
-			details: { engine: engineType(style) },
+			details: { engine: engineType(style), ...details },
+			...(capacity && { capacity }),
 			// The cockpit is sized to its crew, so it needs the ship's real length.
-			build: ({ engine }) => {
+			build: (values) => {
 				const { length } = (shipStats as Record<string, { length: number }>)[id];
-				return build(frameKit(length), engine, length);
+				return build(frameKit(length), values.engine, length, values);
 			}
 		}
 	};

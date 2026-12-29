@@ -8,6 +8,7 @@
 		SANDBOX_PATH,
 		screenAt,
 		screenPath,
+		SHIP_CREATOR_PATH,
 		type Screen
 	} from '$lib/data/orbitalVelocity/screens';
 	import { discord } from '$lib/stores/discord.svelte';
@@ -17,6 +18,7 @@
 	import { connectGame, type GameSocket, type GameSocketStatus } from '$lib/client/gameSocket';
 	import { ROCK_BREAKUP, ROCK_HITS, ROCK_KINDS } from '$lib/data/orbitalVelocity/asteroids';
 	import { CONFETTI, CONFETTI_COLORS, ROCK_DUST } from '$lib/data/orbitalVelocity/effects';
+	import { SHOT_SPARKS } from '$lib/data/orbitalVelocity/weaponEffects';
 	import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 	import { NEW_PILOT, newShip, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 	import { FACTIONS, STARTING_STANDING } from '$lib/data/orbitalVelocity/factions';
@@ -262,7 +264,11 @@
 	} from '$lib/data/orbitalVelocity/sizeClasses';
 
 	import { DevActivity } from '$lib/client/devActivity.svelte';
-	import { drawJumpDestination, gaugeFits, JumpGauge } from './jumpGauge';
+	import { Dissonance, sectorColor } from './dissonance';
+	import { PerilLooks } from './perilLooks';
+	import { Perils, type Handling } from './perils';
+	import { garbleText, garblingOf, writeApart } from './garble';
+	import { drawJumpDestination, gaugeFits, JumpGauge, placeDestination } from './jumpGauge';
 	import { JumpOuts } from './jumpOuts';
 	import { JumpRipples, type Ripple } from './jumpRipples';
 	import { Effects } from './effects/effects';
@@ -412,6 +418,16 @@
 	import { holdEvents, setEvents } from '$lib/data/orbitalVelocity/systemEvents';
 	import { effectsIn, interferenceIn } from '$lib/data/orbitalVelocity/conditions';
 	import { ANOMALIES, ECHO_DELAY } from '$lib/data/orbitalVelocity/anomalies';
+	import {
+		canPick,
+		DISSONANT,
+		drainIn,
+		isDissonant,
+		LIVABLE,
+		perilDamage,
+		PERILS,
+		sectorOf
+	} from '$lib/data/orbitalVelocity/dissonant';
 	import { isUp, whaleAt, whaleIn } from '$lib/data/orbitalVelocity/whale';
 	import {
 		carriesContraband,
@@ -462,6 +478,7 @@
 	import { TargetScan } from './targetScan';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
 	import { encounterLeaves } from '$lib/data/orbitalVelocity/spaceEncounters';
+	import { fullnessOf, mixFor } from '$lib/data/orbitalVelocity/capacity';
 	import { MERCHANT } from '$lib/data/orbitalVelocity/cosmetics';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
 	import { STAMP_IDS, stampName } from '$lib/data/orbitalVelocity/stamps';
@@ -578,6 +595,8 @@
 	const JUMP_OUT_COLOR: LinearColor = [0.65, 0.82, 1];
 	const jumpOuts = new JumpOuts();
 	const jumpRipples = new JumpRipples();
+	const dissonance = new Dissonance();
+	const perils = new Perils();
 	const LANDING_SECONDS = 0.4;
 	/** Slower for ships that nobody is playing, so that it shows where they went. */
 	const TRADER_LANDING_SECONDS = 1.6;
@@ -720,7 +739,9 @@
 	let route = $state.raw<StarSystem[]>([]);
 	let editTab = $state<'system' | 'objects' | 'add'>('system');
 	let course = $derived<StarSystem | null>(route[0] ?? null);
-	let explored = $state<string[]>([...new Set([STARTING_SYSTEM.id, home.id])]);
+	let explored = $state<string[]>([
+		...new Set([STARTING_SYSTEM.id, isDissonant(home.id) ? STARTING_SYSTEM.id : home.id])
+	]);
 	/** Systems that an area map has filled in, whether or not the player has been there. */
 	let charted = $state<string[]>([]);
 	let inHyperspace = $state(false);
@@ -782,6 +803,7 @@
 		deeds: saved.deeds,
 		runs: saved.runs,
 		visited: saved.visited,
+		dissonant: saved.dissonant,
 		country: saved.country,
 		crew: saved.crew,
 		cards: saved.cards,
@@ -790,6 +812,7 @@
 		sentence: saved.sentence,
 		escorts: saved.escorts ?? []
 	});
+	let fullness = $derived(fullnessOf({ ship: ownShip, ...holdings }));
 	let captainsLog = $state.raw(saved.log);
 	/** Their sentence as the prison colony shows it. Going in and coming out wait until the view is black. */
 	let locked = $state.raw(saved.sentence);
@@ -1115,6 +1138,7 @@
 	let calledWhale: WhaleVisit | null = null;
 	let whaleNow: WhalePose | null = null;
 	let anomalies: AnomalyRenderer | null = null;
+	let perilLooks: PerilLooks | null = null;
 	/** The anomaly going on here, when it started, how far along it is, and where its pilot has been since, for an echo. */
 	let anomaly: Anomaly | null = null;
 	let anomalySince = 0;
@@ -2192,7 +2216,7 @@
 			);
 			return;
 		}
-		beginJump(to);
+		if (hasLock(to)) beginJump(to);
 	}
 
 	function jumpOn() {
@@ -2216,7 +2240,7 @@
 			);
 			return;
 		}
-		beginJump(course);
+		if (hasLock(course)) beginJump(course);
 	}
 
 	function stopOnward() {
@@ -2667,11 +2691,12 @@
 		combat.feuds = !sandbox || !!sandboxNow?.law;
 		showHits(combat.step(dt, fighting, foe, shots.flying(), scene.asteroids, ships));
 		combat.keep((id) => traders.has(id));
+		const lost = isDissonant(system.id);
 		const raid = !!sandboxNow?.raid;
 		const room = raid ? combat.squadsOut < HUNTER_RAID.squads : !combat.hunting;
 		const arrival = hunted.step(
 			dt,
-			!!settled && !inHyperspace && !inArena && (!sandbox || raid) && room,
+			!!settled && !inHyperspace && !inArena && !lost && (!sandbox || raid) && room,
 			!!hostile,
 			raid,
 			ratingOf(holdings.record).level
@@ -2696,9 +2721,13 @@
 		stepHector(
 			dt,
 			staying,
-			!!settled && !inHyperspace && !inArena && (!sandbox || hector.summoned)
+			!!settled && !inHyperspace && !inArena && !lost && (!sandbox || hector.summoned)
 		);
-		stepHelpers(dt, staying, !!settled && !inHyperspace && !inArena && !condition.derelict);
+		stepHelpers(
+			dt,
+			staying,
+			!!settled && !inHyperspace && !inArena && !lost && !condition.derelict
+		);
 		for (const event of combat.drain()) showCombatEvent(event);
 	}
 
@@ -2708,7 +2737,7 @@
 		for (const { id, ships: wanted, shipsDone, hunter, hunterDone } of holdings.missions) {
 			if (wanted && !shipsDone && wanted.system === system.id)
 				bringSquad(`target:${id}`, wanted.squad, wanted.name, true);
-			if (!hunter || hunterDone) continue;
+			if (!hunter || hunterDone || isDissonant(system.id)) continue;
 			if (!hunterPlans.has(id))
 				hunterPlans.set(
 					id,
@@ -4802,7 +4831,8 @@
 		if (part === 'performance' && event.type === 'contextmenu')
 			return offerOne(event, 'Performance', 'Options', () => togglePanel('options'));
 		press(() => {
-			if (part === 'system' && !inArena) openCodex({ tab: 'systems', id: system.id });
+			if (part === 'system' && !inArena)
+				openCodex(isDissonant(system.id) ? undefined : { tab: 'systems', id: system.id });
 			else if (part === 'course') toggleMap();
 			else if (part === 'music') togglePanel('music');
 			else if (part === 'pilots') togglePanel('online');
@@ -5489,6 +5519,7 @@
 				deeds,
 				runs,
 				visited,
+				dissonant,
 				country,
 				crew,
 				cards,
@@ -5534,6 +5565,7 @@
 				deeds,
 				runs,
 				visited,
+				dissonant,
 				country,
 				crew,
 				cards,
@@ -5580,7 +5612,8 @@
 			market = { ...data, prices };
 			marketSilent = false;
 			clearTimeout(marketWait);
-			if (prices) seenPrices = rememberPrices(seenPrices, data.port, prices, !trial);
+			if (prices && !isDissonant(system.id))
+				seenPrices = rememberPrices(seenPrices, data.port, prices, !trial);
 		} else if (data.type === 'ready') {
 			ready = data.saves;
 			if (!ready)
@@ -5722,6 +5755,7 @@
 			plundered.add(
 				data.piece === undefined ? `${data.ship}:${data.take}` : `${data.ship}:gear:${data.piece}`
 			);
+			if (data.emptied) ships?.fill(data.ship, 0);
 			if (data.fuel) condition.fuel = Math.min(fuelCapacityOf(ownShip), condition.fuel + data.fuel);
 			if (hail?.id === data.ship)
 				hail = { ...hail, note: data.text, options: plunderOptions(data.ship) };
@@ -6233,7 +6267,10 @@
 		const cargo = booty && { ...booty, tons: Math.min(booty.tons, PLUNDER.mostSpilled) };
 		sendToServer({ type: 'robbed', faction });
 		const handed = cargo && lostShip(id);
-		if (handed) sendToServer({ type: 'spill', handed: true, ...handed });
+		if (handed) {
+			sendToServer({ type: 'spill', handed: true, ...handed });
+			ships.fill(id, 0);
+		}
 		hail = {
 			...hail,
 			text: cargo ? 'Take it. Just leave us the ship.' : 'Look for yourself. We’re running empty.',
@@ -6830,7 +6867,7 @@
 	}
 
 	function explore(id: string) {
-		if (explored.includes(id) || id === ARENA_SYSTEM.id) return;
+		if (explored.includes(id) || id === ARENA_SYSTEM.id || isDissonant(id)) return;
 		explored.push(id);
 		if (trial || sandbox) return;
 		try {
@@ -6843,7 +6880,7 @@
 	/** Adds what the ship's area map shows from here to the player's own map. */
 	function chart() {
 		const reach = mapReach(ownShip, system.id);
-		if (!reach) return;
+		if (!reach || isDissonant(system.id)) return;
 		const found = systemsWithin(system, reach).filter(({ id }) => !charted.includes(id));
 		if (!found.length) return;
 		charted.push(...found.map(({ id }) => id));
@@ -6869,9 +6906,16 @@
 	const NO_JUMP_FUEL =
 		'Not enough fuel to jump. Land to fill up, buy some from a ship, or wait for the drive to gather a jump’s worth';
 
+	/** Whether the ship can jump to a system now, which goes by what the map shows. */
+	const hasLock = (to: StarSystem) => canPick(to.id, system.id, Date.now(), isCalm());
+	/** How garbled the next system on the course is, or null if it can be made out. */
+	const garblingNow = () =>
+		course && !jump ? garblingOf(course.id, system.id, Date.now(), isCalm()) : null;
+
 	/** Sets off on the course if the ship can jump from here. Otherwise the course stays set. Calls off a jump that's only just begun. */
 	function startJump() {
 		if (mapHeld) return;
+		if (mapOpen && !jump && course && !hasLock(course)) return;
 		mapOpen = false;
 		focusGame();
 		if (inArena) return reply('You can’t jump out of the arena. Leave it first');
@@ -6888,6 +6932,7 @@
 		if (ailing(condition).grounded)
 			return reply('The jump drive is being held. No hyperspace until it clears');
 		if (!course) return reply('Pick a system on the map first (M)');
+		if (!hasLock(course)) return reply('No lock on destination');
 		if (port) return reply(`Course set for ${course.name}. Take off to jump`);
 		if (!condition.canJump) return reply(NO_JUMP_FUEL);
 		if (distanceToJumpRange(system, me, jumpDistanceOf(ownShip), heavyAround())) {
@@ -7099,21 +7144,24 @@
 			moveObjects(jump.to.objects, time.date());
 		} else if (jump.phase === 'arrive') {
 			enterSystem(jump.to);
+			enterDissonance(true);
 			prisonWatch.enter(system.id, true);
 		} else if (jump.phase === 'done') {
-			notify(
-				jump.gated
-					? `Out of the gateway, in the ${system.name} system`
-					: `Welcome to the ${system.name} system`
-			);
-			if (hasBlackHole(system))
+			const lost = isDissonant(system.id);
+			if (!lost)
+				notify(
+					jump.gated
+						? `Out of the gateway, in the ${system.name} system`
+						: `Welcome to the ${system.name} system`
+				);
+			if (hasBlackHole(system) && !lost)
 				notify(
 					'Captain, a stellar anomaly is bending the light in this system. Don’t trust your eyes here. You may need your sensors to navigate.'
 				);
 			jump = null;
 			if (course) prepare(course);
 			clearing = null;
-			onward = !!course && !follow && effectsOf(ownShip).autoJump;
+			onward = !!course && !lost && !follow && effectsOf(ownShip).autoJump;
 		}
 	}
 
@@ -7571,6 +7619,85 @@
 		while (wake.length > 1 && wake[1].at <= now - ECHO_DELAY * 1000) wake.shift();
 	}
 
+	/** Starts what the pilot's system does if it's in dissonant space, and stops whatever the last one did. */
+	function enterDissonance(arriving: boolean) {
+		dissonance.enter(system.id, time.now() / 1000, arriving);
+		perils.enter(system.id === LIVABLE ? null : dissonance.sector);
+		if (dissonance.sector === 'void') perilLooks?.prepare(system);
+	}
+
+	/** Has the danger of the sector the pilot is in, if there is one, try to hurt the ship. */
+	function stepPerils(dt: number, handling: Handling) {
+		if (!dissonance.sector) return;
+		const { objects } = system;
+		const suns = objects
+			.filter(isSun)
+			.map((sun) => ({ x: sun.x, y: sun.y, radius: shiningRadius(sun) }))
+			.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
+		const around = {
+			me,
+			body: lengthOf(me) * HULL,
+			length: lengthOf(me),
+			handling,
+			overheated: condition.heat.over,
+			copy: dissonance.copy?.ship ?? null,
+			star: suns[0] ?? null,
+			planets: objects.filter((object) => object.kind === 'planet' && !isSun(object)),
+			covered: mapOpen || menuOpen || !!eventShown
+		};
+		perils.step(dt, around, {
+			hurt: hurtByPeril,
+			hold() {
+				const said = `Hold still, ${nameOf(myId)}.`;
+				time.hear(said);
+				radio.add({ speaker: 'stray', name: 'Unknown', text: said, hostile: false });
+				return true;
+			}
+		});
+	}
+
+	function hurtByPeril(from: { x: number; y: number }) {
+		const { shield, health } = condition;
+		condition.strike(perilDamage(condition.hull));
+		damageLog.accident('Cause unknown', shield - condition.shield, health - condition.health);
+		let [dx, dy] = [from.x - me.x, from.y - me.y];
+		if (!dx && !dy) [dx, dy] = [Math.random() - 0.5, Math.random() - 0.5];
+		if (shield > 0) ships.hitShield(myId, me, dx, dy, 1);
+		if (health <= condition.health) return;
+		const away = Math.hypot(dx, dy);
+		const { x, y, vx, vy } = me;
+		const reach = Math.min(away, lengthOf(me) * 0.25) / away;
+		effects.burst(SHOT_SPARKS, {
+			x: x + dx * reach,
+			y: y + dy * reach,
+			vx,
+			vy,
+			color: [1, 0.72, 0.4],
+			count: 40,
+			speed: 260,
+			size: 1.4
+		});
+	}
+
+	/** Has the sector of dissonant space the pilot is in do what it does. */
+	function stepDissonance() {
+		if (condition.derelict || boardedShip()) perils.wait();
+		if (jump || inHyperspace || port || death) {
+			dissonance.wait(time.now() / 1000);
+			perils.wait();
+			return;
+		}
+		dissonance.step(time.now() / 1000, me, cloak.on, {
+			ripple: () => jumpRipples.leave(me.x, me.y, me.shipClass),
+			radio(name, text) {
+				if (!options.current.comms || menuOpen) return;
+				const said = fill(text, { player: nameOf(myId) });
+				time.hear(`${name}: ${said}`);
+				radio.add({ speaker: 'stray', name, text: said, hostile: false });
+			}
+		});
+	}
+
 	function startAnomaly(started: Anomaly) {
 		if (jump || inHyperspace || port) return;
 		if (started.id === 'echo' && started.pilot === myId && cloak.on) return;
@@ -7591,6 +7718,7 @@
 		);
 		if (over)
 			warm(condition.heat, (condition.heat.base * HAZARDS.star.heat * dt) / growthOf(over));
+		warm(condition.heat, dissonance.heatFor(condition.heat, dt, me.thrust));
 		if (!effectsIn(system.id, Date.now()).interference) {
 			nextGust = null;
 			return;
@@ -7808,6 +7936,7 @@
 			if (place.system !== system) {
 				leaveSystem();
 				enterSystem(place.system);
+				enterDissonance(false);
 				cameBack = true;
 			}
 			putBeside(me, place.port);
@@ -8084,6 +8213,7 @@
 				inReach().some(([id]) => combat.isHostile(id) && !combat.downOf(id)));
 		if (next && (intro || menuOpen || death || inHyperspace || talking || fighting || blackout))
 			return;
+		if (next === 'dissonant-space' && (jump || dissonance.arriving)) return;
 		if (next) stopOnward();
 		eventOpen = next;
 		eventRefused = '';
@@ -8354,6 +8484,7 @@
 			]
 		},
 		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
+		...(!started && rights.admin ? [{ label: 'Ship Creator', href: SHIP_CREATOR_PATH }] : []),
 		...(adminMenu.length ? [{ label: 'Admin', tone: 'admin' as const, items: adminMenu }] : []),
 		...(started
 			? [
@@ -8697,8 +8828,16 @@
 			fuel: bonus('fuel'),
 			afterburner: bonus('afterburner')
 		};
-		condition.step(dt, ownShip, sunshine);
-		if (!death) damageLog.lingering(kind, health - condition.health + condition.breach - breach);
+		const lost = isDissonant(system.id);
+		const drain = death ? 0 : drainIn(system.id);
+		const { shield } = condition;
+		condition.step(dt, ownShip, sunshine, {
+			drain,
+			gathers: lost ? JUMP_FUEL / DISSONANT.fuelSeconds : 0
+		});
+		const hurt = health - condition.health;
+		if (drain) damageLog.accident('Cause unknown', shield - condition.shield, 0);
+		if (!death) damageLog.lingering(kind, hurt + condition.breach - breach);
 		const most = toughnessOf(ownShip);
 		if (condition.health >= most.health && condition.shield >= most.shield) damageLog.clear();
 		if (jump && condition.derelict && jump.cancel()) jump = null;
@@ -8760,6 +8899,8 @@
 		if (keys.right) me.angle += turnRate * dt;
 		const { retroThrusters: hasRetros, inertiaDampeners, inertialess } = effectsOf(ownShip);
 		const straight = hasRetros || inertialess;
+		const quirks = { brakes: straight, dampeners: inertiaDampeners, inertialess };
+		stepPerils(dt, { acceleration, maxSpeed, turnRate, ...quirks });
 		const chaseReverse = !!chaseFrame && !hasRetros;
 		const reverseThrust = chaseReverse && keys.reverse && !keys.thrust && !boosting;
 		const slowing =
@@ -8807,6 +8948,11 @@
 		}
 		if (!autopilot && !follow && !shuttle && !fishing.busy)
 			pullShip(me, system.objects, system.gravity ?? 0, acceleration, dt);
+		if (coasting) {
+			const kept = dissonance.drag(dt);
+			me.vx *= kept;
+			me.vy *= kept;
+		}
 		const push = me.boost ? AFTERBURNER : { acceleration: 1, speed: 1 };
 		const before = chaseFrame && { x: me.x, y: me.y };
 		fly(me, acceleration * push.acceleration, maxSpeed * push.speed, dt, reverseThrust);
@@ -9001,7 +9147,15 @@
 			boxes.push({ part, ...place, height });
 			place.y += height + HUD_SEAM;
 		};
-		if (!inHyperspace) drawSystemName(ctx, system.name, place, palette);
+		const sector = sectorOf(system.id);
+		if (!inHyperspace)
+			drawSystemName(
+				ctx,
+				system.name,
+				place,
+				palette,
+				sector ? { name: sector.name, color: sectorColor(sector) } : undefined
+			);
 		add('system', HUD_NAME_HEIGHT);
 		const count = inHyperspace ? null : drawPilots(ctx, pilotCount, place, size, palette);
 		add('radar', size);
@@ -9034,8 +9188,10 @@
 		if (!course || !end) return null;
 		const away = distanceToJumpRange(system, me, jumpDistanceOf(ownShip), heavyAround());
 		const waiting = !jump && !port && !away;
+		const garbling = garblingNow();
 		return {
-			mood: waiting ? (condition.canJump ? 'ready' : 'stuck') : undefined,
+			garbling,
+			mood: waiting ? (condition.canJump && !garbling ? 'ready' : 'stuck') : undefined,
 			destination: end.name,
 			jumps: route.length,
 			next: end === course ? null : course.name,
@@ -9045,9 +9201,11 @@
 					? 'Landed'
 					: away
 						? `${distanceText(away)} to jump range`
-						: condition.canJump
-							? 'Ready to jump (J)'
-							: 'Not enough fuel'
+						: garbling
+							? 'No lock on destination'
+							: condition.canJump
+								? 'Ready to jump (J)'
+								: 'Not enough fuel'
 		};
 	}
 
@@ -9233,23 +9391,29 @@
 			jobPorts,
 			me: eye(),
 			interference:
-				Math.max(interferenceIn(system, Date.now()), malfunctions.distortion) *
-				(1 - effectsOf(ownShip).clearsInterference),
+				Math.max(
+					Math.max(interferenceIn(system, Date.now()), malfunctions.distortion) *
+						(1 - effectsOf(ownShip).clearsInterference),
+					dissonance.snow
+				),
 			distortion: malfunctions.distortion,
-			ships: shown
-				.filter(([id]) => !unseen(id))
-				.map(([id, ship]) => ({
-					ship,
-					trader: traders.has(id),
-					known: knownAs(id),
-					faction: factions.get(id),
-					targeted: id === targetShip,
-					hostile: combat.isHostile(id),
-					disabled: !!combat.downOf(id),
-					job: isMissionShip(id),
-					name: id === targetShip || !traders.has(id) || isMissionShip(id) ? nameOf(id) : undefined,
-					read: pingRead.has(id) || !!combat.wingmateOf(id)
-				})),
+			ships: [
+				...shown
+					.filter(([id]) => !unseen(id))
+					.map(([id, ship]) => ({
+						ship,
+						trader: traders.has(id),
+						known: knownAs(id),
+						faction: factions.get(id),
+						targeted: id === targetShip,
+						hostile: combat.isHostile(id),
+						disabled: !!combat.downOf(id),
+						job: isMissionShip(id),
+						name: id === targetShip || !traders.has(id) || isMissionShip(id) ? nameOf(id) : undefined,
+						read: pingRead.has(id) || !!combat.wingmateOf(id)
+					})),
+				...dissonance.contacts
+			],
 			ping: pings.waves.find(({ from }) => from === myId),
 			whale: whaleNow && {
 				...whaleNow,
@@ -9264,6 +9428,7 @@
 			scanMass: scanned && effectsOf(ownShip).scanMass,
 			scanFaction: scanned && effectsOf(ownShip).scanFaction,
 			next: course?.name,
+			garbling: garblingNow(),
 			course: course && {
 				bearing: bearingTo(system, course),
 				blockers: jumpBlockers(system, jumpDistanceOf(ownShip), heavyAround())
@@ -9353,6 +9518,7 @@
 	): number {
 		const lines: string[] = [];
 		let wanted: string | null = null;
+		let lost: string | null = null;
 		if (jump) {
 			const loaded = jump.returns ? 1 : spare?.system === jump.to ? spare.scene.progress : 0;
 			const plotted = Math.floor(Math.min(jump.plotProgress, loaded) * 100);
@@ -9362,7 +9528,12 @@
 			if (casting) lines.push('Pick a spot to cast the line');
 			if (follow) {
 				const { name, wayOut, here } = follow;
-				if (wayOut) lines.push(`Following ${name} to ${wayOut.to.name}`);
+				if (wayOut) {
+					const garbling = garblingOf(wayOut.to.id, system.id, Date.now(), isCalm());
+					const to = garbling ? garbleText(wayOut.to.name, garbling) : wayOut.to.name;
+					lines.push(`Following ${name} to ${to}`);
+					if (garbling) lost = lines.at(-1)!;
+				}
 				else lines.push(here ? `Following ${name}` : `Waiting for ${name}`);
 			}
 			if (autopilot instanceof MatchSpeed)
@@ -9384,7 +9555,12 @@
 				lines.push(`Opening the way to ${beyond.name} · ${done}%`);
 			} else if (course && !brief) {
 				const later = route.length > 1 ? ` · ${route.length - 1} more after that` : '';
-				lines.push(jumpHint(system, course, me, jumpDistanceOf(ownShip), heavyAround()) + later);
+				const garbling = garblingNow();
+				if (garbling) lines.push((lost = `No lock on ${garbleText(course.name, garbling)}${later}`));
+				else
+					lines.push(
+						jumpHint(system, course, me, jumpDistanceOf(ownShip), heavyAround()) + later
+					);
 			}
 		}
 		ctx.save();
@@ -9396,7 +9572,8 @@
 			const y = h - floorOf() - 10 - i * 24;
 			ctx.fillStyle = line === wanted ? job : highlight;
 			ctx.strokeText(line, w / 2, y, w - HUD_GAP * 2);
-			ctx.fillText(line, w / 2, y, w - HUD_GAP * 2);
+			if (line === lost) writeApart(ctx, line, w / 2, y, 1.5, highlight, w - HUD_GAP * 2);
+			else ctx.fillText(line, w / 2, y, w - HUD_GAP * 2);
 		});
 		ctx.restore();
 		return lines.length * 24;
@@ -9422,6 +9599,8 @@
 		edgeGrid = new EdgeGrid(made);
 		whales = new WhaleRenderer(made);
 		anomalies = new AnomalyRenderer(made);
+		perilLooks = new PerilLooks(made);
+		enterDissonance(false);
 		const onLost = () => {
 			log.add('The graphics card stopped drawing');
 			trouble = 'The graphics card stopped drawing. Reload the page to go on.';
@@ -9437,7 +9616,7 @@
 				const known: unknown = JSON.parse(localStorage.getItem(EXPLORED_KEY) ?? '[]');
 				if (Array.isArray(known)) for (const id of known) if (findSystem(id)) explore(id);
 				const drawn: unknown = JSON.parse(localStorage.getItem(CHARTED_KEY) ?? '[]');
-				if (Array.isArray(drawn)) charted = drawn.filter((id) => findSystem(id));
+				if (Array.isArray(drawn)) charted = drawn.filter((id) => findSystem(id) && !isDissonant(id));
 				seenPrices = loadPrices();
 			} catch {
 				// Starts again from the first system.
@@ -9545,7 +9724,9 @@
 					factions = new Map(
 						data.ships.flatMap(({ id, faction }) => (faction ? [[id, faction]] : []))
 					);
-					for (const { id, name, shipClass, pilot, plain } of data.ships) {
+					for (const { id, name, shipClass, pilot, plain, full } of data.ships) {
+						if (id !== myId && full !== undefined)
+							ships.fill(id, full, name === undefined ? mixFor(id) : undefined);
 						if (name === undefined || traders.has(id)) continue;
 						const special = pilot && specialLook(pilot);
 						if (special) ships.dress(id, special);
@@ -9744,12 +9925,13 @@
 			if (loading === null) {
 				followWhale();
 				followAnomaly();
+				stepDissonance();
 				if (returning) respawn();
 				offerEvent();
 			}
 
 			if (me.landed || me.jumping) cameBack = false;
-			if (me.landed && me.landed !== lastPort?.port)
+			if (me.landed && me.landed !== lastPort?.port && !isDissonant(system.id))
 				lastPort = { system: system.id, port: me.landed };
 			tellShip(now);
 
@@ -9807,6 +9989,9 @@
 				scene.drawSky(me.x, me.y, w, h, camera);
 				occluders = scene.drawChase(camera, w, h);
 				rocks = scene.asteroids.draw(me.x, me.y, w, h, false, camera, occluders);
+				const drifting = jump || inHyperspace || death ? null : perils.shown;
+				if (drifting?.kind === 'rocks')
+					perilLooks?.drawRocks(drifting.rocks, me, lengthOf(me), [me.x, me.y, w, h], camera);
 				layer.begin(dpr);
 			}
 			const viewX = camera?.x ?? eye().x + shift.x;
@@ -9883,6 +10068,38 @@
 					ships.draw('echo', ship, 0, 0, paint, light);
 				});
 			}
+			const { copy, lamp, crackNow } = dissonance;
+			const lost = !inHyperspace && !inPort && !jump && !death;
+			const peril = lost ? perils.shown : null;
+			if (peril?.kind === 'whirlpool' && !anomaly && !camera) {
+				const { warning, lasts } = PERILS.whirlpool;
+				const age = peril.age / (warning + lasts);
+				const place = { id: 'whirlpool', pilot: '', seconds: 0, ...peril } as const;
+				zoomed(() => anomalies?.draw('whirlpool', place, age, cx, cy, wide, tall));
+			}
+			if (peril)
+				projectEffects(() => {
+					stage.translate(cx, cy);
+					perilLooks?.drawUnder(peril, me, copy?.ship ?? null, isCalm());
+				});
+			if (lost && copy)
+				zoomed(() => {
+					const { ship, alpha } = copy;
+					stage.translate(cx + ship.x, cy + ship.y);
+					stage.alpha = peril?.kind === 'copy' ? 0.85 : alpha;
+					const light = shipLightAt(system, ship.x, ship.y);
+					ships.draw('copy', ship, 0, 0, ownPaint(), light);
+				});
+			if (lost && lamp)
+				zoomed(() => {
+					const reach = lamp.reach + lengthOf(me);
+					stage.lights.glow(cx + me.x, cy + me.y, reach, lamp.color, lamp.strength);
+					stage.lights.draw();
+				});
+			if (peril?.kind === 'rocks' && !camera)
+				zoomed(() =>
+					perilLooks?.drawRocks(peril.rocks, me, lengthOf(me), [viewX, viewY, wide, tall])
+				);
 			marks.fillStyle = palette.highlight;
 			marks.font = `16px ${palette.letters}`;
 			marks.textAlign = 'center';
@@ -9930,6 +10147,7 @@
 			jumpOuts.step(dt);
 			showDamage(dt);
 			ships.wear(myId, me.shipClass, holdings.cosmetics.worn);
+			if (fullness !== undefined) ships.fill(myId, fullness, mixFor(myId));
 			if (!inPort && !inHyperspace) drawTowLine(marks, onScreen, palette);
 			for (const [id, ship] of shown)
 				if (npcCloaks.shown(id, false) > 0.5 && outOfTouch.shown(id) > 0.5)
@@ -10254,7 +10472,16 @@
 				const { id } = bending;
 				if (id !== 'echo' && id !== 'whale')
 					zoomed(() => anomalies?.draw(id, bending, anomalyAge, cx, cy, wide, tall));
+			} else if (lost && crackNow && !peril && !camera) {
+				const { anomaly: crack, age } = crackNow;
+				zoomed(() => anomalies?.draw(crack.id, crack, age, cx, cy, wide, tall));
 			}
+			if (lost && (peril || perils.burning))
+				projectEffects(() => {
+					stage.translate(cx, cy);
+					const now = { seconds: time.now() / 1000, fine: 1 / markZoom, calm: isCalm() };
+					perilLooks?.drawOver(peril, me, lengthOf(me), perils.burning, now);
+				});
 			if (showroom.now)
 				try {
 					showing.draw(showroom.now, () => scene.drawSky(viewX, viewY, w, h));
@@ -10330,7 +10557,8 @@
 							course: port || death ? null : course,
 							later: jump && jump.to !== course ? 0 : route.length - 1,
 							plotted,
-							away: () => distanceToJumpRange(system, me, jumpDistanceOf(ownShip), heavyAround())
+							away: () => distanceToJumpRange(system, me, jumpDistanceOf(ownShip), heavyAround()),
+							garbling: garblingNow()
 						},
 						gaugeRoom,
 						hudSize,
@@ -10340,7 +10568,10 @@
 					);
 			const roomy = gaugeFits(gaugeRoom);
 			const destination =
-				!inPort && !gauge && jump && drawJumpDestination(marks, jump, gaugeRoom, palette);
+				!inPort &&
+				!gauge &&
+				(dissonance.drawTitle(marks, placeDestination(gaugeRoom), palette, isCalm()) ||
+					(jump && drawJumpDestination(marks, jump, gaugeRoom, palette)));
 			const told = destination || (jump && !jump.gated && roomy);
 			const hints = told ? 0 : drawHints(marks, palette, w, h, roomy);
 			const left = w - (w - hud.left) * hudSize;
@@ -10885,6 +11116,8 @@
 							preview={drawDressed}
 							diagram={drawDiagram}
 							ongift={giftCredits}
+							onoptions={() => press(() => togglePanel('options'))}
+							oncontrols={() => press(() => togglePanel('controls'))}
 							onclose={() => press(() => (panel = null))}
 						/>
 					{/snippet}
@@ -11120,37 +11353,53 @@
 		{/if}
 		{#if mapOpen}
 			<div role="presentation" onkeydown={onMapKey}>
-				<Late load={SCREENS.map} onclose={toggleMap}>
-					{#snippet children(SystemMap)}
-						<SystemMap
-							current={system}
-							{route}
-							{explored}
-							{charted}
-							onroute={setRoute}
-							onjump={startJump}
-							live={rights.admin}
-							{elitesAway}
-							prices={seenPrices}
-							missions={missionsNow}
-							notes={holdings.notes}
-							languages={holdings.languages}
-							licenses={holdings.licenses}
-							dominated={holdings.dominated}
-							day={holdings.day}
-							pilots={online?.filter(({ id }) => id !== myId)}
-							onskip={rights.test ? jumpToEnd : undefined}
-							oncodex={(picked) => {
-								if (mapHeld) return;
-								toggleMap();
-								openCodex({ tab: 'systems', id: picked.id });
-							}}
-							onpointout={holdMap}
-							onmove={() => (mapMovedAt = performance.now())}
-							onclose={toggleMap}
-						/>
-					{/snippet}
-				</Late>
+				{#if isDissonant(system.id)}
+					<Late load={SCREENS.dissonantMap} onclose={toggleMap}>
+						{#snippet children(DissonantMap)}
+							<DissonantMap
+								current={system}
+								{course}
+								explorer={SHIPS[shipClass].career === 'explorer'}
+								oncourse={(to) => setRoute(to ? [to] : [])}
+								onjump={startJump}
+								onclose={toggleMap}
+							/>
+						{/snippet}
+					</Late>
+				{:else}
+					<Late load={SCREENS.map} onclose={toggleMap}>
+						{#snippet children(SystemMap)}
+							<SystemMap
+								current={system}
+								{route}
+								{explored}
+								{charted}
+								entrances={holdings.dissonant.found}
+								onroute={setRoute}
+								onjump={startJump}
+								live={rights.admin}
+								{elitesAway}
+								prices={seenPrices}
+								missions={missionsNow}
+								notes={holdings.notes}
+								languages={holdings.languages}
+								licenses={holdings.licenses}
+								dominated={holdings.dominated}
+								day={holdings.day}
+								pilots={online?.filter(({ id }) => id !== myId)}
+								onskip={rights.test ? jumpToEnd : undefined}
+								oncodex={(picked) => {
+									if (mapHeld) return;
+									toggleMap();
+									openCodex({ tab: 'systems', id: picked.id });
+								}}
+								onpointout={holdMap}
+								onmove={() => (mapMovedAt = performance.now())}
+								onclose={toggleMap}
+							/>
+						{/snippet}
+					</Late>
+				{/if}
 			</div>
 		{/if}
 		<div

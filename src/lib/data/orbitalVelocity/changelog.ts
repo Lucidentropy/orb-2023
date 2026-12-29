@@ -22,12 +22,16 @@ export const CHANGELOG: Release[] = [
 			'In 15 systems there’s a small station going around a moon, instead of around the moon’s planet.',
 			'There’s a new outfit, the hyperspace computer, for 30,000 cr. When your course has more than one jump, it makes the next one as soon as you arrive, until you’re there. Fly by hand, click in space or press J to stop it. Your course stays set.',
 			'The Status window’s menu has your ship right under your pilot. Achievements, artifacts, stamps and cards are together at the bottom, under Collections.',
+			'The Status window has buttons for Options and Controls at the top right, next to the X.',
 			'Everyone who plays during the alpha gets an Alpha tester label, and keeps it for good. It’s on your Pilot page.',
 			'There’s a travelling merchant out there in a very odd ship. He could be in any system, and nobody knows which one is next. Hail him if you find him. He sells rainbow exhaust, gold plating and other things nobody needs, for a lot of credits, and other players can see them on your ship.',
 			'The window for reporting an issue has N/A under How often, for ideas and anything else where that doesn’t apply.',
 			'Right-click a planet, moon or station and pick Match Speed to stay right where you are next to it while it moves, so you can step away for a bit. It needs a nav computer. Fly by hand to stop.',
 			'The glow behind a ship’s engines stays on the engines while the ship lands or takes off.',
-			'The corners around your target glow, and flare up when their color changes: red when it turns hostile, gray without power, yellow when a mission is about it. Ships’ names have a new look too.'
+			'Cargo and mining ships show how full they are. Yours fills up in five steps as you load it, and other players see it too. If a ship hands over its cargo, you’ll see its hold go empty. The ship catalog has a slider to see each one from empty to full.',
+			'Cargo ships carry all kinds of things now: containers, tanks, crates, pipes, machines, rovers and more, so hardly any two look the same.',
+			'The corners around your target glow, and flare up when their color changes: red when it turns hostile, gray without power, yellow when a mission is about it. Ships’ names have a new look too.',
+			'The Codex opens with the latest comments from other pilots. Click one to go to its page.'
 		]
 	},
 	{

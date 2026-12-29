@@ -1,6 +1,8 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { capitalDrive } from './capitalParts';
 import { barrel, drum, form, hose, lamps, LIT, near, steps } from './hullForms';
+import { CARGO, levels, onSide } from './loads';
+import { heap } from './miningParts';
 import { block, engineType, GLASS, mast, MIRROR, pair, type ShipDesign } from './shipParts';
 import { prismHull } from './prismHull';
 import { beam, solid, type Point } from './solidParts';
@@ -14,12 +16,16 @@ export const MINER: ShipDesign = {
 	tier: 3,
 	description: 'A grinder with a ship behind it. Rocks go in the front, gravel goes in the tanks.',
 	model: {
+		colors: { otherCrates: [0.16, 0.135, 0.11] },
 		details: {
 			engine: engineType('Clusters'),
 			mouth: { label: 'Mouth size', min: 0.7, max: 1.25, step: 0.05, start: 1 },
-			tanks: { label: 'Rows of tanks', min: 1, max: 4, step: 1, start: 3 }
+			tanks: { label: 'Rows of tanks', min: 1, max: 4, step: 1, start: 3 },
+			...CARGO.details
 		},
-		build: ({ engine, mouth, tanks }) => {
+		capacity: CARGO.capacity,
+		build: ({ engine, mouth, tanks, load, seed }) => {
+			const full = levels({ load, seed }, tanks * 2);
 			const r = 0.42 * mouth;
 			const high = 0.78;
 			const maw = drum(
@@ -150,8 +156,38 @@ export const MINER: ShipDesign = {
 						);
 						return [
 							...hopper.body('crates'),
-							hopper.panel('plating', [y - long * 0.8, y + long * 0.8], 0, [0.12, 0.88], 0.004),
-							hopper.panel('hull', [y - long * 0.5, y + long * 0.5], 0, [0.25, 0.75], 0.008),
+							hopper.panel('nozzles', [y - long * 0.84, y + long * 0.84], 0, [0.1, 0.9], 0.003),
+							...[1, -1].flatMap((side, n) => {
+								const level = full[i * 2 + n];
+								if (!level) return [];
+								const [wide, deep] = [half * 0.68, long * 0.8];
+								return onSide(
+									heap(
+										151 + i + seed + n,
+										[0.31 - wide, 0.31 + wide],
+										[y - deep, y + deep],
+										0.094 + 0.014 * level,
+										0.034 * level,
+										0.026,
+										Math.round(((wide * deep) / 0.00026) * (0.4 + 0.6 * level))
+									),
+									side
+								);
+							}),
+							...[-1, 1].flatMap((s) => [
+								block(
+									'trim',
+									[0.31 + s * half * 0.76, y, 0.114],
+									[0.014, long * 1.76, 0.02],
+									MIRROR
+								),
+								block(
+									'trim',
+									[0.31, y + s * long * 0.86, 0.114],
+									[half * 1.56, 0.014, 0.02],
+									MIRROR
+								)
+							]),
 							...hopper.ribs(
 								'trim',
 								3,

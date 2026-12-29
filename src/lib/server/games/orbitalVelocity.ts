@@ -38,6 +38,7 @@ import {
 	renamed,
 	shipNameOf
 } from '$lib/data/orbitalVelocity/hangar';
+import { fullnessOf } from '$lib/data/orbitalVelocity/capacity';
 import { CONFETTI_GAP, MERCHANT } from '$lib/data/orbitalVelocity/cosmetics';
 import { FLAG_SECONDS, readCountry } from '$lib/data/orbitalVelocity/flags';
 import {
@@ -185,7 +186,9 @@ import {
 	isEncounter
 } from '$lib/data/orbitalVelocity/spaceEncounters';
 import { EVENT_KINDS } from '$lib/data/orbitalVelocity/systemEvents';
-import { exitsOf, findSystem } from '$lib/data/orbitalVelocity/systems';
+import { DISSONANT, isDissonant } from '$lib/data/orbitalVelocity/dissonant';
+import { withDissonance } from '$lib/data/orbitalVelocity/dissonantSave';
+import { exitsOf, findSystem, lanesOf } from '$lib/data/orbitalVelocity/systems';
 import { HOME_SYSTEM } from '$lib/data/orbitalVelocity/systems/home';
 import { readTitle } from '$lib/data/orbitalVelocity/titles';
 import { isTrader, Traffic, type Party } from '$lib/server/games/orbitalVelocityTraffic';
@@ -478,7 +481,7 @@ function canMove(
 			!licenseMissing('gates', object.id, licenses) &&
 			exitsOf(object).some((exit) => exit.system === to?.id)
 	);
-	return !to || !from || to === from || gates || from.links.includes(to.id);
+	return !to || !from || to === from || gates || lanesOf(from).includes(to.id);
 }
 
 /** The system of a port a pilot asks to come back at, or null if it isn't one that's friendly to them. */
@@ -486,7 +489,8 @@ function refugeFor(save: PilotSave, at: unknown): string | null {
 	const { system: id, port: portId } = (at ?? {}) as Partial<PortPlace>;
 	const system = findSystem(id);
 	const port = system?.objects.find((object) => object.id === portId);
-	return system && port && isFriendlyPort(port, system, save) ? system.id : null;
+	const friendly = system && port && isFriendlyPort(port, system, save);
+	return friendly && !isDissonant(system.id) ? system.id : null;
 }
 
 /** The port a pilot is landed at, if they're landed. */
@@ -568,6 +572,7 @@ export const orbitalVelocity = {
 		const adrift = new AdriftCargo();
 		/** Traders that a pilot has destroyed or robbed, which the others may still see. */
 		const reported = new Set<string>();
+		const emptied = new Set<string>();
 		const sandbox = inSandbox ? new SandboxRoom(followSandbox, room, session) : null;
 		const rules = () => sandbox?.scene.rules ?? GAME_RULES;
 		let marketSavedAt = Date.now();
@@ -648,7 +653,9 @@ export const orbitalVelocity = {
 
 		const shipsIn = (system: StarSystem): OvShipsMessage['ships'] => [
 			...inSystem(system).map(([id, { ship, at }]) => {
-				const { ship: own, title, cosmetics } = accounts.get(id)?.save ?? {};
+				const { save } = accounts.get(id) ?? {};
+				const { ship: own, title, cosmetics } = save ?? {};
+				const full = save ? fullnessOf(save) : undefined;
 				const fight = fights.of(id);
 				return {
 					id,
@@ -656,6 +663,7 @@ export const orbitalVelocity = {
 					...(title ? { title } : {}),
 					...(cosmetics?.worn.length ? { worn: cosmetics.worn } : {}),
 					...(own && { fit: { mounts: own.mounts, outfits: own.outfits, editions: own.editions } }),
+					...(full === undefined ? {} : { full }),
 					...(fight ? { fight } : {}),
 					...ship,
 					at
@@ -668,6 +676,7 @@ export const orbitalVelocity = {
 				pilot,
 				plain,
 				behaviorClass,
+				...(emptied.has(id) ? { full: 0 } : {}),
 				...ship,
 				at
 			}))
@@ -713,8 +722,11 @@ export const orbitalVelocity = {
 				};
 				if (!pilot) return { ...who, at: null };
 				const { shipClass, landed, jumping } = pilot.ship;
-				const at = { system: pilot.system?.id ?? null, shipClass, landed, jumping };
-				const spot = landed && (save && isHeld(save) ? 'cell' : arena.fighting(id) ? 'bout' : told);
+				const lost = isDissonant(pilot.system?.id);
+				const at = lost
+					? { system: null, shipClass, landed: null, jumping }
+					: { system: pilot.system?.id ?? null, shipClass, landed, jumping };
+				const spot = at.landed && (save && isHeld(save) ? 'cell' : arena.fighting(id) ? 'bout' : told);
 				return { ...who, at, ...(spot ? { spot } : {}) };
 			});
 
@@ -843,6 +855,7 @@ export const orbitalVelocity = {
 			deeds,
 			runs,
 			visited,
+			dissonant,
 			country,
 			crew,
 			cards,
@@ -881,6 +894,7 @@ export const orbitalVelocity = {
 			deeds,
 			runs,
 			visited,
+			dissonant,
 			country,
 			crew,
 			cards,
@@ -1083,6 +1097,7 @@ export const orbitalVelocity = {
 				if (system) changed.add(system);
 			},
 			jettison: putOverboard,
+			empty,
 			crate(id, which) {
 				const crate = adrift.find(pilots.get(id)?.system?.id ?? '', which);
 				return crate?.finder && crate.finder !== id ? null : crate;
@@ -1825,6 +1840,7 @@ export const orbitalVelocity = {
 			const pilot = pilots.get(id);
 			const planet = pilot?.system?.objects.find((object) => object.id === objectId);
 			if (!pilot || pilot.ship.landed || !canSurvey(planet)) return;
+			if (isDissonant(pilot.system?.id)) return;
 			if (!effectsOf(save.ship).probes || !due(account, 'survey', SURVEY_GAP)) return;
 			const first = !save.surveys.includes(planet.id);
 			const more = 1 + crewBonus(save.crew, save.ship.shipClass, 'surveys');
@@ -2011,6 +2027,12 @@ export const orbitalVelocity = {
 			return true;
 		}
 
+		function empty(ship: string): void {
+			if (!isTrader(ship)) return;
+			if (emptied.size > MOST_REPORTED) emptied.clear();
+			emptied.add(ship);
+		}
+
 		/**
 		 * Shows everyone in the system a ship that breaks up, and the cargo one leaves. Fights only
 		 * happen in the pilot's own browser, so which ship it was and where are taken on trust.
@@ -2032,6 +2054,7 @@ export const orbitalVelocity = {
 			}
 			if (!isNews('spill', ship.ship)) return;
 			const handed = update.handed === true;
+			if (handed) empty(ship.ship);
 			const { cargo } = bootyOf(ship.ship, ship.shipClass, ship.faction);
 			const spill = handed
 				? cargo && {
@@ -2086,6 +2109,7 @@ export const orbitalVelocity = {
 			const [x, y] = [finite(update.x), finite(update.y)];
 			if (!system || !ship || ship.landed || ship.jumping || x === null || y === null) return;
 			if (guest && !inSandbox) return refuse(id, 'Sign in to leave messages');
+			if (isDissonant(system.id)) return refuse(id, 'The beacon won’t stay switched on here');
 			const text = readBeaconText(update.leave);
 			if (!text) return refuse(id, `Messages can be up to ${BEACONS.length} characters`);
 			if (!due(account, 'beacon', BEACONS.gap))
@@ -2126,7 +2150,8 @@ export const orbitalVelocity = {
 				)
 			);
 			for (const system of flown) {
-				const id = rollAnomaly(Math.random, dt);
+				const often = isDissonant(system.id) ? DISSONANT.anomalies : 1;
+				const id = rollAnomaly(Math.random, dt * often);
 				if (id) startAnomaly(system, id);
 			}
 		}
@@ -2532,7 +2557,8 @@ export const orbitalVelocity = {
 			const { landed } = ship;
 			const at = system?.id ?? save.system;
 			if (own === save.ship && save.system === at && save.landed === landed) return;
-			const lastPort = landed ? { system: at, port: landed } : save.lastPort;
+			const lastPort =
+				landed && !isDissonant(at) ? { system: at, port: landed } : save.lastPort;
 			const mended = landed ? { loss: null, internals: 1 } : {};
 			account.save = { ...save, ...mended, system: at, landed, lastPort, ship: own };
 			account.changed = account.keeps;
@@ -2881,8 +2907,9 @@ export const orbitalVelocity = {
 						record: counted(account.save.record, { jumps: 1 })
 					});
 					const spilled = spill(player.id, after.spilled);
-					const met =
-						!sandbox && Math.random() < ALLIES.chance
+					const met = isDissonant(system.id)
+						? null
+						: !sandbox && Math.random() < ALLIES.chance
 							? allyEvent(Math.random, system, account.save)
 							: !sandbox && Math.random() < ENCOUNTER.chance
 								? encounterIn(Math.random, system, account.save, account.met)
@@ -2899,6 +2926,10 @@ export const orbitalVelocity = {
 							...(left.length ? { left: left.map(({ name }) => name) } : {}),
 							...(spilled ? { spilled } : {})
 						});
+				}
+				if (system) {
+					const after = withDissonance(account.save, system.id);
+					if (after !== account.save) keep(player.id, account, after);
 				}
 				if (ship.landed && (ship.landed !== previous?.ship.landed || system !== previous.system))
 					arrive(player.id, account, pilot, !!previous && !previous.ship.landed);

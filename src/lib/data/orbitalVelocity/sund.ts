@@ -1,4 +1,4 @@
-import type { ModelPart, ShipClassId, ShipShape } from '$lib/types/orbitalVelocity';
+import type { ModelPart, ShipClassId, ShipModel, ShipShape } from '$lib/types/orbitalVelocity';
 import {
 	block,
 	plate,
@@ -167,9 +167,14 @@ export function design(
 	tier: number,
 	description: string,
 	style: Parameters<typeof engineType>[0],
-	build: (kit: ReturnType<typeof yard>, engine: number) => ShipShape,
+	build: (
+		kit: ReturnType<typeof yard>,
+		engine: number,
+		details: Record<string, number>
+	) => ShipShape,
 	dark = false,
-	finish = 0
+	finish = 0,
+	{ details, capacity }: Partial<Pick<ShipModel, 'details' | 'capacity'>> = {}
 ): ShipDesign {
 	return {
 		id,
@@ -189,8 +194,9 @@ export function design(
 				otherCrates: [0.11, 0.26, 0.24]
 			},
 			finish,
-			details: { engine: engineType(style) },
-			build: ({ engine }) => build(yard(), engine)
+			details: { engine: engineType(style), ...details },
+			...(capacity && { capacity }),
+			build: (values) => build(yard(), values.engine, values)
 		}
 	};
 }

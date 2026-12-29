@@ -14,6 +14,7 @@ import {
 	WELDING_COLOR,
 	WELDING_SPARKS
 } from '$lib/data/orbitalVelocity/effects';
+import { filledLook } from '$lib/data/orbitalVelocity/capacity';
 import { exhaustOf, paintedLook, type FancyExhaust } from '$lib/data/orbitalVelocity/cosmetics';
 import type {
 	CosmeticId,
@@ -732,6 +733,10 @@ export class ShipRenderer {
 	>();
 	private fancyStyles = new Map<FancyExhaust, Map<ShipExhaust, ExhaustStyles>>();
 	private fits = new Map<string, OutfitId[]>();
+	private fills = new Map<
+		string,
+		{ full: number; mix?: number; from?: ShipLook; look?: ShipLook }
+	>();
 	private empty!: WebGLVertexArrayObject;
 	private shields!: Shields;
 	/** By weapon, each with the color it was made in. */
@@ -878,13 +883,15 @@ export class ShipRenderer {
 		const { id, flags, stats } = ship;
 		const outfits = withRetros(flags, fitting);
 		const { details, colors } = look;
+		const before = this.built.get(key);
 		const work = buildShipInWorker({ ship: id, details, colors, outfits, stats }).then((made) => {
 			this.building.delete(key);
-			if (this.disposed || this.built.has(key)) return;
+			if (this.disposed || this.built.get(key) !== before) return;
 			// It may have left in the meantime.
-			if (key !== id && !this.looks.has(key) && !this.fits.has(key)) return;
+			if (key !== id && ![this.looks, this.fits, this.fills].some((own) => own.has(key))) return;
 			if (!made) return void this.build(key, look, ship, fitting);
 			const { shape, mesh, reach } = made;
+			if (before) this.discard(before);
 			this.store(key, look, outfits.join(), shape, mesh, reach);
 		});
 		this.building.set(key, work);
@@ -961,6 +968,21 @@ export class ShipRenderer {
 		this.fits.set(id, outfits);
 	}
 
+	fill(id: string, full: number, mix?: number): void {
+		const old = this.fills.get(id);
+		if (old?.full !== full || old.mix !== mix) this.fills.set(id, { full, mix });
+	}
+
+	private filled(id: string, look: ShipLook, { model }: ShipClass): ShipLook | null {
+		const fill = this.fills.get(id);
+		if (!fill || !model.capacity) return null;
+		if (fill.from !== look || !fill.look) {
+			fill.from = look;
+			fill.look = filledLook(look, model, fill.full, fill.mix);
+		}
+		return fill.look;
+	}
+
 	private builtFor(id: string, ship: ShipClass): BuiltShip {
 		return this.build(...this.wanted(id, ship));
 	}
@@ -968,13 +990,22 @@ export class ShipRenderer {
 	/** The same, or its class without what sets it apart while it's being built in the background, or null. */
 	private builtYet(id: string, ship: ShipClass): BuiltShip | null {
 		const wanted = this.wanted(id, ship);
-		if (!this.lazy || this.built.has(wanted[0])) return this.build(...wanted);
+		const [key, look, , outfits] = wanted;
+		const old = this.built.get(key);
+		const refilling =
+			!!old &&
+			this.fills.has(id) &&
+			old.look !== look &&
+			old.look.colors === look.colors &&
+			old.fit === withRetros(ship.flags, outfits).join();
+		if (!this.lazy || (old && !refilling)) return this.build(...wanted);
 		void this.buildLater(...wanted);
-		return this.built.get(ship.id) ?? null;
+		return old ?? this.built.get(ship.id) ?? null;
 	}
 
 	private wanted(id: string, ship: ShipClass): [string, ShipLook, ShipClass, OutfitId[]] {
-		const own = this.looks.get(id);
+		const worn = this.looks.get(id);
+		const own = this.filled(id, worn ?? ship.look, ship) ?? worn;
 		const outfits = this.fits.get(id) ?? [];
 		return [own || outfits.length ? id : ship.id, own ?? ship.look, ship, outfits];
 	}
@@ -1160,7 +1191,9 @@ export class ShipRenderer {
 		for (const id of this.motions.keys()) if (!ids.has(id)) this.motions.delete(id);
 		for (const id of this.wrecks.keys()) if (!ids.has(id)) this.wrecks.delete(id);
 		for (const id of this.worn.keys()) if (!ids.has(id)) this.worn.delete(id);
-		for (const id of this.looks.keys()) if (!ids.has(id)) this.undress(id);
+		for (const looks of [this.looks, this.fills])
+			for (const id of looks.keys()) if (!ids.has(id)) this.undress(id);
+		for (const id of this.fills.keys()) if (!ids.has(id)) this.fills.delete(id);
 	}
 
 	private undress(id: string): void {

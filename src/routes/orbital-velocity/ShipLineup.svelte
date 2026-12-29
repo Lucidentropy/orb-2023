@@ -9,6 +9,7 @@
 	import { fade, fly } from 'svelte/transition';
 	import { codexSections } from '$lib/data/orbitalVelocity/codex';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { STAGES } from '$lib/data/orbitalVelocity/loads';
 	import { humanHeight, metersLong } from '$lib/data/orbitalVelocity/humanHeight';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { PICTURES, SHEET_SCALES, shipPicture } from '$lib/data/orbitalVelocity/pictures';
@@ -26,6 +27,7 @@
 	import { SHIP_ACCENTS, SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
 	import { classLabel, classRange, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type {
+		Capacity,
 		ShipClass,
 		ShipClassId,
 		ShipState,
@@ -99,8 +101,14 @@
 	/** Width of the details beside the ships, and how wide the view has to be for them to fit there. */
 	const DETAILS = 400;
 	const WIDE = 900;
+	const ROOMY = 1200;
+	const HOLDS: Record<Capacity, string> = {
+		cargo: 'Cargo',
+		passengers: 'Passengers',
+		fuel: 'Fuel'
+	};
 	/** Radians a second a picked ship turns, and radians it turns for each pixel of a drag. */
-	const SPIN = 0.45;
+	const SPIN = 0.225;
 	const DRAG_TURN = 0.009;
 	/** The camera swings between these leans, from above to a little below, and back in this many seconds. */
 	const SWING = [VIEW_TILT, (112 * Math.PI) / 180];
@@ -426,6 +434,8 @@
 	const sharp = $state<Record<number, boolean>>({});
 	const sharpening = new Set<number>();
 	let picked = $state<number | null>(null);
+	let full = $state(STAGES);
+	const fullText = $derived(full === STAGES ? 'Full' : full ? `${full}/${STAGES}` : 'Empty');
 	let dragging = $state(false);
 	/** Whether the picked ship is shown from the front next to a person. */
 	let measuring = $state(false);
@@ -569,6 +579,7 @@
 		if (!sheet) return;
 		if (picked === null) sheetZoom = goal.zoom;
 		picked = index;
+		full = STAGES;
 		draft = { ...notes[slots[index].ship.id] };
 		noteProblem = '';
 		speed = [0, 0];
@@ -615,6 +626,7 @@
 
 	function close() {
 		picked = null;
+		full = STAGES;
 		measuring = false;
 		goal = within({ ...goal, zoom: sheetZoom });
 		root.focus({ preventScroll: true });
@@ -868,7 +880,7 @@
 	 * Draws a ship in the middle of what's being drawn, leaned as it's posed. The live one is kept
 	 * apart, so it can turn on its own.
 	 */
-	function drawShip({ ship }: Slot, { angle, tilt }: typeof pose, live = false) {
+	function drawShip({ ship }: Slot, { angle, tilt }: typeof pose, id: string = ship.id) {
 		// Undoes how the renderer evens out headings for the game's own view, so the ship turns steadily.
 		const heading = Math.atan2(Math.sin(angle) / Math.cos(VIEW_TILT), Math.cos(angle));
 		const state: ShipState = {
@@ -890,7 +902,7 @@
 		};
 		ships!.viewTilt = tilt;
 		ships!.leaning = false;
-		ships!.draw(live ? 'live' : ship.id, state, 0, 0, paint);
+		ships!.draw(id, state, 0, 0, paint);
 	}
 
 	/** Draws a ship onto a canvas of its own. */
@@ -932,7 +944,12 @@
 
 	/** Draws the picked ship straight on the screen, in place of its picture. */
 	function drawLive() {
-		if (!stage || !sheet || turning === null) return;
+		if (!stage || !sheet) return;
+		if (turning === null) return ships?.keep(new Set());
+		const slot = slots[turning];
+		const id = full < STAGES ? `filled-${slot.ship.id}` : 'live';
+		ships!.keep(new Set([id]));
+		if (full < STAGES) ships!.fill(id, full);
 		const scale = window.devicePixelRatio || 1;
 		const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
 		if (screen.width !== w) screen.width = w;
@@ -942,7 +959,7 @@
 		stage.within(() => {
 			stage!.translate(corner[0] + x * view.zoom, corner[1] + y * view.zoom);
 			stage!.zoom(view.zoom);
-			drawShip(slots[turning!], pose, true);
+			drawShip(slot, pose, id);
 		});
 	}
 
@@ -1417,6 +1434,27 @@
 			<Human class={['text-white', wide ? 'h-14' : 'h-8']} />
 			Human Height
 		</button>
+	{/if}
+
+	{#if slot?.ship.model.capacity && solid === picked}
+		<label
+			class="absolute z-10 flex w-64 -translate-x-1/2 items-center gap-3"
+			style:left={wide ? `calc(50% - ${DETAILS / 2}px)` : '50%'}
+			style:bottom={wide ? (width >= ROOMY ? '2.5rem' : '7rem') : 'calc(40% + 4.5rem)'}
+			transition:fade={{ duration: isCalm() ? 0 : 100 }}
+		>
+			<span class="game-label">{HOLDS[slot.ship.model.capacity.of]}</span>
+			<input
+				class="min-w-0 flex-1 accent-orb-highlight"
+				type="range"
+				min="0"
+				max={STAGES}
+				step="1"
+				aria-valuetext={fullText}
+				bind:value={full}
+			/>
+			<span class="w-12 text-white tabular-nums" aria-hidden="true">{fullText}</span>
+		</label>
 	{/if}
 
 	{#if measuring && slot && picked !== null}

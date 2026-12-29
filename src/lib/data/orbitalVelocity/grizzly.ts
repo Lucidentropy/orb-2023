@@ -1,6 +1,7 @@
 import { design } from './catalogKit';
 import { barrel } from './hullForms';
 import { belly, clutter, lit, portholes, ribs } from './kitParts';
+import { CARGO, levels } from './loads';
 import { bins, conveyor, DUSTY, hazard, heap, lookout, roller } from './miningParts';
 import { block, mast, MIRROR, slab, type ShipDesign } from './shipParts';
 import { beam } from './solidParts';
@@ -13,7 +14,7 @@ const base = design(
 	4,
 	'Clusters',
 	'Named for the bars over its hopper: what falls through is ore, and what doesn’t goes around again. The cab is on one side because that’s where there was room.',
-	(k, e) => {
+	(k, e, _length, details) => {
 		const { parts, box, link, grille, station, finish } = k;
 
 		box('plating', 0, 0.66, -0.16, 0.76, 0.44, 0.035);
@@ -74,9 +75,14 @@ const base = design(
 
 		box('plating', 0, -0.2, -0.1, 0.62, 0.86, 0.12, 0.02);
 		box('hull', 0.31, -0.22, -0.06, 0.05, 0.82, 0.06, 0.01);
+		const { load, seed } = details;
+		const full = levels(details, 6);
 		for (const [i, y] of [-0.095, -0.305, -0.515].entries())
-			bins(k, 11 + i, [0.095, 0.4], [y - 0.095, y + 0.095], [-0.05, 0.1], 0.014, 0.034);
-		conveyor(k, 21, [-0.6, 0.05], 0.1, 0.062, 0.026);
+			bins(k, 11 + i + seed, [0.095, 0.4], [y - 0.095, y + 0.095], [-0.05, 0.1], 0.014, 0.034, [
+				full[i * 2],
+				full[i * 2 + 1]
+			]);
+		conveyor(k, 21, [-0.6, 0.05], 0.1, 0.062, 0.026, load > 0);
 		for (const y of [-0.095, -0.305, -0.515])
 			parts.push(
 				slab(
@@ -143,7 +149,8 @@ const base = design(
 			bellyShade: true,
 			panels: 2
 		};
-	}
+	},
+	CARGO
 );
 
 export const GRIZZLY: ShipDesign = {

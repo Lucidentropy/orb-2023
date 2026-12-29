@@ -4,6 +4,7 @@ import { belly, clutter, funnel, lit, longGun, portholes, ribs, type Kit } from 
 import { blastWall, fieldBays, landingPad } from './landingPads';
 import { blade, form, tailFin } from './hullForms';
 import { lightBar, PATROL_PAINT, patrolHoops, wraparound } from './patrolLook';
+import { CARGO, manifest, onSide, stow, taken } from './loads';
 import { towerDeck } from './escorts';
 import { mast, MIRROR, slab, type ShipDesign } from './shipParts';
 import { beam, blend, solid, type Paint, type Point } from './solidParts';
@@ -282,7 +283,7 @@ const droverDesign = design(
 	5,
 	'Drums',
 	'A fast freighter with twelve sealed canisters slung along its sides. It carries half a bulk load and arrives a week sooner.',
-	(k, e, length) => {
+	(k, e, length, details) => {
 		const { parts, box, battery, station, finish } = k;
 		// One smooth fuselage, pale above and graphite below, with a long tapered nose.
 		const h = form([
@@ -346,8 +347,14 @@ const droverDesign = design(
 			0.17
 		);
 		parts.push(...sponson.body('trim'), sponson.patch('accent', [-0.46, 0.48], [-6, 6], 0.003));
+		const load = manifest(details, 12, { own: 0.5 });
+		box('plating', 0.24, -0.43, 0.05, 0.05, 0.05, 0.09, 0.006);
 		for (let i = 0; i < 6; i++) {
 			const y = 0.42 - i * 0.17;
+			for (const end of [-0.05, 0.05]) {
+				box('trim', 0.23, y + end, -0.04, 0.08, 0.014, 0.016, 0.003);
+				box('accent', 0.272, y + end, -0.034, 0.006, 0.014, 0.016, 0, true);
+			}
 			const can = form(
 				[
 					[y + 0.076, 0.016, 0.054, 0.016, -0.02, 0.8],
@@ -357,12 +364,23 @@ const droverDesign = design(
 				],
 				0.24
 			);
-			parts.push(
-				...can.body('crates'),
-				can.hoop('trim', [y + 0.04, y + 0.046], 0.0025),
-				can.hoop('trim', [y - 0.046, y - 0.04], 0.0025),
-				can.patch('windows', [y - 0.03, y + 0.03], [-4, 4], 0.003, { light: 'steady' })
-			);
+			for (const [n, side] of [1, -1].entries()) {
+				const slot = load[i * 2 + n];
+				if (!slot.aboard) continue;
+				parts.push(
+					...(slot.kind === 'own'
+						? onSide(
+								[
+									...can.body(details.seed ? slot.paint : 'crates'),
+									can.hoop('trim', [y + 0.04, y + 0.046], 0.0025),
+									can.hoop('trim', [y - 0.046, y - 0.04], 0.0025),
+									can.patch('windows', [y - 0.03, y + 0.03], [-4, 4], 0.003, { light: 'steady' })
+								],
+								side
+							)
+						: stow(slot, [0.24 * side, y, 0.022], [0.104, 0.15, 0.124]))
+				);
+			}
 		}
 		// Smooth engine nacelles with a lit ring around each intake.
 		const nacelle = form(
@@ -397,7 +415,8 @@ const droverDesign = design(
 			],
 			[0.62, -0.8, 0.02]
 		);
-	}
+	},
+	CARGO
 );
 
 /** Vey's flagship freighter wears gloss paint in pearl and graphite rather than the yard's plating. */
@@ -572,7 +591,7 @@ const caravanDesign = design(
 	5,
 	'Slots',
 	'A freighter with three landing pads on its roof and room below for a dozen fighters. Convoys club together to hire one rather than pay for an escort each.',
-	(k, e) => {
+	(k, e, _length, details) => {
 		const { parts, hull, panel, box, link, grille, battery, station, finish } = k;
 		hull(
 			[
@@ -610,13 +629,46 @@ const caravanDesign = design(
 		fieldBays(k, 0.244, [0.08, 0.016], [11, 2], [0.078, 0.04], 0.03);
 		portholes(k, 0.297, [-0.42, 0.58], 0.108, 60, 0.006);
 		clutter(k, 139, [0.25, 0.29], [-0.4, 0.56], 0.118, 0.014, 20);
-		// Freight cells slung below the hangar.
+		// Freight cells slung below the hangar, reaching out past its sides.
+		const cells = manifest(details, 16, { own: 0.4 });
+		box('plating', 0.25, 0, -0.118, 0.12, 1.3, 0.014, 0.004);
 		for (let i = 0; i < 8; i++) {
 			const y = 0.56 - i * 0.16;
-			const color = (['crates', 'otherCrates', 'trim'] as const)[i % 3];
-			box(color, 0.17, y, -0.17, 0.15, 0.14, 0.09, 0.012);
-			box('plating', 0.17, y, -0.17, 0.156, 0.014, 0.096, 0, true);
-			box('nozzles', 0.248, y, -0.17, 0.006, 0.1, 0.06, 0, true);
+			for (const end of [-0.074, 0.074])
+				box('trim', 0.27, y + end, -0.12, 0.15, 0.01, 0.024, 0.002);
+			for (const [n, side] of [1, -1].entries()) {
+				const slot = cells[i * 2 + n];
+				if (!slot.aboard) continue;
+				const color = details.seed
+					? slot.paint
+					: (['crates', 'otherCrates', 'trim'] as const)[i % 3];
+				const cell = taken(parts, () => {
+					box(color, 0.262, y, -0.17, 0.15, 0.132, 0.09, 0.012);
+					box('plating', 0.262, y, -0.17, 0.156, 0.014, 0.096, 0, true);
+					box('nozzles', 0.34, y, -0.17, 0.006, 0.1, 0.06, 0, true);
+					box('trim', 0.32, y, -0.123, 0.018, 0.09, 0.006, 0, true);
+				});
+				parts.push(
+					...(slot.kind === 'own'
+						? onSide(cell, side)
+						: stow(slot, [0.262 * side, y, -0.172], [0.15, 0.134, 0.096]))
+				);
+			}
+		}
+		if (details.seed) {
+			const pads = details.seed % 3 ? [-0.18, 0.17] : [-0.18];
+			const deck = manifest(details, pads.length * 6, { own: 0 });
+			for (const [i, slot] of deck.entries()) {
+				const [column, row] = [(i % 3) - 1, Math.floor((i % 6) / 3)];
+				if (slot.aboard)
+					parts.push(
+						...stow(
+							slot,
+							[column * 0.074, pads[Math.floor(i / 6)] + (row - 0.5) * 0.1, 0.21],
+							[0.064, 0.092, 0.062]
+						)
+					);
+			}
 		}
 		box('plating', 0, -0.03, -0.17, 0.2, 1.3, 0.1, 0.02);
 		ribs(k, 'nozzles', 0, [-0.66, 0.6], -0.225, 0.19, 0.016, 16, 0.014);
@@ -654,7 +706,8 @@ const caravanDesign = design(
 			],
 			[0.26, -0.72, 0.05]
 		);
-	}
+	},
+	CARGO
 );
 
 /** The Caravan's glass is the blue of its bays' forcefields. */

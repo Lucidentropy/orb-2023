@@ -10,6 +10,7 @@ export interface NumberControl {
 	degrees?: boolean;
 	/** What each value is called, from 0 up, for a choice rather than an amount. */
 	names?: string[];
+	usual?: number[];
 	/** Added after planets were first made from seeds. Randomize leaves it alone, so those planets stay as they were. */
 	later?: true;
 }

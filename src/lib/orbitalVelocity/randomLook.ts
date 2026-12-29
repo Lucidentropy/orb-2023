@@ -34,7 +34,8 @@ export const range = (min: number, max: number, random = Math.random) =>
 
 /** Mostly near the ready-made value, so the result still looks like its type. */
 function randomNumber(control: NumberControl, start: number, random = Math.random): number {
-	const { min, max, step } = control;
+	const { min, max, step, usual } = control;
+	if (usual) return usual[Math.floor(random() * usual.length)];
 	const strayed = toShown(control, start) + range(-1, 1, random) * random() * (max - min) * SPREAD;
 	return toStored(control, Number((Math.round(strayed / step) * step).toFixed(4)));
 }

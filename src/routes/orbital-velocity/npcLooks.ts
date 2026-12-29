@@ -17,7 +17,7 @@ const seedOf = (text: string) =>
  * How a ship that nobody is playing looks, the same for everyone: its faction's livery if it takes
  * one, else random colors if its class allows them, else its class's own. Special ships always look
  * like their class. A `plain` ship is part of a fleet, which all wear one livery and otherwise look
- * just like their class.
+ * just like their class, but for what they carry.
  */
 export function npcLook(
 	ship: ShipClass,
@@ -27,7 +27,11 @@ export function npcLook(
 ): NpcLook {
 	if (ship.special) return { look: ship.look, marking: null };
 	const random = randomShipLook(ship, seededRandom(Number(id.replace(/\D/g, ''))));
-	const details = plain ? ship.look.details : random.details;
+	const { capacity } = ship.model;
+	const load = [capacity?.detail, capacity?.mix].flatMap((key) =>
+		key ? [[key, random.details[key]]] : []
+	);
+	const details = plain ? { ...ship.look.details, ...Object.fromEntries(load) } : random.details;
 	const owner = faction ? FACTIONS[faction] : null;
 	if (owner?.liveries.length && ship.flags.takesLivery) {
 		const choice = seededRandom(seedOf(plain ? owner.id : `${owner.id}:${id}`));
@@ -36,5 +40,5 @@ export function npcLook(
 		return { look: { ...ship.look, colors, details }, marking };
 	}
 	if (!plain && ship.flags.allowRandomPalette) return { look: random, marking: null };
-	return { look: plain ? ship.look : { ...ship.look, details }, marking: null };
+	return { look: { ...ship.look, details }, marking: null };
 }

@@ -4,13 +4,15 @@ import { prismHull } from './prismHull';
 import { cargoHold, holdPaint } from './cargoHold';
 import { hallamPaint, lightPods, powerBay, wheelhouse, manifold } from './hallam';
 import { freighterBelly, tankerBow } from './hallamRefit';
-import type { ModelPart } from '$lib/types/orbitalVelocity';
+import { CARGO, manifest, type Slot } from './loads';
+import type { BlockPart, ModelPart } from '$lib/types/orbitalVelocity';
 import {
 	band,
 	block,
 	bridge,
 	deckWindows,
 	engineType,
+	lathe,
 	mast,
 	MIRROR,
 	pair,
@@ -39,10 +41,13 @@ export const LIGHT_FREIGHTER: ShipDesign = {
 		colors: hallamPaint,
 		details: {
 			engine: engineType('Drums'),
-			rows: { label: 'Pod pairs', min: 0, max: 5, step: 1, start: 3 },
-			layers: { label: 'Pod layers', min: 1, max: 2, step: 1, start: 1 }
+			rows: { label: 'Pod pairs', min: 3, max: 5, step: 1, start: 3 },
+			layers: { label: 'Pod layers', min: 1, max: 2, step: 1, start: 1, usual: [1, 1, 1, 2] },
+			...CARGO.details
 		},
-		build: ({ engine, rows, layers }) => {
+		capacity: CARGO.capacity,
+		build: ({ engine, rows, layers, load, seed }) => {
+			const pods = manifest({ load, seed }, rows * layers * 2, { own: 0.4 });
 			// A square bow block that holds the crew, with a chin for the gun.
 			const bow = prismHull([
 				[0.995, 0.15, 0.08, -0.1, 0.35],
@@ -94,7 +99,7 @@ export const LIGHT_FREIGHTER: ShipDesign = {
 					...keel.body('plating'),
 					...keel.ribs('trim', 12, [-0.56, 0.54], 0, [0, 1], 0.012, 0.006),
 					...keel.ribs('trim', 12, [-0.56, 0.54], 4, [0, 1], 0.012, 0.006),
-					...lightPods(rows, layers),
+					...lightPods(rows, layers, pods, seed > 0),
 					...stern.body('hull'),
 					stern.band('accent', [-0.7, -0.67], 0.004),
 					stern.band('trim', [-0.91, -0.89], 0.008),
@@ -124,28 +129,125 @@ export const LIGHT_FREIGHTER: ShipDesign = {
 	}
 };
 
+function pressureTank(
+	{ kind, paint }: Slot,
+	[x, y, z]: [number, number, number],
+	size: number,
+	long: number
+): ModelPart[] {
+	const r = size * 0.47;
+	const ring = (
+		color: ModelPart['color'],
+		along: number,
+		out: number,
+		thick: number,
+		more: Partial<BlockPart> = {}
+	): ModelPart =>
+		block(color, [x, y + along, z], [r * 2 * out, thick, r * 2 * out], {
+			...ROUND,
+			segments: 20,
+			...more
+		});
+	const body = (color: ModelPart['color'], along: number, half: number, cap: number): ModelPart =>
+		lathe(
+			color,
+			[x, z],
+			[
+				[-half, 0],
+				[-half + cap * 0.1, r * 0.48],
+				[-half + cap * 0.42, r * 0.82],
+				[-half + cap, r],
+				[half - cap, r],
+				[half - cap * 0.42, r * 0.82],
+				[half - cap * 0.1, r * 0.48],
+				[half, 0]
+			].map(([off, wide]): [number, number] => [y + along + off, wide])
+		);
+	const neck = block('plating', [x, y, z], [r * 0.7, long, r * 0.7], ROUND);
+	if (kind === 'tank')
+		return [
+			neck,
+			body(paint, 0, long / 2, r * 0.7),
+			...[-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3].map((share) =>
+				ring('trim', share * long, 1.07, long * 0.022)
+			),
+			ring('windows', long * 0.05, 1.03, long * 0.012, { light: 'steady', closeUp: true })
+		];
+	const count = kind === 'pair' ? 2 : Math.max(1, Math.min(3, Math.round(long / (r * 2))));
+	const half = long / count / 2;
+	return [
+		neck,
+		...Array.from({ length: count }, (_, i): ModelPart[] => {
+			const along = (i + 0.5 - count / 2) * half * 2;
+			const color = i % 2 ? 'trim' : paint;
+			const round = Math.min(half * 0.97, r);
+			return [
+				body(
+					color,
+					along,
+					kind === 'pair' ? half * 0.95 : round,
+					kind === 'pair' ? r * 0.5 : round * 0.86
+				),
+				ring('plating', along, 1.05, long * 0.03),
+				ring('crates', along + long * 0.03, 1.04, long * 0.012),
+				ring('plating', along - long * 0.03, 1.03, long * 0.01, { closeUp: true })
+			];
+		}).flat()
+	];
+}
+
 export const TANKER: ShipDesign = {
 	id: 'tanker',
 	name: 'Tanker',
 	maker: 'hallam',
 	tier: 4,
-	description: 'Rings of pressure tanks around one long pipe. It runs on what it carries, so it hardly ever has to stop for fuel. Please don’t shoot near it.',
+	description:
+		'Rings of pressure tanks around one long pipe. It runs on what it carries, so it hardly ever has to stop for fuel. Please don’t shoot near it.',
 	model: {
 		colors: hallamPaint,
 		details: {
 			engine: engineType('Bells'),
 			rows: { label: 'Rings of tanks', min: 2, max: 7, step: 1, start: 5 },
-			around: { label: 'Tanks in each ring', min: 4, max: 8, step: 1, start: 6 }
+			around: { label: 'Tanks in each ring', min: 4, max: 8, step: 1, start: 6 },
+			...CARGO.details
 		},
-		build: ({ engine, rows, around }) => {
+		capacity: CARGO.capacity,
+		build: ({ engine, rows, around, load, seed }) => {
 			const pitch = 1.14 / rows;
-			const tanks = Array.from({ length: rows * around }, (_, i): ModelPart[] => {
-				const row = i % rows;
-				const angle = ((Math.floor(i / rows) + 0.5) / around) * Math.PI * 2;
+			const cargo = manifest({ load, seed }, rows * around, {
+				own: 0.45,
+				kinds: ['spheres', 'pair', 'tank']
+			});
+			const tanks = cargo.flatMap((slot, i): ModelPart[] => {
+				const row = Math.floor(i / around);
+				const angle = (((i % around) + 0.5) / around) * Math.PI * 2;
 				const size = Math.min(0.24, 1.35 / around);
+				const y = 0.48 - pitch * (row + 0.5);
+				const at = (out: number): [number, number, number] => [
+					Math.cos(angle) * out,
+					y,
+					Math.sin(angle) * out * 0.83
+				];
+				if (!slot.aboard)
+					return [
+						block('plating', at(0.13), [size * 0.5, pitch * 0.62, size * 0.5], {
+							bevel: size * 0.1
+						}),
+						...[-0.24, 0.24].map((off) =>
+							block(
+								'trim',
+								[at(0.16)[0], y + off * pitch, at(0.16)[2]],
+								[size * 0.7, 0.02, size * 0.7],
+								{
+									bevel: size * 0.12
+								}
+							)
+						)
+					];
+				if (slot.kind !== 'own') return pressureTank(slot, at(0.24), size, pitch - 0.05);
 				const tank = block(
-					row % 3 === 1 ? 'otherCrates' : 'hull',
-					[Math.cos(angle) * 0.24, 0.48 - pitch * (row + 0.5), Math.sin(angle) * 0.2],
+					seed ? slot.paint : row % 3 === 1 ? 'otherCrates' : 'hull',
+					[Math.cos(angle) * 0.24, y, Math.sin(angle) * 0.2],
 					[size, pitch - 0.07, size],
 					{ ...ROUND, segments: 20 }
 				);
@@ -170,7 +272,7 @@ export const TANKER: ShipDesign = {
 						{ ...ROUND, front: [1.44, 1.44], closeUp: true }
 					)
 				];
-			}).flat();
+			});
 			// A faceted engine section that narrows off the last ring of tanks and flares to the drives.
 			const stern = prismHull([
 				[-0.655, 0.18, 0.15, -0.15, 0.4],
@@ -197,8 +299,20 @@ export const TANKER: ShipDesign = {
 				// The drive plate: a dark recess with each nozzle in a shroud and a lit ring.
 				block('nozzles', [0, -0.9, 0], [0.48, 0.012, 0.26], { bevel: 0.02 }),
 				...nozzles.flatMap(([x, , z, r]): ModelPart[] => [
-					{ ring: r * 0.62, tube: [r * 0.32, 0.05], at: [x, -0.905, z], color: 'plating', mirror: !!x },
-					{ ring: r * 0.62 + r * 0.16, tube: [r * 0.05, 0.052], at: [x, -0.905, z], color: 'trim', mirror: !!x },
+					{
+						ring: r * 0.62,
+						tube: [r * 0.32, 0.05],
+						at: [x, -0.905, z],
+						color: 'plating',
+						mirror: !!x
+					},
+					{
+						ring: r * 0.62 + r * 0.16,
+						tube: [r * 0.05, 0.052],
+						at: [x, -0.905, z],
+						color: 'trim',
+						mirror: !!x
+					},
 					{
 						ring: r * 0.5,
 						tube: [r * 0.04, 0.006],
@@ -264,10 +378,11 @@ export const HEAVY_FREIGHTER: ShipDesign = {
 		colors: holdPaint,
 		details: {
 			engine: engineType('Drums'),
-			rows: { label: 'Rows of cargo', min: 0, max: 10, step: 1, start: 10 },
-			layers: { label: 'Cargo layers', min: 2, max: 4, step: 1, start: 3 }
+			layers: { label: 'Cargo layers', min: 2, max: 4, step: 1, start: 3 },
+			...CARGO.details
 		},
-		build: ({ engine, rows, layers }) => {
+		capacity: CARGO.capacity,
+		build: ({ engine, layers, load, seed }) => {
 			const spine = block('plating', [0, 0, -0.113], [0.12, 1.6, 0.088], { bevel: 0.02 });
 			const bow = block('hull', [0, 0.84, 0], [0.5, 0.26, 0.26], {
 				front: [0.5, 0.55],
@@ -297,7 +412,7 @@ export const HEAVY_FREIGHTER: ShipDesign = {
 					band(bow, [0.88, 1.01], 'plating', 0.01),
 					...deckWindows(bow, 9, 0.02, 0.03),
 					...deckWindows(bow, 9, 0.012, -0.012),
-					...cargoHold(rows, layers),
+					...cargoHold(load, layers, seed),
 					...wheelhouse(0.343, 0.842, 0.112),
 					...powerBay(0.256, 0.19, 0.148),
 					...freighterBelly(),

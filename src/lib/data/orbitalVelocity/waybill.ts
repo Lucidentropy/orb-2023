@@ -1,5 +1,6 @@
 import { frameKit } from './facetShips';
 import { belly, clutter, portholes, ribs } from './kitParts';
+import { CARGO, manifest, onSide, stow, taken } from './loads';
 import { mast, MIRROR } from './shipParts';
 import type { Paint } from './solidParts';
 import { armored, house, husk, panes, type Section } from './structures';
@@ -14,7 +15,7 @@ export const WAYBILL = design(
 	5,
 	'Four tractor pods pull a train of sealed cassettes. Each rank unloads sideways so a stop need only take a few minutes.',
 	'Slots',
-	(_kit, engine) => {
+	(_kit, engine, details) => {
 		const k = frameKit(448);
 		const { parts, box, link, battery, station } = k;
 
@@ -113,6 +114,7 @@ export const WAYBILL = design(
 		}
 		box('hull', 0.2, 0.368, 0, 0.2, 0.016, 0.13, 0.012);
 
+		const load = manifest(details, ROWS * 6, { own: 0.45 });
 		for (let i = 0; i < ROWS; i++) {
 			const y = 0.287 - i * PITCH;
 			for (const [j, [x, z]] of [
@@ -120,22 +122,43 @@ export const WAYBILL = design(
 				[0.084, -0.137],
 				[0.189, 0]
 			].entries()) {
-				const c: Paint = (
-					['hull', 'otherCrates', 'trim', 'plating', 'crates', 'hull', 'plating'] as const
-				)[(i * 3 + j * 2) % 7];
 				const s = Math.sign(z);
-				box(c, x, y, z, s ? 0.166 : 0.225, 0.122, 0.13, 0.008);
-				if (s) {
-					box('nozzles', x, y, z + s * 0.066, 0.13, 0.1, 0.004);
-					ribs(k, c, x, [y - 0.05, y + 0.05], z + s * 0.069, 0.126, 0.006, 8, 0.007, true);
-					box('trim', x, y, z + s * 0.071, 0.014, 0.1, 0.006, 0, true);
-					ribs(k, 'nozzles', 0.168, [y - 0.05, y + 0.05], z, 0.003, 0.1, 8, 0.005, true);
-				} else {
-					box('nozzles', 0.302, y, 0, 0.004, 0.1, 0.106);
-					ribs(k, c, 0.305, [y - 0.05, y + 0.05], 0, 0.006, 0.1, 8, 0.007, true);
-					for (const off of [-0.02, 0.02])
-						box('trim', 0.308, y + off, 0, 0.004, 0.005, 0.106, 0, true);
-					box('windows', 0.306, y - 0.042, 0.055, 0.004, 0.008, 0.005, 0, true);
+				const fixed = !i && !j;
+				for (const [n, side] of [1, -1].entries()) {
+					const slot = load[i * 6 + j * 2 + n];
+					if (!slot.aboard && !fixed) continue;
+					if (slot.kind !== 'own' && !fixed) {
+						parts.push(
+							...stow(
+								slot,
+								s ? [x * side, y, z] : [0.234 * side, y, 0],
+								s ? [0.158, 0.12, 0.132] : [0.142, 0.12, 0.128]
+							)
+						);
+						continue;
+					}
+					const c: Paint =
+						details.seed && !fixed
+							? slot.paint
+							: (['hull', 'otherCrates', 'trim', 'plating', 'crates', 'hull', 'plating'] as const)[
+									(i * 3 + j * 2) % 7
+								];
+					const cassette = taken(parts, () => {
+						box(c, x, y, z, s ? 0.166 : 0.225, 0.122, 0.13, 0.008);
+						if (s) {
+							box('nozzles', x, y, z + s * 0.066, 0.13, 0.1, 0.004);
+							ribs(k, c, x, [y - 0.05, y + 0.05], z + s * 0.069, 0.126, 0.006, 8, 0.007, true);
+							box('trim', x, y, z + s * 0.071, 0.014, 0.1, 0.006, 0, true);
+							ribs(k, 'nozzles', 0.168, [y - 0.05, y + 0.05], z, 0.003, 0.1, 8, 0.005, true);
+						} else {
+							box('nozzles', 0.302, y, 0, 0.004, 0.1, 0.106);
+							ribs(k, c, 0.305, [y - 0.05, y + 0.05], 0, 0.006, 0.1, 8, 0.007, true);
+							for (const off of [-0.02, 0.02])
+								box('trim', 0.308, y + off, 0, 0.004, 0.005, 0.106, 0, true);
+							box('windows', 0.306, y - 0.042, 0.055, 0.004, 0.008, 0.005, 0, true);
+						}
+					});
+					parts.push(...onSide(cassette, side));
 				}
 			}
 			// A frame between each rank and the next, with a lock on every corner.
@@ -243,5 +266,8 @@ export const WAYBILL = design(
 			],
 			[0.43, 0.6, 0.125]
 		);
-	}
+	},
+	false,
+	0,
+	CARGO
 );

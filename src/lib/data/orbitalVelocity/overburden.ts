@@ -2,6 +2,7 @@ import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { design } from './catalogKit';
 import { drum, steps } from './hullForms';
 import { belly, clutter, lit, portholes, type Span } from './kitParts';
+import { CARGO, levels } from './loads';
 import { bins, conveyor, DUSTY, hazard, heap, lookout, roller } from './miningParts';
 import { block, mast, type ShipDesign } from './shipParts';
 import { beam, solid, type Paint, type Point } from './solidParts';
@@ -16,7 +17,7 @@ const base = design(
 	5,
 	'Clusters',
 	'A quarry that goes to the rock. Lasers crack it, two rows of crushers drag it in, and twenty-eight bins carry away whatever was worth having. The noise is worst in the bunks.',
-	(k, e) => {
+	(k, e, _length, details) => {
 		const { parts, hull, box, link, grille, battery, station, finish } = k;
 
 		const crusher = (x: number, y: number, low: number, high: number, r: number): ModelPart[] => {
@@ -197,12 +198,16 @@ const base = design(
 			'plating',
 			20
 		);
+		const { load, seed } = details;
+		const full = levels(details, 28);
 		for (let i = 0; i < 7; i++) {
 			const y = 0.179 - i * 0.112;
-			bins(k, 31 + i, [0.062, 0.225], [y - 0.05, y + 0.05], [-0.03, 0.085], 0.007, 0.019);
-			bins(k, 47 + i, [0.235, 0.385], [y - 0.05, y + 0.05], [-0.03, 0.06], 0.007, 0.019);
+			const [a, b, c, d] = full.slice(i * 4);
+			const ys: Span = [y - 0.05, y + 0.05];
+			bins(k, 31 + i + seed, [0.062, 0.225], ys, [-0.03, 0.085], 0.007, 0.019, [a, b]);
+			bins(k, 47 + i + seed, [0.235, 0.385], ys, [-0.03, 0.06], 0.007, 0.019, [c, d]);
 		}
-		conveyor(k, 61, [-0.6, 0.254], 0.09, 0.034, 0.013);
+		conveyor(k, 61, [-0.6, 0.254], 0.09, 0.034, 0.013, load > 0);
 		portholes(k, 0.383, [-0.58, 0.19], -0.07, 62, 0.007);
 		portholes(k, 0.383, [-0.58, 0.19], -0.095, 62, 0.007);
 		truss(k, 0.415, [-0.6, 0.21], -0.02, [0.014, 0.022], 21, 0.004);
@@ -287,7 +292,8 @@ const base = design(
 			bellyShade: true,
 			panels: 4
 		};
-	}
+	},
+	CARGO
 );
 
 export const OVERBURDEN: ShipDesign = {

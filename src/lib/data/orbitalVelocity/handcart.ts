@@ -1,5 +1,6 @@
 import { design } from './catalogKit';
 import { cockpit, container } from './catalogParts';
+import { CARGO, manifest, onSide, stow, taken } from './loads';
 import { prismHull, stationAt, type Station } from './prismHull';
 import { block } from './shipParts';
 
@@ -32,7 +33,7 @@ export const handcart = design(
 	2,
 	'Slots',
 	'A cab, a spine and six boxes. It carries what a shuttle cannot and a freighter would not bother with.',
-	(k, e, length) => {
+	(k, e, length, details) => {
 		const { parts, box, link, battery, finish } = k;
 		const cab = prismHull(CAB);
 		const spine = prismHull(SPINE);
@@ -77,15 +78,32 @@ export const handcart = design(
 		link([0.05, 0.46, 0.1], [0.05, -0.56, 0.1], 0.006, 'trim');
 		link([0.072, 0.46, -0.04], [0.072, -0.56, -0.04], 0.01, 'crates');
 		link([0.072, 0.46, 0.02], [0.072, -0.56, 0.02], 0.008, 'trim');
+		const load = manifest(details, ROWS.length * 2);
 		ROWS.forEach((y, i) => {
-			const color = i === 1 ? 'crates' : 'otherCrates';
-			container(k, color, [0.235, y, 0], [0.25, 0.26, 0.29]);
 			// A cradle: a frame across the spine with a clamp over each box.
 			box('plating', 0, y + 0.14, 0, 0.62, 0.02, 0.05, 0.006);
 			box('plating', 0, y - 0.14, 0, 0.62, 0.02, 0.05, 0.006);
-			box('trim', 0.235, y + 0.14, 0.15, 0.27, 0.018, 0.012, 0, true);
-			box('trim', 0.235, y - 0.14, 0.15, 0.27, 0.018, 0.012, 0, true);
-			box('crates', 0.36, y, 0.12, 0.012, 0.05, 0.03, 0, true);
+			box('plating', 0.18, y, -0.05, 0.22, 0.03, 0.03, 0.004);
+			box('trim', 0.27, y, -0.03, 0.03, 0.05, 0.02, 0, true);
+			for (const [n, side] of [1, -1].entries()) {
+				const slot = load[i * 2 + n];
+				if (!slot.aboard) continue;
+				const paint = details.seed ? slot.paint : i === 1 ? 'crates' : 'otherCrates';
+				const cargo = taken(parts, () => {
+					container(k, paint, [0.235, y, 0], [0.25, 0.26, 0.29]);
+				});
+				const clamps = taken(parts, () => {
+					box('trim', 0.235, y + 0.14, 0.15, 0.27, 0.018, 0.012, 0, true);
+					box('trim', 0.235, y - 0.14, 0.15, 0.27, 0.018, 0.012, 0, true);
+					box('crates', 0.36, y, 0.12, 0.012, 0.05, 0.03, 0, true);
+				});
+				parts.push(
+					...(slot.kind === 'own'
+						? onSide(cargo, side)
+						: stow(slot, [0.235 * side, y, 0], [0.25, 0.26, 0.29])),
+					...onSide(clamps, side)
+				);
+			}
 		});
 
 		// The engine block: radiators on top, a tank on each side and a heavy stern frame.
@@ -113,5 +131,6 @@ export const handcart = design(
 
 		battery(0, 0.995, -0.08, 0.018);
 		return finish(e, [[0.16, -0.89, 0, 0.1]], [], [0.36, -0.7, 0]);
-	}
+	},
+	CARGO
 );

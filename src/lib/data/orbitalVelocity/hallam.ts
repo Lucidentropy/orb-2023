@@ -1,4 +1,5 @@
 import type { ModelPart, ShipColors } from '$lib/types/orbitalVelocity';
+import { onSide, stow, type Slot } from './loads';
 import { block, plate, MIRROR, ROUND } from './shipParts';
 
 export const hallamPaint: Partial<ShipColors> = {
@@ -168,35 +169,49 @@ function pod(
 	return parts;
 }
 
-/** Independently releasable pairs on the light ship's central keel. */
-export function lightPods(rows: number, layers: number): ModelPart[] {
-	const pitch = 1.2 / Math.max(3, rows);
+/**
+ * Independently releasable pairs on the light ship's central keel, with a place in `load` for each
+ * on both sides, a layer at a time.
+ */
+export function lightPods(rows: number, layers: number, load: Slot[], mixed: boolean): ModelPart[] {
+	const pitch = 1.2 / rows;
 	const parts: ModelPart[] = [
 		block('plating', [0.088, -0.02, 0.135], [0.053, 1.21, 0.074], { ...MIRROR, bevel: 0.014 }),
 		block('crates', [0.087, -0.02, 0.175], [0.019, 1.19, 0.01], MIRROR),
 		block('windows', [0, -0.02, 0.149], [0.012, 1.14, 0.008], { surface: 'ports', closeUp: true })
 	];
-	for (let i = 0; i < Math.max(3, rows); i++) {
+	for (let i = 0; i < rows; i++) {
 		const y = 0.58 - pitch * (i + 0.5);
 		parts.push(
 			block('plating', [0.199, y, -0.075], [0.262, 0.123, 0.099], { ...MIRROR, bevel: 0.025 }),
 			block('trim', [0.265, y, -0.125], [0.136, 0.088, 0.025], MIRROR),
 			block('crates', [0.135, y, 0.013], [0.079, 0.092, 0.143], { ...MIRROR, bevel: 0.017 })
 		);
-		if (i >= rows) continue;
-		for (let tier = 0; tier < layers; tier++) {
-			parts.push(
-				...pod(
-					0.28,
-					y,
-					-0.135 + tier * 0.281,
-					0.346,
-					pitch - 0.009,
-					0.281,
-					i === 1 ? 'otherCrates' : 'hull',
-					tier === layers - 1
-				)
-			);
+		for (const [n, side] of [1, -1].entries()) {
+			const stack = Array.from(
+				{ length: layers },
+				(_, tier) => load[(tier * rows + i) * 2 + n]
+			).filter(({ aboard }) => aboard);
+			for (const [tier, slot] of stack.entries()) {
+				const z = -0.135 + tier * 0.281;
+				parts.push(
+					...(slot.kind === 'own'
+						? onSide(
+								pod(
+									0.28,
+									y,
+									z,
+									0.346,
+									pitch - 0.009,
+									0.281,
+									mixed ? slot.paint : i === 1 ? 'otherCrates' : 'hull',
+									tier === stack.length - 1
+								),
+								side
+							)
+						: stow(slot, [0.28 * side, y, z + 0.14], [0.33, pitch - 0.02, 0.27]))
+				);
+			}
 		}
 		parts.push(
 			block('plating', [0.123, y, 0.14], [0.061, 0.082, 0.077], { ...MIRROR, bevel: 0.012 }),

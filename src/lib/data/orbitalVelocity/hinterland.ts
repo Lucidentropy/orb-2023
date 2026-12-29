@@ -3,6 +3,7 @@ import { capitalDrive } from './capitalParts';
 import { design } from './catalogKit';
 import { dice, drum, LIT, near, nearBoth, steps } from './hullForms';
 import { belly, clutter, type Span } from './kitParts';
+import { CARGO, manifest, onSide, STAGES, stow, type Slot } from './loads';
 import { block, mast, MIRROR, type ShipDesign } from './shipParts';
 import { beam, blend, solid, type More, type Paint, type Point } from './solidParts';
 import { house, truss } from './structures';
@@ -399,10 +400,10 @@ function vat(color: Paint, y: number, long: number, r: number, z: number, i: num
 }
 
 /**
- * A lander that takes one drum down to a planet: a frame around it, a cab in front and an engine at
- * each corner.
+ * A lander that takes one drum or something as large down to a planet: a frame around it, a cab in
+ * front and an engine at each corner.
  */
-function lander(color: Paint, y: number, z: number, i: number): ModelPart[] {
+function lander(color: Paint, y: number, z: number, i: number, slot: Slot): ModelPart[] {
 	const r = 0.075;
 	const ring = (x: number, along: number, size: number, height: number): Point[] =>
 		Array.from({ length: 8 }, (_, n) => {
@@ -425,7 +426,13 @@ function lander(color: Paint, y: number, z: number, i: number): ModelPart[] {
 	};
 	const plain = { surface: undefined };
 	return [
-		...vat(color, y, 0.116, r, z, i),
+		...(slot.aboard
+			? slot.kind === 'own'
+				? vat(color, y, 0.116, r, z, i)
+				: stow({ ...slot, paint: color }, [0, y, z], [0.112, 0.114, 0.142])
+			: [-0.024, 0.024].map((x) =>
+					block('trim', [x, y, z - r + 0.008], [0.012, 0.13, 0.012], { bevel: 0.002 })
+				)),
 		block('nozzles', [0, y, z - r - 0.002], [0.12, 0.15, 0.012], { bevel: 0.004 }),
 		...[-0.05, 0.05].flatMap((off) => [
 			block('hull', [0.066, y + off, z + 0.012], [0.05, 0.016, 0.05], { ...MIRROR, bevel: 0.004 }),
@@ -464,8 +471,8 @@ function lander(color: Paint, y: number, z: number, i: number): ModelPart[] {
 	];
 }
 
-/** An open hold full of containers, stacked to different heights. */
-function hold(y: number, seed: number): ModelPart[] {
+/** An open hold full of containers, stacked to different heights, or of larger things in rows. */
+function hold(y: number, seed: number, share: number, slot: Slot): ModelPart[] {
 	const random = dice(seed);
 	const [long, wide] = HOLD;
 	const [x, z] = [0.203, RIM + at(UPPER, y)[2]];
@@ -492,15 +499,34 @@ function hold(y: number, seed: number): ModelPart[] {
 			block('hull', [x, y + (side * long) / 2, z + 0.008], [wide, 0.008, 0.022], MIRROR),
 			block('crates', [x, y + (side * long) / 2, z + 0.0195], [wide * 0.96, 0.004, 0.002], nearBoth)
 		]),
+		...(slot.kind === 'own'
+			? []
+			: Array.from({ length: 6 }, (_, n): ModelPart[] =>
+					n + 0.5 > share * 6
+						? []
+						: stow(
+								{ ...slot, paint: paint() },
+								[
+									x + ((n % 2) - 0.5) * wide * 0.47,
+									y + (1 - Math.floor(n / 2)) * long * 0.31,
+									z + 0.04
+								],
+								[wide * 0.44, long * 0.29, 0.058]
+							)
+				).flat()),
 		// The lower tiers, and the tops of the stacks as separate containers up close.
-		...Array.from({ length: 8 }, (_, n) => {
+		...Array.from({ length: slot.kind === 'own' ? 8 : 0 }, (_, n) => {
 			const [a, b] = [place((n % 4) * 2 + 0.5, 0)[0], place(0, Math.floor(n / 4) * 3 + 1)[1]];
-			return block(paint(), [a, b, z + 0.018], [w * 1.9, l * 2.92, 0.02], MIRROR);
-		}),
-		...Array.from({ length: columns * rows }, (_, n): ModelPart[] => {
+			const color = paint();
+			return ((n * 5) % 8) + 0.5 > share * 8
+				? []
+				: [block(color, [a, b, z + 0.018], [w * 1.9, l * 2.92, 0.02], MIRROR)];
+		}).flat(),
+		...Array.from({ length: slot.kind === 'own' ? columns * rows : 0 }, (_, n): ModelPart[] => {
 			const tiers = Math.floor(random() * 4.4);
 			const color = paint();
-			if (!tiers) return [];
+			const under = Math.floor((n % columns) / 2) + Math.floor(n / columns / 3) * 4;
+			if (!tiers || ((under * 5) % 8) + 0.5 > share * 8) return [];
 			const high = tiers * 0.0075;
 			return [
 				block(
@@ -577,8 +603,8 @@ function gantry(y: number, hook: number, cargo: Paint): ModelPart[] {
 }
 
 /** Two shelves of containers along the gap, in lengths between pillars, with lit walkways. */
-function racks([aft, fore]: Span, bays: number): ModelPart[] {
-	const random = dice(613);
+function racks([aft, fore]: Span, bays: number, share: number, seed: number): ModelPart[] {
+	const random = dice(613 + seed);
 	const pitch = (fore - aft) / bays;
 	const paints: Paint[] = [
 		'crates',
@@ -617,17 +643,19 @@ function racks([aft, fore]: Span, bays: number): ModelPart[] {
 			beam('hull', [a - 0.012, y, SILL], [b - 0.012, next, 0], 0.003, 0.003, nearBoth),
 			...[SILL, 0].flatMap((floor) =>
 				Array.from({ length: count }, (_, n): ModelPart[] => {
-					if (random() < 0.12) return [];
+					const chance = random();
 					const along = (n + 0.5) / count;
 					const x = blend(a, b, along) - 0.032;
 					const tall = floor < 0 ? 0.044 : 0.041;
 					const stacked = random() < 0.45;
 					const long = (pitch / count) * 0.86;
 					const paint = () => paints[Math.floor(random() * paints.length)];
-					return (stacked ? [0, 1] : [0]).map((level) => {
+					return (stacked ? [0, 1] : [0]).flatMap((level) => {
 						const high = stacked ? tall / 2 - 0.002 : tall * (0.7 + random() * 0.3);
+						const color = paint();
+						if (chance > share * 0.88) return [];
 						return block(
-							paint(),
+							color,
 							[x, blend(y, next, along), floor + 0.001 + high / 2 + level * (high + 0.002)],
 							[0.036, long, high],
 							MIRROR
@@ -753,8 +781,11 @@ const base = design(
 	6,
 	'Slots',
 	'One of these can keep a whole planet fed. The landers down its back each take a drum the size of an office block to the ground, then come back up for the next one. Hallam built the first one by accident: nobody told the second shift to stop.',
-	(k, e) => {
+	(k, e, _length, details) => {
 		const { parts, box, station, finish } = k;
+		const share = details.load / STAGES;
+		const drums = manifest(details, 7, { own: 0.55 });
+		const holds = manifest(details, HOLDS.length * 2, { own: 0.5 });
 		const inner = (y: number) => (y > OPEN[0] ? TRENCH : 0);
 
 		// The two hulls, and the dark core that joins them deep inside.
@@ -871,7 +902,7 @@ const base = design(
 		);
 
 		// Cargo between the hulls, and the open dock between the prongs, where the landers come and go.
-		parts.push(...racks([-0.6, 0.72], 22));
+		parts.push(...racks([-0.6, 0.72], 22, share, details.seed));
 		parts.push(
 			...[0.165, 0.255].flatMap((x, i) =>
 				[0, 1].map((level) =>
@@ -905,7 +936,7 @@ const base = design(
 					nearBoth
 				)
 			),
-			...lander('otherCrates', 0.872, SILL + 0.094, 3),
+			...lander('otherCrates', 0.872, SILL + 0.094, 3, drums[0]),
 			// Rooms with a view of the slot, in two rows down its walls.
 			...steps(40).flatMap((share) => {
 				const y = blend(-0.52, 0.91, share);
@@ -932,7 +963,11 @@ const base = design(
 			0.02
 		);
 		const colors: Paint[] = ['crates', 'hull', 'otherCrates', 'crates', 'otherCrates', 'hull'];
-		colors.forEach((color, i) => parts.push(...lander(color, 0.64 - i * 0.2, FLOOR + 0.088, i)));
+		colors.forEach((color, i) => {
+			const slot = drums[i + 1];
+			const paint = details.seed ? slot.paint : color;
+			parts.push(...lander(paint, 0.64 - i * 0.2, FLOOR + 0.088, i, slot));
+		});
 		const edges = [0.948, 0.86, 0.66, 0.34, OPEN[0]];
 		parts.push(
 			...edges
@@ -957,7 +992,12 @@ const base = design(
 		);
 
 		// Holds of containers on both sides of it, and the cranes that load the landers from them.
-		HOLDS.forEach((y, i) => parts.push(...hold(y, 511 + i * 17)));
+		HOLDS.forEach((y, i) => {
+			for (const [n, side] of [1, -1].entries()) {
+				const seed = 511 + i * 17 + details.seed * (n + 1);
+				parts.push(...onSide(hold(y, seed, share, holds[i * 2 + n]), side));
+			}
+		});
 		parts.push(
 			block('trim', [LEG, -0.09, RIM + 0.156], [0.014, 0.6, 0.012], MIRROR),
 			...gantry(CRANES[0], 0.2, 'crates'),
@@ -1134,7 +1174,8 @@ const base = design(
 			bellyShade: true,
 			panels: 4
 		};
-	}
+	},
+	CARGO
 );
 
 export const HINTERLAND: ShipDesign = base;
