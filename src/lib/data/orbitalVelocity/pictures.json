@@ -136,8 +136,8 @@
 			}
 		},
 		"miner": {
-			"key": "13bst3r",
-			"version": "g69ybv",
+			"key": "14cftkj",
+			"version": "12u4fa8",
 			"reach": {
 				"left": 46.8,
 				"right": 45.599999999999994,
@@ -151,16 +151,16 @@
 			}
 		},
 		"light-freighter": {
-			"key": "3a9sxq",
-			"version": "14upuai",
+			"key": "vjaaw",
+			"version": "1ftf3w0",
 			"reach": {
-				"left": 66.9875,
+				"left": 66.7,
 				"right": 53.1875,
 				"top": 38.2375,
 				"bottom": 31.049999999999997
 			},
 			"stand": {
-				"around": 70.18725858327409,
+				"around": 70.46400626277999,
 				"above": 25.5875,
 				"below": 13.512500000000003
 			}
@@ -196,8 +196,8 @@
 			}
 		},
 		"moth": {
-			"key": "1n87vpw",
-			"version": "1fafe6t",
+			"key": "8eda6o",
+			"version": "i8h74k",
 			"reach": {
 				"left": 91.69,
 				"right": 91.2575,
@@ -301,8 +301,8 @@
 			}
 		},
 		"tanker": {
-			"key": "hfwlyd",
-			"version": "123g92t",
+			"key": "1cq2t23",
+			"version": "1pu8dyl",
 			"reach": {
 				"left": 113.85,
 				"right": 96.25,
@@ -310,29 +310,29 @@
 				"bottom": 50.05000000000001
 			},
 			"stand": {
-				"around": 124.86946750207709,
+				"around": 124.33055178419588,
 				"above": 50.599999999999994,
 				"below": 35.75
 			}
 		},
 		"heavy-freighter": {
-			"key": "1t6m7qk",
-			"version": "1ctnty3",
+			"key": "10j1gt0",
+			"version": "mravzj",
 			"reach": {
-				"left": 129.6,
+				"left": 129,
 				"right": 106.19999999999999,
 				"top": 87,
 				"bottom": 61.19999999999999
 			},
 			"stand": {
-				"around": 135.94622270311055,
+				"around": 136.03795627518895,
 				"above": 61.80000000000001,
 				"below": 24.599999999999994
 			}
 		},
 		"grizzly": {
-			"key": "lqdg3h",
-			"version": "q0vfqe",
+			"key": "rijofd",
+			"version": "1rbmfwo",
 			"reach": {
 				"left": 106.425,
 				"right": 112.875,
@@ -340,7 +340,7 @@
 				"bottom": 69.875
 			},
 			"stand": {
-				"around": 116.42454427695962,
+				"around": 116.42454427695964,
 				"above": 49.9875,
 				"below": 24.1875
 			}
@@ -376,33 +376,33 @@
 			}
 		},
 		"bulk-hauler": {
-			"key": "4xvn6v",
-			"version": "1qwxfmd",
+			"key": "1pvo0dr",
+			"version": "qpur5y",
 			"reach": {
-				"left": 228.85,
-				"right": 202.39999999999998,
-				"top": 133.4,
-				"bottom": 125.35000000000002
+				"left": 273.625,
+				"right": 242,
+				"top": 159.5,
+				"bottom": 149.875
 			},
 			"stand": {
-				"around": 251.8605502367222,
-				"above": 93.15,
-				"below": 90.85000000000002
+				"around": 302.52825209932564,
+				"above": 111.375,
+				"below": 108.625
 			}
 		},
 		"longhaul": {
-			"key": "uh5tok",
-			"version": "1569uiv",
+			"key": "zsu5hg",
+			"version": "1gho8xj",
 			"reach": {
-				"left": 291.2,
-				"right": 272,
-				"top": 200,
-				"bottom": 225.60000000000002
+				"left": 300.3,
+				"right": 282.15,
+				"top": 209.55,
+				"bottom": 199.64999999999998
 			},
 			"stand": {
-				"around": 321.99975031201257,
-				"above": 131.2,
-				"below": 156.79999999999995
+				"around": 332.1487481065549,
+				"above": 127.05000000000001,
+				"below": 120.44999999999993
 			}
 		},
 		"battlecruiser": {
@@ -451,27 +451,27 @@
 			}
 		},
 		"waybill": {
-			"key": "1oh4dh9",
-			"version": "3xsa5v",
+			"key": "1jhhax8",
+			"version": "3jn1su",
 			"reach": {
-				"left": 216.16000000000003,
-				"right": 218.39999999999998,
-				"top": 120.96000000000001,
-				"bottom": 142.23999999999995
+				"left": 231.6,
+				"right": 234,
+				"top": 129.60000000000002,
+				"bottom": 152.39999999999998
 			},
 			"stand": {
-				"around": 229.0338082697053,
-				"above": 76.16000000000003,
-				"below": 51.51999999999998
+				"around": 245.3933660032557,
+				"above": 81.60000000000002,
+				"below": 55.19999999999999
 			}
 		},
 		"overburden": {
-			"key": "1xt9vr6",
-			"version": "1280moe",
+			"key": "1l1xgn8",
+			"version": "18lwmc1",
 			"reach": {
 				"left": 288.4,
 				"right": 305.19999999999993,
-				"top": 169.4,
+				"top": 168,
 				"bottom": 200.19999999999993
 			},
 			"stand": {
@@ -601,8 +601,8 @@
 			}
 		},
 		"handcart": {
-			"key": "1xnn3bm",
-			"version": "1qnhs86",
+			"key": "1cxijzc",
+			"version": "vonsd6",
 			"reach": {
 				"left": 38.480000000000004,
 				"right": 33.67,
@@ -610,7 +610,7 @@
 				"bottom": 19.24000000000001
 			},
 			"stand": {
-				"around": 40.38793055238635,
+				"around": 40.48104074844079,
 				"above": 12.024999999999999,
 				"below": 7.399999999999999
 			}
@@ -766,8 +766,8 @@
 			}
 		},
 		"drover": {
-			"key": "ddfn2g",
-			"version": "fh9jki",
+			"key": "hlgcpf",
+			"version": "1r0c499",
 			"reach": {
 				"left": 155.875,
 				"right": 120.34999999999997,
@@ -796,18 +796,18 @@
 			}
 		},
 		"caravan": {
-			"key": "159xnn4",
-			"version": "8uqq16",
+			"key": "62ppa7",
+			"version": "yo7w8",
 			"reach": {
-				"left": 223.25,
-				"right": 198.57500000000005,
-				"top": 143.35,
-				"bottom": 117.5
+				"left": 204.25,
+				"right": 181.675,
+				"top": 131.15,
+				"bottom": 116.10000000000002
 			},
 			"stand": {
-				"around": 243.4217040539458,
-				"above": 110.44999999999999,
-				"below": 58.75
+				"around": 222.23518657299056,
+				"above": 101.04999999999998,
+				"below": 53.75
 			}
 		},
 		"crucible": {
@@ -1966,8 +1966,8 @@
 			}
 		},
 		"hinterland": {
-			"key": "1mrgm6t",
-			"version": "14z7t6n",
+			"key": "19rvti0",
+			"version": "1oyvyvh",
 			"reach": {
 				"left": 628.875,
 				"right": 558.675,
@@ -1981,18 +1981,33 @@
 			}
 		},
 		"vise": {
-			"key": "1t0j4lh",
-			"version": "mn0ruf",
+			"key": "b8y0cm",
+			"version": "1hsuv4e",
 			"reach": {
-				"left": 369,
-				"right": 369,
-				"top": 194.40000000000003,
-				"bottom": 225
+				"left": 394.625,
+				"right": 394.6250000000001,
+				"top": 207.89999999999998,
+				"bottom": 240.6250000000001
 			},
 			"stand": {
-				"around": 381.22872848533757,
-				"above": 120.60000000000002,
-				"below": 91.79999999999995
+				"around": 407.7029457412638,
+				"above": 128.97499999999997,
+				"below": 98.17500000000007
+			}
+		},
+		"gimcrack": {
+			"key": "fs2k50",
+			"version": "16wdlei",
+			"reach": {
+				"left": 100.94,
+				"right": 82.32,
+				"top": 51.94,
+				"bottom": 36.25999999999999
+			},
+			"stand": {
+				"around": 104.02735944092836,
+				"above": 38.71000000000001,
+				"below": 17.150000000000006
 			}
 		}
 	},
