@@ -2323,6 +2323,26 @@
 		"disabling-torpedo": {
 			"key": "1xtvcpy",
 			"version": "1b0wva1"
+		},
+		"salvage-cutter": {
+			"key": "1e0zbuc",
+			"version": "rnoyqh"
+		},
+		"salvage-turret": {
+			"key": "f82hub",
+			"version": "1pk1wte"
+		},
+		"salvage-arm": {
+			"key": "1r4pfsh",
+			"version": "6nonrt"
+		},
+		"tractor-beam-b": {
+			"key": "8fytqv",
+			"version": "14ghyt9"
+		},
+		"tractor-turret-b": {
+			"key": "10jzb65",
+			"version": "1rrxc5v"
 		}
 	},
 	"helmets": {

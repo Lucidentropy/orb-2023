@@ -301,16 +301,37 @@ function drawWeapon(stage: Stage, ships: ShipRenderer, id: WeaponId): HTMLCanvas
 	canvas.width = canvas.height = size;
 	const shown: ShownWeapon = { mount: 'gun', at: [0, 0, 0], aim: 0, weapon };
 	// Long weapons are drawn smaller, so the whole of each fits.
-	const scale = 0.9 * Math.min(1, 1.4 / weaponReach(weapon.look));
+	let scale = 0.9 * Math.min(1, 1.4 / weaponReach(weapon.look));
 	const { angle, tilt } = TILE_POSE;
+	const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
 	ships.viewTilt = tilt;
-	stage.print(canvas.getContext('2d')!, () => {
-		stage.translate(size / 2, size / 2);
-		stage.zoom((size * 0.85) / HOLDER.stats.length);
-		const state = stateOf(HOLDER.id, angle);
-		ships.draw('weapon', state, 0, 0, paintOf(HOLDER.id), undefined, [shown], scale);
-	});
+	const draw = () =>
+		stage.print(ctx, () => {
+			stage.translate(size / 2, size / 2);
+			stage.zoom((size * 0.85) / HOLDER.stats.length);
+			const state = stateOf(HOLDER.id, angle);
+			ships.draw('weapon', state, 0, 0, paintOf(HOLDER.id), undefined, [shown], scale);
+		});
+	draw();
+	// Tall ones, such as robot arms, reach past the top.
+	while (scale > 0.1 && touchesEdge(ctx, size)) {
+		ctx.clearRect(0, 0, size, size);
+		scale *= 0.92;
+		draw();
+	}
 	return shrunk(canvas, TILE, TILE);
+}
+
+function touchesEdge(ctx: CanvasRenderingContext2D, size: number): boolean {
+	const sides = [
+		[0, 0, size, 1],
+		[0, size - 1, size, 1],
+		[0, 0, 1, size],
+		[size - 1, 0, 1, size]
+	];
+	return sides.some(([x, y, w, h]) =>
+		ctx.getImageData(x, y, w, h).data.some((value, i) => i % 4 === 3 && value > 8)
+	);
 }
 
 async function drawHelmet(studio: HelmetStudio, id: HelmetId): Promise<HTMLCanvasElement> {
