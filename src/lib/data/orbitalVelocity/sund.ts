@@ -978,7 +978,7 @@ export const pilot = design(
 	'puffin',
 	'Puffin',
 	3,
-	'A fishing boat with a glass deck for spotting the catch, two long outriggers and a net on a drum at the stern. The hold is kept cold, which does nothing for the smell.',
+	'A fishing boat with a glass deck for spotting the catch, two long outriggers and a net on a drum at the stern. The hold is kept cold, in case the radiation missed a few.',
 	'Drums',
 	({ parts, shell, box, link, battery, station, finish }, e) => {
 		const h = shell(

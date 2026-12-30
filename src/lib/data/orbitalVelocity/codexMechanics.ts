@@ -552,7 +552,13 @@ const fishing = (): CodexEntry => ({
 	group: 'Making money',
 	shows: 'fishing-rig',
 	description: 'Cast a bobber on a line, wait for a bite, and click at the right moment.',
-	text: ['Something usually has a look at the bobber first. Wait for the real bite.'],
+	text: [
+		'Something usually has a look at the bobber first. Wait for the real bite.',
+		'Space fish aren’t fish. They’re what’s left of some very simple machines that were built to make more of themselves, and never stopped. Nobody remembers who made them or what for. By now they’re everywhere, and thickest of all on water worlds.',
+		'There’s no bait either. The bobber is a beacon, and it repeats one particular algorithm that they can’t leave alone. Nobody is sure what it says to them.',
+		'The line is long for a reason. Pulling them in over that much cable gives the ambient radiation time to sanitize them, so they’re safe to store.',
+		'What people pay for is the nanoroe inside: the tiny builders a space fish uses to make the next one. So fishing is really salvage, except that the salvage comes to you.'
+	],
 	facts: [
 		['The line reaches', `${FISHING.range} m past your hull`],
 		['It snaps at', `${FISHING.snaps} m`],

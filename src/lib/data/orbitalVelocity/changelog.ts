@@ -62,7 +62,8 @@ export const CHANGELOG: Release[] = [
 			'The two buttons in the radar’s corners have icons instead of letters. Point at one to see what it does. You can click the ping button now, as well as pressing R.',
 			'At the shipyard, a ship’s class is in big, faint letters behind its picture, so it doesn’t look like the ship’s name.',
 			'When something you reported gets fixed, you get a letter from the Terran Federation with 5,000 cr inside, once the fix is in the game. Every report that gets fixed pays, but only once each. If several are fixed at once, one letter pays for all of them. Reports that were fixed before this update pay too. You can pick up the letter at any Port authority that takes mail. You need an account for it, but not Discord.',
-			'Anyone can read the Codex now, without an account. Comments are still only for people who can play.'
+			'Anyone can read the Codex now, without an account. Comments are still only for people who can play.',
+			'The Codex explains what space fish are now, and why they come to your bobber. It’s under Space fishing.'
 		]
 	},
 	{

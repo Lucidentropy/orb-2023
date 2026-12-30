@@ -23,7 +23,7 @@ const NAMES = [
 const PEOPLE: Pick<FishBuyer, 'look' | 'quote' | 'empty' | 'thanks'>[] = [
 	{
 		look: 'Rubber apron, rubber boots, and a table to themselves.',
-		quote: 'Is that space fish I smell? Don’t be shy. I’ll take every one you’ve got.',
+		quote: 'Is that space fish I hear? Don’t be shy. I’ll take every one you’ve got.',
 		empty: 'I buy space fish. You haven’t got any. Get a rig from an outfitter and try again.',
 		thanks: 'Lovely. Look at the eyes on that one. All of them.'
 	},
