@@ -182,7 +182,6 @@ export type HudPart =
 	| 'own'
 	| 'music'
 	| 'performance'
-	| 'credits'
 	| 'pilot';
 
 /** Where an instrument was drawn. */
@@ -280,125 +279,145 @@ export function drawBars(
 	return height;
 }
 
-const SHORT_HEIGHT = 25;
+/** The rows of the status panel: the pilot with their credits, the radio and how the game runs. */
+const PILOT_ROW = 46;
+const RADIO_ROW = 23;
+const PERFORMANCE_ROW = 22;
+const STATUS_HEIGHT = PILOT_ROW + RADIO_ROW + PERFORMANCE_ROW;
+/** The most of the panel's first line that the pilot count takes up. */
+const COUNT_WIDTH = 54;
 
-export function drawMusic(
+export interface HudStatus {
+	/** Who is flying. */
+	name: string;
+	credits: { shown: number; gained: boolean; glow: number };
+	/** How many pilots are in the system, or what's wrong with the connection. */
+	pilots: { text: string; state: 'online' | 'connecting' | 'offline' } | null;
+	radio: { status: string; title: string; elapsed: number; duration: number };
+	fps: number;
+	latency: number | null;
+}
+
+/** The start of a text, with an ellipsis where it's too long for its room. */
+function shorten(ctx: CanvasRenderingContext2D, text: string, room: number): string {
+	const wide = ctx.measureText(text).width;
+	if (wide <= room) return text;
+	let end = Math.ceil((text.length * room) / wide);
+	while (end > 1 && ctx.measureText(`${text.slice(0, end).trimEnd()}…`).width > room) end--;
+	return `${text.slice(0, end).trimEnd()}…`;
+}
+
+function drawNote(ctx: CanvasRenderingContext2D, x: number, y: number, color: string) {
+	ctx.fillStyle = color;
+	ctx.strokeStyle = color;
+	ctx.lineWidth = 1.2;
+	ctx.beginPath();
+	ctx.ellipse(x + 2.5, y, 2.5, 1.9, -0.3, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.beginPath();
+	ctx.moveTo(x + 4.6, y - 0.5);
+	ctx.lineTo(x + 4.6, y - 9);
+	ctx.quadraticCurveTo(x + 5.2, y - 6.5, x + 8, y - 5.5);
+	ctx.stroke();
+}
+
+/**
+ * The pilot, what they have to spend, who else is around, the radio and how the game runs, in one
+ * box at the end of the column. Returns how tall it is and where its parts are.
+ */
+export function drawStatus(
 	ctx: CanvasRenderingContext2D,
-	{ status, elapsed, duration }: { status: string; elapsed: number; duration: number },
+	{ name, credits, pilots, radio, fps, latency }: HudStatus,
 	place: Place,
 	palette: HudPalette
-): number {
+): { height: number; boxes: HudBox[] } {
 	const { x, y, width } = place;
+	const { letters, ink, highlight } = palette;
+	const left = x + PAD;
+	const right = x + width - PAD;
+	const inner = width - PAD * 2;
+	const radioTop = y + PILOT_ROW;
+	const performanceTop = radioTop + RADIO_ROW;
+	const boxes: HudBox[] = [
+		{ part: 'pilot', x, y, width, height: PILOT_ROW },
+		{ part: 'music', x, y: radioTop, width, height: RADIO_ROW },
+		{ part: 'performance', x, y: performanceTop, width, height: PERFORMANCE_ROW }
+	];
 	ctx.save();
-	drawBox(ctx, place, SHORT_HEIGHT, palette);
-	caption(ctx, 'Radio', x + PAD, y + 17, palette);
-	ctx.textAlign = 'right';
-	ctx.font = `14px ${palette.letters}`;
-	ctx.fillStyle = palette.ink;
-	const clock = `${Math.floor(elapsed / 60)}:${String(Math.floor(elapsed % 60)).padStart(2, '0')}`;
-	ctx.fillText(status === 'Playing' ? `▶ ${clock}` : status, x + width - PAD, y + 17, width - 68);
-	if (duration) {
-		ctx.fillStyle = palette.highlight;
-		ctx.fillRect(x + 1, y + SHORT_HEIGHT - 3, (width - 2) * (elapsed / duration), 2);
+	drawBox(ctx, place, STATUS_HEIGHT, palette);
+	ctx.fillStyle = palette.line;
+	ctx.fillRect(left, radioTop, inner, 1);
+	ctx.fillRect(left, performanceTop, inner, 1);
+
+	let nameRoom = inner;
+	if (pilots) {
+		ctx.font = `12px ${letters}`;
+		ctx.textAlign = 'right';
+		const counted = Math.min(COUNT_WIDTH - 9, ctx.measureText(pilots.text).width);
+		ctx.fillStyle = pilots.state === 'offline' ? palette.low : ink;
+		ctx.fillText(pilots.text, right, y + 17, counted);
+		const lights = { online: palette.gain, connecting: palette.warning, offline: palette.low };
+		ctx.fillStyle = lights[pilots.state];
+		ctx.beginPath();
+		ctx.arc(right - counted - 6, y + 13, 2, 0, Math.PI * 2);
+		ctx.fill();
+		nameRoom -= counted + 14;
+		boxes.push({
+			part: 'pilots',
+			x: right - counted - 12,
+			y: y + 2,
+			width: counted + 12 + PAD,
+			height: 21
+		});
 	}
-	ctx.restore();
-	return SHORT_HEIGHT;
-}
-
-/** How the game and the connection are running. Returns how tall it is. */
-export function drawPerformance(
-	ctx: CanvasRenderingContext2D,
-	{ fps, latency }: { fps: number; latency: number | null },
-	place: Place,
-	palette: HudPalette
-): number {
-	const { x, y, width } = place;
-	const most = width / 2 - PAD;
-	ctx.save();
-	drawBox(ctx, place, SHORT_HEIGHT, palette);
-	ctx.font = `12px ${palette.letters}`;
-	ctx.fillStyle = palette.ink;
 	ctx.textAlign = 'left';
-	ctx.fillText(`${fps || '–'} FPS`, x + PAD, y + 17, most);
-	ctx.textAlign = 'right';
-	ctx.fillText(latency === null ? '–' : `${latency} ms`, x + width - PAD, y + 17, most);
-	ctx.restore();
-	return SHORT_HEIGHT;
-}
+	ctx.font = `14px ${letters}`;
+	ctx.fillStyle = highlight;
+	ctx.fillText(shorten(ctx, name, nameRoom), left, y + 17);
 
-/** What the pilot has to spend. Returns how tall it is. */
-export function drawCredits(
-	ctx: CanvasRenderingContext2D,
-	{ shown, gained, glow }: { shown: number; gained: boolean; glow: number },
-	place: Place,
-	palette: HudPalette
-): number {
-	const { x, y, width } = place;
-	ctx.save();
-	drawBox(ctx, place, SHORT_HEIGHT, palette);
-	caption(ctx, 'Credits', x + PAD, y + 17, palette);
-	ctx.textAlign = 'right';
-	ctx.font = `14px ${palette.letters}`;
+	const amount = Math.round(credits.shown).toLocaleString('en-US');
+	ctx.font = `19px ${letters}`;
+	const wide = Math.min(inner - 16, ctx.measureText(amount).width);
 	const write = (color: string) => {
 		ctx.fillStyle = color;
-		ctx.fillText(
-			Math.round(shown).toLocaleString('en-US'),
-			x + width - PAD,
-			y + 17,
-			width - PAD * 2 - 62
-		);
+		ctx.fillText(amount, left, y + 38, wide);
 	};
-	write(palette.ink);
-	if (glow) {
-		ctx.globalAlpha = glow;
-		write(gained ? palette.gain : palette.low);
+	write(ink);
+	if (credits.glow) {
+		ctx.globalAlpha = credits.glow;
+		write(credits.gained ? palette.gain : palette.low);
 	}
-	ctx.restore();
-	return SHORT_HEIGHT;
-}
+	ctx.globalAlpha = 0.75;
+	ctx.font = `12px ${letters}`;
+	ctx.fillStyle = highlight;
+	ctx.fillText('cr', left + wide + 4, y + 38);
 
-/** Who is flying. Returns how tall it is. */
-export function drawPilot(
-	ctx: CanvasRenderingContext2D,
-	name: string,
-	place: Place,
-	palette: HudPalette
-): number {
-	const { x, y, width } = place;
-	ctx.save();
-	drawBox(ctx, place, SHORT_HEIGHT, palette);
-	caption(ctx, 'Pilot', x + PAD, y + 17, palette);
+	const playing = radio.status === 'Playing';
+	ctx.globalAlpha = playing ? 1 : 0.75;
+	drawNote(ctx, left, radioTop + 16, highlight);
+	ctx.globalAlpha = 1;
+	const seconds = `${Math.floor(radio.elapsed % 60)}`.padStart(2, '0');
+	const state = playing ? `${Math.floor(radio.elapsed / 60)}:${seconds}` : radio.status;
+	const stateRoom = inner - 62;
+	ctx.fillStyle = ink;
 	ctx.textAlign = 'right';
-	ctx.font = `14px ${palette.letters}`;
-	ctx.fillStyle = palette.ink;
-	ctx.fillText(name, x + width - PAD, y + 17, width - PAD * 2 - 44);
-	ctx.restore();
-	return SHORT_HEIGHT;
-}
+	ctx.fillText(state, right, radioTop + 16, playing ? inner : stateRoom);
+	const titleRoom = inner - 12 - ctx.measureText(state).width - 6;
+	ctx.textAlign = 'left';
+	if (playing) ctx.fillText(shorten(ctx, radio.title, titleRoom), left + 12, radioTop + 16);
+	else caption(ctx, 'Radio', left + 12, radioTop + 16, palette);
+	if (radio.duration) {
+		ctx.fillStyle = highlight;
+		const share = Math.min(1, radio.elapsed / radio.duration);
+		ctx.fillRect(left, performanceTop - 0.5, inner * share, 2);
+	}
 
-const PILOTS_WIDTH = 66;
-const PILOTS_HEIGHT = 17;
-
-/** How many pilots are in the system, or what's wrong with the connection, at the bottom of the radar. Returns where it is. */
-export function drawPilots(
-	ctx: CanvasRenderingContext2D,
-	{ text, offline }: { text: string; offline: boolean },
-	radar: Place,
-	size: number,
-	palette: HudPalette
-): Omit<HudBox, 'part'> {
-	const middle = radar.x + radar.width / 2;
-	const y = radar.y + size - PILOTS_HEIGHT - 4;
-	ctx.save();
-	ctx.font = `12px ${palette.letters}`;
-	ctx.textAlign = 'center';
-	const wide = Math.min(PILOTS_WIDTH, ctx.measureText(text).width + 10);
-	ctx.fillStyle = palette.well;
-	ctx.fillRect(middle - wide / 2, y, wide, PILOTS_HEIGHT);
-	ctx.fillStyle = offline ? palette.low : palette.ink;
-	ctx.fillText(text, middle, y + 13, PILOTS_WIDTH - 4);
+	ctx.fillStyle = ink;
+	ctx.fillText(`${fps || '–'} FPS`, left, performanceTop + 15, inner / 2);
+	ctx.textAlign = 'right';
+	ctx.fillText(latency === null ? '–' : `${latency} ms`, right, performanceTop + 15, inner / 2);
 	ctx.restore();
-	return { x: middle - PILOTS_WIDTH / 2, y, width: PILOTS_WIDTH, height: PILOTS_HEIGHT };
+	return { height: STATUS_HEIGHT, boxes };
 }
 
 /** Around the middle of the button for the radar's range, so that it's easier to hit. */
@@ -599,8 +618,8 @@ export function layoutHud(
 	{ bars, meters }: { bars: number; meters: number },
 	{ gap, seam, own, facts }: { gap: number; seam: number; own: boolean; facts: boolean }
 ): HudLayout {
-	const instruments = HUD_NAME_HEIGHT + radar + SHORT_HEIGHT * 4 + COURSE_HEIGHT;
-	const above = gap * 2 + instruments + seam * 8;
+	const instruments = HUD_NAME_HEIGHT + radar + STATUS_HEIGHT + COURSE_HEIGHT;
+	const above = gap * 2 + instruments + seam * 5;
 	const boxes = own ? 2 : 1;
 	const fixed =
 		above +

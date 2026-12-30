@@ -66,7 +66,11 @@
 		{
 			title: 'Weapons and equipment',
 			controls: [
-				{ keys: ['Space'], action: 'Hold to fire your guns, turrets and mining tools.' },
+				{
+					keys: ['Space'],
+					action:
+						'Hold to fire your guns, turrets and mining tools. On a ship with salvage tools and no guns, like the Vulture, press it to turn the salvage gear on or off.'
+				},
 				{
 					keys: ['1', '2', '3', '4'],
 					action:
@@ -151,9 +155,15 @@
 			controls: [
 				{ keys: ['C'], action: 'Your ship’s status, cargo and weapons.' },
 				{ keys: ['I'], action: 'Your missions.' },
-				{ keys: ['U'], action: 'Who’s online. Clicking the pilot count does the same.' },
+				{
+					keys: ['U'],
+					action: 'Who’s online. Clicking the pilot count next to your name does the same.'
+				},
 				{ keys: ['O'], action: 'Options.' },
-				{ keys: ['Shift+M'], action: 'Open the radio, or click Radio above Credits.' },
+				{
+					keys: ['Shift+M'],
+					action: 'Open the radio, or click it in the panel with your credits.'
+				},
 				{ keys: ['H'], action: 'These controls.' },
 				{ input: '1 to 9', action: 'In port, go to the place with that number.' },
 				{

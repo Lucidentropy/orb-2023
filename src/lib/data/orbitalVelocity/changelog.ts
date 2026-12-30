@@ -31,13 +31,17 @@ export const CHANGELOG: Release[] = [
 			'An escort adds at most 3,000 t to your hold, and a ship you board has at most 4,000 t aboard.',
 			'Destroyed ships leave a wreck now, which drifts around for about 12 minutes. With a salvage tool you can target it and cut it up for scrap, machinery, electronics and sometimes a weapon that’s still in one piece.',
 			'There are three salvage tools at the outfitter: a cutter, a cutter turret and an arm. The arm has to get closer, but it’s faster and gentler, so more equipment comes out whole.',
+			'Cutters slowly draw a wreck toward you while they’re on it. They pull harder the further off it is, and stop once it’s close enough for the arms. Heavy wrecks come slower.',
 			'You can tow a wreck too, even one much bigger than your ship. Target it, get alongside and press B, then land somewhere that buys scrap.',
 			'Old wrecks drift in some of the far systems. The map says which ones once you’ve been there or have a chart, and bartenders know about the closest.',
-			'The Vulture is a new tier 2 Miner ship for salvage work, with robot arms that reach out and pull wrecks apart, cutters and a hold for scrap. It costs 480,000 cr.',
-			'On a ship with salvage tools and no guns, like the Vulture, Space turns the salvage gear on and off. The arms come out, the rollers turn and amber lights go around while it’s on, and it takes apart any wreck you get close to, without targeting it first.',
-			'When a lot of ships get destroyed in one place, salvage ships show up to cut up the wrecks or tow them away.',
+			'The Vulture is a new tier 2 Miner ship for salvage work, with robot arms that reach out and pull wrecks apart, cutters and a hold built for scrap: 5 t of it takes 1 t of space, so it holds up to 1,200 t. It costs 480,000 cr.',
+			'On a ship with salvage tools and no guns, like the Vulture, Space turns the salvage gear on and off. The arms come out, the rollers and the belt run and amber lights go around while it’s on, and it takes apart any wreck you get close to, without targeting it first. The Vulture has a tractor turret too, which pulls in crates by itself while the gear is on. Your top speed is a quarter lower with it on, so stow it between wrecks.',
+			'When a lot of ships get destroyed in one place, salvage ships usually show up. They circle the edge of the fight, and once it’s quiet they cut up the wrecks or tow them away. When there’s nothing left for them, they wander off and jump out. They mostly stay away if you have salvage tools yourself.',
+			'If you lose your ship with salvage ships around, they all go for your wreck.',
+			'Miner class ships have a bonus called Undesired Cargo. Because your cargo is rocks and scrap, pirates don’t hunt you or attack you unprovoked. If you start a fight with them, they fight back, and pirates a mission or an encounter sends after you still come.',
 			'Your ship’s panel has a Hold bar under Heat. It fills up as your hold does, and the number is how many tons of space you have left.',
-			'You can play with a controller now, Xbox or PlayStation style. The left stick points your ship, the left trigger is thrust and the right trigger fires. On a controller without sticks, the D-pad flies instead. Turn off Directional controls in Options if you’d rather have left and right turn the ship. It works in the map, the menus and ports too, and what’s on screen names the buttons instead of the keys while you use it. Controls under Star guides has the full list.'
+			'You can play with a controller now, Xbox or PlayStation style. The left stick points your ship, the left trigger is thrust and the right trigger fires. On a controller without sticks, the D-pad flies instead. Turn off Directional controls in Options if you’d rather have left and right turn the ship. It works in the map, the menus and ports too, and what’s on screen names the buttons instead of the keys while you use it. Controls under Star guides has the full list.',
+			'Your name, credits, the radio, FPS and latency share one panel at the bottom right now, instead of a box each. How many pilots are in the system is there too, next to your name instead of on the radar. While the radio plays, it shows the name of the song. You can still click each part.'
 		]
 	},
 	{

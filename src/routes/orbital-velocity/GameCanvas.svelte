@@ -72,7 +72,8 @@
 	} from '$lib/data/orbitalVelocity/crew';
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
-	import { canTow, hulkMass, hulkName, salvageLeft } from '$lib/data/orbitalVelocity/salvage';
+	import { hasUndesiredCargo } from '$lib/data/orbitalVelocity/shipCareers';
+	import { canTow, drawIn, GEAR_PACE, hulkMass, hulkName, salvageLeft } from '$lib/data/orbitalVelocity/salvage';
 	import { crewOf, SHIP_ACCENTS, SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 	import { matchingPreset, PRESETS, RADAR_RANGE_ORDER } from '$lib/data/orbitalVelocity/options';
 	import {
@@ -307,12 +308,8 @@
 	import {
 		drawBars,
 		drawCourse,
-		drawCredits,
-		drawMusic,
-		drawPerformance,
+		drawStatus,
 		drawOwnShip,
-		drawPilot,
-		drawPilots,
 		drawPing,
 		drawRange,
 		drawSystemName,
@@ -328,6 +325,7 @@
 		type HudOwnShip,
 		type HudPalette,
 		type HudPart,
+		type HudStatus,
 		type HudCourse,
 		type HudTarget
 	} from './hud';
@@ -1055,6 +1053,8 @@
 	let targetShip: string | null = null;
 	/** The crate that's targeted, while neither a ship nor an object is. */
 	let targetCrate: Crate | null = null;
+	/** The crate the tractor beams are on, which the salvage gear picks by itself. */
+	let hauledCrate: Crate | null = null;
 	/** The ID of a targeted wreck, while nothing else is targeted. */
 	let targetHulk: string | null = null;
 	/** Counts changes to the system's objects, to redraw the editor and the port card. */
@@ -1547,16 +1547,16 @@
 	let hudRight = $state(0);
 	/** Where each instrument is, in pixels of the view. */
 	let hudBoxes = $state.raw<HudBox[]>([]);
-	/** The line at the bottom of the radar, and what its tooltip says. */
-	let pilotCount = $derived.by(() => {
+	/** The pilot count beside the pilot's name, and what its tooltip says. */
+	let pilotCount = $derived.by((): NonNullable<HudStatus['pilots']> & { about: string } => {
 		if (status === 'connecting')
-			return { text: 'Connecting…', offline: false, about: 'Connecting…' };
+			return { text: 'Connecting…', state: 'connecting', about: 'Connecting…' };
 		if (status !== 'open')
-			return { text: 'Offline', offline: true, about: `Offline: ${statusReason}` };
+			return { text: 'Offline', state: 'offline', about: `Offline: ${statusReason}` };
 		const text = `${pilots} ${pilots === 1 ? 'pilot' : 'pilots'}`;
 		return {
 			text,
-			offline: false,
+			state: 'online',
 			about: `${text} in the ${system.name} system. Everyone online and where they are (U)`
 		};
 	});
@@ -1574,7 +1574,6 @@
 			performance: options.current.metrics
 				? 'Hide the performance numbers'
 				: 'Show the performance numbers',
-			credits: 'Your pilot',
 			pilot: 'Your pilot',
 			pilots: pilotCount.about,
 			own: 'How your ship is doing (C), or right-click to flip it',
@@ -2736,7 +2735,8 @@
 		shots.locked = targetShip;
 		shots.pulls = shipPulled(around, away || condition.derelict);
 		const stowed = gearShip && !gearOn;
-		shots.haul = cloak.on || stowed ? null : targetCrate;
+		hauledCrate = cloak.on || stowed ? null : (targetCrate ?? (gearOn ? crateToHaul() : null));
+		shots.haul = hauledCrate;
 		const worked =
 			cloak.on || stowed || condition.derelict || port || jump ? undefined : wreckToWork();
 		workedHulk = worked?.id ?? null;
@@ -2843,7 +2843,8 @@
 		const fighting = around.filter(([id]) => traders.has(id));
 		const staying = fighting.filter(([, ship]) => !ship.jumping);
 		const hostile = regionOf(system.id)?.hostile;
-		if (hostile && settled && !inHyperspace && !atTruce('pirates'))
+		const unwanted = ignoredByPirates();
+		if (hostile && settled && !inHyperspace && !atTruce('pirates') && !unwanted)
 			combat.ambush(
 				staying,
 				{ ...settled, shipClass: me.shipClass },
@@ -2881,7 +2882,7 @@
 		const arrival = hunted.step(
 			dt,
 			!!settled && !inHyperspace && !inArena && !lost && (!sandbox || raid) && room,
-			!!hostile,
+			!!hostile && !unwanted,
 			raid,
 			ratingOf(holdings.record).level
 		);
@@ -3997,11 +3998,17 @@
 				const at = bite ? { x: me.x + bite[0], y: me.y + bite[1] } : bites ? null : hit;
 				if (!own || !hulk) continue;
 				hulks.cut(hulk, weapon.salvage.tons, at, effects);
+				if (weapon.salvage.draws && !hulk.info.tow) {
+					const { ship } = hulk;
+					const gap = Math.hypot(ship.x - me.x, ship.y - me.y) - (lengthOf(ship) + lengthOf(me)) / 2;
+					const masses = { own: massOf(ownShip), hulk: hulkMass(hulk.info) };
+					drawIn(ship, me, gap, weapon.reload, masses);
+				}
 				if (!target && !targetShip && !targetCrate && !targetHulk) aimAtHulk(hulk.id);
 				continue;
 			}
 			if (hit.hauls) {
-				if (targetCrate) crates.haul(targetCrate, weapon.tractor ?? 0);
+				if (hauledCrate) crates.haul(hauledCrate, weapon.tractor ?? 0);
 				continue;
 			}
 			// Tractor and repair beams do no harm, so they throw nothing up where they land.
@@ -5277,7 +5284,7 @@
 			else if (part === 'music') togglePanel('music');
 			else if (part === 'pilots') togglePanel('online');
 			else if (part === 'performance') options.change({ metrics: !options.current.metrics });
-			else toggleStatus(part === 'credits' || part === 'pilot' ? 'pilot' : 'ship');
+			else toggleStatus(part === 'pilot' ? 'pilot' : 'ship');
 		});
 	}
 
@@ -6749,6 +6756,10 @@
 		(faction === 'pirates' && pirateTruce(holdings.crew, ownShip.shipClass)) ||
 		(truces.get(faction) ?? 0) > time.now();
 
+	/** Whether pirates don't bother with the pilot's ship, which they do once it picks a fight with one. */
+	const ignoredByPirates = () =>
+		hasUndesiredCargo(ownShip.shipClass) && !combat.hasProvoked('pirates');
+
 	/**
 	 * What the pilot's standing brings on them: warships of a faction that has them down as
 	 * hostile open fire, pirates try their luck anywhere, patrols look through the hold, and a
@@ -6773,7 +6784,8 @@
 		const tempted = empty
 			? fighting.filter(([id, ship]) => !npcScanner(id, ship.shipClass, factions.get(id)))
 			: fighting;
-		if (!regionOf(system.id)?.hostile && !friend && !atTruce('pirates'))
+		const spared = friend || atTruce('pirates') || ignoredByPirates();
+		if (!regionOf(system.id)?.hostile && !spared)
 			combat.ambush(
 				tempted,
 				{ ...foe, shipClass: me.shipClass },
@@ -6911,6 +6923,20 @@
 				? 0
 				: roomFor({ ship: ownShip, ...holdings }, spare ? null : good);
 
+	/** The crate the salvage gear pulls in by itself: the one it's on, or the closest that a tractor beam reaches and there's room for. */
+	function crateToHaul(): Crate | null {
+		const reach = Math.max(
+			0,
+			...weaponsOn(ownShip).map(({ weapon }) =>
+				weapon.tractor && !weapon.pullsShips ? rangeOf(weapon) : 0
+			)
+		);
+		const fits = (crate: Crate) => crate.tons <= roomForCrate(crate) - scooping;
+		const kept = hauledCrate && crates.has(hauledCrate) && fits(hauledCrate) ? hauledCrate : null;
+		if (kept && Math.hypot(kept.x - me.x, kept.y - me.y) < reach) return kept;
+		return reach ? crates.nearest(me, reach, fits) : null;
+	}
+
 	/** Moves the crates drifting about, and takes aboard the one the ship flew over. */
 	function stepCrates(dt: number) {
 		if (!crates.count) return;
@@ -6929,9 +6955,9 @@
 				: null;
 			targetCrate = next;
 		}
-		if (targetCrate?.id && targetCrate.hauled && now - hauledAt > HAUL_GAP_MS) {
+		if (hauledCrate?.id && hauledCrate.hauled && now - hauledAt > HAUL_GAP_MS) {
 			hauledAt = now;
-			const { id, x, y, vx, vy } = targetCrate;
+			const { id, x, y, vx, vy } = hauledCrate;
 			sendToServer({ type: 'haul', crate: id, x, y, vx, vy });
 		}
 		for (const { id, good, tons } of taken) {
@@ -9507,7 +9533,7 @@
 		const load = behind ? burdenOf(condition.mass, behind) : undefined;
 		const flown = {
 			...whole,
-			maxSpeed: whole.maxSpeed * drive * (load?.maxSpeed ?? 1),
+			maxSpeed: whole.maxSpeed * drive * (load?.maxSpeed ?? 1) * (gearOn ? GEAR_PACE : 1),
 			acceleration: whole.acceleration * drive * (load?.acceleration ?? 1),
 			turnRate: whole.turnRate * turn * (load?.turnRate ?? 1)
 		};
@@ -9799,10 +9825,8 @@
 				sector ? { name: sector.name, color: sectorColor(sector) } : undefined
 			);
 		add('system', HUD_NAME_HEIGHT);
-		const count = inHyperspace ? null : drawPilots(ctx, pilotCount, place, size, palette);
 		const range = !inHyperspace && drawRange(ctx, options.current.radarRange, place, size, palette);
 		add('radar', size);
-		if (count) boxes.push({ part: 'pilots', ...count });
 		if (range) boxes.push({ part: 'range', ...range });
 		const seconds = isCalm() ? 0 : now / 1000;
 		if (own) add('own', drawOwnShip(ctx, describeOwnShip(meters), place, palette, ownPicture));
@@ -9811,11 +9835,22 @@
 		const aimed = describeTarget();
 		if (aimed || w >= 640)
 			add('target', drawTarget(ctx, aimed, place, palette, seconds, picture, facts));
-		add('music', drawMusic(ctx, music, place, palette));
-		add('performance', drawPerformance(ctx, { fps, latency }, place, palette));
-		add('pilot', drawPilot(ctx, account?.name ?? 'Guest', place, palette));
-		add('credits', drawCredits(ctx, counter, place, palette));
-		place.y += HUD_GAP - HUD_SEAM;
+		const { status: heard, track, elapsed, duration } = music;
+		const status = drawStatus(
+			ctx,
+			{
+				name: account?.name ?? 'Guest',
+				credits: counter,
+				pilots: inHyperspace ? null : pilotCount,
+				radio: { status: heard, title: track.title, elapsed, duration },
+				fps,
+				latency
+			},
+			place,
+			palette
+		);
+		boxes.push(...status.boxes);
+		place.y += status.height + HUD_GAP;
 		return { left: place.x, bottom: place.y, boxes };
 	}
 
@@ -10503,6 +10538,8 @@
 					? reports.next(now, combat, shots, targetShip, !fightable)
 					: undefined;
 				const brawl = systemId ? combat.brawl() : [];
+				if (brawl.some(([x, y]) => Math.hypot(x - me.x, y - me.y) < 2500))
+					brawl.push([Math.round(me.x), Math.round(me.y)]);
 				const spent = spentRounds.length ? Array.from(spentRounds, (n) => n ?? 0) : undefined;
 				socket.send({
 					type: 'ship',
