@@ -180,11 +180,6 @@
 						onpick={(id) => (happens = id)}
 					/>
 				</div>
-				{#if kind === 'slow' || severity === 'crash'}
-					<p class="m-0 text-sm text-(--orb-subtle)">
-						If it happened in another browser, please send this from that one, or say which it was.
-					</p>
-				{/if}
 			</div>
 			<div class="flex min-w-0 flex-col gap-3 bg-(--game-bar) p-3">
 				<fieldset class="m-0 border-0 p-0">

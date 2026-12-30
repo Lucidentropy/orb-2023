@@ -9,6 +9,8 @@ import type {
 interface Choice<T extends string> {
 	id: T;
 	label: string;
+	/** Says more about it when it's pointed at. */
+	title?: string;
 }
 
 export const ISSUE_KINDS: Choice<IssueKind>[] = [
@@ -70,7 +72,11 @@ export const ISSUE_AREAS: Choice<IssueArea>[] = [
 export const ISSUE_SEVERITIES: Choice<IssueSeverity>[] = [
 	{ id: 'minor', label: 'Minor' },
 	{ id: 'annoying', label: 'Annoying' },
-	{ id: 'blocking', label: "Can't go on" },
+	{
+		id: 'blocking',
+		label: 'Soft lock',
+		title: 'The game still runs, but you’re stuck and can’t go on'
+	},
 	{ id: 'crash', label: 'Crashed or froze' }
 ];
 
