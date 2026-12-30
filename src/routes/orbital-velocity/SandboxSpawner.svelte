@@ -68,7 +68,8 @@
 	const people = SPECIAL_PILOTS.toSorted((a, b) => a.name.localeCompare(b.name));
 </script>
 
-<form class="flex flex-col gap-2" onsubmit={spawn}>
+<form class="sandbox-section" onsubmit={spawn}>
+	<h3 class="game-heading" id="sandbox-tool-spawn" tabindex="-1">Spawn ships</h3>
 	<div class="grid grid-cols-2 gap-2">
 		<select class="game-field" aria-label="Ship" bind:value={picked.ship}>
 			{#each groups as { label, ships } (label)}
@@ -105,7 +106,7 @@
 		onchange={(distance) => (picked.distance = within(distance, 0, SPAWN_LIMITS.distance))}
 		onrelease={() => {}}
 	/>
-	<div class="flex gap-2" role="group" aria-label="Make">
+	<div class="sandbox-actions sandbox-quantity" role="group" aria-label="Spawn quantity">
 		{#each QUICK as count (count)}
 			<button
 				class="game-btn-secondary min-w-0 flex-1 px-0 text-lg"
@@ -126,7 +127,7 @@
 	</div>
 </form>
 
-<h3 class="game-heading mt-1 mb-0">Captains</h3>
+<h3 class="game-heading mt-1 mb-0" id="sandbox-tool-captains" tabindex="-1">Captains</h3>
 <div class="flex gap-2">
 	<select class="game-field min-w-0 grow" aria-label="Captain" bind:value={person.id}>
 		{#each people as { id, name, ship } (id)}
@@ -141,7 +142,7 @@
 	>
 </div>
 
-<h3 class="game-heading mt-1 mb-0">Behavior classes</h3>
+<h3 class="game-heading mt-1 mb-0" id="sandbox-tool-behavior" tabindex="-1">Behavior classes</h3>
 <div class="flex gap-2">
 	<select class="game-field min-w-0 grow" aria-label="Behavior class" bind:value={behavior.id}>
 		{#each behaviors as { id, name } (id)}
@@ -157,7 +158,7 @@
 </div>
 <p class="m-0 text-sm text-(--orb-subtle)">{BEHAVIOR_CLASSES[behavior.id].description}</p>
 
-<h3 class="game-heading mt-1 mb-0">Everyone here</h3>
+<h3 class="game-heading mt-1 mb-0" id="sandbox-tool-cleanup" tabindex="-1">Ship cleanup</h3>
 <div class="grid grid-cols-3 gap-2">
 	{#each SPAWN_KILLS as { id, label, title } (id)}
 		<button class="game-btn-danger game-btn-small" type="button" {title} onclick={() => onkill(id)}

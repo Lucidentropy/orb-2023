@@ -42,6 +42,7 @@
 	}
 </script>
 
+<h3 class="game-heading m-0" id="sandbox-tool-guests" tabindex="-1">Simulated players</h3>
 <div class="grid grid-cols-2 gap-2">
 	<select class="game-field" aria-label="What they do" bind:value={guest.doing}>
 		{#each Object.entries(SANDBOX_DOINGS) as [id, label] (id)}
@@ -61,6 +62,8 @@
 			<option value={id}>{name}</option>
 		{/each}
 	</select>
+</div>
+<div class="sandbox-actions" role="group" aria-label="Simulated player controls">
 	{#each [1, 5, 10] as count (count)}
 		<button class="game-btn-secondary px-3" aria-label="Add {count}" onclick={() => join(count)}
 			>+{count}</button

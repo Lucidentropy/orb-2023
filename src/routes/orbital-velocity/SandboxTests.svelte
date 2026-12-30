@@ -3,6 +3,11 @@
 
 	/** The open categories and submenus, kept while the window is closed. */
 	const open = new SvelteSet<string>();
+
+	export function revealTest(group: string, subgroup?: string) {
+		open.add(group);
+		if (subgroup) open.add(group + '/' + subgroup);
+	}
 </script>
 
 <script lang="ts">
@@ -44,9 +49,6 @@
 	});
 </script>
 
-<p class="m-0 text-(--orb-muted)">
-	Each test starts over with a new pilot, in place of whatever is here.
-</p>
 {#each groups as { group, count, submenus, tests, all } (group)}
 	{#snippet inside()}
 		{#if group === 'Controller'}
@@ -57,6 +59,7 @@
 			<HoverTip reachable class="block">
 				<button
 					class="game-btn-secondary w-full"
+					id="sandbox-tool-controller"
 					aria-pressed={padTest.shown}
 					onclick={() => (padTest.shown = !padTest.shown)}
 					>{padTest.shown ? 'Hide the controller test' : 'Controller test'}</button
@@ -101,9 +104,11 @@
 		{#snippet text()}
 			{#if flags[id]}<span class="mb-1 block text-(--orb-warning)">{flags[id]}</span>{/if}
 			{about}
+			<span class="mt-1 block text-(--orb-muted)">Starts over with a new pilot.</span>
 		{/snippet}
 		<HoverTip reachable class="block">
 			<button
+				id="sandbox-tool-test-{id}"
 				class={['game-btn-secondary w-full', id in flags && 'text-(--orb-warning)!']}
 				onclick={() => onsend({ do: 'scenario', what: id })}
 			>

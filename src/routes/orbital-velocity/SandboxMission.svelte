@@ -20,47 +20,50 @@
 		onsend({ do: 'mission', what: wanted.what, ...(wanted.chased && { hunter: true }) });
 </script>
 
-<div class="flex gap-2">
-	<select class="game-field min-w-0 grow" aria-label="Mission" bind:value={wanted.what}>
-		<optgroup label="Made up">
-			{#each Object.entries(RANDOM_MISSIONS) as [id, label] (id)}
-				<option value={id}>{label}</option>
-			{/each}
-		</optgroup>
-		<optgroup label="Written">
-			{#each Object.entries(SET_MISSIONS) as [id, label] (id)}
-				<option value={id}>{label}</option>
-			{/each}
-		</optgroup>
-	</select>
-	<button
-		class="game-btn-primary"
-		title="Copies the mission’s places here, a screen apart, in place of whatever is here"
-		onclick={startMission}>Set up</button
-	>
-</div>
-<div class="flex flex-wrap items-center justify-between gap-2">
-	<Toggle
-		label="Pirates come after you"
-		checked={wanted.chased}
-		onchange={(on) => (wanted.chased = on)}
-	/>
+<section class="sandbox-section">
+	<h3 class="game-heading" id="sandbox-tool-mission" tabindex="-1">Mission setup</h3>
 	<div class="flex gap-2">
+		<select class="game-field min-w-0 grow" aria-label="Mission" bind:value={wanted.what}>
+			<optgroup label="Generated">
+				{#each Object.entries(RANDOM_MISSIONS) as [id, label] (id)}
+					<option value={id}>{label}</option>
+				{/each}
+			</optgroup>
+			<optgroup label="Authored">
+				{#each Object.entries(SET_MISSIONS) as [id, label] (id)}
+					<option value={id}>{label}</option>
+				{/each}
+			</optgroup>
+		</select>
 		<button
-			class="game-btn-secondary game-btn-small"
-			title="The same mission from the beginning"
-			disabled={!scene?.mission}
-			onclick={() => onsend({ do: 'restart' })}>Restart</button
-		>
-		<button
-			class="game-btn-secondary game-btn-small"
-			title="Lets a day go by, for deadlines"
-			onclick={() => onsend({ do: 'days', count: 1 })}>+1 day</button
+			class="game-btn-primary"
+			title="Copies the mission’s places here, a screen apart, in place of whatever is here"
+			onclick={startMission}>Set up</button
 		>
 	</div>
-</div>
-{#if scene?.mission}
-	<p class="m-0 truncate text-white" title={scene.mission.offer.title}>
-		{scene.mission.offer.title}
-	</p>
-{/if}
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<Toggle
+			label="Pirates come after you"
+			checked={wanted.chased}
+			onchange={(on) => (wanted.chased = on)}
+		/>
+		<div class="flex gap-2">
+			<button
+				class="game-btn-secondary game-btn-small"
+				title="The same mission from the beginning"
+				disabled={!scene?.mission}
+				onclick={() => onsend({ do: 'restart' })}>Restart</button
+			>
+			<button
+				class="game-btn-secondary game-btn-small"
+				title="Lets a day go by, for deadlines"
+				onclick={() => onsend({ do: 'days', count: 1 })}>+1 day</button
+			>
+		</div>
+	</div>
+	{#if scene?.mission}
+		<p class="m-0 truncate text-white" title={scene.mission.offer.title}>
+			{scene.mission.offer.title}
+		</p>
+	{/if}
+</section>

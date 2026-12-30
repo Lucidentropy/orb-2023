@@ -17,7 +17,14 @@
 		allFlyByClick: 'Click to fly on every ship'
 	};
 
-	const setup = $state({ name: '' });
+	export function selectSceneTool(
+		kind: 'anomaly' | 'event' | 'signal' | 'savedName',
+		value: string
+	) {
+		setup[kind] = value;
+	}
+
+	const setup = $state({ name: '', savedName: '', anomaly: '', event: '', signal: '' });
 </script>
 
 <script lang="ts">
@@ -41,6 +48,7 @@
 	let { scene, onsend }: Props = $props();
 
 	let saved = $derived(scene?.saved ?? []);
+	let savedName = $derived(saved.includes(setup.savedName) ? setup.savedName : (saved[0] ?? ''));
 	let gravity = $derived(scene?.gravity ?? 0);
 	let name = $derived(setup.name.trim());
 
@@ -50,146 +58,175 @@
 	}
 </script>
 
-<div class="grid grid-cols-3 gap-2" role="group" aria-label="Show one of each">
-	{#each SANDBOX_TESTS as { id, label, title } (id)}
-		<button
-			class="game-btn-secondary inline-flex gap-2 px-1"
-			title="{title}, in place of whatever is here"
-			onclick={() => onsend({ do: 'test', what: id })}
-		>
-			<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-5 shrink-0">
-				<path d={ICONS[id]} />
-			</svg>
-			{label}
+<section class="sandbox-section">
+	<h3 class="game-heading" id="sandbox-tool-presets" tabindex="-1">Scene presets</h3>
+	<div class="sandbox-presets" role="group" aria-label="Show one of each">
+		{#each SANDBOX_TESTS as { id, label, title } (id)}
+			<button
+				class="game-btn-secondary inline-flex gap-1.5 px-1"
+				title="{title}, in place of whatever is here"
+				onclick={() => onsend({ do: 'test', what: id })}
+			>
+				<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-5 shrink-0">
+					<path d={ICONS[id]} />
+				</svg>
+				{label}
+			</button>
+		{/each}
+	</div>
+</section>
+<section class="sandbox-section">
+	<h3 class="game-heading" id="sandbox-tool-activity" tabindex="-1">System activity</h3>
+	<div class="flex flex-wrap gap-x-5 gap-y-2">
+		<Toggle
+			label="Traffic"
+			kind="switch"
+			checked={!!scene?.traffic}
+			onchange={(traffic) => onsend({ do: 'setting', traffic })}
+		/>
+		<Toggle
+			label="Law"
+			kind="switch"
+			checked={!!scene?.law}
+			onchange={(law) => onsend({ do: 'setting', law })}
+		/>
+		<label class="flex grow items-center gap-2">
+			<span class="game-label shrink-0">Run by</span>
+			<select
+				class="game-field min-w-0"
+				value={scene?.faction ?? ''}
+				onchange={(e) => onsend({ do: 'setting', faction: e.currentTarget.value || null })}
+			>
+				<option value="">Nobody</option>
+				{#each Object.values(FACTIONS) as { id, name } (id)}
+					<option value={id}>{name}</option>
+				{/each}
+			</select>
+		</label>
+	</div>
+	<div class="sandbox-divider"></div>
+	<div class="grid grid-cols-2 gap-x-5 gap-y-2">
+		{#each Object.entries(EVENT_KINDS) as [id, { name }] (id)}
+			<Toggle
+				label={name}
+				checked={!!scene?.events.includes(id as SystemEventId)}
+				onchange={(on) => hold(id as SystemEventId, on)}
+			/>
+		{/each}
+	</div>
+
+	<TuneSlider
+		id="sandbox-gravity"
+		control={GRAVITY}
+		value={gravity}
+		note="Black holes always pull"
+		onchange={(next) => (gravity = next)}
+		onrelease={() => onsend({ do: 'setting', gravity })}
+	/>
+</section>
+<section class="sandbox-section">
+	<h3 class="game-heading" id="sandbox-tool-rules" tabindex="-1">Sandbox rules</h3>
+	<div class="grid grid-cols-2 gap-x-5 gap-y-2">
+		{#each Object.entries(RULES) as [id, label] (id)}
+			<Toggle
+				{label}
+				checked={!!scene?.rules[id as keyof GameRules]}
+				onchange={(on) => onsend({ do: 'setting', rules: { [id]: on } })}
+			/>
+		{/each}
+	</div>
+</section>
+<section class="sandbox-section">
+	<h3 class="game-heading" id="sandbox-tool-triggers" tabindex="-1">Event triggers</h3>
+	{@render trigger(
+		'Anomaly',
+		'anomaly',
+		Object.entries(ANOMALIES).map(([id, { name, description }]) => ({
+			id,
+			label: name,
+			title: description
+		})),
+		'Trigger'
+	)}
+	{@render trigger(
+		'Event dialog',
+		'event',
+		Object.entries(STORY_EVENTS).map(([id, { title }]) => ({ id, label: title })),
+		'Open'
+	)}
+	{@render trigger(
+		'Hidden signal',
+		'signal',
+		Object.entries(SIGNAL_KINDS).map(([id, { name }]) => ({ id, label: name })),
+		'Place'
+	)}
+</section>
+<section class="sandbox-section">
+	<h3 class="game-heading" id="sandbox-tool-setups" tabindex="-1">Saved setups</h3>
+	<form
+		class="sandbox-save-form"
+		onsubmit={(event) => {
+			event.preventDefault();
+			if (name) onsend({ do: 'save', name });
+		}}
+	>
+		<input
+			class="game-field min-w-0 grow"
+			aria-label="Name for this setup"
+			placeholder="Name for what’s here now"
+			maxlength="40"
+			bind:value={setup.name}
+		/>
+		<button class="game-btn-primary" type="submit" disabled={!name}>
+			{saved.includes(name) ? 'Replace' : 'Save'}
 		</button>
-	{/each}
-</div>
+	</form>
+	{#if savedName}
+		<div class="sandbox-control">
+			<select
+				class="game-field"
+				aria-label="Saved setup"
+				value={savedName}
+				onchange={(event) => (setup.savedName = event.currentTarget.value)}
+			>
+				{#each saved as one (one)}
+					<option value={one}>{one}</option>
+				{/each}
+			</select>
+			<button
+				class="game-btn-secondary game-btn-small"
+				title="Replaces the current scene with this setup"
+				onclick={() => onsend({ do: 'load', name: savedName })}>Load</button
+			>
+			<button
+				class="game-btn-danger game-btn-small"
+				onclick={() => onsend({ do: 'forget', name: savedName })}>Forget</button
+			>
+		</div>
+	{/if}
+</section>
 
-<h3 class="game-heading mt-1 mb-0">Going on</h3>
-<div class="flex flex-wrap gap-x-5 gap-y-2">
-	<Toggle
-		label="Traffic"
-		kind="switch"
-		checked={!!scene?.traffic}
-		onchange={(traffic) => onsend({ do: 'setting', traffic })}
-	/>
-	<Toggle
-		label="Law"
-		kind="switch"
-		checked={!!scene?.law}
-		onchange={(law) => onsend({ do: 'setting', law })}
-	/>
-	<label class="flex grow items-center gap-2">
-		<span class="game-label shrink-0">Run by</span>
-		<select
-			class="game-field min-w-0"
-			value={scene?.faction ?? ''}
-			onchange={(e) => onsend({ do: 'setting', faction: e.currentTarget.value || null })}
-		>
-			<option value="">Nobody</option>
-			{#each Object.values(FACTIONS) as { id, name } (id)}
-				<option value={id}>{name}</option>
-			{/each}
-		</select>
-	</label>
-</div>
-<p class="m-0 text-sm text-(--orb-subtle)">
-	With law on, patrols scan your hold, navies and pirates act on your standing, and kills count.
-</p>
-<div class="grid grid-cols-2 gap-x-5 gap-y-2">
-	{#each Object.entries(EVENT_KINDS) as [id, { name }] (id)}
-		<Toggle
-			label={name}
-			checked={!!scene?.events.includes(id as SystemEventId)}
-			onchange={(on) => hold(id as SystemEventId, on)}
-		/>
-	{/each}
-</div>
-
-<TuneSlider
-	id="sandbox-gravity"
-	control={GRAVITY}
-	value={gravity}
-	note="Black holes always pull"
-	onchange={(next) => (gravity = next)}
-	onrelease={() => onsend({ do: 'setting', gravity })}
-/>
-
-<h3 class="game-heading mt-1 mb-0">Rules</h3>
-<div class="grid grid-cols-2 gap-x-5 gap-y-2">
-	{#each Object.entries(RULES) as [id, label] (id)}
-		<Toggle
-			{label}
-			checked={!!scene?.rules[id as keyof GameRules]}
-			onchange={(on) => onsend({ do: 'setting', rules: { [id]: on } })}
-		/>
-	{/each}
-</div>
-<p class="m-0 text-sm text-(--orb-subtle)">The real game has all of these off.</p>
-
-<h3 class="game-heading mt-1 mb-0">Anomalies</h3>
-<div class="grid grid-cols-4 gap-2">
-	{#each Object.entries(ANOMALIES) as [what, { name, description }] (what)}
-		<button
-			class="game-btn-secondary game-btn-small px-1"
-			title={description}
-			onclick={() => onsend({ do: 'anomaly', what })}>{name}</button
-		>
-	{/each}
-</div>
-
-<h3 class="game-heading mt-1 mb-0">Event dialog</h3>
-<div class="grid grid-cols-2 gap-2">
-	{#each Object.entries(STORY_EVENTS) as [what, { title }] (what)}
-		<button
-			class="game-btn-secondary game-btn-small px-1"
-			title={what}
-			onclick={() => onsend({ do: 'event', what })}>{title}</button
-		>
-	{/each}
-</div>
-
-<h3 class="game-heading mt-1 mb-0">Hidden signals</h3>
-<div class="grid grid-cols-3 gap-2">
-	{#each Object.entries(SIGNAL_KINDS) as [what, { name }] (what)}
-		<button
-			class="game-btn-secondary game-btn-small px-1"
-			title="Hides one around your ship, to track down with pings"
-			onclick={() => onsend({ do: 'signal', what })}>{name}</button
-		>
-	{/each}
-</div>
-
-<h3 class="game-heading mt-1 mb-0">Saved setups</h3>
-<form
-	class="flex gap-2"
-	onsubmit={(event) => {
-		event.preventDefault();
-		if (name) onsend({ do: 'save', name });
-	}}
->
-	<input
-		class="game-field min-w-0 grow"
-		aria-label="Name for this setup"
-		placeholder="Name for what’s here now"
-		maxlength="40"
-		bind:value={setup.name}
-	/>
-	<button class="game-btn-primary" type="submit" disabled={!name}>
-		{saved.includes(name) ? 'Replace' : 'Save'}
-	</button>
-</form>
-{#each saved as one (one)}
-	<div class="flex items-center gap-2">
-		<span class="min-w-0 grow truncate text-white">{one}</span>
+{#snippet trigger(
+	label: string,
+	command: 'anomaly' | 'event' | 'signal',
+	options: { id: string; label: string; title?: string }[],
+	action: string
+)}
+	<div class="sandbox-control sandbox-trigger">
+		<label>
+			<span class="game-label">{label}</span>
+			<select id="sandbox-tool-{command}" class="game-field" bind:value={setup[command]}>
+				<option value="" disabled>Select {label.toLowerCase()}</option>
+				{#each options as option (option.id)}
+					<option value={option.id}>{option.label}</option>
+				{/each}
+			</select>
+		</label>
 		<button
 			class="game-btn-secondary game-btn-small"
-			title="Puts it back in place of whatever is here"
-			onclick={() => onsend({ do: 'load', name: one })}>Load</button
-		>
-		<button
-			class="game-btn-danger game-btn-small"
-			onclick={() => onsend({ do: 'forget', name: one })}>Forget</button
+			disabled={!setup[command]}
+			title={options.find(({ id }) => id === setup[command])?.title}
+			onclick={() => onsend({ do: command, what: setup[command] })}>{action}</button
 		>
 	</div>
-{/each}
+{/snippet}

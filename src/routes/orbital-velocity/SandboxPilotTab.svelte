@@ -249,6 +249,7 @@
 	{/each}
 {/snippet}
 
+<h3 class="game-heading m-0" id="sandbox-tool-condition" tabindex="-1">Ship condition</h3>
 <div class="grid grid-cols-4 gap-2">
 	<button class="game-btn-secondary game-btn-small" onclick={onchange}>Change</button>
 	<button class="game-btn-secondary game-btn-small" onclick={onrepair}>Repair</button>
@@ -282,7 +283,8 @@
 		/>
 	{/each}
 </div>
-<div class="grid grid-cols-3 gap-2" role="group" aria-label="Leave the ship with">
+<h3 class="game-heading m-0" id="sandbox-tool-ailments" tabindex="-1">Damage &amp; ailments</h3>
+<div class="grid grid-cols-3 gap-2" role="group" aria-label="Apply ship damage or ailments">
 	{#each Object.entries(AILMENTS) as [kind, { name, about }] (kind)}
 		<button
 			class="game-btn-secondary game-btn-small px-1"
@@ -306,7 +308,7 @@
 </div>
 
 <div class="mt-1 flex items-center justify-between gap-2">
-	<h3 class="game-heading m-0 grow">Pilot</h3>
+	<h3 class="game-heading m-0 grow" id="sandbox-tool-pilot" tabindex="-1">Pilot</h3>
 	<button
 		class="game-btn-secondary game-btn-small"
 		title="Back to what a new pilot has"
@@ -367,6 +369,7 @@
 
 <button
 	class="game-btn-secondary game-btn-small self-start"
+	id="sandbox-tool-inventory"
 	aria-expanded={more.open}
 	onclick={() => (more.open = !more.open)}>{more.open ? '−' : '+'} Cargo, escorts, history</button
 >

@@ -55,7 +55,9 @@
 </script>
 
 <div class="mt-1 flex items-center justify-between gap-2">
-	<h3 class="game-heading m-0 grow">Travelling merchant</h3>
+	<h3 class="game-heading m-0 grow" id="sandbox-tool-cosmetics" tabindex="-1">
+		Travelling merchant
+	</h3>
 	<button
 		class="game-btn-secondary game-btn-small"
 		title="Has everything he sells, and leaves on what’s on"
