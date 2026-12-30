@@ -139,7 +139,7 @@
 	}: Props = $props();
 
 	const every = Object.values(SHIPS);
-	const tiers = Math.max(...every.map(({ tier }) => tier));
+	const tiers = Math.max(...every.map(shipTech));
 	const colorOf = (id: ShipMakerId) => toHex(SHIP_MAKERS[id].drive.color);
 
 	let discount = $derived(port ? shipDiscountAt(port, holdings) : 0);
@@ -814,8 +814,8 @@
 							{#if calling}{@render classTag(calling)}{/if}
 							<span class="game-tag">{size.name}</span>
 							<HoverTip class="game-tag pointer-events-auto gap-2">
-								Tech {shipTech(ship)}
-								<span class="block w-14"><Blocks lit={ship.tier} of={tiers} /></span>
+								Tier {shipTech(ship)}
+								<span class="block w-14"><Blocks lit={shipTech(ship)} of={tiers} /></span>
 								{#snippet tip()}
 									<span
 										class="block border border-border bg-bg-deep px-3 py-1.5 text-base tracking-normal whitespace-normal normal-case"

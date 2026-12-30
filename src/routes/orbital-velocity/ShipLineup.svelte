@@ -20,7 +20,7 @@
 		fallsShort,
 		SHARED_MISSIONS
 	} from '$lib/data/orbitalVelocity/careers';
-	import { SHIP_RATINGS } from '$lib/data/orbitalVelocity/shipCareers';
+	import { SHIP_TIERS } from '$lib/data/orbitalVelocity/shipCareers';
 	import { shipPrice } from '$lib/data/orbitalVelocity/prices';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
@@ -321,7 +321,7 @@
 		const shown = alone;
 		const text = byCareer && wider === 1 ? CAREERS_TEXT : 1;
 		const linesOf = ({ id }: ShipClass) =>
-			(careerStats[id]?.length ?? 0) + (byCareer && SHIP_RATINGS[id] ? 1 : 0);
+			(careerStats[id]?.length ?? 0) + (byCareer && SHIP_TIERS[id] ? 1 : 0);
 		const escortRoom = (i: number) => Math.max(reaches[i].left + reaches[i].right, NARROWEST);
 		/** The width of a ship's escorts side by side. */
 		const escortsRoom = (i: number) =>
@@ -1163,7 +1163,7 @@
 					{@const { x, y, left, right, top, bottom, room, under } = sheet.places[i]}
 					{@const role = roleOf(i)}
 					{@const stats = careerStats[ship.id]}
-					{@const rating = byCareer ? SHIP_RATINGS[ship.id] : undefined}
+					{@const tier = byCareer ? SHIP_TIERS[ship.id] : undefined}
 					<button
 						class={['ship absolute', picked !== null && picked !== i && 'opacity-15']}
 						style:left="{x + (right - left - room) / 2}px"
@@ -1172,7 +1172,7 @@
 						style:height="{top + bottom + under}px"
 						aria-label="{entry.name}, {sizeClassOf(ship).name}, {metersLong(ship)} long{role
 							? `, ${role}`
-							: ''}{ship.special ? ', special' : ''}{rating ? `, rated ${rating} of 6` : ''}"
+							: ''}{ship.special ? ', special' : ''}{tier ? `, tier ${tier} of 6` : ''}"
 						aria-pressed={picked === i}
 						onclick={() => (picked === i ? close() : pick(i))}
 						onfocus={(e) => {
@@ -1202,9 +1202,9 @@
 							aria-hidden="true"
 						>
 							{entry.name}
-							{#if rating}
+							{#if tier}
 								<span class="block text-center text-sm text-orb-highlight"
-									>{'★'.repeat(rating)}<span class="opacity-25">{'★'.repeat(6 - rating)}</span></span
+									>{'★'.repeat(tier)}<span class="opacity-25">{'★'.repeat(6 - tier)}</span></span
 								>
 							{/if}
 							{#if role}

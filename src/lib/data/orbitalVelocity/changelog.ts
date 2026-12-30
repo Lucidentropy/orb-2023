@@ -21,7 +21,11 @@ export const CHANGELOG: Release[] = [
 			'The Battlecruiser is the top Patrol captain ship now, above the Cruiser. It has the same stripes, light bar and bridge glass as the rest of them.',
 			'The Nutcracker is a Commander class ship now, and the top one, above the Mantle. It flies and costs the same.',
 			'The Zenith has a new look. Its drive lies flat in the middle like a sun, with cooling rays around the back and two long horns that reach forward to its guns. It flies and costs the same.',
-			'The Jitney, Handcart, Parallax, Light freighter and Fighter have a lot more detail up close. They’re the same ships otherwise, and the Jitney kept its lights and color bands. The Parallax’s mirrors are polished gold now and flash when they catch the sun.'
+			'The Jitney, Handcart, Parallax, Light freighter and Fighter have a lot more detail up close. They’re the same ships otherwise, and the Jitney kept its lights and color bands. The Parallax’s mirrors are polished gold now and flash when they catch the sun.',
+			'Every ship in a class has a tier now, from 1 to 6, and the best one is always tier 6. It takes the place of a ship’s tech level, so a tier 3 ship is for sale at ports of tech 3 and up.',
+			'The higher a ship’s tier, the less often you’ll see one flying around, most of all where the ports’ tech is lower than its tier.',
+			'Ships of tier 1 to 3 don’t need a license anymore, whatever their size. Any yard that can build the Caravan sells it now, so its license is gone.',
+			'The Career tab of the Status window is called Stats now, and your ranks are on the Skills page.'
 		]
 	},
 	{

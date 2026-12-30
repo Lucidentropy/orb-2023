@@ -188,6 +188,15 @@ export const SPECIALS_SYSTEM = 'sandbox';
 export const usualWeight = ({ special, escortOf, tier }: ShipClass, specials = false) =>
 	escortOf || (special && !specials) ? 0 : 1 / tier;
 
+/** How much of the usual share of traffic each tier gets, from 1. */
+const TIER_SHARE = [1, 0.85, 0.65, 0.35, 0.15, 0.06];
+/** What is left of that for each level a ship's tier is above the tech of the best port around. */
+const OVER_TECH = 0.5;
+
+/** How often a ship is seen next to one of tier 1. Ships without a career come as often as ever. */
+export const wildShare = ({ careerTier }: Pick<ShipClass, 'careerTier'>, tech: number): number =>
+	careerTier ? TIER_SHARE[careerTier - 1] * OVER_TECH ** Math.max(0, careerTier - tech) : 1;
+
 /** Whether whoever flies a ship has any traffic somewhere. Ships that anyone flies always do. */
 export const fliesIn = ({ faction }: ShipClass, factions: SystemTraffic['factions']): boolean =>
 	!faction || !!factions[faction];
@@ -202,10 +211,12 @@ function groupShare({ ships }: ShipGroup, id: ShipClassId): number {
  * The odds of each class, adding up to 1. Everyone gets a turn in proportion to the system's
  * weights, and each group it leans toward adds its own ships on top, as often as everyone else
  * together at a weight of 1. Special ships only come where `specials` is set, whatever their weight,
- * and a ship only one faction flies only where that faction does.
+ * and a ship only one faction flies only where that faction does. The higher a ship's tier, the rarer
+ * it is, above all where no port has the tech for it.
  */
 export function classOdds(
 	{ ships, groups = {}, factions }: SystemTraffic,
+	tech: number,
 	specials = false,
 	maker?: MapRegion['maker']
 ): [ShipClass, number][] {
@@ -220,11 +231,12 @@ export function classOdds(
 	const odds = base.map(([ship, share]): [ShipClass, number] => [
 		ship,
 		fliesIn(ship, factions)
-			? share / total +
-				leanings.reduce(
-					(sum, [id, weight]) => sum + weight * groupShare(SHIP_GROUPS[id], ship.id),
-					0
-				)
+			? wildShare(ship, tech) *
+				(share / total +
+					leanings.reduce(
+						(sum, [id, weight]) => sum + weight * groupShare(SHIP_GROUPS[id], ship.id),
+						0
+					))
 			: 0
 	]);
 	const all = odds.reduce((sum, [, share]) => sum + share, 0) || 1;

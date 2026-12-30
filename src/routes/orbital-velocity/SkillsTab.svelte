@@ -7,6 +7,8 @@
 		SPEECH,
 		skillName
 	} from '$lib/data/orbitalVelocity/languages';
+	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { RANKS, ranksOf, SALARY_CAP, salaryOf } from '$lib/data/orbitalVelocity/law';
 	import { LICENSES } from '$lib/data/orbitalVelocity/prices';
 	import type { License, LicenseId, PilotHoldings } from '$lib/types/orbitalVelocity';
 	import type { LanguageId } from '$lib/types/ovLanguages';
@@ -34,6 +36,9 @@
 			.filter(({ id }) => SPEECH[id].language === language)
 			.map(({ name }) => name)
 			.join(' and ');
+
+	let ranks = $derived(ranksOf(holdings.standing));
+	let salary = $derived(salaryOf(holdings));
 
 	/** The languages the pilot has come across, the ones they speak best first. */
 	let met = $derived(
@@ -73,6 +78,40 @@
 				</li>
 			{/each}
 		</ul>
+	</section>
+
+	<section class="m-0 flex flex-col gap-3">
+		<h3 class="game-heading m-0">Ranks, {ranks.length} held</h3>
+		{#if ranks.length}
+			<ul class="cards m-0 grid list-none gap-2 p-0">
+				{#each ranks as { name, salary: pay, discount } (name)}
+					<li class="game-item game-item-on m-0 flex gap-3">
+						<StatusIcon icon="standing" class="mt-0.5 size-8 text-white" />
+						<div class="flex min-w-0 flex-1 flex-col gap-1">
+							<div class="game-text text-lg leading-tight text-white">{name}</div>
+							<div class="text-sm text-orb-highlight">
+								{Math.round(discount * 100)}% off their ships and equipment
+							</div>
+							{#if pay}
+								<div class="text-sm text-orb-highlight">{formatCredits(pay)} a day</div>
+							{/if}
+						</div>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		<p class="m-0 text-sm text-orb-muted">
+			{#if salary}
+				Your ranks pay you {formatCredits(salary)} a day, as long as you have less than {formatCredits(
+					SALARY_CAP
+				)}.
+			{:else if ranks.some(({ salary: pay }) => pay)}
+				Your ranks don’t pay you while you have {formatCredits(SALARY_CAP)} or more.
+			{:else}
+				A faction gives you a rank once your standing with it reaches +{RANKS[0].from}. Better ones
+				come with more standing and pay you every day.
+			{/if}
+		</p>
 	</section>
 
 	<section class="m-0 flex flex-col gap-3">

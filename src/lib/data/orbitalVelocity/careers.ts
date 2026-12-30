@@ -1,7 +1,6 @@
 import type { CareerId, ShipClass } from '$lib/types/orbitalVelocity';
 import { specialtyTons } from './cargoGroups';
-import { SHIP_RATINGS } from './shipCareers';
-import { SHIPS } from './ships';
+import { SHIPS, tierOf } from './ships';
 
 export interface CareerStat {
 	label: string;
@@ -184,13 +183,11 @@ export const CAREERS: Career[] = [
 	}
 ];
 
-const ratingOf = ({ id }: ShipClass) => SHIP_RATINGS[id] ?? 0;
-
-/** The regular ships built for a career, the best last. Its first stat decides between equal ratings. */
+/** The regular ships built for a career, the best last. Its first stat decides between equal tiers. */
 export const careerShips = ({ id, stats: [main] }: Career): ShipClass[] =>
 	Object.values(SHIPS)
 		.filter(({ career, launchedBy }) => career === id && !launchedBy)
-		.sort((a, b) => ratingOf(a) - ratingOf(b) || main.value(a) - main.value(b));
+		.sort((a, b) => tierOf(a) - tierOf(b) || main.value(a) - main.value(b));
 
 /** Whether a ship has less of something than its career needs. */
 export const fallsShort = ({ value, atLeast }: CareerStat, ship: ShipClass): boolean =>

@@ -1,7 +1,8 @@
 <script module lang="ts">
 	export type StatusTab =
 		| 'pilot'
-		| 'career'
+		| 'stats'
+		| 'careers'
 		| 'skills'
 		| 'achievements'
 		| 'artifacts'
@@ -29,8 +30,9 @@
 	interface Props {
 		pilot: string;
 		helmet: PilotHelmet;
-		/** What their combat rating is called. */
-		rating: string;
+		/** What their combat rating is called, or null to leave it out. */
+		rating: string | null;
+		admin: boolean;
 		ship: SavedShip;
 		/** The shares of its shield and hull that are left, 0 to 1. */
 		shield: number;
@@ -40,12 +42,23 @@
 		tab: StatusTab;
 	}
 
-	let { pilot, helmet, rating, ship, shield, hull, counts, tab = $bindable() }: Props = $props();
+	let {
+		pilot,
+		helmet,
+		rating,
+		admin,
+		ship,
+		shield,
+		hull,
+		counts,
+		tab = $bindable()
+	}: Props = $props();
 
 	const BLOCKS = 10;
 	const lit = (share: number) => (share > 0 ? Math.max(1, Math.round(share * BLOCKS)) : 0);
 	const NAMES = {
-		career: 'Career',
+		stats: 'Stats',
+		careers: 'Careers',
 		skills: 'Skills',
 		achievements: 'Achievements',
 		artifacts: 'Artifacts',
@@ -89,13 +102,13 @@
 {#snippet pages(ids: Page[])}
 	{#each ids as id (id)}
 		<button
-			class="game-menu-item page"
+			class={['game-menu-item page', id === 'careers' && 'game-tone-admin']}
 			role="tab"
 			aria-selected={tab === id}
 			tabindex={tab === id ? 0 : -1}
 			onclick={() => (tab = id)}
 		>
-			<StatusIcon icon={id} class="size-4.5" />
+			<StatusIcon icon={id === 'careers' ? 'career' : id} class="size-4.5" />
 			<span class="flex-1">{NAMES[id]}</span>
 			{#if counts[id]}
 				<span class="text-sm text-orb-subtle tabular-nums">{counts[id]}</span>
@@ -123,10 +136,12 @@
 		<HelmetView {helmet} bare class="size-15 shrink-0 max-lg:hidden" />
 		<span class="min-w-0 flex-1">
 			<span class="game-text block truncate text-lg leading-tight text-white">{pilot}</span>
-			<span class="block truncate text-sm text-orb-highlight max-lg:hidden">{rating}</span>
+			{#if rating}
+				<span class="block truncate text-sm text-orb-highlight max-lg:hidden">{rating}</span>
+			{/if}
 		</span>
 	</button>
-	{@render pages(['career', 'skills'])}
+	{@render pages(admin ? ['stats', 'careers', 'skills'] : ['stats', 'skills'])}
 
 	<button
 		class="game-tile card lg:mt-2"

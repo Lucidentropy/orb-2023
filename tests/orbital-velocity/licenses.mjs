@@ -6,7 +6,6 @@ import { data, server, ship, storage } from './game.mjs';
 const {
 	cantBuyShip,
 	hasTruce,
-	sellsShip,
 	LICENSE_TECH,
 	LICENSES,
 	licenseMissing,
@@ -86,9 +85,9 @@ describe('Licenses', () => {
 
 	test('ships, ports and truces take the license that lists them', () => {
 		assert.equal(licenseMissing('ports', port.id, []), null);
-		opening({ ships: ['shuttle'], ports: [port.id], truce: ['pirates'] }, () => {
-			assert.match(cantBuyShip(port, SHIPS.shuttle, [], 1), /Gutter pass/);
-			assert.doesNotMatch(cantBuyShip(port, SHIPS.shuttle, ['gutter-pass'], 1) ?? '', /pass/);
+		opening({ ships: ['longhaul'], ports: [port.id], truce: ['pirates'] }, () => {
+			assert.match(cantBuyShip(port, SHIPS.longhaul, [], 1), /Gutter pass/);
+			assert.doesNotMatch(cantBuyShip(port, SHIPS.longhaul, ['gutter-pass'], 1) ?? '', /pass/);
 			assert.match(landingRefused(port, NEW_PILOT), /Gutter pass/);
 			assert.equal(landingRefused(port, { ...NEW_PILOT, licenses: ['gutter-pass'] }), null);
 			assert.equal(landingRefused(port, { ...NEW_PILOT, dominated: [port.id] }), null);
@@ -98,33 +97,41 @@ describe('Licenses', () => {
 		});
 	});
 
-	test('heavy ships and up take a license, and the Caravan takes its own', () => {
+	test('heavy ships and up take a license, apart from the first three tiers of a career', () => {
 		for (const each of Object.values(SHIPS)) {
 			const { letter } = sizeClassOf(each);
-			if (each.id === 'caravan') assert.deepEqual(shipLicenses(each), ['caravan']);
+			if (each.careerTier <= 3) assert.deepEqual(shipLicenses(each), [], each.id);
 			else if ('EF'.includes(letter) || each.tier >= 6)
 				assert.deepEqual(shipLicenses(each), ['capital-ships']);
 			else if (letter === 'D')
 				assert.deepEqual(shipLicenses(each), ['heavy-ships', 'capital-ships']);
 			else assert.deepEqual(shipLicenses(each), []);
 		}
-		assert.match(cantBuyShip(port, SHIPS.caravan, ['heavy-ships', 'capital-ships'], 1), /Tally/);
-		assert.doesNotMatch(cantBuyShip(port, SHIPS.caravan, ['caravan'], 1) ?? '', /Needs the/);
 	});
 
-	test('only Tally yards sell the Caravan, and each of them does on some days', () => {
-		const days = Array.from({ length: 60 }, (_, day) => day + 1);
+	test('any pilot with the money can buy every ship of tier 1 to 3 at some yard', () => {
 		const yards = SYSTEMS.flatMap(({ objects }) => objects.filter((o) => o.shipyard));
-		assert.ok(yards.some((yard) => portFaction(yard) === 'gold'));
-		for (const yard of yards)
-			assert.equal(
-				days.some((day) => sellsShip(yard, SHIPS.caravan, day)),
-				portFaction(yard) === 'gold',
-				yard.id
-			);
+		const days = Array.from({ length: 30 }, (_, day) => day + 1);
+		const sellersOf = (each) =>
+			yards.filter((yard) => days.some((day) => !cantBuyShip(yard, each, [], day)));
+		const open = Object.values(SHIPS).filter(
+			({ careerTier, notSold, special }) => careerTier <= 3 && !notSold && !special
+		);
+		assert.ok(open.length);
+		for (const each of open) assert.ok(sellersOf(each).length, each.id);
+		assert.ok(new Set(sellersOf(SHIPS.caravan).map((yard) => portFaction(yard))).size > 1);
 	});
 
-	test('only Tally sells the Caravan license, from +50', async () => {
+	test('a pilot who had a license that is gone still loads, with the rest', () => {
+		const { licenses, credits } = readPilotSave({
+			...NEW_PILOT,
+			credits: 1234,
+			licenses: ['caravan', 'heavy-ships']
+		});
+		assert.deepEqual([licenses, credits], [['heavy-ships'], 1234]);
+	});
+
+	test('only Tally sells the freight license, from +30', async () => {
 		const offices = SYSTEMS.flatMap((system) =>
 			system.objects
 				.filter((o) => o.landable && !o.gateway && techOf(o) >= LICENSE_TECH)
@@ -133,8 +140,8 @@ describe('Licenses', () => {
 		const tally = offices.find(({ faction }) => faction === 'gold');
 		const crown = offices.find(({ faction }) => faction === 'white');
 		for (const [office, level, sold] of [
-			[tally, 49, false],
-			[tally, 50, true],
+			[tally, 29, false],
+			[tally, 30, true],
 			[crown, 90, false]
 		]) {
 			const { room, update, saved } = await join({
@@ -144,8 +151,8 @@ describe('Licenses', () => {
 				standing: { gold: level, white: 90 }
 			});
 			update(office.system, { landed: office.port });
-			room.message(pilot, { type: 'license', license: 'caravan' });
-			assert.equal(saved().licenses.includes('caravan'), sold);
+			room.message(pilot, { type: 'license', license: 'freight-license' });
+			assert.equal(saved().licenses.includes('freight-license'), sold);
 		}
 	});
 

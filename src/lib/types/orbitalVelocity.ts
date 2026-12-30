@@ -2312,7 +2312,6 @@ export type LicenseId =
 	| 'heavy-weapons'
 	| 'heavy-ships'
 	| 'capital-ships'
-	| 'caravan'
 	| 'mail-corps'
 	| 'gutter-pass'
 	| 'freight-license'
@@ -3592,18 +3591,47 @@ export type CareerId =
 	| 'commander'
 	| 'fleet-captain';
 
+export interface CareerTask {
+	name: string;
+	/** The reputation it earns. */
+	points: number;
+}
+
+export interface CareerReward {
+	text: string;
+	/** Not in the game yet. */
+	planned?: boolean;
+}
+
+export interface CareerTier {
+	tier: number;
+	/** The reputation it takes. */
+	reputation: number;
+	/** What it takes besides, or null. */
+	needs: string | null;
+	rewards: CareerReward[];
+}
+
+/** How a career is worked up through, described in `careerTracks.ts`. */
+export interface CareerTrack {
+	tasks: CareerTask[];
+	tiers: CareerTier[];
+}
+
 export interface ShipClass {
 	id: ShipClassId;
 	name: string;
 	/** Who builds it, which explains its style. */
 	maker: ShipMakerId;
-	/** Where it sits on the way up from the starting ship, which is 1. */
+	/** How strong it is next to all other ships, from 1. It sets weapons and combat rating, and players see `tierOf` instead. */
 	tier: number;
 	description: string;
 	/** The role it's designed for, in a few words. Only admins see it in the game, but it's on the Ships poster. */
 	purpose?: string;
 	/** The career it's built for, from `shipCareers.ts`, or null if it isn't for any. */
 	career?: CareerId | null;
+	/** How far up that career it is, from 1 to 6, from `shipCareers.ts`. */
+	careerTier?: number;
 	/** What inspired it, such as “Planet Express from Futurama”. Like `purpose`, only admins see it. */
 	reference?: string;
 	/** How long it really is, in meters, from `shipMeters.ts`. `stats.length` is how big it's drawn. */

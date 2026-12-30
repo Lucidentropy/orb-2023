@@ -10,7 +10,9 @@
 
 <script lang="ts">
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { systemTech } from '$lib/data/orbitalVelocity/prices';
 	import { regionOf } from '$lib/data/orbitalVelocity/regions';
+	import { tierOf } from '$lib/data/orbitalVelocity/ships';
 	import {
 		ARRIVAL_SECONDS,
 		classOdds,
@@ -36,9 +38,9 @@
 	let start = $derived(saved[system.id]!);
 	let changed = $derived(JSON.stringify(traffic) !== JSON.stringify(start));
 	let odds = $derived(
-		classOdds(traffic, false, regionOf(system.id)?.maker)
+		classOdds(traffic, systemTech(system), false, regionOf(system.id)?.maker)
 			.filter(([ship]) => !ship.special)
-			.toSorted(([a], [b]) => a.tier - b.tier || a.name.localeCompare(b.name))
+			.toSorted(([a], [b]) => tierOf(a) - tierOf(b) || a.name.localeCompare(b.name))
 	);
 	let factionTotal = $derived(
 		Object.values(traffic.factions).reduce((sum, weight) => sum + weight, 0)

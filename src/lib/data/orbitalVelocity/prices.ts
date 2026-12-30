@@ -13,6 +13,7 @@ import type {
 	ShipClassId,
 	ShipFit,
 	SizeClassId,
+	StarSystem,
 	StationClassId,
 	SystemClasses,
 	SystemObject
@@ -21,7 +22,8 @@ import { FACTIONS } from './factions';
 import { systemOf } from './goods';
 import { OUTFITS, stockFit } from './outfits';
 import { factionOf, regionOf } from './regions';
-import { SHIPS } from './ships';
+import { OPEN_TIERS } from './shipCareers';
+import { SHIPS, tierOf } from './ships';
 import { sizeClassOf } from './sizeClasses';
 import { endsOf } from './systems/gates';
 import { hasClass, outfitClass } from './systemClasses';
@@ -96,6 +98,10 @@ export function techOf(port: SystemObject): number {
 	return tech;
 }
 
+/** The highest tech level of a system's ports, or 1 if it has none. */
+export const systemTech = ({ objects }: Pick<StarSystem, 'objects'>): number =>
+	Math.max(1, ...objects.filter(({ landable }) => landable).map(techOf));
+
 const OUTFIT_TECH = [15_000, 30_000, 60_000, 100_000, 180_000, 300_000];
 
 /** The lowest tech level that sells an outfit: its own, or one worked out from its price. */
@@ -103,7 +109,9 @@ export function outfitTech({ tech, price }: Outfit): number {
 	return tech ?? OUTFIT_TECH.filter((most) => price >= most).length + 1;
 }
 
-export const shipTech = ({ tier }: ShipClass): number => Math.max(1, Math.min(SHOP.levels, tier));
+/** The lowest tech level that sells a ship, which is its tier. */
+export const shipTech = (ship: ShipClass): number =>
+	Math.max(1, Math.min(SHOP.levels, tierOf(ship)));
 
 export const LICENSES: Record<LicenseId, License> = {
 	ordnance: {
@@ -119,19 +127,13 @@ export const LICENSES: Record<LicenseId, License> = {
 	'heavy-ships': {
 		name: 'Heavy ship license',
 		price: 120_000,
-		about: 'For buying a size D ship.'
+		about: 'For buying a size D ship of tier 4 or up.'
 	},
 	'capital-ships': {
 		name: 'Capital ship license',
 		price: 250_000,
-		about: 'For buying a size E or F ship, or any of tier 6 or 7. Covers size D as well.'
-	},
-	caravan: {
-		name: 'Caravan license',
-		price: 60_000,
-		about: 'For buying a Caravan, which Tally Mercantile only lets pilots it trusts have.',
-		from: { faction: 'gold', standing: 50 },
-		opens: { ships: ['caravan'] }
+		about:
+			'For buying a size E or F ship of tier 4 or up, or one of the strongest warships. Covers size D as well.'
 	},
 	'mail-corps': {
 		name: 'Mail Corps pass',
@@ -226,9 +228,11 @@ export function outfitLicense(outfit: Outfit): LicenseId | null {
 
 /**
  * The licenses that let a pilot buy a ship, any of which will do. A ship with a license of its own
- * takes only that one, and the rest go by class and tier. None if it takes none.
+ * takes only that one, and the rest go by size and strength. None if it takes none, as with the first
+ * tiers of every career.
  */
 export function shipLicenses(ship: ShipClass): LicenseId[] {
+	if (ship.careerTier && ship.careerTier <= OPEN_TIERS) return [];
 	const own = licensesFor('ships', ship.id);
 	if (own.length) return own;
 	const { id } = sizeClassOf(ship);

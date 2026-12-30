@@ -254,7 +254,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 		points: [
 			[
 				'Ships and outfits',
-				`Shipyards sell everything from the Shuttlecraft to capital ships, and you can own ${FLEET.most} at once. Outfitters sell weapons, shields, tanks, scanners and so on, as long as they fit. Not every port sells the same things, and the biggest ones need a license.`
+				`Shipyards sell everything from the Shuttlecraft to capital ships, and you can own ${FLEET.most} at once. Outfitters sell weapons, shields, tanks, scanners and so on, as long as they fit. Not every port sells the same things, and some of the biggest ones need a license.`
 			],
 			[
 				'Escorts',

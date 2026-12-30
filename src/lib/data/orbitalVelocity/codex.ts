@@ -61,7 +61,7 @@ import { RARITIES, type RarityId } from './rarities';
 import { factionOf, regionOf, REGIONS } from './regions';
 import { relicOf } from './relics';
 import { hangarBay } from './shipBars';
-import { escortsOf, SHIPS } from './ships';
+import { escortsOf, SHIPS, tierOf } from './ships';
 import { classLabel, classRange, classTag, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { sizeNotes } from './sizeNotes';
 import { STAR_SIZE } from './space';
@@ -540,7 +540,7 @@ export function codexSections({
 								.filter((elite) => elite.ship === id)
 								.map(({ name }): [string, string] => ['Elite ship of', name]),
 							...company(id, admin),
-							['Tier', String(tier)],
+							['Tier', String(tierOf(ship))],
 							['Price', ship.notSold ? 'Not for sale' : formatCredits(specs.price)],
 							['Shield', specs.shield.toLocaleString('en-US')],
 							['Hull', specs.health.toLocaleString('en-US')],

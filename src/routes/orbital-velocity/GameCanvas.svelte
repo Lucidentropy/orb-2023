@@ -11270,6 +11270,7 @@
 						<ShipStatus
 							pilot={nameOf(myId)}
 							labels={online?.find(({ id }) => id === myId)?.labels ?? []}
+							admin={rights.admin}
 							ship={ownShip}
 							holdings={{ ...holdings, missions: missionsNow }}
 							log={captainsLog}

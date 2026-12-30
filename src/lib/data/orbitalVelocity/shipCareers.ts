@@ -81,11 +81,16 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 	spearhead: 'fleet-captain'
 };
 
+/** Ships of a career up to this tier are for anyone with the money, with no license. */
+export const OPEN_TIERS = 3;
+
 /**
- * How good each ship is at its career next to the others in it, from 1 to 6, whatever it costs. The best
- * one always gets 6. These are estimates made by hand, so check them when a ship's stats change.
+ * Each ship's tier, from 1 to 6: how far up its career it is, whatever it costs. The best one always
+ * gets 6. They're set by hand, so check them when a ship's stats change.
  */
-export const SHIP_RATINGS: Partial<Record<ShipClassId, number>> = {
+export const SHIP_TIERS: Partial<Record<ShipClassId, number>> = {
+	shuttle: 1,
+
 	miner: 1,
 	puffin: 1,
 	grizzly: 3,

@@ -24,7 +24,8 @@ const { moveObjects } = await data('orbits');
 const { occluderOf } = await logic('occlusion');
 const { seededRandom } = await logic('random');
 const { withMoves } = await logic('shipMoves');
-const { classOdds, FLEETS, readTraffic, savedTraffic, SHIP_GROUPS } = await data('traffic');
+const { classOdds, FLEETS, readTraffic, savedTraffic, SHIP_GROUPS, wildShare } =
+	await data('traffic');
 const { ENCOUNTERS, shipHasJob } = await data('missionEncounters');
 
 describe('Remote ship playback', () => {
@@ -138,13 +139,17 @@ describe('Arrival announcements', () => {
 describe('NPC traffic', () => {
 	test('group weighting adds its share without losing total probability', () => {
 		const base = { ...savedTraffic({}), groups: {} };
-		const odds = (traffic) => new Map(classOdds(traffic).map(([s, p]) => [s.id, p]));
-		const normal = odds(base);
-		const heavy = odds({ ...base, groups: { miners: 1 } });
-		close(
-			[...heavy.values()].reduce((a, b) => a + b, 0),
-			1
-		);
+		const tech = 3;
+		const total = (odds) => odds.reduce((sum, [, share]) => sum + share, 0);
+		/** The odds with what makes higher tiers rarer taken out. */
+		const evened = (traffic) => {
+			const odds = classOdds(traffic, tech);
+			close(total(odds), 1);
+			const even = odds.map(([ship, share]) => [ship.id, share / wildShare(ship, tech)]);
+			return new Map(even.map(([id, share]) => [id, share / total(even)]));
+		};
+		const normal = evened(base);
+		const heavy = evened({ ...base, groups: { miners: 1 } });
 		const { ships } = SHIP_GROUPS.miners;
 		const share = ships.miner / Object.values(ships).reduce((sum, weight) => sum + weight, 0);
 		close(heavy.get('miner'), (normal.get('miner') + share) / 2);
@@ -153,7 +158,7 @@ describe('NPC traffic', () => {
 	});
 	test('a ship only one faction flies never comes where that faction has no traffic', () => {
 		const share = (factions) =>
-			new Map(classOdds({ ...savedTraffic({}), factions }).map(([s, p]) => [s.id, p])).get(
+			new Map(classOdds({ ...savedTraffic({}), factions }, 3).map(([s, p]) => [s.id, p])).get(
 				'bailiff'
 			);
 		assert.equal(share({ blue: 1 }), 0);

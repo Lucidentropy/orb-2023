@@ -54,8 +54,7 @@
 	const ICONS: Partial<Record<LicenseId, StatusIconId>> = {
 		'heavy-weapons': 'weapons',
 		'heavy-ships': 'escorts',
-		'capital-ships': 'standing',
-		caravan: 'freight'
+		'capital-ships': 'standing'
 	};
 	const percent = (share: number) => `${Math.round(share * 100)}%`;
 	const signed = (amount: number) => `${amount > 0 ? '+' : ''}${amount}`;

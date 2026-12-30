@@ -2,6 +2,7 @@
 	/** Each picture on a 24 by 24 grid. */
 	const ICONS = {
 		career: 'M12 2l9 6v4l-9-6-9 6V8zM12 9l9 6v4l-9-6-9 6v-4z',
+		stats: 'M3 12h4v9H3zM10 3h4v18h-4zM17 8h4v13h-4z',
 		skills: 'M2 5h20v14H2zM4 7v10h16V7zM6 9h5v6H6zM13 9.5h5V11h-5zM13 13h5v1.5h-5z',
 		achievements:
 			'M7 2h10v2h4v4a4 4 0 0 1-4.3 4A5 5 0 0 1 13 14.9V18h4v3H7v-3h4v-3.1A5 5 0 0 1 7.3 12 4 4 0 0 1 3 8V4h4zM5 6v2a2 2 0 0 0 2 2V6zM17 6v4a2 2 0 0 0 2-2V6z',

@@ -97,7 +97,7 @@ export const SHIP_PATHS: ShipPath[] = [
 			['destroyer', 'Long guns up front and turrets for everything else.'],
 			['cruiser', 'Turrets all over, so it doesn’t matter much which way it’s pointing.']
 		],
-		after: `Beyond that are the capital ships, like the ${dreadnought.name} and the ${anvil.name}. They cost at least sixteen million credits and need a license.`
+		after: `Beyond that are the capital ships, like the ${dreadnought.name} and the ${anvil.name}. They cost at least sixteen million credits, and the ${dreadnought.name} needs a license.`
 	},
 	{
 		id: 'smuggler',

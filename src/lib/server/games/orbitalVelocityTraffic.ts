@@ -7,6 +7,7 @@ import {
 import { motionOf, moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { jumpDistanceOf } from '$lib/data/orbitalVelocity/outfits';
 import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
+import { systemTech } from '$lib/data/orbitalVelocity/prices';
 import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { landingRoom, sendsShuttle, SHUTTLE_SECONDS } from '$lib/data/orbitalVelocity/sizeClasses';
@@ -30,7 +31,8 @@ import {
 	PRISON_TRANSPORT,
 	SHIP_GROUPS,
 	SPECIALS_SYSTEM,
-	TRADER_NAMES
+	TRADER_NAMES,
+	wildShare
 } from '$lib/data/orbitalVelocity/traffic';
 import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
 import { brake, fly } from '$lib/orbitalVelocity/flight';
@@ -525,12 +527,14 @@ export class Traffic {
 			const guard = pickByShare(Object.entries(ships) as [ShipClassId, number][]);
 			if (guard) return SHIPS[guard];
 		}
-		return (traffic && pickByShare(classOdds(traffic, specials, maker))) ?? Object.values(SHIPS)[0];
+		const odds = traffic && classOdds(traffic, systemTech(this.system), specials, maker);
+		return (odds && pickByShare(odds)) ?? Object.values(SHIPS)[0];
 	}
 
 	/**
 	 * How often a fleet comes, more so where a group the system leans toward includes it. Where a
-	 * maker's ships are most of the traffic, fleets led by other makers' ships are rarer to match.
+	 * maker's ships are most of the traffic, fleets led by other makers' ships are rarer to match. So are
+	 * those led by high tier ships, apart from raids and visits.
 	 */
 	private fleetShare(fleet: Fleet): number {
 		const groups = Object.entries(this.trafficAt(Date.now())?.groups ?? {}) as [
@@ -545,7 +549,8 @@ export class Traffic {
 		if (!fliesIn(SHIPS[fleet.lead], this.system.traffic?.factions ?? {})) return 0;
 		const maker = regionOf(this.system.id)?.maker;
 		const theirs = !maker || SHIPS[fleet.lead].maker === maker.id;
-		return fleet.share * (1 + boost) * (theirs ? 1 : (1 - maker.share) / maker.share);
+		const seen = fleet.visits ? 1 : wildShare(SHIPS[fleet.lead], systemTech(this.system));
+		return fleet.share * seen * (1 + boost) * (theirs ? 1 : (1 - maker.share) / maker.share);
 	}
 
 	/** The ports a ship can dock at. */

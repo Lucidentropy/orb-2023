@@ -61,7 +61,6 @@
 	import AchievementsTab from './AchievementsTab.svelte';
 	import ArtifactsTab from './ArtifactsTab.svelte';
 	import CardsTab from './CardsTab.svelte';
-	import CareerTab from './CareerTab.svelte';
 	import CargoTab from './CargoTab.svelte';
 	import CrewTab from './CrewTab.svelte';
 	import EscortList from './EscortList.svelte';
@@ -73,6 +72,7 @@
 	import SkillsTab from './SkillsTab.svelte';
 	import StampsTab from './StampsTab.svelte';
 	import StandingTab from './StandingTab.svelte';
+	import StatsTab from './StatsTab.svelte';
 	import StatusRail, { type StatusTab } from './StatusRail.svelte';
 	import Credits from './ui/Credits.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
@@ -84,6 +84,7 @@
 		pilot: string;
 		/** The labels their account has for good. */
 		labels: Flag[];
+		admin: boolean;
 		ship: SavedShip;
 		holdings: PilotHoldings;
 		log: LogEntry[];
@@ -150,6 +151,7 @@
 	let {
 		pilot,
 		labels,
+		admin,
 		ship,
 		holdings,
 		log,
@@ -192,7 +194,8 @@
 	}: Props = $props();
 
 	const TITLES = {
-		career: 'Career',
+		stats: 'Stats',
+		careers: 'Careers',
 		skills: 'Skills',
 		achievements: 'Achievements',
 		artifacts: 'Artifacts',
@@ -208,11 +211,12 @@
 		log: 'Captain’s log'
 	};
 	/** What each page is for, for someone who has never seen it. */
-	const ABOUT: Record<StatusTab, string> = {
+	const ABOUT: Record<StatusTab, string> = $derived({
 		pilot: 'How you look to other pilots, and the title you go by.',
-		career: 'What you’ve done so far. Winning fights raises your combat rating.',
+		stats: `What you’ve done so far.${admin ? '' : ' Winning fights raises your combat rating.'}`,
+		careers: 'A draft of ten careers, each with tiers to work up through.',
 		skills:
-			'Licenses let you buy and use restricted things. Languages let you talk to more people.',
+			'Licenses let you use restricted things, ranks pay you, and languages let you talk to more people.',
 		achievements:
 			'Things to aim for as you play. Each one earns you a title, and most a helmet too.',
 		artifacts: 'Strange old things hidden around the galaxy. The ones you find are yours to keep.',
@@ -227,7 +231,7 @@
 		missions: 'Jobs you’ve taken on, and what to do next for each.',
 		notes: 'Things you’ve heard or read and wrote down for later.',
 		log: 'A diary of your trips, fights and firsts. It writes itself as you play.'
-	};
+	});
 
 	let toughness = $derived(toughnessOf(ship));
 	let title = $derived(
@@ -250,7 +254,7 @@
 	});
 </script>
 
-<GameWindow {title} kicker="Status" flush {onclose}>
+<GameWindow {title} kicker="Status" tone={tab === 'careers' ? 'admin' : undefined} flush {onclose}>
 	{#snippet tools()}
 		<span class="mr-2 text-sm text-orb-muted" title="Every jump takes a day">
 			{dateOf(holdings.day)}, day {holdings.day}
@@ -288,7 +292,8 @@
 		<StatusRail
 			{pilot}
 			helmet={helmetOf(holdings.helmet, pilot)}
-			rating={ratingOf(holdings.record).name}
+			rating={admin ? null : ratingOf(holdings.record).name}
+			{admin}
 			{ship}
 			shield={now.shield / toughness.shield}
 			hull={now.health / toughness.health}
@@ -299,8 +304,12 @@
 			<div class="min-h-0 min-w-0 flex-1 overflow-y-auto pb-4" role="tabpanel" aria-label={title}>
 				{#if tab === 'pilot'}
 					<PilotTab {pilot} {labels} {holdings} {refused} {onhelmet} {ontitle} {oncountry} />
-				{:else if tab === 'career'}
-					<CareerTab {holdings} />
+				{:else if tab === 'stats'}
+					<StatsTab {holdings} rated={!admin} />
+				{:else if tab === 'careers' && admin}
+					{#await import('./CareersTab.svelte') then { default: CareersTab }}
+						<CareersTab {holdings} />
+					{/await}
 				{:else if tab === 'skills'}
 					<SkillsTab {holdings} />
 				{:else if tab === 'achievements'}

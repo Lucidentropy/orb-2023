@@ -15,7 +15,8 @@ const { cantBuyOutfit, cantBuyShip, LICENSES, sellsOutfit, sellsShip, shipPrice 
 	await data('prices');
 const shipData = await data('ships');
 const { SHIPS } = shipData;
-const { FLEETS } = await data('traffic');
+const { classOdds, DEFAULT_TRAFFIC, FLEETS, wildShare } = await data('traffic');
+const { careerShips, CAREERS } = await data('careers');
 const { SHIP_PATHS } = await data('shipPaths');
 const { SHIP_KINDS } = await data('shipKinds');
 const { readShipTuning } = await data('shipTuning');
@@ -158,6 +159,26 @@ test('Jawbone escorts are special, a third of its length or less, and fly in its
 	assert.deepEqual([count(0), count(1)], [2, 2]);
 	for (const { escortOf, special, id } of Object.values(SHIPS))
 		if (escortOf) assert.ok(special && SHIPS[escortOf], id);
+});
+
+test('every ship with a career has a tier, and the best one in each is tier 6', () => {
+	for (const { career, careerTier, launchedBy, id } of Object.values(SHIPS))
+		if (career && !launchedBy) assert.ok(careerTier >= 1 && careerTier <= 6, id);
+	for (const career of CAREERS) assert.equal(careerShips(career).at(-1).careerTier, 6, career.id);
+});
+
+test('higher tiers are rarer in traffic, more so where the ports have less tech', () => {
+	for (const tech of [1, 3, 7])
+		for (let careerTier = 2; careerTier <= 6; careerTier++)
+			assert.ok(wildShare({ careerTier }, tech) < wildShare({ careerTier: careerTier - 1 }, tech));
+	assert.equal(wildShare({}, 1), 1);
+	const shareOfTop = (tech) =>
+		classOdds(DEFAULT_TRAFFIC, tech)
+			.filter(([{ careerTier }]) => careerTier >= 4)
+			.reduce((sum, [, share]) => sum + share, 0);
+	assert.ok(shareOfTop(1) < shareOfTop(4) && shareOfTop(4) < shareOfTop(6));
+	const all = classOdds(DEFAULT_TRAFFIC, 3).reduce((sum, [, share]) => sum + share, 0);
+	assert.ok(Math.abs(all - 1) < 1e-9);
 });
 
 describe('Saved pilots and options', () => {

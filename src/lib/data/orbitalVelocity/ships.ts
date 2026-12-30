@@ -68,7 +68,7 @@ import { BULK_HAULER, PATHFINDER } from './ringShips';
 import shipExhaust from './shipExhaust.json';
 import shipFlags from './shipFlags.json';
 import shipLooks from './shipLooks.json';
-import { SHIP_CAREERS } from './shipCareers';
+import { SHIP_CAREERS, SHIP_TIERS } from './shipCareers';
 import { SHIP_METERS } from './shipMeters';
 import type { ShipDesign } from './shipParts';
 import shipSpecs from './shipSpecs.json';
@@ -139,6 +139,7 @@ function shipClass(design: ShipDesign): ShipClass {
 		...design,
 		notSold: design.notSold || design.npcOnly,
 		career: SHIP_CAREERS[id],
+		careerTier: SHIP_TIERS[id],
 		meters: SHIP_METERS[id],
 		stats: shipStats[id],
 		exhaust: shipExhaust[id] as ShipExhaust,
@@ -153,7 +154,6 @@ function shipClass(design: ShipDesign): ShipClass {
 	};
 }
 
-/** In tier order, as the shipyard lists them. */
 export const SHIPS: Record<ShipClassId, ShipClass> = {
 	shuttle: shipClass(SHUTTLE),
 	scout: shipClass(SCOUT),
@@ -308,6 +308,10 @@ export function flownStats({ flags }: Pick<ShipClass, 'flags'>, stats: ShipStats
 		turnRate: Math.min(stats.turnRate, STATIONARY.turnRate)
 	};
 }
+
+/** The tier players see: how far up its career a ship is, or how strong it is if it has none. */
+export const tierOf = ({ careerTier, tier }: Pick<ShipClass, 'careerTier' | 'tier'>): number =>
+	careerTier ?? tier;
 
 /** A ship without guns counts for this share of its strength. */
 const UNARMED = 0.3;
