@@ -83,6 +83,7 @@ Rules:
 - White is for the thing being looked at or the state that's on. If everything is white, nothing is.
 - **Tester tools are purple and admin tools orange, everywhere.** Everything only they can see gets the color, so it's plain at a glance that players don't have it. `game-tone-tester` or `game-tone-admin` on a button, or around a few controls, changes the lines, text and fills inside. Entries in `RadialMenu`, `SpaceMenu` and `MainMenu` take a `tone`, and so does `GameWindow`, which colors only its kicker and streak, so what's in it still reads as usual. Something both have goes by who it's meant for. Never use the two for anything players have.
 - The Sandbox window (`game-sandbox`) is the one place with a second color. Sand is for headings and whatever is on, gray for labels, and blue only for what can be pressed.
+- Report an issue (`ReportIssue.svelte`) tries out a clearer split: questions are white, what's only read is neutral gray, and blue is only for what can be pressed or is on. How bad goes from blue over amber to red, and the bounty is green, as credits coming in are.
 - The room of a bar is a picture, so it has lights of its own, a set for each radio station that bars play (`barRooms.ts`). It's also the one place with pixel art. Both stay in the picture and the holograms over it: the words use the usual colors. What can be clicked in it has a name tag and glows when it's pointed at.
 - No hard-coded colors in components. If a color is missing, add a token.
 
@@ -241,7 +242,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `PerformanceWindow` | FPS, what's in the scene and the connection, with graphs, beside the FPS and latency box. It stays open while flying. Without `at` it goes where it's put, as beside the options, and `brief` is only the FPS |
 | `LocalMap` | The square map of the system beside the instruments. Flying goes on while it's open, so it isn't a `GameWindow` |
 | `RadialMenu` | The ring of less common actions, opened with Q around the pointer |
-| `Segmented` | Two to four choices where one is always on (quality, view angle) |
+| `Segmented` | Two to four choices where one is always on (quality, view angle). An option can have a `color` where it means something, such as how bad an issue is |
 | `IconFlyout` | Two to four choices behind one icon, which shows the one that's on. Clicking it lists them below, and picking one closes the list (view size and graphics quality in the menu's corner) |
 | `Toggle` | A switch (applies at once) or a box (saved with the rest), with its label |
 | `TuneSlider` | A number: label, slider, exact value and unit in one row |

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import {
 		DETAILS_LENGTH,
 		ISSUE_AREAS,
@@ -8,6 +9,7 @@
 		ISSUE_SEVERITIES,
 		SUMMARY_LENGTH
 	} from '$lib/data/orbitalVelocity/issueReports';
+	import { BOUNTY } from '$lib/data/orbitalVelocity/mail';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type {
 		IssueArea,
@@ -19,6 +21,7 @@
 	import { untrack } from 'svelte';
 	import { loadDiscordChoice } from './discordNews';
 	import GameWindow from './ui/GameWindow.svelte';
+	import HoverTip from './ui/HoverTip.svelte';
 	import IssueIcon from './ui/IssueIcon.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import StatusIcon from './ui/StatusIcon.svelte';
@@ -52,6 +55,14 @@
 	let sending = $state(false);
 	let error = $state('');
 	let sent = $state<number | null>(null);
+
+	const SEVERITY_COLORS: Record<IssueSeverity, string> = {
+		minor: 'var(--orb-highlight)',
+		annoying: 'var(--orb-warning)',
+		blocking: 'color-mix(in srgb, var(--orb-warning) 45%, var(--orb-danger))',
+		crash: 'var(--orb-danger)'
+	};
+	const severities = ISSUE_SEVERITIES.map((one) => ({ ...one, color: SEVERITY_COLORS[one.id] }));
 
 	const prompt = $derived(ISSUE_PROMPTS[kind]);
 
@@ -109,8 +120,8 @@
 			{#if mayMessage}<span class="text-base">Orbot can message you about it on Discord.</span>{/if}
 		</div>
 	{:else}
-		<div class="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-			<div class="flex min-w-0 flex-col gap-4">
+		<div class="report grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+			<div class="flex min-w-0 flex-col gap-5">
 				<div class="grid grid-cols-3 gap-2 sm:grid-cols-6" role="group" aria-label="Kind">
 					{#each ISSUE_KINDS as { id, label } (id)}
 						<button
@@ -120,14 +131,14 @@
 							onclick={() => (kind = id)}
 						>
 							<IssueIcon icon={id} class="size-7" />
-							<span>{label}</span>
+							<span class="text-white">{label}</span>
 						</button>
 					{/each}
 				</div>
 				<label class="game-labelled">
-					<span class="flex justify-between">
-						<span class="game-label">{prompt.title}</span>
-						<span class="game-label tabular-nums" aria-hidden="true"
+					<span class="flex items-baseline justify-between">
+						<span class="text-lg text-white">{prompt.title}</span>
+						<span class="text-sm text-(--orb-subtle) tabular-nums" aria-hidden="true"
 							>{summary.length}/{SUMMARY_LENGTH}</span
 						>
 					</span>
@@ -141,7 +152,9 @@
 					/>
 				</label>
 				<label class="game-labelled flex-1">
-					<span class="game-label">More detail (optional)</span>
+					<span class="text-lg text-white"
+						>More detail <span class="text-sm text-(--orb-subtle)">optional</span></span
+					>
 					<textarea
 						class="game-field min-h-20 flex-1 resize-none"
 						maxlength={DETAILS_LENGTH}
@@ -150,16 +163,16 @@
 					></textarea>
 				</label>
 				<div class="game-labelled">
-					<span class="game-label">How bad</span>
+					<span class="text-lg text-white">How bad</span>
 					<Segmented
 						label="How bad"
-						options={ISSUE_SEVERITIES}
+						options={severities}
 						value={severity}
 						onpick={(id) => (severity = id)}
 					/>
 				</div>
 				<div class="game-labelled">
-					<span class="game-label">How often</span>
+					<span class="text-lg text-white">How often</span>
 					<Segmented
 						label="How often"
 						options={ISSUE_HAPPENS}
@@ -168,14 +181,16 @@
 					/>
 				</div>
 				{#if kind === 'slow' || severity === 'crash'}
-					<p class="m-0 text-sm text-orb-subtle">
+					<p class="m-0 text-sm text-(--orb-subtle)">
 						If it happened in another browser, please send this from that one, or say which it was.
 					</p>
 				{/if}
 			</div>
-			<div class="flex min-w-0 flex-col gap-4">
+			<div class="flex min-w-0 flex-col gap-3 bg-(--game-bar) p-3">
 				<fieldset class="m-0 border-0 p-0">
-					<legend class="game-label mb-1 p-0">Where (optional)</legend>
+					<legend class="mb-1 p-0 text-lg text-white">
+						Where <span class="text-sm text-(--orb-subtle)">optional</span>
+					</legend>
 					<div class="grid sm:max-lg:grid-cols-2">
 						{#each ISSUE_AREAS as area (area.id)}
 							<label class="game-check">
@@ -185,21 +200,23 @@
 									checked={areas.includes(area.id)}
 									onchange={() => toggleArea(area.id)}
 								/>
-								<IssueIcon icon={area.id} />
+								<IssueIcon icon={area.id} class="size-4 text-orb-highlight" />
 								{area.label}
 							</label>
 						{/each}
 					</div>
 				</fieldset>
-				<div class="game-labelled">
-					<span class="game-label">Sent with it</span>
-					<p class="m-0 text-white">
+				<div class="game-labelled game-rule">
+					<span class="text-lg text-white">Sent with it</span>
+					<p class="m-0">
 						{[ship, fps !== undefined && `${Math.round(fps)} FPS`, recentErrors]
 							.filter(Boolean)
 							.join(', ')}
 					</p>
 					<details class="text-sm">
-						<summary class="cursor-pointer hover:text-white">Everything that’s sent</summary>
+						<summary class="cursor-pointer text-orb-highlight hover:text-white"
+							>Everything that’s sent</summary
+						>
 						<p class="m-0 mt-1">
 							Your ship, system, place, standing, escorts and any ships you’re fighting, as they
 							were when this opened. Also your browser, graphics card, screen, options, how fast the
@@ -208,23 +225,37 @@
 						</p>
 					</details>
 				</div>
-				<div>
+				<div class="game-rule">
 					<Toggle
-						label="Orbot may message me on Discord about this"
+						label="Orbot may message me on Discord"
 						checked={mayMessage}
 						disabled={!linked}
 						onchange={(on) => (mayMessage = on)}
 					/>
-					<p class="m-0 text-sm text-orb-subtle">
+					<p class="m-0 text-sm text-(--orb-subtle)">
 						{#if linked === false}
 							You need Discord linked to your Orb account for that.
 						{:else}
-							It may ask you a question, and it can tell you when a fix is live. What you answer is
-							read by whoever works on the game, and by Claude, the AI that helps with it. You have
-							to be in Orb’s Discord server to get messages.
+							It may ask about this report, or tell you when a fix is live. Your answers are read by
+							whoever works on the game, and by Claude, the AI that helps with it. You have to be in
+							Orb’s Discord server.
 						{/if}
 					</p>
 				</div>
+				<HoverTip reachable class="mt-auto self-end">
+					<button type="button" class="bounty">
+						<span class="game-label">Bug bounty</span>
+						<span class="text-2xl leading-none text-(--orb-success) tabular-nums"
+							>{formatCredits(BOUNTY)}</span
+						>
+					</button>
+					{#snippet tip()}
+						<span class="block border border-border bg-bg-deep px-3 py-1.5 text-base">
+							You get this for each bug you report that gets fixed. It comes in a letter you can
+							pick up at a Port authority.
+						</span>
+					{/snippet}
+				</HoverTip>
 			</div>
 		</div>
 	{/if}
@@ -246,3 +277,29 @@
 		{/if}
 	{/snippet}
 </GameWindow>
+
+<style>
+	/* Gray for what's only read, so that blue is left for what can be pressed. */
+	.report {
+		--orb-muted: color-mix(in srgb, white 60%, #8f9bab);
+		--orb-subtle: color-mix(in srgb, white 12%, #8f9bab);
+	}
+
+	.report .game-field::placeholder {
+		color: color-mix(in srgb, var(--orb-subtle) 80%, black);
+	}
+
+	button.bounty {
+		display: flex;
+		align-items: baseline;
+		gap: 0.75rem;
+		min-height: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: help;
+		font: inherit;
+		letter-spacing: normal;
+		text-transform: none;
+	}
+</style>
