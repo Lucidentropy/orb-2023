@@ -34,6 +34,8 @@
 
 	interface Props {
 		item: Outfit;
+		/** The outfitter's tab where it's fitted. */
+		tab: string;
 		places: OutfitPlace[];
 		/** The ones the pilot has already. */
 		owns: Owned;
@@ -52,6 +54,7 @@
 
 	let {
 		item,
+		tab,
 		places,
 		owns,
 		picked,
@@ -141,14 +144,14 @@
 			{/if}
 			{#if old}
 				<p class="m-0 text-sm text-orb-muted">
-					The outfitter takes your {old}. To keep it, buy this to storage, then swap them under Fit
-					your ship.
+					The outfitter takes your {old}. To keep it, buy this to storage, then swap them on the
+					{tab} tab.
 				</p>
 			{/if}
 			{#if !place.next}
 				<p class="m-0 text-sm text-orb-muted">
-					It stays at this port for free. Fit your ship, at the top of the outfitter, is where you
-					put it on.
+					It stays at this port for free. You can put it on under {tab}, at the top of the
+					outfitter.
 				</p>
 			{/if}
 			{#if place.cant}

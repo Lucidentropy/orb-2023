@@ -558,7 +558,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 						items: [
 							{
 								title: 'Fit and store equipment',
-								text: 'Open Fit your ship in the Outfitter to drag equipment between slots or into storage. Select an item to see it in use and compare what it changes before buying.'
+								text: 'The Outfitter has a tab for each part of your ship: secondaries, guns and turrets, sensors, and other equipment. Drag things on, off and between slots there. The Storage tab shows the ships and equipment you keep here and at other ports. In the shop, select an item to see it in use and compare what it changes before buying.'
 							},
 							{
 								title: 'Keep a fleet',

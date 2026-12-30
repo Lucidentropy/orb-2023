@@ -228,8 +228,8 @@ const INSIDE = 0.75;
 const KEPT_VIEWS = 2;
 const topViews = new WeakMap<Float32Array, Map<string, HTMLCanvasElement>>();
 
-/** How high a shape from `shipShape` is at each pixel, with a margin of 3 around it. */
-function heightsOf(shape: Float32Array, fit: [number, number], noseDown: boolean) {
+/** The lowest and highest place on each axis of a shape from `shipShape`, seen from above. */
+function boundsOf(shape: Float32Array): [low: number[], high: number[]] {
 	const [low, high] = [
 		[Infinity, Infinity],
 		[-Infinity, -Infinity]
@@ -239,6 +239,12 @@ function heightsOf(shape: Float32Array, fit: [number, number], noseDown: boolean
 			low[axis] = Math.min(low[axis], shape[i + axis]);
 			high[axis] = Math.max(high[axis], shape[i + axis]);
 		}
+	return [low, high];
+}
+
+/** How high a shape from `shipShape` is at each pixel, with a margin of 3 around it. */
+function heightsOf(shape: Float32Array, fit: [number, number], noseDown: boolean) {
+	const [low, high] = boundsOf(shape);
 	const [across, along] = [high[0] - low[0] || 1, high[1] - low[1] || 1];
 	const size = Math.min(fit[0] / across, fit[1] / along);
 	const [width, height] = [Math.ceil(across * size) + 6, Math.ceil(along * size) + 6];
@@ -366,4 +372,22 @@ export function drawTopView(
 		canvas.width / zoom,
 		canvas.height / zoom
 	);
+}
+
+/** Draws a ship's outline nose up in the middle of a square picture, and returns where places on its model are in it. */
+export function drawOutline(
+	ctx: CanvasRenderingContext2D,
+	shape: Float32Array,
+	size: number,
+	color: string,
+	places: (readonly number[])[]
+): [number, number][] {
+	const [low, high] = boundsOf(shape);
+	const room = size * 0.9;
+	const scale = Math.min(room / (high[0] - low[0]), room / (high[1] - low[1]));
+	drawTopView(ctx, shape, size / 2, size / 2, room, room, [color, color, color], false);
+	return places.map(([x, y]) => [
+		size / 2 + (x - (low[0] + high[0]) / 2) * scale,
+		size / 2 - (y - (low[1] + high[1]) / 2) * scale
+	]);
 }

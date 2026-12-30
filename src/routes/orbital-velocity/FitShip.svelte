@@ -8,6 +8,7 @@
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { refitCost } from '$lib/data/orbitalVelocity/prices';
+	import { fitTabOf, type FitTab } from '$lib/data/orbitalVelocity/outfitterTabs';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import {
 		comesOff,
@@ -16,8 +17,7 @@
 		spareOn,
 		spareResale,
 		stacked,
-		storedAt,
-		storeName
+		storedAt
 	} from '$lib/data/orbitalVelocity/spares';
 	import { DAMAGE_TYPES, WEAPONS, withEdition } from '$lib/data/orbitalVelocity/weapons';
 	import type {
@@ -47,6 +47,7 @@
 		SPACE_BLOCKS,
 		spaceBlocks,
 		spreadApart,
+		storesOf,
 		without,
 		type Carried,
 		type Drop,
@@ -60,9 +61,8 @@
 	import Spares from './Spares.svelte';
 	import Blocks from './ui/Blocks.svelte';
 	import MountIcon from './ui/MountIcon.svelte';
+	import SlotTile from './ui/SlotTile.svelte';
 
-	/** Size of the picture of the ship, in CSS pixels before it's scaled to its place. */
-	const SIZE = 640;
 	/** The most and least pixels across a marker, and its share of the picture's width. A ship with more than `many` has smaller ones. */
 	const MARKER = { usual: 32, small: 24, least: 18, share: 0.1, smallShare: 0.07, many: 20 };
 	/** Pixels the pointer moves before it's dragging, and how long a finger is held still for it, in ms. */
@@ -83,11 +83,15 @@
 		mount === 'secondary' ? 'Secondaries' : `${MOUNTS[mount]}s`;
 
 	interface Props {
+		/** The part of the ship that's shown, and every part there is. */
+		tab: FitTab;
+		tabs: FitTab[];
 		ship: SavedShip;
 		/** Null where everything is free and nothing is stored. */
 		port: SystemObject | null;
 		holdings: PilotHoldings;
-		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
+		/** Draws the ship's outline from above in a square canvas, and returns where its hardpoints are, in the same order. Null until it's ready. */
+		outline: (ctx: CanvasRenderingContext2D, size: number) => [number, number][] | null;
 		/** The hardpoint that's picked, or -1. */
 		slot: number;
 		/** What's picked in storage, and what's picked inside the ship. */
@@ -104,10 +108,12 @@
 	}
 
 	let {
+		tab,
+		tabs,
 		ship,
 		port,
 		holdings,
-		diagram,
+		outline,
 		slot = $bindable(),
 		spare = $bindable(),
 		inside = $bindable(),
@@ -118,6 +124,7 @@
 		onlook
 	}: Props = $props();
 
+	/** Where each hardpoint is on the picture of the ship, in shares of its width. */
 	let spots = $state.raw<[number, number][]>([]);
 	/** Width of the picture of the ship as it's shown. */
 	let across = $state(0);
@@ -132,12 +139,22 @@
 
 	let stores = $derived(!!port && !!onspares);
 	let hardpoints = $derived(namedHardpoints(ship.shipClass));
-	let outside = $derived(hardpoints.filter(({ mount }) => mount !== 'secondary'));
+	const belongs = (id: OutfitId) => fitTabOf(tabs, OUTFITS[id]) === tab;
+	let outside = $derived(
+		hardpoints.filter(({ mount }) => mount !== 'secondary' && tab.mounts.includes(mount))
+	);
+	/** Secondaries are inside the hull, so they're boxes over the ship and not markers on it. */
+	let boxes = $derived(
+		hardpoints.filter(({ mount }) => mount === 'secondary' && tab.mounts.includes(mount))
+	);
+	let equipment = $derived(ship.outfits.filter(belongs));
 	let banks = $derived(
-		BANKS.map((mount) => ({
-			mount,
-			points: hardpoints.filter((point) => point.mount === mount)
-		})).filter(({ points }) => points.length)
+		BANKS.filter((mount) => tab.mounts.includes(mount))
+			.map((mount) => ({
+				mount,
+				points: hardpoints.filter((point) => point.mount === mount)
+			}))
+			.filter(({ points }) => points.length)
 	);
 	let space = $derived(spaceOf(ship.shipClass, ship));
 	let used = $derived(spaceUsed(ship));
@@ -151,8 +168,8 @@
 	let markers = $derived.by(() => {
 		if (!across || !spots.length) return [];
 		const real = outside.map(({ index }): [number, number] => [
-			(spots[index][0] / SIZE) * across,
-			(spots[index][1] / SIZE) * across
+			spots[index][0] * across,
+			spots[index][1] * across
 		]);
 		const placed = spreadApart(real, marker + 2, across);
 		return outside.map((point, i) => ({ ...point, real: real[i], at: placed[i] }));
@@ -168,7 +185,6 @@
 	/** Where it goes: the picked hardpoint, or else the first empty one. */
 	let target = $derived(picked ? slotFor(ship, picked.spare.id, slot) : -1);
 	let cant = $derived(picked ? cantFit(ship, picked.spare, target) : null);
-	let elsewhere = $derived(holdings.storage.filter((store) => store.port !== port?.id));
 
 	/** What the details are about: something picked in the gear, on a hardpoint or inside the ship. */
 	let shown = $derived.by((): { spare: Spare; where: string; next: ShipFit | null } | null => {
@@ -450,6 +466,7 @@
 					)
 		);
 		const fits = gear.flatMap((one) => {
+			if (OUTFITS[one.spare.id].mount !== mount) return [];
 			const made = dropOf(ship, holdings, { kind: 'spare', ...one }, { on: 'slot', index });
 			if (!made || !works(made)) return [];
 			const label = `Fit the ${spareName(one.spare).toLowerCase()} from ${one.from === 'hold' ? 'your hold' : 'storage'}`;
@@ -500,12 +517,20 @@
 		`${hardpoints[index].name}: ${mountName(ship, index) ?? 'empty'}`;
 
 	function picture(canvas: HTMLCanvasElement) {
-		void ship;
+		const size = across;
+		if (!size) return;
 		const dpr = window.devicePixelRatio || 1;
-		canvas.width = canvas.height = Math.round(SIZE * dpr);
+		canvas.width = canvas.height = Math.round(size * dpr);
 		const ctx = canvas.getContext('2d')!;
 		ctx.scale(dpr, dpr);
-		spots = diagram(ctx, SIZE);
+		let frame = 0;
+		const draw = () => {
+			const places = outline(ctx, size);
+			if (places) spots = places.map(([x, y]) => [x / size, y / size]);
+			else frame = requestAnimationFrame(draw);
+		};
+		draw();
+		return () => cancelAnimationFrame(frame);
 	}
 
 	/** Puts what's being dragged in front of everything, where the pointer is. */
@@ -612,7 +637,7 @@
 {/snippet}
 
 <div
-	class="fit gap-4 max-xl:flex max-xl:flex-col xl:grid xl:min-h-0 xl:flex-1 xl:grid-cols-[18rem_minmax(0,1fr)_22rem] xl:grid-rows-[minmax(0,1fr)]"
+	class="fit gap-4 max-xl:flex max-xl:flex-col xl:grid xl:min-h-0 xl:flex-1 xl:grid-cols-[20rem_minmax(0,1fr)_20rem] xl:grid-rows-[minmax(0,1fr)]"
 	class:dragging={drag}
 >
 	<section
@@ -621,7 +646,7 @@
 	>
 		<div
 			class={[
-				'stage game-well relative max-xl:h-88 max-xl:shrink-0 xl:min-h-43 xl:flex-1',
+				'stage relative max-xl:h-88 max-xl:shrink-0 xl:min-h-43 xl:flex-1',
 				drag && lit({ on: 'ship' })
 			]}
 			data-drop="ship"
@@ -676,6 +701,35 @@
 					{/if}
 				{/each}
 			</div>
+			{#if boxes.length}
+				<ul
+					class="boxes absolute inset-x-3 top-1/2 m-0 flex -translate-y-1/2 list-none justify-center gap-2 p-0"
+					aria-label="Slots over your ship"
+				>
+					{#each boxes as { index, number } (index)}
+						{@const id = ship.mounts[index]}
+						{@const stores = id && storesOf(ship, OUTFITS[id])}
+						<li class={['m-0 w-22 min-w-0', index === over && 'over', lit({ on: 'slot', index })]}>
+							<SlotTile
+								key={number}
+								shape={stores ? stores.ammo.shape : null}
+								tone={stores ? stores.tone : undefined}
+								label={mountName(ship, index) ?? 'Empty'}
+								data-drop={index}
+								aria-pressed={index === slot && !inside}
+								aria-label={titleOf(index)}
+								onclick={click(() => pressSlot(index))}
+								oncontextmenu={(event) => slotMenu(event, index)}
+								onpointerdown={(event) => id && grab(event, { kind: 'mount', index })}
+								onpointerenter={() => (over = index)}
+								onpointerleave={() => (over = -1)}
+								onfocus={() => (over = index)}
+								onblur={() => (over = -1)}
+							/>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 			<h3 class="game-title game-title-small pointer-events-none absolute top-3 left-4">
 				{ship.name || SHIPS[ship.shipClass].name}
 			</h3>
@@ -711,8 +765,10 @@
 					{port}
 					{holdings}
 					{picked}
+					lists={belongs}
+					things={tab.things}
 					onpick={({ spare, from }) => click(() => pickSpare({ spare, from }))()}
-					onshop={() => onshop()}
+					onshop={() => onshop(tab.shelf)}
 					ondown={(event, { spare, from }) => grab(event, { kind: 'spare', spare, from })}
 					onmenu={(event, { spare, from }) =>
 						openMenu(event, spareName(spare), spareItems({ spare, from }))}
@@ -721,7 +777,7 @@
 		{/if}
 	</section>
 	<section
-		class="flex flex-col gap-3 max-xl:order-1 xl:col-start-3 xl:row-start-1 xl:min-h-0"
+		class="flex flex-col gap-3 max-xl:order-1 xl:col-start-1 xl:row-start-1 xl:min-h-0"
 		aria-label="On your ship"
 	>
 		<div class="flex flex-col gap-3 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:pr-2">
@@ -769,30 +825,34 @@
 					</ul>
 				</div>
 			{/each}
-			<div class={['equipment', drag?.kind === 'spare' && lit({ on: 'ship' })]} data-drop="ship">
-				<h3 class="game-heading">Equipment</h3>
-				{#if ship.outfits.length}
-					<ul class="game-stack m-0 list-none" aria-label="Equipment">
-						{#each ship.outfits as id (id)}
-							<li class="m-0">
-								<button
-									class="game-tile tile"
-									aria-pressed={id === inside}
-									onclick={click(() => pickInside(id))}
-									oncontextmenu={(event) => openMenu(event, OUTFITS[id].name, menuFor(id))}
-									onpointerdown={(event) => grab(event, { kind: 'inside', id })}
-								>
-									<OutfitPicture outfit={OUTFITS[id]} {ship} class="size-10" />
-									<span class="min-w-0 flex-1 truncate text-white">{OUTFITS[id].name}</span>
-									<span class="shrink-0 text-sm opacity-80">{letterOf(OUTFITS[id])}</span>
-								</button>
-							</li>
-						{/each}
-					</ul>
-				{:else}
-					<p class="m-0 text-sm text-orb-highlight">Nothing inside your ship yet.</p>
-				{/if}
-			</div>
+			{#if tab.inside}
+				<div class={['equipment', drag?.kind === 'spare' && lit({ on: 'ship' })]} data-drop="ship">
+					<h3 class="game-heading">{tab.label}</h3>
+					{#if equipment.length}
+						<ul class="game-stack m-0 list-none" aria-label={tab.label}>
+							{#each equipment as id (id)}
+								<li class="m-0">
+									<button
+										class="game-tile tile"
+										aria-pressed={id === inside}
+										onclick={click(() => pickInside(id))}
+										oncontextmenu={(event) => openMenu(event, OUTFITS[id].name, menuFor(id))}
+										onpointerdown={(event) => grab(event, { kind: 'inside', id })}
+									>
+										<OutfitPicture outfit={OUTFITS[id]} {ship} class="size-10" />
+										<span class="min-w-0 flex-1 truncate text-white">{OUTFITS[id].name}</span>
+										<span class="shrink-0 text-sm opacity-80">{letterOf(OUTFITS[id])}</span>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="m-0 text-sm text-orb-highlight">{tab.none}</p>
+					{/if}
+				</div>
+			{:else if !banks.length}
+				<p class="m-0 text-orb-highlight">{tab.none}</p>
+			{/if}
 		</div>
 		<div class="max-w-110 shrink-0">
 			<div class="mb-1 flex items-baseline justify-between">
@@ -806,7 +866,7 @@
 		</div>
 	</section>
 	<section
-		class="flex min-w-0 flex-col gap-3 max-xl:order-2 xl:col-start-1 xl:row-start-1 xl:min-h-0"
+		class="flex min-w-0 flex-col gap-3 max-xl:order-2 xl:col-start-3 xl:row-start-1 xl:min-h-0"
 		aria-label="Details"
 	>
 		<div
@@ -856,19 +916,6 @@
 						? 'Drag gear onto your ship and back, or click something to see what it does.'
 						: 'Click something on your ship to see what it does, or drag it to another place.'}
 				</p>
-			{/if}
-			{#if stores && elsewhere.length}
-				<h4 class="game-heading">Stored elsewhere</h4>
-				<ul class="m-0 flex list-none flex-col gap-1 p-0 text-sm text-orb-muted">
-					{#each elsewhere as store (store.port)}
-						<li class="m-0">
-							<span class="text-orb-highlight">{storeName(store)}:</span>
-							{stacked(store.spares)
-								.map(({ spare, count }) => spareName(spare) + (count > 1 ? ` × ${count}` : ''))
-								.join(', ')}
-						</li>
-					{/each}
-				</ul>
 			{/if}
 		</div>
 		{#if shown}
@@ -933,6 +980,21 @@
 		}
 	}
 
+	.boxes :global(.game-slot) {
+		width: 100%;
+		height: 5.5rem;
+		background: color-mix(in srgb, var(--orb-bg-deep) 92%, transparent);
+		touch-action: auto;
+	}
+
+	.boxes :global(.game-slot[aria-pressed='true']) {
+		background: color-mix(in srgb, var(--orb-highlight) 40%, var(--orb-bg-deep));
+	}
+
+	.boxes .over > :global(.game-slot) {
+		border-color: white;
+	}
+
 	.lead {
 		stroke: white;
 		stroke-width: 1;
@@ -981,7 +1043,7 @@
 		outline-offset: 2px;
 	}
 
-	.refuses:is(.marker, .tile, .gear) {
+	.refuses:is(.marker, .tile, .gear, .boxes li) {
 		opacity: 0.35;
 	}
 

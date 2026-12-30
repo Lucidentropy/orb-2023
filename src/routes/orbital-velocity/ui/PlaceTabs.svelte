@@ -37,8 +37,11 @@
 
 <div
 	class={[
-		'grid shrink-0 grid-cols-2 gap-2 md:auto-cols-fr md:grid-flow-col md:grid-cols-none',
-		tabs.length > 4 && 'lg:auto-cols-auto'
+		'grid shrink-0 grid-cols-2 gap-2',
+		tabs.length > 5
+			? 'sm:max-lg:grid-cols-3 lg:auto-cols-auto lg:grid-flow-col lg:grid-cols-none 2xl:auto-cols-fr'
+			: 'md:auto-cols-fr md:grid-flow-col md:grid-cols-none',
+		tabs.length === 5 && 'lg:auto-cols-auto'
 	]}
 	role="tablist"
 	tabindex="-1"

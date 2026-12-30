@@ -556,7 +556,7 @@
 	import { storeCopySoon } from './savedCopies';
 	import { playtest } from './playtest';
 	import { VIEW_TILT, viewScale } from './view';
-	import { CRATE_WIRE, Wireframes } from './wireframe';
+	import { CRATE_WIRE, drawOutline, Wireframes } from './wireframe';
 	import { AnomalyRenderer } from './anomalyRenderer';
 	import { WhaleRenderer } from './whaleRenderer';
 	import { Hulks, type DriftingHulk } from './hulks';
@@ -8704,6 +8704,21 @@
 		});
 	}
 
+	/** The own ship as the sensors show it, for the outfitter. Null until its outline is worked out. */
+	function outlineShip(ctx: CanvasRenderingContext2D, size: number): [number, number][] | null {
+		const { shipClass } = ownShip;
+		const shape = wires.shape(shipClass, ships.lookOf(myId, shipClass));
+		if (!shape) return null;
+		const color = getComputedStyle(ctx.canvas).getPropertyValue('--orb-highlight') || '#66ccff';
+		return drawOutline(
+			ctx,
+			shape,
+			size,
+			color,
+			hardpointsOf(shipClass).map(({ at }) => at)
+		);
+	}
+
 	/** Draws on a 2D canvas, or without one straight onto the game's own, from where the stage is at. */
 	const printed = (ctx: CanvasRenderingContext2D | null, draw: () => void) =>
 		ctx ? stage.print(ctx, draw) : stage.within(draw);
@@ -12249,7 +12264,7 @@
 							ship={ownShip}
 							port={null}
 							{holdings}
-							diagram={drawDiagram}
+							outline={outlineShip}
 							previewWeapon={drawWeapon}
 							onfit={refitFree}
 						/>
@@ -12439,6 +12454,7 @@
 								preview={drawPreview}
 								previewWeapon={drawWeapon}
 								diagram={drawDiagram}
+								outline={outlineShip}
 								{holdings}
 								market={market?.port === here.id ? market : null}
 								{marketOffline}

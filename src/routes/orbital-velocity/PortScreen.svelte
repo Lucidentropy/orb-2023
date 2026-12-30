@@ -143,6 +143,8 @@
 			tilt?: number
 		) => void;
 		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
+		/** Draws the ship's outline from above in a square canvas, and returns where its hardpoints are, in the same order. Null until it's ready. */
+		outline: (ctx: CanvasRenderingContext2D, size: number) => [number, number][] | null;
 		holdings: PilotHoldings;
 		/** This port's prices, its mission board and the work people in its bar have, or null until the server has sent them. */
 		market: { prices: MarketPrice[] | null; offers: MissionOffer[]; bar: MissionOffer[] } | null;
@@ -225,6 +227,7 @@
 		preview,
 		previewWeapon,
 		diagram,
+		outline,
 		holdings,
 		market,
 		marketOffline,
@@ -652,7 +655,17 @@
 			{freeShops}
 		/>
 	{:else if view === 'outfitter'}
-		<Outfitter {ship} {port} {holdings} {diagram} {previewWeapon} {onfit} {onspares} {freeShops} />
+		<Outfitter
+			{ship}
+			{port}
+			{holdings}
+			{outline}
+			{previewWeapon}
+			{onfit}
+			{onspares}
+			{freeShops}
+			onyard={port.shipyard ? () => onview('shipyard') : undefined}
+		/>
 	{:else if view === 'office'}
 		<div class="flex min-h-full flex-col gap-4">
 			{#if desks.length > 1}

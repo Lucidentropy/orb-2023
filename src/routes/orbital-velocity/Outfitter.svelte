@@ -16,6 +16,11 @@
 	import { discountAt } from '$lib/data/orbitalVelocity/law';
 	import { outfitIcon } from '$lib/data/orbitalVelocity/outfitIcons';
 	import { weaponPicture } from '$lib/data/orbitalVelocity/pictures';
+	import {
+		fitTabOf,
+		fitTabsFor,
+		type OutfitterTabId
+	} from '$lib/data/orbitalVelocity/outfitterTabs';
 	import { comesOff, MOST_SPARES, storedAt } from '$lib/data/orbitalVelocity/spares';
 	import {
 		cantBuyOutfit,
@@ -55,6 +60,7 @@
 		ownedOf,
 		ownedWhere,
 		roundsIn,
+		slotFor,
 		storesOf,
 		without,
 		type PlacedSpare
@@ -64,6 +70,7 @@
 	import { holdRange } from './sharedRange';
 	import ShipChanges from './ShipChanges.svelte';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
+	import Storage from './Storage.svelte';
 	import { SHAPES } from './ui/AmmoIcon.svelte';
 	import HoverTip from './ui/HoverTip.svelte';
 	import PlaceIcon from './ui/PlaceIcon.svelte';
@@ -91,6 +98,12 @@
 		electronics: { icon: 'signal', about: 'Scanners, maps and cloaks' },
 		cabins: { icon: 'passengers', about: 'Room for passengers' }
 	};
+	const TAB_ICONS: Record<Exclude<OutfitterTabId, 'shop' | 'secondaries'>, StatusIconId> = {
+		guns: 'turrets',
+		sensors: 'signal',
+		equipment: 'equipment',
+		storage: 'cargo'
+	};
 	/** Milliseconds that an item has to stay picked before it's shown at work. */
 	const SETTLE = 150;
 
@@ -103,8 +116,8 @@
 		holdings: PilotHoldings;
 		/** The pilot can buy what they can’t afford. */
 		freeShops?: boolean;
-		/** Draws the ship from above in a square canvas, and returns where its hardpoints are, in the same order. */
-		diagram: (ctx: CanvasRenderingContext2D, size: number) => [number, number][];
+		/** Draws the ship's outline from above in a square canvas, and returns where its hardpoints are, in the same order. Null until it's ready. */
+		outline: (ctx: CanvasRenderingContext2D, size: number) => [number, number][] | null;
 		/** Draws a weapon in the middle of a square canvas `size` CSS pixels wide, or straight onto the game's canvas without one. */
 		previewWeapon: (
 			ctx: CanvasRenderingContext2D | null,
@@ -116,8 +129,10 @@
 		onfit: (fit: ShipFit) => void;
 		/** Moves equipment to or from the pilot's storage and hold. Left out where nothing can be stored. */
 		onspares?: (change: SpareChange) => void;
-		/** The part that's open: the shop, or the ship to fit things to. */
-		part?: 'shop' | 'ship';
+		/** Goes to the port's shipyard. */
+		onyard?: () => void;
+		/** The tab that's open. */
+		part?: OutfitterTabId;
 	}
 
 	let {
@@ -125,10 +140,11 @@
 		port,
 		holdings,
 		freeShops = false,
-		diagram,
+		outline,
 		previewWeapon,
 		onfit,
 		onspares,
+		onyard,
 		part = $bindable('shop')
 	}: Props = $props();
 
@@ -140,6 +156,7 @@
 			.filter((outfit) => !port || sellsOutfit(port, outfit, holdings.day))
 			.toSorted((a, b) => a.price - b.price)
 	);
+	const sells = (id: OutfitId) => stock.some((outfit) => outfit.id === id);
 	let shelves = $derived(
 		GROUPS.map((id) => ({ id, count: stock.filter(({ group }) => group === id).length }))
 	);
@@ -195,23 +212,52 @@
 	let waiting = $derived(
 		item ? [...here, ...holdings.spares].filter(({ id }) => id === item.id).length : 0
 	);
-	let parts = $derived.by<PlaceTab<'shop' | 'ship'>[]>(() => {
-		const count = here.length + holdings.spares.length;
+	let fitTabs = $derived(fitTabsFor(ship.shipClass));
+	let fitTab = $derived(fitTabs.find(({ id }) => id === part));
+	let parts = $derived.by<PlaceTab<OutfitterTabId>[]>(() => {
+		const ships = holdings.hangar.filter((kept) => kept.port === port?.id);
+		const kept = here.length + ships.length;
 		return [
 			{
 				id: 'shop',
 				label: 'Shop',
-				note: port ? 'What’s for sale here today' : 'Everything there is'
+				note: port ? 'For sale here today' : 'Everything there is'
 			},
-			{
-				id: 'ship',
-				label: 'Fit your ship',
-				note: count
-					? `${count} ${count === 1 ? 'thing' : 'things'} not on your ship`
-					: 'What’s on it, and what’s in storage'
-			}
+			...fitTabs.map((tab) => {
+				const points = hardpoints.filter(({ mount }) => tab.mounts.includes(mount));
+				const filled = points.filter(({ index }) => ship.mounts[index]).length;
+				const inside = ship.outfits.filter((id) => fitTabOf(fitTabs, OUTFITS[id]) === tab).length;
+				const fits = points.length ? `${filled} of ${points.length} filled` : 'None on this ship';
+				return {
+					id: tab.id,
+					label: tab.label,
+					note: tab.inside ? `${inside} on your ship` : fits
+				};
+			}),
+			...(port && onspares
+				? [
+						{
+							id: 'storage' as const,
+							label: 'Storage',
+							note: kept ? `${kept} stored here` : 'Nothing stored here'
+						}
+					]
+				: [])
 		];
 	});
+
+	/** Opens a tab, and lets go of what's picked if it belongs on another one. */
+	function open(id: OutfitterTabId) {
+		const tab = fitTabs.find((one) => one.id === id);
+		const belongs = (one: OutfitId) => fitTabOf(fitTabs, OUTFITS[one]) === tab;
+		if (tab) {
+			if (slot >= 0 && !tab.mounts.includes(hardpoints[slot].mount)) slot = -1;
+			if (spare && !belongs(spare.spare.id)) spare = null;
+			if (inside && !belongs(inside)) inside = null;
+		}
+		part = id;
+	}
+
 	/** What's firing or at work behind the model. It's a moment behind the picked one, so going through a row doesn't start each of them. */
 	let running = $state<OutfitId | null>(null);
 	const shown = $derived(running && OUTFITS[running]);
@@ -562,18 +608,29 @@
 		else if (item) onspares?.({ do: 'buy', id: item.id });
 	}
 
-	/** Goes to the screen for the ship, with the shown item picked there if the pilot has it. */
+	/** Goes to the tab where the shown item is fitted, with the shown item picked there if the pilot has it. */
 	function toShip() {
-		if (item) {
-			const { id, mount } = item;
-			const from = here.some((one) => one.id === id) ? 'port' : 'hold';
-			const kept = (from === 'port' ? here : holdings.spares).find((one) => one.id === id);
-			spare = kept ? { spare: kept, from } : null;
-			inside = !kept && ship.outfits.includes(id) ? id : null;
-			if (mount) slot = kept ? placeFor(item) : ship.mounts.indexOf(id);
-		}
-		part = 'ship';
+		if (!item) return;
+		const { id, mount } = item;
+		const from = here.some((one) => one.id === id) ? 'port' : 'hold';
+		const kept = (from === 'port' ? here : holdings.spares).find((one) => one.id === id);
+		spare = kept ? { spare: kept, from } : null;
+		inside = !kept && ship.outfits.includes(id) ? id : null;
+		if (mount) slot = kept ? placeFor(item) : ship.mounts.indexOf(id);
+		open(fitTabOf(fitTabs, item).id);
 	}
+
+	function fitSpare(one: PlacedSpare) {
+		spare = one;
+		inside = null;
+		slot = slotFor(ship, one.spare.id);
+		open(fitTabOf(fitTabs, OUTFITS[one.spare.id]).id);
+	}
+
+	const lookInShop = (id: OutfitId) => {
+		lookAt(OUTFITS[id]);
+		toShop();
+	};
 
 	function toShop(wanted?: OutfitGroup) {
 		if (wanted) pickGroup(wanted);
@@ -741,11 +798,13 @@
 	</HoverTip>
 {/snippet}
 
-{#snippet partIcon(id: 'shop' | 'ship')}
+{#snippet partIcon(id: OutfitterTabId)}
 	{#if id === 'shop'}
 		<PlaceIcon place="trade" class="size-8" />
+	{:else if id === 'secondaries'}
+		<PlaceIcon place="ammo" class="size-8" />
 	{:else}
-		<StatusIcon icon="equipmentSpare" class="size-8" />
+		<StatusIcon icon={TAB_ICONS[id]} class="size-8" />
 	{/if}
 {/snippet}
 
@@ -759,24 +818,35 @@
 {/snippet}
 
 <div class="flex min-h-0 flex-1 flex-col gap-3 pb-4 max-xl:overflow-y-auto max-sm:px-4 sm:px-5">
-	<PlaceTabs tabs={parts} bind:tab={part} label="Outfitter" icon={partIcon} />
-	{#if part === 'ship'}
+	<PlaceTabs tabs={parts} bind:tab={() => part, open} label="Outfitter" icon={partIcon} />
+	{#if fitTab}
 		<FitShip
+			tab={fitTab}
+			tabs={fitTabs}
 			{ship}
 			{port}
 			{holdings}
-			{diagram}
+			{outline}
 			bind:slot
 			bind:spare
 			bind:inside
 			{onfit}
 			{onspares}
 			onshop={toShop}
-			sells={(id) => stock.some((outfit) => outfit.id === id)}
-			onlook={(id) => {
-				lookAt(OUTFITS[id]);
-				toShop();
-			}}
+			{sells}
+			onlook={lookInShop}
+		/>
+	{:else if part === 'storage' && port && onspares}
+		<Storage
+			{ship}
+			{port}
+			{holdings}
+			{onspares}
+			onship={fitSpare}
+			{sells}
+			onlook={lookInShop}
+			{onyard}
+			onmenu={openMenu}
 		/>
 	{:else}
 		<div
@@ -1055,6 +1125,7 @@
 {#if buying !== null && item && places.length}
 	<OutfitPurchase
 		{item}
+		tab={fitTabOf(fitTabs, item).label}
 		{places}
 		{owns}
 		picked={buying}
