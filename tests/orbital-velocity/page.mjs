@@ -144,8 +144,8 @@ function screen(view, services = {}, ship = newShip('shuttle')) {
 }
 
 /** The outfitter with everything in it, which starts at the cheapest gun. */
-const outfitter = (ship) =>
-	render(Outfitter, { props: { ship, port: null, holdings: NEW_PILOT } }).body;
+const outfitter = (ship, part) =>
+	render(Outfitter, { props: { ship, port: null, holdings: NEW_PILOT, part } }).body;
 
 describe('Port components', () => {
 	test('only available services appear, and taking off is only on the main page', () => {
@@ -210,17 +210,20 @@ describe('Port components', () => {
 		const swapped = outfitter({ ...handcart, mounts: [other.id] });
 		assert.doesNotMatch(button(swapped), / disabled/);
 		assert.match(swapped, /Fit to[^<]*(<!--.*?-->)*\s*gun 1/);
-		const gun = swapped
+		const gun = outfitter({ ...handcart, mounts: [other.id] }, 'ship')
 			.match(/<li[\s\S]*?<\/li>/g)
 			.find((row) => row.includes(`aria-label="Gun 1: ${other.name}"`));
-		assert.match(gun, /<button(?![^>]* disabled)[^>]*title="Take it off your ship"[^>]*>Take off/);
+		assert.ok(gun);
+		const bare = outfitter({ ...handcart, mounts: [null] }, 'ship');
+		assert.match(bare, /aria-label="Gun 1: empty"/);
+		assert.doesNotMatch(bare, /Your gear/);
 
 		const heaviest = Object.values(OUTFITS)
 			.filter(({ mount, group }) => !mount && group !== 'cabins')
 			.sort((a, b) => b.mass - a.mass)[0];
 		const full = outfitter({ ...handcart, mounts: [null], outfits: [heaviest.id] });
 		assert.match(button(full), / disabled/);
-		assert.match(full, /t of space, and 0 t is free/);
+		assert.match(full, /Not enough free space/);
 
 		const unarmed = Object.values(SHIPS).find(
 			({ id }) => !hardpointsOf(id).some(({ mount }) => mount === 'gun')
@@ -228,5 +231,25 @@ describe('Port components', () => {
 		const none = outfitter(newShip(unarmed.id));
 		assert.match(button(none), / disabled/);
 		assert.match(none, /no gun hardpoint|Doesn’t fit this ship/);
+	});
+
+	test('the outfitter has a row for everything that equipment does', async () => {
+		const { effectRows, weaponRows } = await page('outfitRows.ts');
+		const { compare } = await page('outfitting.ts');
+		const { WEAPONS } = await data('weapons');
+		const ship = { ...newShip('light-freighter'), outfits: [] };
+		for (const outfit of Object.values(OUTFITS).filter(({ notSold }) => !notSold)) {
+			const { id, effects, weapon, mount } = outfit;
+			const changes = mount ? [] : compare(ship, { ...ship, outfits: [id] });
+			for (const [key, value] of Object.entries(effects).filter(([, value]) => value))
+				assert.ok(effectRows({ effects: { [key]: value } }, changes).length, `${id}: ${key}`);
+			const rows = [
+				...(weapon ? weaponRows(WEAPONS[weapon], ship, null) : []),
+				...effectRows(outfit, changes)
+			];
+			assert.ok(rows.length, `${id} has no rows`);
+			for (const { label, value } of rows)
+				assert.ok(label && value && !/undefined|NaN/.test(value), `${id}: ${label} ${value}`);
+		}
 	});
 });

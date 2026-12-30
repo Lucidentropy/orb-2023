@@ -1,12 +1,15 @@
 import { ASTEROID_MATERIALS } from '$lib/data/orbitalVelocity/asteroids';
 import { LOCK_KINDS, lockOf } from '$lib/data/orbitalVelocity/jamming';
 import { DEFAULT_LIGHT } from '$lib/data/orbitalVelocity/lighting';
-import { canCarry, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
+import { canCarry, hardpointsOf, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
+import { outfitClass } from '$lib/data/orbitalVelocity/systemClasses';
 import { HOME_SYSTEM } from '$lib/data/orbitalVelocity/systems/home';
 import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 import { rangeOf, WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import { hashText } from '$lib/orbitalVelocity/random';
+import { onShip, zoneAt } from '$lib/orbitalVelocity/shieldStrain';
 import type {
 	Asteroid,
 	DamageType,
@@ -17,22 +20,24 @@ import type {
 	Weapon
 } from '$lib/types/orbitalVelocity';
 import { AsteroidRenderer } from './asteroidRenderer';
+import { Crates } from './crates';
 import { Effects } from './effects/effects';
 import { ImpactFlares, showImpact } from './impacts';
 import { colorLeft, PLAIN_SUNLIGHT } from './lighting';
 import { sceneOf, type Scene } from './outfitScenes';
 import { nextFrame } from './pause';
-import { ShipRenderer, type ShipPaint, type ShownWeapon } from './shipRenderer';
-import { Shots, type SeenShip } from './shots';
+import { harms, RangeTrial, targetInTime, type RangeMeter } from './rangeTrial';
+import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
+import { Shots, type SeenShip, type ShotHit } from './shots';
 import type { Stage } from './stage';
 
 /** Half the length of the weapon that's shown, as a share of the view's height. */
 const WEAPON_SHARE = 0.14;
 /** The least and most pixels between a weapon and what it fires at. */
 const GAP = [170, 300];
-/** The most seconds between two shots. Weapons that take longer are hurried along. */
+/** The most seconds between two shots of a weapon shown on its own. Those that take longer are hurried along. */
 const PATIENCE = 2.6;
-/** Seconds that the target's shield is up, and then down. */
+/** Seconds that the target's shield is up, and then down, for a weapon shown on its own. */
 const SHIELD_CYCLE = 3.4;
 /** Radius of the rock that mining tools are shown on, and seconds until there's a new one. */
 const ROCK = 46;
@@ -42,7 +47,17 @@ const STEP = 1 / 60;
 /** Lengths of what most weapons are shown firing at, and of what main batteries are. */
 const TARGET = { usual: 96, heavy: 230 };
 /** Lengths of the ships that equipment is shown on, and their share of the view. */
-const HOST = { least: 60, length: 90, most: 140, fills: 0.38 };
+const HOST = { least: 60, length: 90, most: 140, fills: 0.38, near: 0.6 };
+/** How long a ship that a weapon is tried on can be next to what it fires at, and hardpoints that a size class off counts as. */
+const TRIAL = { longest: 1.6, perClass: 5 };
+/** The most that ships in a fight are magnified, the least pixels between them, and how far apart they are for weapons that need a distance. */
+const CLOSE = { zoom: 3, apart: 110, far: 240 };
+/** How wide a ship is about, against its length, for one that lies across the view. */
+const BEAM = 0.35;
+/** Targets longer than this lie across the view, where there's more room for them. */
+const BROADSIDE = 150;
+/** Height of one of the lines under the ships, and the room around them, in CSS pixels. */
+const METER = { line: 16, around: 8 };
 const STARS = 44;
 
 const PAINT: Record<'own' | 'other', ShipPaint> = {
@@ -73,8 +88,15 @@ function shipNear(length: number, suits: (ship: ShipClass) => boolean = () => tr
 /** The ship that the weapons shown on their own are drawn with. What's drawn is cut off at its size. */
 const HOLDER = shipNear(200);
 
-/** The ship that equipment is shown on, a different one for most of them. */
+/**
+ * The ship that equipment is shown on, a different one for most of them. What needs a ship built for
+ * it is on the longest that is.
+ */
 function hostFor(outfit: Outfit): ShipClass {
+	if (outfit.needs) {
+		const built = SOLD.filter(({ id }) => canCarry(id, outfit));
+		if (built.length) return built.reduce((a, b) => (b.stats.length > a.stats.length ? b : a));
+	}
 	const fits = SOLD.filter(
 		({ id, stats, specs }) =>
 			canCarry(id, outfit) &&
@@ -84,6 +106,40 @@ function hostFor(outfit: Outfit): ShipClass {
 	);
 	if (fits.length) return fits[hashText(outfit.id) % fits.length];
 	return shipNear(HOST.length, ({ id }) => canCarry(id, outfit));
+}
+
+/**
+ * A ship to try a weapon on, with only that on it: one of about the size it's made for, with few
+ * hardpoints, and not much longer than the target, or else the shortest ship that can take it. It
+ * lies across the view, at `angle`, if the weapon can only fire to the side.
+ */
+function trialFor(outfit: Outfit, weapon: Weapon, across: number) {
+	const pointFor = (id: ShipClassId) =>
+		hardpointsOf(id).findIndex(({ mount }) => mount === outfit.mount);
+	const able = SOLD.filter(({ id }) => canCarry(id, outfit) && pointFor(id) >= 0);
+	const near = able.filter(({ stats }) => stats.length <= across * TRIAL.longest);
+	const rank = (id: string | null) => SIZE_CLASSES.findIndex((size) => size.id === id);
+	const wanted = rank(outfitClass(outfit));
+	const off = (ship: ShipClass) =>
+		near.length
+			? Math.abs(rank(sizeClassOf(ship).id) - wanted) * TRIAL.perClass +
+				hardpointsOf(ship.id).length
+			: ship.stats.length;
+	const ship = (near.length ? near : able).reduce((a, b) => (off(b) < off(a) ? b : a));
+	const index = pointFor(ship.id);
+	const mounted: MountedWeapon = { ...hardpointsOf(ship.id)[index], index, weapon };
+	const { facing = 0, arc = Math.PI, at } = mounted;
+	const angle = Math.abs(facing) > arc ? -facing : 0;
+	const { length } = ship.stats;
+	const [c, s, half] = [Math.cos(angle), Math.sin(angle), length / 2];
+	return {
+		ship,
+		mounted,
+		angle,
+		/** Where the weapon is from its middle, to the right and toward the target. */
+		aside: (at[0] * c + at[1] * s) * half,
+		ahead: (at[1] * c - at[0] * s) * half
+	};
 }
 
 const still = (shipClass: ShipClassId, x: number, y: number, angle = 0): ShipState => ({
@@ -101,12 +157,13 @@ const still = (shipClass: ShipClassId, x: number, y: number, angle = 0): ShipSta
 });
 
 /** What a weapon is shown being used on. */
-type Mark = 'ship' | 'ally' | 'rock' | 'missiles' | 'self';
+type Mark = 'ship' | 'ally' | 'rock' | 'crate' | 'missiles' | 'self';
 
 function markOf(weapon: Weapon): Mark {
 	const { turret, seeker, damage, tractor, mends, repairs, rocks } = weapon;
 	if (repairs) return 'self';
 	if (mends) return 'ally';
+	if (tractor && !weapon.pullsShips) return 'crate';
 	if (turret?.intercepts || seeker?.shots) return 'missiles';
 	const pushes = !damage.shield && !damage.hull && !tractor;
 	return rocks || pushes || turret?.targets === 'rocks' ? 'rock' : 'ship';
@@ -119,6 +176,39 @@ function targetFor({ mount }: Outfit, { seeker }: Weapon): ShipClass {
 		Math.min(wanted, largest),
 		({ stats, specs }) => specs.guns > 1 && stats.length >= smallest && stats.length <= largest
 	);
+}
+
+const targets = new Map<string, ShipClass>();
+
+/** The most pixels to put between a weapon on a ship and its target, less if its shots spread a lot. */
+const farthest = ({ spread }: Weapon, across: number): number =>
+	Math.max(GAP[0], Math.min(GAP[1] * 3, (across * BEAM) / Math.max(spread, 0.001)));
+
+/** What a weapon on a ship is tried on: the usual target, or a smaller one if that would take too long. */
+function trialTarget(outfit: Outfit, weapon: Weapon): ShipClass {
+	const usual = targetFor(outfit, weapon);
+	if (!harms(weapon)) return usual;
+	const known = targets.get(outfit.id);
+	if (known) return known;
+	const least = weapon.seeker?.smallest ?? 0;
+	const { length } = usual.stats;
+	const smaller = SOLD.filter(
+		({ stats, specs }) => specs.shield > 0 && stats.length >= least && stats.length < length
+	).sort((a, b) => b.stats.length - a.stats.length);
+	const [near, most] = weapon.falloff ?? [1, 1];
+	const found = targetInTime([usual, ...smaller], ({ stats }) => {
+		const { ship, mounted } = trialFor(outfit, weapon, stats.length);
+		const far = Math.min(rangeOf(weapon) * 0.8, farthest(weapon, stats.length));
+		const wide = stats.length > BROADSIDE ? stats.length / 2 : (stats.length * BEAM) / 2;
+		const reach = {
+			flight: flightTime(weapon, far),
+			hits: weapon.homing ? 1 : Math.min(1, wide / Math.max(1, weapon.spread * far)),
+			share: near + (most - near) * (far / rangeOf(weapon))
+		};
+		return { shooter: ship.id, mounted, reach };
+	});
+	targets.set(outfit.id, found);
+	return found;
 }
 
 /** Seconds a shot takes to get this far, about. */
@@ -139,11 +229,17 @@ interface Show {
 	zoom: number;
 	host: ShipState;
 	mounted: MountedWeapon | null;
+	/** The weapon is drawn on its own, enlarged, rather than on a ship. */
+	alone: boolean;
 	target: ShipState | null;
 	/** Where the target belongs, and how far to each side it drifts. */
 	home: { x: number; y: number; sway: number };
 	rock: Asteroid | null;
 	rockGone: number;
+	/** What both ships have left, for a weapon that's on one. */
+	trial: RangeTrial | null;
+	/** Pixels the ships are moved over to make room for the lines under them. */
+	over: number;
 	/** Hull damage the target has taken since its shield went down. */
 	hurt: number;
 	/** How far it has been dragged toward the weapon. */
@@ -151,24 +247,33 @@ interface Show {
 	t: number;
 }
 
+/** Pixels at the top, right, bottom and left. */
+export type Edges = [number, number, number, number];
+
 /**
  * Shows one outfit at a time doing what it does, with the game's own ships, shots and rocks. Weapons
- * are drawn large, firing up the view at something they're meant for. Equipment is shown on a ship,
- * or as a diagram from `outfitScenes.ts`.
+ * fire up the view at something they're meant for, drawn large on their own or, with `onShips`, on a
+ * ship at the size they are in flight. Equipment is shown on a ship, or as a diagram from
+ * `outfitScenes.ts`.
  */
 export class OutfitRange {
 	private ships: ShipRenderer;
 	private effects: Effects;
 	private rocks: AsteroidRenderer;
+	private crates = new Crates();
 	private flares = new ImpactFlares();
 	/** What the outfit fires, and what's fired at it. */
 	private own = new Shots();
 	private foe = new Shots();
 	private show: Show | null = null;
 	private size: [number, number] = [0, 0];
+	private around: Edges = [0, 0, 0, 0];
 	private disposed = false;
 
-	constructor(private stage: Stage) {
+	constructor(
+		private stage: Stage,
+		private onShips = false
+	) {
 		this.ships = new ShipRenderer(stage, SHIPS);
 		this.effects = new Effects(stage);
 		this.rocks = new AsteroidRenderer(stage, {
@@ -206,68 +311,139 @@ export class OutfitRange {
 		return this.own.reloadScale < 1;
 	}
 
-	/** Starts showing an outfit in a view this many CSS pixels large. */
-	set(outfit: Outfit, w: number, h: number): void {
+	/** The lines under the ship that fires and under its target, and what state that's in. */
+	get meters(): { own: RangeMeter[]; foe: RangeMeter[]; state: string } | null {
+		const trial = this.show?.trial;
+		return trial ? { own: trial.ownMeters, foe: trial.foeMeters, state: trial.state } : null;
+	}
+
+	/**
+	 * Starts showing an outfit in a space this many CSS pixels large. There's only sky in the pixels
+	 * `around` that.
+	 */
+	set(outfit: Outfit, w: number, h: number, around: Edges = [0, 0, 0, 0]): void {
 		this.size = [w, h];
+		this.around = around;
 		this.own = new Shots();
 		this.foe = new Shots();
 		this.flares = new ImpactFlares();
 		this.effects.clear();
 		this.ships.keep(new Set());
 		this.rocks.replace([]);
+		this.crates.clear();
 		const weapon = outfit.weapon && WEAPONS[outfit.weapon];
 		this.show = weapon ? this.armed(outfit, weapon, w, h) : this.fitted(outfit, w, h);
 	}
 
+	/** How wide a ship with its shield up is, from side to side. */
+	private breadth(id: ShipClassId): number {
+		const { length } = SHIPS[id].stats;
+		const ship = still(id, 0, 0);
+		const along = Array.from({ length: 19 }, (_, i) => ((i - 9) / 20) * length);
+		for (let x = length; x > 0; x -= length / 100)
+			if (along.some((y) => this.ships.covers(ship, x, y))) return x * 2;
+		return length;
+	}
+
 	private armed(outfit: Outfit, weapon: Weapon, w: number, h: number): Show {
 		const mark = markOf(weapon);
+		this.ships.fit('host', []);
 		const base = {
 			outfit,
 			scene: null,
 			mark,
+			alone: false,
 			rock: null,
 			rockGone: 0,
+			trial: null,
+			over: 0,
 			hurt: 0,
 			dragged: 0,
 			t: 0
 		};
 		const slot: MountedWeapon = { index: 0, mount: outfit.mount ?? 'gun', at: [0, 0, 0], weapon };
-		this.own.reloadScale = Math.min(1, PATIENCE / weapon.reload);
+		if (!this.onShips) this.own.reloadScale = Math.min(1, PATIENCE / weapon.reload);
 		if (mark === 'self') {
-			const zoom = (h * 0.42) / HOST.length;
 			const shipClass = hostFor(outfit).id;
+			const zoom = Math.min((h * 0.42) / HOST.length, (w * 0.8) / this.breadth(shipClass));
 			const home = { x: 0, y: 0, sway: 0 };
 			return { ...base, zoom, host: still(shipClass, 0, 0), mounted: slot, target: null, home };
 		}
-		const ship = mark === 'rock' || mark === 'missiles' ? null : targetFor(outfit, weapon);
+		const pick = this.onShips && mark === 'ship' ? trialTarget : targetFor;
+		const ship = mark === 'ship' || mark === 'ally' ? pick(outfit, weapon) : null;
 		const across = ship?.stats.length ?? ROCK * 2;
-		// Long ships lie across the view, where there's more room for them.
-		const broadside = across > 150;
-		const deep = broadside ? across * 0.4 : across;
-		const gap = Math.max(GAP[0], Math.min(GAP[1], rangeOf(weapon) * 0.6));
-		const far = weapon.guidance === 'bomb' ? GAP[0] : gap;
+		const broadside = across > BROADSIDE;
+		const trial = this.onShips ? trialFor(outfit, weapon, across) : null;
+		const breadth = trial && ship ? this.breadth(ship.id) : across;
+		const deep = broadside ? (trial ? breadth : across * 0.4) : across;
+		const most = this.onShips ? Math.min(GAP[1], farthest(weapon, across)) : GAP[1];
+		const gap = Math.max(GAP[0], Math.min(most, rangeOf(weapon) * 0.6));
+		const thrown = weapon.guidance === 'bomb';
+		const fight =
+			trial && new RangeTrial(trial.ship.id, trial.mounted, mark === 'ship' ? ship!.id : null);
+		const lines = fight ? Math.max(fight.ownMeters.length, fight.foeMeters.length) : 0;
+		const under = lines && lines * METER.line + METER.around;
+		const { aside, ahead } = trial ?? { aside: 0, ahead: 0 };
+		const sides = trial ? [trial.ship.stats.length, this.breadth(trial.ship.id)] : [0, 0];
+		const [long, wide] = trial?.angle ? sides.reverse() : sides;
+		// Weapons further back on a ship are further from the target than its nose is.
+		const reaches = rangeOf(weapon) * 0.9 - (long / 2 - ahead) - deep / 2;
+		const [near, distant] = weapon.falloff ?? [1, 1];
+		// Some are no good up close.
+		const least = distant > near || weapon.swirl ? CLOSE.far : CLOSE.apart / CLOSE.zoom;
+		const far = trial ? Math.max(40, Math.min(least, reaches)) : gap;
 		const sways = !!(weapon.turret || (weapon.homing && weapon.guidance !== 'torpedo'));
-		const zoom = Math.min(
-			h / (far + deep * 1.15 + 90),
-			w / (across * (broadside ? 1.15 : 1) + (sways ? 90 : 20))
-		);
-		const [half, top] = [h / 2 / zoom, -h / 2 / zoom];
+		const room = w - under;
+		const tall = broadside || !trial ? across : breadth;
+		const zoom = trial
+			? Math.min(
+					CLOSE.zoom,
+					(h - 34) / (far + deep * 1.1 + long),
+					(h - 34 - CLOSE.apart) / (deep * 1.1 + long),
+					room / Math.max(tall + (sways && !broadside ? 24 : 8), wide + Math.abs(aside) * 2 + 8)
+				)
+			: Math.min(
+					h / (far + deep * 1.15 + 90),
+					w / (across * (broadside ? 1.15 : 1) + (sways ? 90 : 20))
+				);
+		// Where the width leaves room above and below, they're further apart, and in the middle.
+		const taken = deep * 1.1 + long + 34 / zoom;
+		const apart = trial
+			? Math.max(far, Math.min(h / zoom - taken, reaches, farthest(weapon, across)))
+			: far;
+		const half = Math.min(h / 2 / zoom, trial ? (apart + taken) / 2 : Infinity);
+		const top = -half;
 		const reach = (h * WEAPON_SHARE) / zoom;
-		const host = still(HOLDER.id, 0, half - reach - 14 / zoom);
-		const mounted = {
+		const host = trial
+			? still(trial.ship.id, weapon.turret ? 0 : -aside, half - long / 2 - 14 / zoom, trial.angle)
+			: still(HOLDER.id, 0, half - reach - 14 / zoom);
+		const mounted = trial?.mounted ?? {
 			...slot,
 			size: reach / weaponReach(weapon.look) / (HOLDER.stats.length / 2)
 		};
-		const home = { x: 0, y: top + deep * 0.55 + 12 / zoom, sway: sways && !broadside ? 34 : 0 };
-		if (weapon.guidance === 'bomb') {
+		const swings = trial ? Math.min(34, (room / zoom - tall) / 2 - 2) : 34;
+		const home = { x: 0, y: top + deep * 0.55 + 12 / zoom, sway: sways && !broadside ? swings : 0 };
+		if (thrown) {
 			// Thrown just hard enough to drift all the way there.
 			const slows = weapon.shot === 'mine' ? 1.6 : 0.6;
-			const speed = ((host.y - home.y) * slows) / (0.8 * (1 - Math.exp(-1.7 * slows)));
+			const speed = ((host.y - ahead - home.y) * slows) / (0.8 * (1 - Math.exp(-1.7 * slows)));
 			host.vy = -speed;
 		}
 		const target = ship && still(ship.id, home.x, home.y, broadside ? Math.PI / 2 : Math.PI);
-		const show: Show = { ...base, zoom, host, mounted, target, home };
+		const over = under / 2 / zoom;
+		const show: Show = {
+			...base,
+			trial: fight,
+			over,
+			alone: !trial,
+			zoom,
+			host,
+			mounted,
+			target,
+			home
+		};
 		if (mark === 'rock') this.newRock(show);
+		if (mark === 'crate') this.newCrate(show);
 		return show;
 	}
 
@@ -275,7 +451,7 @@ export class OutfitRange {
 		const scene = sceneOf(outfit);
 		const ship = hostFor(outfit);
 		const { length } = ship.stats;
-		const fills = scene.kind === 'sketch' ? 0.22 : HOST.fills;
+		const fills = scene.kind === 'sketch' ? 0.22 : this.onShips ? HOST.near : HOST.fills;
 		const zoom = Math.min((h * fills) / length, (w * 0.5) / length);
 		const shot = scene.kind === 'guard' || scene.kind === 'jam';
 		const host = still(ship.id, 0, shot ? (h * 0.18) / zoom : 0);
@@ -287,10 +463,13 @@ export class OutfitRange {
 			zoom,
 			host,
 			mounted: null,
+			alone: false,
 			target: null,
 			home: { x: 0, y: 0, sway: 0 },
 			rock: null,
 			rockGone: 0,
+			trial: null,
+			over: 0,
 			hurt: 0,
 			dragged: 0,
 			t: 0
@@ -313,6 +492,13 @@ export class OutfitRange {
 		this.rocks.replace([show.rock]);
 	}
 
+	private newCrate(show: Show): void {
+		const { x, y } = show.home;
+		show.rockGone = 0;
+		const crate = { id: 'shown', by: '', age: 0, good: 'machinery' as const, tons: 20 };
+		this.crates.receive([{ ...crate, x, y, vx: 0, vy: 0 }], true, 'host');
+	}
+
 	/** Moves everything on by this many seconds. */
 	step(seconds: number): void {
 		const { show } = this;
@@ -326,6 +512,8 @@ export class OutfitRange {
 	}
 
 	private get shieldUp(): boolean {
+		const foe = this.show?.trial?.foe;
+		if (foe) return foe.shield > 0;
 		return !this.show || this.show.t % (SHIELD_CYCLE * 2) < SHIELD_CYCLE;
 	}
 
@@ -337,7 +525,7 @@ export class OutfitRange {
 	private stepWeapon(show: Show, mounted: MountedWeapon, dt: number): void {
 		const { own, foe, rocks, ships } = this;
 		const { weapon } = mounted;
-		const { host, target, home, mark, t, zoom } = show;
+		const { host, target, home, mark, t, zoom, trial } = show;
 		const shielded = this.shieldUp;
 		if (target) {
 			const pace = 0.9;
@@ -367,22 +555,39 @@ export class OutfitRange {
 			show.rockGone = whole ? 0 : show.rockGone + dt;
 			if (show.rockGone > NEW_ROCK) this.newRock(show);
 		}
+		if (mark === 'crate') {
+			const reach = SHIPS[host.shipClass].stats.length / 2;
+			this.crates.step(dt, { ...host, reach, pull: 0 }, true, () => Infinity);
+			show.rockGone = this.crates.count ? 0 : show.rockGone + dt;
+			if (show.rockGone > NEW_ROCK) this.newCrate(show);
+			own.haul = this.crates.crates[0] ?? null;
+		}
 		// A tractor beam lets go now and then, or there'd be nothing left to pull. A few bots are enough.
 		const rests = weapon.tractor && t % 5 > 3.4;
 		const enough = mark === 'self' && own.inFlight >= 3;
-		own.fire(host, [mounted], !rests && !enough, dt, rocks, (shown, shot) =>
-			mark === 'self' ? [0, 0] : ships.muzzle('weapon', this.aimed(host), shown, shot)
-		);
-		const hits = own.step(dt, rocks, (x, y) =>
+		const covers = (x: number, y: number) =>
 			target && ships.covers(target, x - target.x, y - target.y, shielded && mark !== 'ally')
 				? 'target'
-				: null
+				: null;
+		const fires = !rests && !enough && (trial?.firing ?? true);
+		if (trial) own.reloadScale = trial.reloadScale;
+		own.finder = covers;
+		const trigger = { guns: fires, secondaries: fires, loaded: trial?.loaded };
+		own.fire(host, [mounted], trigger, dt, rocks, (shown, shot) =>
+			mark === 'self' ? [0, 0] : this.muzzle(show, shown, shot)
 		);
+		if (trial?.step(own, dt, !own.inFlight)) return this.startOver();
+		const hits = own.step(dt, rocks, covers);
 		for (const hit of hits) {
 			if (weapon.mends || weapon.repairs) continue;
-			if (weapon.tractor) show.dragged = Math.min(60, show.dragged + 1.6);
+			if (hit.hauls) {
+				this.crates.haul(this.crates.crates[0], weapon.tractor ?? 0);
+				continue;
+			}
+			if (weapon.pullsShips) show.dragged = Math.min(60, show.dragged + 1.6);
+			const struck = hit.ship && target && trial ? this.strike(trial, target, hit) : null;
 			if (!hit.weapon.damage.shield && !hit.weapon.damage.hull) continue;
-			const on = hit.rock ? 'rock' : hit.ship && shielded ? 'shield' : 'hull';
+			const on = hit.rock ? 'rock' : (struck ?? (hit.ship && shielded ? 'shield' : 'hull'));
 			showImpact(this.effects, hit, on);
 			if (!hit.ship || !target || on === 'rock') continue;
 			this.flares.add(hit, on);
@@ -393,12 +598,24 @@ export class OutfitRange {
 		}
 	}
 
+	private strike(trial: RangeTrial, target: ShipState, { x, y, weapon, share }: ShotHit) {
+		const half = SHIPS[target.shipClass].stats.length / 2;
+		const zone = zoneAt(...onShip(target.angle, half, x - target.x, y - target.y));
+		return trial.hit(weapon, share, zone);
+	}
+
+	/** A fresh target for a cool ship. */
+	private startOver(): void {
+		this.own = new Shots();
+		if (this.show) this.show.dragged = 0;
+	}
+
 	/** Fires at the shown ship or weapon from the top of the view. */
 	private attack(show: Show, weapon: Weapon, dt: number, around: number): void {
 		const { foe, rocks } = this;
 		const { host, zoom } = show;
 		const [w, h] = this.size;
-		const from = still(HOLDER.id, 0, -h / 2 / zoom - 20, Math.PI);
+		const from = still(HOLDER.id, 0, -(h / 2 + this.around[0]) / zoom - 20, Math.PI);
 		// Guided ones start from either side, so one that loses its target goes by it.
 		const swing = Math.sin(show.t * 2.3);
 		const aside = (w / zoom) * (weapon.homing ? Math.sign(swing) * 0.3 : swing * 0.04);
@@ -416,7 +633,7 @@ export class OutfitRange {
 				: undefined;
 		foe.ships = [this.seen('host', host, { shielded, jam })];
 		const hits = foe.step(dt, rocks, (x, y) => {
-			const inside = show.mounted
+			const inside = show.alone
 				? Math.hypot(x - host.x, y - host.y) < around / zoom
 				: this.ships.covers(host, x - host.x, y - host.y, shielded);
 			return inside ? 'host' : null;
@@ -426,7 +643,7 @@ export class OutfitRange {
 			const on = shielded ? 'shield' : 'hull';
 			showImpact(this.effects, hit, on);
 			this.flares.add(hit, on);
-			if (on === 'shield' && !show.mounted)
+			if (on === 'shield' && !show.alone)
 				this.ships.hitShield('host', host, hit.x - host.x, hit.y - host.y, 0.6, hit.weapon);
 		}
 	}
@@ -501,12 +718,17 @@ export class OutfitRange {
 		return { ...host, vx: 0, vy: 0 };
 	}
 
+	/** Where the end of the shown weapon's barrel is, from the middle of what holds it. */
+	private muzzle({ alone, host }: Show, shown: ShownWeapon, shot: number, drawn = false) {
+		return this.ships.muzzle(alone ? 'weapon' : 'host', this.aimed(host), shown, shot, drawn);
+	}
+
 	/**
 	 * Goes on until there's something to see, for a picture that doesn't move: a shot on its way, or
 	 * equipment partway through what it does.
 	 */
-	pose(outfit: Outfit, w: number, h: number): void {
-		this.set(outfit, w, h);
+	pose(outfit: Outfit, w: number, h: number, around?: Edges): void {
+		this.set(outfit, w, h, around);
 		const { show } = this;
 		if (!show) return;
 		const { mounted, host, home, mark } = show;
@@ -521,6 +743,7 @@ export class OutfitRange {
 			if (salvo) wait = Math.max(wait, salvo.count * salvo.gap * 0.7);
 		}
 		for (let t = 0; t < wait; t += STEP) this.step(STEP);
+		show.trial?.reset();
 	}
 
 	/** Draws the view, `scale` canvas pixels for each CSS pixel. Marks go on `ctx`, a canvas over it. */
@@ -534,13 +757,17 @@ export class OutfitRange {
 		const { show, stage, ships, effects, own, foe } = this;
 		const [w, h] = this.size;
 		if (!show || !this.ready) return;
-		const { host, mounted, target, zoom, scene, mark, t } = show;
-		const [wide, tall] = [w / zoom, h / zoom];
+		const { host, mounted, alone, target, zoom, scene, mark, t } = show;
+		const [above, right, below, left] = this.around;
+		const [wide, tall] = [(w + left + right) / zoom, (h + above + below) / zoom];
 		// Ships that fly somewhere stay in the middle, with the stars going by.
 		const follows = scene?.kind === 'fly' || scene?.kind === 'jump';
-		const [camX, camY] = follows ? [host.x, host.y] : [0, 0];
+		const [midX, midY] = follows ? [host.x, host.y] : [show.over, 0];
+		const camX = midX + (right - left) / 2 / zoom;
+		const camY = midY + (below - above) / 2 / zoom;
 		const [cx, cy] = [wide / 2 - camX, tall / 2 - camY];
-		const showsShip = !mounted ? scene?.kind !== 'sketch' || scene.ship : mark === 'self';
+		const showsShip = mounted ? !alone : scene?.kind !== 'sketch' || scene.ship;
+		const held = mounted && { aim: own.aimOf(mounted.index), recoil: own.recoilOf(mounted.index) };
 		stage.within(() => {
 			stage.zoom(zoom);
 			this.stars(wide, tall, camX, camY, host);
@@ -549,25 +776,28 @@ export class OutfitRange {
 			if (dt !== null) {
 				effects.begin(camX, camY, wide, tall);
 				const now = performance.now();
-				if (showsShip && scene?.kind !== 'hide') ships.exhaust(effects, 'host', host);
+				if (showsShip && scene?.kind !== 'hide')
+					ships.exhaust(effects, 'host', mounted ? this.aimed(host) : host);
 				own.smoke(effects, now, dt);
 				foe.smoke(effects, now, dt);
 				effects.draw();
 			}
 			if (target) this.drawTarget(show, target, cx, cy);
-			if (showsShip) this.drawHost(show, cx, cy);
+			if (showsShip)
+				this.drawHost(show, cx, cy, mounted && mark !== 'self' ? [{ ...mounted, ...held! }] : []);
 			else if (mounted) {
 				const shown: ShownWeapon = {
 					...mounted,
 					mount: mounted.mount === 'secondary' ? 'gun' : mounted.mount,
-					aim: mounted.mount === 'secondary' ? 0 : own.aimOf(0),
-					recoil: own.recoilOf(0)
+					...held!,
+					...(mounted.mount === 'secondary' && { aim: 0 })
 				};
 				stage.within(() => {
 					stage.translate(cx + host.x, cy + host.y);
 					ships.draw('weapon', this.aimed(host), 0, 0, PAINT.own, LIGHT, [shown], mounted.size);
 				});
 			}
+			this.crates.addModels(stage, cx, cy, zoom, false);
 			own.addShots(stage, cx, cy);
 			foe.addShots(stage, cx, cy);
 			this.flares.draw(stage.lights, cx, cy);
@@ -577,8 +807,10 @@ export class OutfitRange {
 					own.addFlashes(
 						stage,
 						this.aimed(host),
-						((h * WEAPON_SHARE) / zoom) * 0.5,
-						(shown, shot) => ships.muzzle('weapon', this.aimed(host), shown, shot)
+						alone
+							? ((h * WEAPON_SHARE) / zoom) * 0.5
+							: weaponSize(SHIPS[host.shipClass].stats.length),
+						(shown, shot) => this.muzzle(show, shown, shot, !alone)
 					);
 				});
 			stage.shotModels.draw(PLAIN_SUNLIGHT.from, colorLeft(PLAIN_SUNLIGHT));
@@ -586,6 +818,7 @@ export class OutfitRange {
 			stage.lights.draw();
 		});
 		if (!ctx) return;
+		ctx.translate(left, above);
 		if (scene?.kind === 'sketch') scene.draw({ ctx, w, h, t, ink, outfit: show.outfit });
 		else if (scene?.kind === 'fly' && (scene.how === 'click' || scene.how === 'gather'))
 			this.markFlight(ctx, scene.how, w, h, t, ink);
@@ -594,15 +827,18 @@ export class OutfitRange {
 	private drawTarget(show: Show, target: ShipState, cx: number, cy: number): void {
 		const { ships, stage } = this;
 		const { mark, t, hurt } = show;
+		const foe = show.trial?.foe;
 		const { specs } = SHIPS[target.shipClass];
 		const shielded = this.shieldUp && mark !== 'ally';
 		// An ally starts out battered, and is mended until it starts over.
 		const damage =
 			mark === 'ally'
 				? 0.6 * Math.max(0, 1 - (t % 6) / 4)
-				: Math.min(0.55, hurt / Math.max(specs.health, 1));
-		ships.wreck('target', damage > 0.02 ? { damage, dark: false } : null);
-		ships.strainShield('target', null, shielded);
+				: foe
+					? 1 - foe.health / foe.hull
+					: Math.min(0.55, hurt / Math.max(specs.health, 1));
+		ships.wreck('target', damage > 0.02 ? { damage, dark: !!foe?.derelict } : null);
+		ships.strainShield('target', foe?.strain.heat ?? null, shielded);
 		stage.within(() => {
 			stage.translate(cx + target.x, cy + target.y);
 			ships.draw(
@@ -617,7 +853,7 @@ export class OutfitRange {
 		});
 	}
 
-	private drawHost(show: Show, cx: number, cy: number): void {
+	private drawHost(show: Show, cx: number, cy: number, armed: ShownWeapon[]): void {
 		const { ships, stage } = this;
 		const { scene, host, outfit, t, mark } = show;
 		const { length } = SHIPS[host.shipClass].stats;
@@ -668,7 +904,15 @@ export class OutfitRange {
 				stage.translate(cx + host.x + x, cy + host.y + y - lift);
 				stage.zoom(scale * (id === 'host' ? 1 : 0.7));
 				stage.alpha = solid;
-				ships.draw(id, host, 0, 0, PAINT.own, LIGHT);
+				ships.draw(
+					id,
+					show.mounted ? this.aimed(host) : host,
+					0,
+					0,
+					PAINT.own,
+					LIGHT,
+					armed.length ? armed : undefined
+				);
 			});
 	}
 

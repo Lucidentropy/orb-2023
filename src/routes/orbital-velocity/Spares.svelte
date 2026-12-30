@@ -1,106 +1,92 @@
 <script lang="ts">
-	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
-	import {
-		spareName,
-		spareResale,
-		stacked,
-		storedAt,
-		storeName
-	} from '$lib/data/orbitalVelocity/spares';
-	import type {
-		PilotHoldings,
-		Spare,
-		SpareChange,
-		SparePlace,
-		SystemObject
-	} from '$lib/types/orbitalVelocity';
+	import { sameSpare, spareName, stacked, storedAt } from '$lib/data/orbitalVelocity/spares';
+	import { WEAPON_EDITIONS } from '$lib/data/orbitalVelocity/weapons';
+	import type { PilotHoldings, SavedShip, SystemObject } from '$lib/types/orbitalVelocity';
+	import OutfitPicture from './OutfitPicture.svelte';
+	import { letterOf, type PlacedSpare } from './outfitting';
+	import Segmented from './ui/Segmented.svelte';
+	import ShowRail from './ui/ShowRail.svelte';
 
 	interface Props {
+		ship: SavedShip;
 		port: SystemObject;
 		holdings: PilotHoldings;
-		/** The hardpoint a spare would go on, by its index, or -1 if there's none for it. */
-		placeFor: (spare: Spare) => number;
-		onchange: (change: SpareChange) => void;
+		picked: PlacedSpare | null;
+		onpick: (spare: PlacedSpare) => void;
+		onshop: () => void;
+		/** The pointer went down on one, which may be the start of dragging it. */
+		ondown: (event: PointerEvent, spare: PlacedSpare) => void;
+		onmenu: (event: MouseEvent, spare: PlacedSpare) => void;
 	}
 
-	let { port, holdings, placeFor, onchange }: Props = $props();
+	let { ship, port, holdings, picked, onpick, onshop, ondown, onmenu }: Props = $props();
 
-	let places = $derived<{ from: SparePlace; heading: string; spares: Spare[]; none: string }[]>([
-		{
-			from: 'port',
-			heading: 'Stored here',
-			spares: storedAt(holdings.storage, port.id),
-			none: 'Nothing. Pick something on your ship and press Store to leave it here, which is free.'
-		},
-		{
-			from: 'hold',
-			heading: 'Spares in your hold',
-			spares: holdings.spares,
-			none: 'None. Ships you board often have some.'
-		}
-	]);
-	let elsewhere = $derived(holdings.storage.filter((store) => store.port !== port.id));
+	/** The least height of the window that has room for large cards, in pixels. */
+	const TALL = 820;
+	const FILTERS = [
+		{ id: 'all', label: 'All' },
+		{ id: 'port', label: 'Stored here' },
+		{ id: 'hold', label: 'In your hold' }
+	] as const;
 
-	const canFit = (spare: Spare) => !OUTFITS[spare.id].mount || placeFor(spare) >= 0;
+	let filter = $state<(typeof FILTERS)[number]['id']>('all');
+	let windowHeight = $state(TALL);
 
-	function fit(spare: Spare, from: SparePlace) {
-		const index = OUTFITS[spare.id].mount ? placeFor(spare) : undefined;
-		onchange({ do: 'fit', spare, from, index });
-	}
+	let gear = $derived(
+		(['port', 'hold'] as const)
+			.filter((from) => filter === 'all' || filter === from)
+			.flatMap((from) =>
+				stacked(from === 'hold' ? holdings.spares : storedAt(holdings.storage, port.id)).map(
+					({ spare, count }) => ({
+						id: `${from}:${spare.id}:${spare.edition ?? ''}`,
+						name: spareName(spare),
+						spare,
+						from,
+						count
+					})
+				)
+			)
+	);
+	let on = $derived(
+		gear.find(({ spare, from }) => picked?.from === from && sameSpare(picked.spare, spare))
+	);
 </script>
 
-{#each places as { from, heading, spares, none } (from)}
-	<h3 class="game-heading">{heading}</h3>
-	{#if spares.length}
-		<ul class="m-0 flex list-none flex-col gap-1.5 p-0" aria-label={heading}>
-			{#each stacked(spares) as { spare, count } (`${spare.id}:${spare.edition ?? ''}`)}
-				{@const name = spareName(spare)}
-				<li class="game-item m-0 flex flex-col gap-1.5">
-					<span class="flex items-baseline justify-between gap-2">
-						<span class="min-w-0 text-white">{name}{count > 1 ? ` × ${count}` : ''}</span>
-						<span class="shrink-0 text-sm text-orb-muted tabular-nums">{spareMass(spare)} t</span>
-					</span>
-					<span class="flex flex-wrap gap-1.5">
-						<button
-							class="game-btn-secondary game-btn-small"
-							disabled={!canFit(spare)}
-							aria-label="Fit the {name}"
-							title={canFit(spare)
-								? 'Puts it on your ship. What it replaces is stored here.'
-								: 'Your ship has nowhere to put it'}
-							onclick={() => fit(spare, from)}>Fit</button
-						>
-						<button
-							class="game-btn-secondary game-btn-small"
-							aria-label="{from === 'hold' ? 'Store' : 'Take along'} the {name}"
-							onclick={() => onchange({ do: 'move', spare, from })}
-							>{from === 'hold' ? 'Store' : 'To hold'}</button
-						>
-						<button
-							class="game-btn-secondary game-btn-small"
-							aria-label="Sell the {name}"
-							onclick={() => onchange({ do: 'sell', spare, from })}
-							>Sell · {formatCredits(spareResale(spare))}</button
-						>
-					</span>
-				</li>
-			{/each}
-		</ul>
-	{:else}
-		<p class="m-0 text-sm text-orb-muted">{none}</p>
-	{/if}
-{/each}
-{#if elsewhere.length}
-	<h3 class="game-heading">Stored elsewhere</h3>
-	<ul class="m-0 flex list-none flex-col gap-1 p-0 text-sm text-orb-muted">
-		{#each elsewhere as store (store.port)}
-			<li class="m-0">
-				<span class="text-orb-highlight">{storeName(store)}:</span>
-				{stacked(store.spares)
-					.map(({ spare, count }) => spareName(spare) + (count > 1 ? ` × ${count}` : ''))
-					.join(', ')}
-			</li>
-		{/each}
-	</ul>
+<svelte:window bind:innerHeight={windowHeight} />
+
+<div class="flex items-center gap-x-4 gap-y-2 max-sm:flex-wrap">
+	<h3 class="game-heading m-0! flex-1 whitespace-nowrap">Your gear</h3>
+	<Segmented label="Where it is" options={FILTERS} value={filter} onpick={(id) => (filter = id)} />
+</div>
+{#if gear.length}
+	<ShowRail
+		large={windowHeight >= TALL}
+		compact={windowHeight < TALL}
+		items={gear}
+		picked={on?.id ?? ''}
+		label="Your gear"
+		corner={({ spare }) => letterOf(OUTFITS[spare.id])}
+		badge={({ count }) => ({ count: count > 1 ? count : 0, label: `${count} of these` })}
+		tag={({ spare }) => (spare.edition ? WEAPON_EDITIONS[spare.edition].name : '')}
+		{onpick}
+		{ondown}
+		{onmenu}
+	>
+		{#snippet art({ spare })}
+			<OutfitPicture outfit={OUTFITS[spare.id]} {ship} class="size-full" />
+		{/snippet}
+		{#snippet note({ spare, from })}
+			{from === 'port' ? 'Stored here' : 'In your hold'} · {spareMass(spare)} t
+		{/snippet}
+	</ShowRail>
+{:else}
+	<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+		<p class="m-0 text-orb-highlight">
+			{filter === 'hold'
+				? 'There’s no equipment in your hold. Ships you board often have some.'
+				: 'Nothing here yet. Buy something to storage, or drag something off your ship. It’s free.'}
+		</p>
+		<button class="game-btn-secondary game-btn-small" onclick={onshop}>Go to the shop</button>
+	</div>
 {/if}

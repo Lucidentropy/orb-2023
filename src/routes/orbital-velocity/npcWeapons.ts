@@ -195,8 +195,7 @@ export class Magazine {
 	loaded({ index, weapon }: MountedWeapon): boolean {
 		if (this.rounds[index] !== undefined) return this.rounds[index] > 0;
 		const cost = this.costOf(weapon);
-		if (this.energy)
-			return this.energy.shield >= Math.min(cost, this.energy.strain?.full ?? cost);
+		if (this.energy) return this.energy.shield >= Math.min(cost, this.energy.strain?.full ?? cost);
 		if (!this.capacity || !cost) return true;
 		// A weapon that costs more than the ship can hold fires on a full charge.
 		return !this.flat && this.power >= Math.min(cost, this.capacity);
@@ -244,7 +243,7 @@ export class Magazine {
 	 * Notices what fired since last time and uses up its rounds or power, which refills at `rate` of
 	 * its usual speed. Returns the hardpoints that fired.
 	 */
-	watch(shots: Shots, weapons: MountedWeapon[], dt: number, rate = 1): number[] {
+	watch(shots: Pick<Shots, 'readyOf'>, weapons: MountedWeapon[], dt: number, rate = 1): number[] {
 		this.drawn = 0;
 		if (this.stalled) this.stalled = Math.max(0, this.stalled - dt);
 		else this.power = Math.min(this.capacity, this.power + this.refill * rate * dt);

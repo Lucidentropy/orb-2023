@@ -1233,7 +1233,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		id: 'reactive-armor',
 		group: 'defense',
 		name: 'Reactive armor',
-		description: 'Plates that push back. Slugs and blasts do a quarter less to the hull.',
+		description: 'Plates that push back. Slugs and blasts do a quarter less to your shield and hull.',
 		mass: 8,
 		price: 46000,
 		mount: null,

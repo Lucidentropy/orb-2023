@@ -854,11 +854,14 @@
 
 	/* A list of things to do, opened on what was clicked. */
 	.game-menu {
+		width: max-content;
 		min-width: 12rem;
+		max-width: calc(100% - 1rem);
 		padding: var(--game-gap-xs);
 	}
 
 	.game-ui .game-menu-item {
+		display: flex;
 		width: 100%;
 		min-height: var(--game-control-small);
 		align-items: center;
@@ -1025,6 +1028,21 @@
 	font-size: 1rem;
 	text-align: left;
 	text-shadow: none;
+}
+
+.game-ui .game-stack {
+	padding: 0 1px 1px 0;
+}
+
+/* Tiles with no gaps. Each one lies over the edge of the next, so there's one line between them. */
+.game-ui .game-stack .game-tile {
+	width: calc(100% + 1px);
+	margin: 0 -1px -1px 0;
+}
+
+.game-ui .game-stack .game-tile:is(:hover, :focus-visible, [aria-pressed='true']) {
+	position: relative;
+	z-index: 1;
 }
 
 .game-ui .game-tile:is(:hover, :focus-visible):not(:disabled) {

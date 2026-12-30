@@ -1,14 +1,18 @@
 <script module lang="ts">
 	import type { OutfitId, ShipFit } from '$lib/types/orbitalVelocity';
 
-	/** One way to put something on the ship: on a hardpoint, or inside it. */
+	/** The index of the place that isn't on the ship: the pilot's storage at the port. */
+	export const STORAGE = -2;
+
+	/** One way to buy something: for a hardpoint, for inside the ship, or to keep in storage. */
 	export interface OutfitPlace {
-		/** The hardpoint's index, or -1 for what goes inside. */
+		/** The hardpoint's index, -1 for what goes inside, or `STORAGE`. */
 		index: number;
 		name: string;
 		/** What's there now, and what they give for it. */
 		holds: { id: OutfitId; name: string; resale: number } | null;
-		next: ShipFit;
+		/** The ship with it on, or null for storage. */
+		next: ShipFit | null;
 		/** What the item costs there, before what's given for the old one. */
 		price: number;
 		cost: number;
@@ -21,6 +25,7 @@
 
 <script lang="ts">
 	import type { Outfit } from '$lib/types/orbitalVelocity';
+	import { ownedWhere, type Owned } from './outfitting';
 	import Blocks from './ui/Blocks.svelte';
 	import Costs from './ui/Costs.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
@@ -30,6 +35,8 @@
 	interface Props {
 		item: Outfit;
 		places: OutfitPlace[];
+		/** The ones the pilot has already. */
+		owns: Owned;
 		/** The index of the place that's picked. */
 		picked: number;
 		/** Tons of upgrades on the ship now, and how many it has room for. */
@@ -43,8 +50,19 @@
 		onclose: () => void;
 	}
 
-	let { item, places, picked, used, space, credits, freeShops, onpick, onbuy, onclose }: Props =
-		$props();
+	let {
+		item,
+		places,
+		owns,
+		picked,
+		used,
+		space,
+		credits,
+		freeShops,
+		onpick,
+		onbuy,
+		onclose
+	}: Props = $props();
 
 	let place = $derived(places.find(({ index }) => index === picked) ?? places[0]);
 	let poor = $derived(place.cost > credits && !freeShops);
@@ -63,6 +81,18 @@
 	{@attach (node) => node.focus({ preventScroll: true })}
 >
 	<GameWindow title={item.name} kicker="Purchase" size="small" {onclose} {actions}>
+		{#if owns.count}
+			<div class="game-item owned">
+				<p class="game-text m-0 text-lg text-white">
+					You already own {owns.count} of these: {ownedWhere(owns, true)}.
+				</p>
+				{#if !item.mount}
+					<p class="m-0 text-white">
+						A ship only takes one, so another would just be a spare on this one.
+					</p>
+				{/if}
+			</div>
+		{/if}
 		{#if places.length > 1}
 			<h3 class="game-heading">Where does it go?</h3>
 			<div class="grid gap-1.5 sm:grid-cols-2" role="group" aria-label="Where does it go?">
@@ -73,7 +103,10 @@
 						onclick={() => onpick(index)}
 					>
 						<span class="w-18 shrink-0 text-sm opacity-80">{name}</span>
-						<span class="min-w-0 flex-1 truncate">{holds?.name ?? 'Empty'}</span>
+						<span class="min-w-0 flex-1 truncate">
+							{holds?.name ??
+								(index === STORAGE ? 'Fit it later' : index < 0 ? 'Fit it now' : 'Empty')}
+						</span>
 					</button>
 				{/each}
 			</div>
@@ -83,7 +116,9 @@
 				{old
 					? `Replace your ${old}`
 					: place.index < 0
-						? 'Buy'
+						? place.next
+							? 'Buy and fit'
+							: 'Buy to storage'
 						: `Buy for ${place.name.toLowerCase()}`}
 			</h3>
 			<Costs
@@ -106,7 +141,14 @@
 			{/if}
 			{#if old}
 				<p class="m-0 text-sm text-orb-muted">
-					The outfitter takes your {old}. To keep it, close this and store it first.
+					The outfitter takes your {old}. To keep it, buy this to storage, then swap them under Fit
+					your ship.
+				</p>
+			{/if}
+			{#if !place.next}
+				<p class="m-0 text-sm text-orb-muted">
+					It stays at this port for free. Fit your ship, at the top of the outfitter, is where you
+					put it on.
 				</p>
 			{/if}
 			{#if place.cant}
@@ -118,7 +160,14 @@
 
 {#snippet actions()}
 	<button class="game-btn-secondary" onclick={onclose}>Cancel</button>
-	<button class="game-btn-primary" disabled={!!place.cant || poor} onclick={() => onbuy(place)}
-		>{old ? 'Replace' : 'Buy'}</button
-	>
+	<button class="game-btn-primary" disabled={!!place.cant || poor} onclick={() => onbuy(place)}>
+		{old ? 'Replace' : owns.count ? 'Buy another' : 'Buy'}
+	</button>
 {/snippet}
+
+<style>
+	.owned {
+		border-color: var(--orb-highlight);
+		background: var(--game-lit-strong);
+	}
+</style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import type { ComponentProps } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { dev } from '$app/environment';
@@ -20,7 +20,7 @@
 	import CodexRail from './CodexRail.svelte';
 	import type CodexStage from './CodexStage.svelte';
 	import { loadStories } from './saveTuning';
-	import { closeRange } from './sharedRange';
+	import { holdRange } from './sharedRange';
 	import GameWindow from './ui/GameWindow.svelte';
 	import PrevNext from './ui/PrevNext.svelte';
 
@@ -67,7 +67,7 @@
 
 	let changed = $state(0);
 	let dates = $state.raw<DateBook | null>(null);
-	onDestroy(closeRange);
+	onMount(holdRange);
 	onMount(async () => {
 		void showStories();
 		if (admin) dates = (await import('$lib/data/orbitalVelocity/dates.json')).default as DateBook;

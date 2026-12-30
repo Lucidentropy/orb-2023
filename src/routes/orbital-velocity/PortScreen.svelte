@@ -32,6 +32,7 @@
 		PROJECTS
 	} from '$lib/data/orbitalVelocity/projects';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { storedAt } from '$lib/data/orbitalVelocity/spares';
 	import { classesNamed } from '$lib/data/orbitalVelocity/systemClasses';
 	import type {
 		EscortOffer,
@@ -328,6 +329,7 @@
 			(stored) => stored.port === port.id && stored.system === star.id
 		).length;
 		const own = !holdings.quest;
+		const stored = storedAt(holdings.storage, port.id).length;
 		const rearming = magazinesOf(ship).length && rearmOf(ship).cost;
 		open.push([
 			'Your ship',
@@ -346,7 +348,9 @@
 					port.outfitter && {
 						place: 'outfitter',
 						label: 'Outfitter',
-						note: 'Weapons and equipment'
+						note: stored
+							? `${stored} ${stored === 1 ? 'thing' : 'things'} in your storage here`
+							: 'Weapons and equipment'
 					},
 				magazinesOf(ship).length && {
 					place: 'ammo',

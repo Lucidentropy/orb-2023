@@ -37,7 +37,7 @@ const HARMLESS_BUMP = 50;
 /** Fuel the jump drive gathers each second by itself with less than a jump's worth left, so that nobody is stranded. */
 const TRICKLE = 0.5;
 /** Seconds a coolant flush takes to be ready again. */
-const FLUSH_REST = 40;
+export const FLUSH_REST = 40;
 const SET_ON_FIRE = 0.02;
 
 /** How much shield and hull a ship has left, and how well its parts work. */

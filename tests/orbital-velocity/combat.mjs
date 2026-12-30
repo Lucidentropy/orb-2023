@@ -20,8 +20,119 @@ const { isBreaking, isDerelict, recover, takeHit } = await logic('combat');
 const { ENERGY, sharesEnergy } = await logic('energy');
 const { Condition } = await page('shipCondition.ts');
 const { Magazine } = await page('npcWeapons.ts');
+const { RangeTrial } = await page('rangeTrial.ts');
+const { heatEffects, heatShare, warm, warmByFiring } = await logic('heat');
 const { canCarry, effectsOf, OUTFITS } = await data('outfits');
 const { newShip } = await data('pilotSave');
+
+describe('The range at the outfitter', () => {
+	const DT = 1 / 60;
+	const slot = (id) => ({ index: 0, mount: 'gun', at: [0, 0, 0], weapon: WEAPONS[id] });
+	const plain = (shipClass) => ({ shipClass, stats: {}, mounts: [], outfits: [] });
+
+	/** Holds the trigger down by hand, with only the game's own functions. */
+	function byHand(id, seconds) {
+		const mounted = slot(id);
+		const [ship, target] = [plain('light-freighter'), plain('miner')];
+		const [own, foe] = [new Condition(ship), new Condition(target)];
+		const magazine = new Magazine([mounted], SHIPS[ship.shipClass].stats.length, [], true);
+		magazine.watch({ readyOf: () => 1 }, [mounted], 0);
+		let [reload, down] = [0, null];
+		for (let t = 0; t < seconds; t += DT) {
+			reload = Math.max(0, reload - DT);
+			const fires = !reload && magazine.loaded(mounted);
+			if (fires) reload = mounted.weapon.reload * heatEffects(own.heat).reload;
+			const { power } = heatEffects(own.heat);
+			magazine.watch({ readyOf: () => 1 - reload / mounted.weapon.reload }, [mounted], DT, power);
+			warmByFiring(own.heat, magazine.drawn);
+			own.step(DT, ship);
+			foe.step(DT, target);
+			if (fires) foe.hit(mounted.weapon, 1, target, 2);
+			if (foe.shield <= 0) down ??= t;
+		}
+		return { heat: heatShare(own.heat), charge: magazine.charge, down };
+	}
+
+	function onRange(id, seconds) {
+		const mounted = slot(id);
+		const trial = new RangeTrial('light-freighter', mounted, 'miner');
+		let [reload, down] = [0, null];
+		for (let t = 0; t < seconds; t += DT) {
+			reload = Math.max(0, reload - DT);
+			const fires = !reload && trial.loaded(mounted);
+			if (fires) reload = mounted.weapon.reload * trial.reloadScale;
+			trial.step({ readyOf: () => 1 - reload / mounted.weapon.reload }, DT, false);
+			if (fires) trial.hit(mounted.weapon, 1, 2);
+			if (trial.foe.shield <= 0) down ??= t;
+		}
+		return { heat: heatShare(trial.own.heat), charge: trial.magazine.charge, down };
+	}
+
+	test('heat, power and the time a shield lasts are what they are in a fight', () => {
+		for (const id of ['heavy-laser', 'autocannon']) {
+			const seconds = id === 'autocannon' ? 8 : 4;
+			const wanted = byHand(id, seconds);
+			assert.ok(wanted.down !== null, id);
+			assert.deepEqual(onRange(id, seconds), wanted, id);
+		}
+		assert.ok(byHand('heavy-laser', 2).heat > 0);
+	});
+	test('a ship that overheats fires slower and gets no power back until it has cooled', () => {
+		const mounted = slot('heavy-laser');
+		const trial = new RangeTrial('light-freighter', mounted, 'miner');
+		const { heat } = trial.own;
+		warm(heat, heat.room);
+		assert.equal(trial.reloadScale, heatEffects(heat).reload);
+		assert.ok(trial.reloadScale > 2);
+		assert.equal(trial.ownMeters.find(({ label }) => label === 'Heat').text, 'Too hot');
+		const { cooling, room } = heat;
+		let seconds = 0;
+		for (; trial.own.heat.over; seconds += DT) trial.step({ readyOf: () => 1 }, DT, true);
+		close(seconds, (room * 0.3) / cooling, 0.05);
+	});
+	test('a finished target stays a moment, and then it starts over', () => {
+		const trial = new RangeTrial('light-freighter', slot('heavy-laser'), 'handcart');
+		while (!trial.foe.derelict) trial.hit(WEAPONS['heavy-laser'], 1, 2);
+		assert.equal(trial.firing, false);
+		assert.equal(trial.state, 'Disabled');
+		let seconds = 0;
+		while (!trial.step({ readyOf: () => 1 }, DT, true)) seconds += DT;
+		close(seconds, 1.5, 0.05);
+		assert.deepEqual(
+			trial.foeMeters.map(({ share }) => share),
+			[1, 1]
+		);
+	});
+	test('starting over leaves nothing of the last fight, and holds fire for a moment', () => {
+		const seen = ({ ownMeters, foeMeters }) =>
+			[...ownMeters, ...foeMeters].map(({ label, share }) => [label, share]);
+		for (const id of ['heavy-laser', 'missile']) {
+			const mounted = slot(id);
+			const trial = new RangeTrial('light-freighter', mounted, 'miner');
+			const fresh = seen(trial);
+			assert.ok(fresh.every(([label, share]) => share === (label === 'Heat' ? 0 : 1)));
+			warm(trial.own.heat, trial.own.heat.room);
+			trial.own.ailments.scrambled = { left: 9, level: 1 };
+			for (const ready of [1, 0, 1, 0]) trial.step({ readyOf: () => ready }, DT, false);
+			trial.hit(WEAPONS[id], 1, 2);
+			assert.notDeepEqual(seen(trial), fresh);
+			trial.reset();
+			assert.deepEqual(seen(trial), fresh);
+			assert.deepEqual(trial.own.ailments, {});
+			assert.equal(trial.firing, false);
+			for (let t = 0; t < 1; t += DT) trial.step({ readyOf: () => 1 }, DT, false);
+			assert.equal(trial.firing, true);
+			assert.deepEqual(seen(trial), fresh);
+		}
+	});
+	test('fighters show their energy, and launchers their rounds', () => {
+		const labels = (ship, id) =>
+			new RangeTrial(ship, slot(id), null).ownMeters.map(({ label }) => label);
+		assert.deepEqual(labels('fighter', 'laser'), ['Energy', 'Heat']);
+		assert.deepEqual(labels('light-freighter', 'laser'), ['Power', 'Heat']);
+		assert.deepEqual(labels('light-freighter', 'missile'), ['Heat', 'Ammo']);
+	});
+});
 
 describe('Fighter energy', () => {
 	const gun = Object.values(WEAPONS).find(

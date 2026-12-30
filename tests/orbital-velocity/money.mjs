@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, mock, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { data, server, ship, storage } from './game.mjs';
+import { data, page, server, ship, storage } from './game.mjs';
 
 const { AMMO, magazinesOf } = await data('ammo');
 const { priceShift } = await data('conditions');
@@ -15,6 +15,7 @@ const { canCarry, OUTFITS, readFit } = await data('outfits');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { cantBuyOutfit, cantBuyShip, LICENSES, techOf } = await data('prices');
 const { SHIPS } = await data('ships');
+const { storedAt } = await data('spares');
 const { TEST_SHIPS, testShipFit } = await data('testShips');
 const { factionOf } = await data('regions');
 const { MINERS } = await data('mining');
@@ -22,6 +23,8 @@ const { findSystem, SYSTEMS } = await data('systems/index');
 const { Markets } = await server('ovMarkets');
 const { orbitalVelocity } = await server('orbitalVelocity');
 const { paidForDay } = await server('ovDealings');
+const { cantFit, dropOf, ownedOf, ownedWhere, roundsIn, slotFor, slotsFor, spreadApart } =
+	await page('outfitting.ts');
 
 const HOUR = 3600_000;
 const FRIENDS = { white: 60 };
@@ -84,6 +87,162 @@ function calmly() {
 	before(() => mock.timers.enable({ apis: ['Date'], now: calm }));
 	after(() => mock.timers.reset());
 }
+
+describe('Buying equipment to storage', () => {
+	calmly();
+	const item = Object.values(OUTFITS).find(
+		(one) => one.mount === 'gun' && !cantBuyOutfit(station, one, [], NEW_PILOT.day)
+	);
+	const buy = { do: 'buy', id: item.id };
+
+	test('costs what it does otherwise, less what friends get off, and leaves the ship as it was', async () => {
+		for (const [standing, share] of [
+			[{}, 1],
+			[FRIENDS, 0.95]
+		]) {
+			const { say, saved } = await join({ credits: item.price, standing });
+			say('spares', buy);
+			const save = saved();
+			assert.equal(save.credits, item.price - Math.round(item.price * share));
+			assert.deepEqual(storedAt(save.storage, station.id), [{ id: item.id }]);
+			assert.deepEqual(save.ship.mounts, bare.mounts);
+			assert.equal(save.record.outfitSpend, Math.round(item.price * share));
+		}
+	});
+	test('is refused without the credits, or for something that isn’t for sale', async () => {
+		const poor = await join({ credits: item.price - 1 });
+		poor.say('spares', buy);
+		assert.match(poor.refused()[0], /^Costs /);
+		const { storage: kept, credits } = poor.saved();
+		assert.deepEqual([kept, credits], [[], item.price - 1]);
+
+		const unsold = Object.values(OUTFITS).find((one) => one.notSold);
+		const rich = await join({ credits: 1e9 });
+		rich.say('spares', { do: 'buy', id: unsold.id });
+		rich.say('spares', { do: 'buy', id: 'nothing' });
+		assert.equal(rich.refused().length, 1);
+		const save = rich.saved();
+		assert.deepEqual([save.storage, save.credits], [[], 1e9]);
+	});
+});
+
+describe('What a pilot owns of something', () => {
+	const laser = { id: 'laser' };
+	const armed = newShip('fighter');
+	const bay = armed.mounts.map(() => null);
+	const flown = { ...armed, mounts: bay.with(0, 'laser').with(1, 'laser'), editions: undefined };
+	const none = { spares: [], storage: [], hangar: [], quest: null };
+
+	test('counts every place it’s kept, and says which', () => {
+		const holdings = {
+			...none,
+			spares: [{ ...laser, edition: 'damaged' }, { id: 'autocannon' }],
+			storage: [
+				{ system: 'home', port: station.id, spares: [laser] },
+				{ system: 'home', port: prime.id, spares: [laser, { ...laser, edition: 'damaged' }] }
+			],
+			hangar: [{ id: 'a', system: 'home', port: prime.id, ship: flown }]
+		};
+		const owns = ownedOf('laser', flown, holdings, station.id);
+		assert.equal(owns.count, 8);
+		assert.equal(
+			ownedWhere(owns),
+			`2 on your ship, 1 in your hold (damaged), 1 stored here, 2 stored at ${prime.name} in ${findSystem('home').name} (1 damaged), 2 with your other ships`
+		);
+		assert.match(ownedWhere(owns, true), /^2 on gun 1 and gun 2, 1 in your hold/);
+	});
+	test('counts nothing for something they don’t have, and equipment inside the ship', () => {
+		const scoop = Object.values(OUTFITS).find(({ mount }) => !mount).id;
+		assert.deepEqual(ownedOf('railgun', flown, none, null), { count: 0, parts: [] });
+		const owns = ownedOf(scoop, { ...flown, outfits: [scoop] }, none, null);
+		assert.equal(ownedWhere(owns, true), '1 on your ship');
+	});
+	test('says how many rounds are loaded, and nothing for what needs none', () => {
+		const slot = armed.mounts.length - 1;
+		const loaded = {
+			...armed,
+			mounts: bay.with(slot, 'missile-launcher'),
+			rounds: bay.with(slot, 1)
+		};
+		assert.match(roundsIn(loaded, 'missile-launcher'), /^1 of \d+ missiles loaded$/);
+		assert.equal(roundsIn(flown, 'laser'), '');
+	});
+});
+
+describe('Fitting a ship', () => {
+	calmly();
+	const base = newShip('gunboat');
+	const empty = { ...base, mounts: base.mounts.map(() => null), outfits: [], editions: undefined };
+	const kinds = slotsFor(empty, 'laser').map(({ index }) => index);
+	const [turret] = slotsFor(empty, 'laser-turret');
+	const armed = { ...empty, mounts: empty.mounts.with(kinds[0], 'laser') };
+	const spare = (id, from = 'port') => ({ kind: 'spare', spare: { id }, from });
+	const drop = (ship, what, place) => dropOf(ship, NEW_PILOT, what, place);
+
+	test('a spare goes to the first empty hardpoint of its kind, or to the one it’s put on', () => {
+		assert.equal(slotFor(armed, 'laser'), kinds[1]);
+		assert.equal(slotFor(armed, 'laser', kinds[0]), kinds[0]);
+		assert.equal(slotFor(armed, 'laser', turret.index), kinds[1]);
+		assert.deepEqual(drop(armed, spare('autocannon'), { on: 'ship' }), {
+			label: 'Fit to gun 2',
+			change: { do: 'fit', spare: { id: 'autocannon' }, from: 'port', index: kinds[1] }
+		});
+		assert.equal(
+			drop(armed, spare('autocannon'), { on: 'slot', index: kinds[0] }).label,
+			'Swap with the laser on gun 1'.replace('laser', OUTFITS.laser.name.toLowerCase())
+		);
+	});
+	test('nothing happens on the wrong kind of hardpoint, on a full ship or back where it was', () => {
+		const wrong = drop(armed, spare('laser'), { on: 'slot', index: turret.index });
+		assert.deepEqual(wrong, { label: 'It goes on a gun hardpoint' });
+		const full = {
+			...empty,
+			mounts: empty.mounts.map((_, i) => (kinds.includes(i) ? 'laser' : null))
+		};
+		const none = drop(full, spare('laser'), { on: 'ship' });
+		assert.ok(none.label && !none.change);
+		assert.equal(
+			drop(armed, { kind: 'mount', index: kinds[0] }, { on: 'slot', index: kinds[0] }),
+			null
+		);
+		assert.match(cantFit(newShip('shuttle'), { id: 'laser' }, -1), /no gun hardpoint/);
+	});
+	test('dragging a fitted gun moves it in one change, or stores it', async () => {
+		const from = { kind: 'mount', index: kinds[0] };
+		const special = {
+			...armed,
+			editions: empty.mounts.map((_, i) => (i === kinds[0] ? 'damaged' : null))
+		};
+		const { fit, label } = drop(special, from, { on: 'slot', index: kinds[1] });
+		assert.equal(label, 'Move to gun 2');
+		assert.deepEqual([fit.mounts[kinds[0]], fit.mounts[kinds[1]]], [null, 'laser']);
+		const { update, saved, refused } = await join({ ship: special, credits: 500 });
+		update('home', { landed: NEW_PILOT.landed, fit });
+		assert.deepEqual(refused(), []);
+		assert.equal(saved().credits, 500);
+		assert.equal(saved().ship.mounts[kinds[1]], 'laser');
+		assert.equal(saved().ship.editions[kinds[1]], 'damaged');
+		assert.deepEqual(drop(armed, from, { on: 'gear' }).change, {
+			do: 'stow',
+			id: 'laser',
+			index: kinds[0],
+			to: 'port'
+		});
+	});
+	test('markers that are too close are moved apart, and the rest stay put', () => {
+		const spots = [
+			[100, 100],
+			[104, 100],
+			[104, 100],
+			[300, 300]
+		];
+		const placed = spreadApart(spots, 34, 400);
+		assert.deepEqual(placed[3], [300, 300]);
+		placed.forEach(([x, y], a) =>
+			placed.slice(a + 1).forEach(([u, v]) => assert.ok(Math.hypot(x - u, y - v) > 33))
+		);
+	});
+});
 
 describe('Buying and selling ships', () => {
 	calmly();

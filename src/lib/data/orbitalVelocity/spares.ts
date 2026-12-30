@@ -1,4 +1,5 @@
 import type {
+	GameRules,
 	Outfit,
 	OutfitId,
 	PilotSave,
@@ -7,14 +8,18 @@ import type {
 	Spare,
 	SpareChange,
 	SparePlace,
-	SpareStore
+	SpareStore,
+	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { keptRounds } from './ammo';
 import { cantCarry } from './hangar';
+import { formatCredits } from './goods';
+import { discountAt } from './law';
 import { isObject } from './lookTuning';
 import { roomFor } from './missions';
 import { hardpointsOf, OUTFITS, readFit, spareMass } from './outfits';
-import { SHOP } from './prices';
+import { afterPaying, canPay, cantBuyOutfit, SHOP } from './prices';
+import { counted } from './record';
 import { findSystem } from './systems';
 import { WEAPON_EDITIONS } from './weapons';
 
@@ -36,7 +41,7 @@ const sparePrice = (spare: Spare): number =>
 export const spareResale = (spare: Spare): number =>
 	Math.round(OUTFITS[spare.id].price * (editionOf(spare)?.price ?? 1) * SHOP.resale);
 
-const sameSpare = (a: Spare, b: Spare): boolean =>
+export const sameSpare = (a: Spare, b: Spare): boolean =>
 	a.id === b.id && (a.edition ?? null) === (b.edition ?? null);
 
 /** Spares of a kind together, with how many there are, in the order they came. */
@@ -120,11 +125,43 @@ export function spareOn({ mounts, editions }: ShipFit, index: number): Spare | n
 export const comesOff = ({ mount, onlyOn }: Outfit): boolean => mount !== 'heavy' && !onlyOn;
 
 /**
+ * Buys something and leaves it in the pilot's storage at the port that sells it. Returns the save
+ * after that, or why it can't be done.
+ */
+export function buySpare(
+	save: PilotSave,
+	id: OutfitId,
+	system: string,
+	port: SystemObject,
+	rules: GameRules
+): PilotSave | string {
+	const outfit = OUTFITS[id];
+	if (!comesOff(outfit)) return 'That’s built into the ship, so it can’t be stored';
+	const { licenses, day, standing, credits } = save;
+	const unsold = cantBuyOutfit(port, outfit, licenses, day, standing);
+	if (unsold) return `${outfit.name}: ${unsold.toLowerCase()}`;
+	const cost = Math.round(outfit.price * (1 - discountAt(port, standing)));
+	if (!canPay(credits, cost, rules))
+		return `Costs ${formatCredits(cost)}, and you have ${formatCredits(credits)}`;
+	const stored = put(save, { id }, 'port', { system, port: port.id });
+	if (typeof stored === 'string') return stored;
+	return {
+		...stored,
+		credits: afterPaying(credits, cost),
+		record: counted(save.record, { outfitSpend: cost })
+	};
+}
+
+/**
  * Moves equipment between a pilot's ship, their hold and their storage at the outfitter they're
  * landed at, or sells a spare there. What a spare replaces on the ship goes into storage. Returns
  * the save after that, or why it can't be done.
  */
-export function changeSpares(save: PilotSave, change: SpareChange, at: At): PilotSave | string {
+export function changeSpares(
+	save: PilotSave,
+	change: Exclude<SpareChange, { do: 'buy' }>,
+	at: At
+): PilotSave | string {
 	if (change.do === 'stow') {
 		const { index, id, to } = change;
 		const spare = index === undefined ? { id } : spareOn(save.ship, index);
@@ -214,6 +251,10 @@ export function removedNote(removed: Spare[]): string {
 /** Reads a change to a pilot's spares from their game, or null if it makes no sense. */
 export function readSpareChange(value: Record<string, unknown>): SpareChange | null {
 	const index = Number.isInteger(value.index) ? (value.index as number) : undefined;
+	if (value.do === 'buy') {
+		const bought = readSpare({ id: value.id });
+		return bought && { do: 'buy', id: bought.id };
+	}
 	if (value.do === 'stow') {
 		const spare = readSpare({ id: value.id });
 		if (!spare || !!OUTFITS[spare.id].mount !== (index !== undefined)) return null;

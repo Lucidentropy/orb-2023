@@ -25,8 +25,16 @@
 		tier?: (item: Item) => number | undefined;
 		/** One or two letters in the card's bottom right corner, such as a size class. Nothing for an empty one. */
 		corner?: (item: Item) => string;
+		/** A number in a filled square in the card's top right corner, such as how many the pilot owns, and what it says in words. Nothing for 0. */
+		badge?: (item: Item) => { count: number; label: string };
 		/** Gives the pictures most of the card, and lets the name overlap them a little. */
 		large?: boolean;
+		/** Low tiles instead, with a small picture beside the name. */
+		compact?: boolean;
+		/** Draws an item instead of `picture` or `image`. */
+		art?: Snippet<[Item]>;
+		/** The pointer went down on an item, which may be the start of dragging it. */
+		ondown?: (event: PointerEvent, item: Item) => void;
 		/** A right-click on an item. */
 		onmenu?: (event: MouseEvent, item: Item) => void;
 	}
@@ -43,7 +51,11 @@
 		centerTag = false,
 		tier,
 		corner,
+		badge,
 		large = false,
+		compact = false,
+		art,
+		ondown,
 		onmenu
 	}: Props = $props();
 
@@ -93,18 +105,22 @@
 		{@const src = image?.(item)}
 		{@const words = tag?.(item)}
 		{@const letter = corner?.(item)}
+		{@const mark = badge?.(item)}
 		{@const level = tier?.(item)}
-		{@const shape = large ? '-mt-2 -mb-10 aspect-square w-full' : 'size-16'}
-		<li class={['m-0 shrink-0', large ? 'large w-40' : 'w-36']}>
+		{@const shape = compact
+			? 'size-9 shrink-0'
+			: ['mx-auto', large ? [badge ? '-mt-5' : '-mt-2', '-mb-10 aspect-square w-full'] : 'size-16']}
+		<li class={['m-0 shrink-0', large ? 'large w-40' : compact ? 'w-56' : 'w-36']}>
 			<button
-				class="game-tile game-card"
+				class={['game-tile', compact ? 'low' : 'game-card']}
 				title={letter ? `Size ${letter}` : undefined}
 				aria-pressed={item.id === picked}
 				onclick={() => onpick(item)}
+				onpointerdown={ondown && ((event) => ondown(event, item))}
 				oncontextmenu={onmenu && ((event) => onmenu(event, item))}
 				{@attach centered(item.id === picked)}
 			>
-				{#if words}
+				{#if words && !compact}
 					<span
 						class={[
 							'block text-orb-muted',
@@ -122,14 +138,26 @@
 						<span class="sr-only">Tier {level}</span>
 					</span>
 				{/if}
-				{#if src}
-					<img class={['mx-auto block', shape]} {src} alt="" loading="lazy" draggable="false" />
-				{:else}
-					<canvas class={['mx-auto block', shape]} aria-hidden="true" {@attach drawn(item)}
-					></canvas>
+				{#if mark?.count}
+					<span class="badge" title={mark.label}>
+						<span aria-hidden="true">{mark.count}</span>
+						<span class="sr-only">{mark.label}</span>
+					</span>
 				{/if}
-				<span class={['min-w-0', large && 'over relative']}>
-					<span class="game-text block truncate leading-tight text-white">{item.name}</span>
+				{#if art}
+					<span class={['block', shape]}>{@render art(item)}</span>
+				{:else if src}
+					<img class={['block', shape]} {src} alt="" loading="lazy" draggable="false" />
+				{:else}
+					<canvas class={['block', shape]} aria-hidden="true" {@attach drawn(item)}></canvas>
+				{/if}
+				<span class={['min-w-0', large && 'over relative', compact && 'flex-1']}>
+					<span
+						class={[
+							'game-text block truncate leading-tight text-white',
+							compact && mark?.count && 'pr-6'
+						]}>{item.name}</span
+					>
 					<span class={['block truncate text-sm text-orb-muted', letter && 'pr-6']}
 						>{@render note(item)}</span
 					>
@@ -159,6 +187,30 @@
 		background: var(--game-solid-ink);
 		box-shadow: 0 0 0 0.125rem var(--game-solid-ink);
 		text-shadow: none;
+	}
+
+	.low {
+		gap: 0.5rem;
+		padding: 0.125rem 0.5rem;
+	}
+
+	.badge {
+		position: absolute;
+		top: 0;
+		right: 0;
+		z-index: 1;
+		display: flex;
+		min-width: 1.5rem;
+		height: 1.5rem;
+		align-items: center;
+		justify-content: center;
+		padding: 0 0.25rem;
+		background: var(--game-solid);
+		color: var(--game-solid-ink);
+		font-family: var(--font-display);
+		font-size: 1rem;
+		font-weight: 400;
+		line-height: 1;
 	}
 
 	.corner {

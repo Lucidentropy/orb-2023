@@ -19,7 +19,7 @@
 	const ZOOM = { least: 0.6, most: 4 };
 	/** The most pixels across the picture, since each one is read back every frame. */
 	const FINEST = 1100;
-	/** The most room it gets to turn in, as a share of the height of the stage. */
+	/** The most room it gets to turn in, as a share of the height of the stage, unless it's given another. */
 	const WIDEST = 1.75;
 	/** How far under the middle of what's shown the floor is, as a share of its size, without a `reach`. */
 	const FLOOR = 0.07;
@@ -64,6 +64,10 @@
 		/** Shows it out in space instead of on a pad. */
 		space?: boolean;
 		zooms?: boolean;
+		/** The most room it gets to turn in, as a share of the stage's height. Less keeps tall things whole. */
+		widest?: number;
+		/** Whether it can be turned by dragging it. */
+		turns?: boolean;
 		/** Stops drawing while something covers it. */
 		paused?: boolean;
 		/** A right-click on what's shown. */
@@ -86,6 +90,8 @@
 		live = null,
 		space = false,
 		zooms = false,
+		widest = WIDEST,
+		turns = true,
 		paused = false,
 		onmenu,
 		class: extra,
@@ -289,7 +295,7 @@
 			zoom = easeZoom(zoom, zoomGoal, dt);
 			const { clientWidth: w, clientHeight: h } = stage;
 			if (!w || !h) return;
-			let size = Math.min(w, h * WIDEST) * zoom;
+			let size = Math.min(w, h * widest) * zoom;
 			let middle = h / 2;
 			let floor = middle + size * FLOOR * Math.sin(tilt);
 			let pad = size;
@@ -402,21 +408,26 @@
 <div
 	class={['stage game-well relative overflow-hidden', extra]}
 	style:background={direct ? 'none' : undefined}
+	role="presentation"
+	oncontextmenu={turns ? null : onmenu}
 >
 	{#if wall}
 		<div bind:this={words} class={['wall', direct && 'invisible']} aria-hidden="true">{wall}</div>
 	{/if}
 	<div
-		class="absolute inset-0 cursor-grab touch-pan-y active:cursor-grabbing"
+		class={[
+			'absolute inset-0',
+			turns ? 'cursor-grab touch-pan-y active:cursor-grabbing' : 'pointer-events-none'
+		]}
 		role="img"
 		aria-label={label}
-		title={zooms ? 'Drag to turn it, scroll to zoom' : 'Drag to turn it'}
+		title={!turns ? undefined : zooms ? 'Drag to turn it, scroll to zoom' : 'Drag to turn it'}
 		onpointerdown={grab}
 		onpointermove={turn}
 		onpointerup={release}
 		onpointercancel={release}
 		onwheel={zooms ? onwheel : null}
-		oncontextmenu={onmenu}
+		oncontextmenu={turns ? onmenu : null}
 		{@attach show}
 	>
 		<canvas class={['absolute inset-0 size-full', direct && 'hidden']}></canvas>

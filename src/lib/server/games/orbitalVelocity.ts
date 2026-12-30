@@ -149,7 +149,12 @@ import {
 	PRISON_ESCAPES,
 	PRISON_JOBS
 } from '$lib/data/orbitalVelocity/prison';
-import { changeSpares, readSpareChange, removedNote } from '$lib/data/orbitalVelocity/spares';
+import {
+	buySpare,
+	changeSpares,
+	readSpareChange,
+	removedNote
+} from '$lib/data/orbitalVelocity/spares';
 import {
 	afterPaying,
 	canPay,
@@ -2283,7 +2288,7 @@ export const orbitalVelocity = {
 			room.send(id, { type: 'yours', ship: next.ship, swap: account.swaps });
 		}
 
-		/** Moves equipment between a pilot's ship, their hold and their storage at the outfitter they're landed at. */
+		/** Buys, moves and sells equipment at the outfitter a pilot is landed at. */
 		function spares(id: string, account: Account, update: Record<string, unknown>): void {
 			const save = account.save!;
 			const pilot = pilots.get(id);
@@ -2291,7 +2296,10 @@ export const orbitalVelocity = {
 			if (!pilot?.system || !port?.outfitter) return refuse(id, 'There’s no outfitter here');
 			const change = readSpareChange(update);
 			if (!change) return;
-			const next = changeSpares(save, change, { system: pilot.system.id, port: port.id });
+			const next =
+				change.do === 'buy'
+					? buySpare(save, change.id, pilot.system.id, port, rules())
+					: changeSpares(save, change, { system: pilot.system.id, port: port.id });
 			if (typeof next === 'string') return refuse(id, next);
 			const refitted = next.ship !== save.ship;
 			if (refitted && save.quest) return refuse(id, NOT_YOURS);

@@ -364,7 +364,7 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'hangar'; sell: string }
 	/** Names one of the pilot's ships: `flown`, or the ID of one kept at a yard. Empty takes the name off. */
 	| { type: 'hangar'; rename: string; name: string }
-	/** At an outfitter: moves equipment between the ship, its hold and the pilot's storage there, or sells it. */
+	/** At an outfitter: buys equipment to store there, moves it between the ship, its hold and the pilot's storage, or sells it. */
 	| ({ type: 'spares' } & SpareChange)
 	/**
 	 * At a port with an arena: starts a bout in a lent ship, says that the next wave is dealt with, ends
@@ -443,6 +443,8 @@ export type SparePlace = 'hold' | 'port';
 
 /** A change to a pilot's spares. `index` is the hardpoint, for what goes on one. */
 export type SpareChange =
+	/** Buys one and leaves it in storage. */
+	| { do: 'buy'; id: OutfitId }
 	| { do: 'stow'; id: OutfitId; index?: number; to: SparePlace }
 	| { do: 'fit'; spare: Spare; from: SparePlace; index?: number }
 	| { do: 'move'; spare: Spare; from: SparePlace }
