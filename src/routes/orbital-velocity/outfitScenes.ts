@@ -478,6 +478,12 @@ const SCENES: Record<keyof OutfitEffects, Scene> = {
 	scanFaction: sketch((s) =>
 		contacts(s, ({ faction }, x, y) => dot(s, x, y, 6, toHex(FACTIONS[faction].color)))
 	),
+	scanThreats: sketch((s) =>
+		contacts(s, ({ faction }, x, y) => {
+			const color = faction === 'pirates' ? '#e05a5a' : faction === 'gold' ? '#7ee08a' : s.ink;
+			dot(s, x, y, 6, color);
+		})
+	),
 	scanCargo: sketch((s) => {
 		const at = CONTACTS[Math.floor(s.t / 1.8) % CONTACTS.length];
 		for (const contact of CONTACTS) {

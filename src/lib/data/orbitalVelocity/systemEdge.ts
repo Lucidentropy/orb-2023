@@ -2,7 +2,7 @@ import type { StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
 import { orbitDistance, restingPlace } from './orbits';
 import { isBlackHole, isSun } from './phenomena';
 import { ownRadius } from './planets';
-import { SYSTEM_EDGE, SYSTEM_RADIUS } from './space';
+import { LIGHT_SECOND, SYSTEM_EDGE, SYSTEM_RADIUS } from './space';
 
 /** How big a star counts as, in pixels. What's small but heavy, or a cloud, has a size of its own. */
 function starSize(object: SystemObject): number {
@@ -37,3 +37,7 @@ export function systemRadius(system: StarSystem | null): number {
 	const taken = objects.map((object) => farthest(object, objects) + object.radius + room);
 	return Math.round(Math.max(radius ?? open, ...taken));
 }
+
+/** How far it is across a system, as the system map says it. */
+export const systemWidth = (system: StarSystem | null) =>
+	`${((systemRadius(system) * 2) / LIGHT_SECOND).toFixed(2)} Ls`;

@@ -328,6 +328,7 @@ const SYSTEMS_DO: {
 	health: (amount) => adds(amount, 'to your hull'),
 	scanMass: () => does('Your pings show how heavy each ship is.'),
 	scanFaction: () => does('Your pings show who each ship flies for.'),
+	scanThreats: () => does('Your radar shows which ships are friends, neutral or hostile.'),
 	retroThrusters: () => does('Brakes without turning the ship around.'),
 	inertiaDampeners: () => does('Slows the ship to a stop when the engines are off.'),
 	inertialess: () => does('The ship always moves the way it points, and never drifts.'),

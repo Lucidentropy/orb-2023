@@ -12,19 +12,21 @@ import { radarPlacing, traceRing, unbend, type Placing } from './radarScale';
 import { drawEchoes, drawSignalMark, type EchoRing } from './signals';
 import { drawBrackets } from './targeting';
 
-/** Half the size of a ship's square, and the least and most with a mass scanner. */
+/** Half the size of a ship's mark, and the least and most with a mass scanner. */
 const DOT_SIZE = 1.75;
 const DOT_SIZES = [1, 5];
 /** Between the radar's box and its circle. */
 const EDGE = 7;
 /** From the point of the arrow for a player out of the radar's reach to its back. */
 const ARROW = 7;
-/** Seconds of flight that a ship's tail shows, and its least and most length in pixels. */
-const TAIL = { seconds: 1.5, least: 2, most: 12 };
+/** Seconds of flight that a ship's trail shows, its dots for each, and its least and most length in pixels. */
+const TRAIL = { seconds: 1.5, dots: 2, least: 2, most: 14 };
+/** From the middle of a place's mark to its edge, in pixels. */
+const HALVES = { planet: 3.5, station: 2.25, phenomenon: 3, star: 3.2 };
 /** How long static holds still before it changes, in milliseconds. */
 const STATIC_MS = 50;
 /** How far interference throws a contact off at most, in pixels. */
-const WANDER = 7;
+export const WANDER = 7;
 
 export interface RadarShip {
 	ship: ShipState;
@@ -40,6 +42,13 @@ export interface RadarShip {
 	hostile?: boolean;
 	/** It has lost power. */
 	disabled?: boolean;
+	/** It's cloaked, and something shows it anyway. */
+	ghost?: boolean;
+	/** What sensors tell about it: its engines or guns are running, and what's left of its shield and hull, 0 to 1. */
+	hot?: boolean;
+	condition?: { shield: number; hull: number } | null;
+	/** It's an escort, or flies for a faction the pilot is on good terms with. */
+	friend?: boolean;
 }
 
 export interface RadarView {
@@ -54,6 +63,8 @@ export interface RadarView {
 	/** What the ship's scanners show. */
 	scanMass: boolean;
 	scanFaction: boolean;
+	/** Colors ships by whether they're friends, instead of by who they fly for. */
+	scanThreats?: boolean;
 	/** The way to the next system in radians. */
 	course: {
 		bearing: number;
@@ -81,6 +92,15 @@ export interface RadarView {
 	whale?: { x: number; y: number; heading: number; shown: number } | null;
 	/** Static from the system itself, 0 to 1: contacts jitter and drop out, and snow lies over them. */
 	interference?: number;
+	/** How far off anything still shows, by an arrow on the radar. `RADAR_REACH` unless given. */
+	far?: number;
+	/** Seconds that trails go back, and that courses are drawn ahead. */
+	trail?: number;
+	ahead?: number;
+	/** Missiles on their way. */
+	missiles?: { x: number; y: number; vx: number; vy: number }[];
+	/** Where the ship can't jump from, when that shows without a course. */
+	fields?: JumpBlocker[];
 }
 
 /** A wreck's mark, a small cross on its side. */
@@ -127,13 +147,13 @@ export function placeOnRadar(
 	};
 }
 
-/** A star: a disc in its own color with four rays, where other places are squares. */
+/** A star: a disc in its own color with four rays. */
 export function drawStar(
 	ctx: CanvasRenderingContext2D,
 	x: number,
 	y: number,
 	color: string,
-	half = 3.2
+	half: number
 ): void {
 	ctx.save();
 	ctx.fillStyle = ctx.strokeStyle = color;
@@ -182,18 +202,183 @@ function dotSize({ shipClass }: ShipState): number {
 	return Math.min(most, Math.max(least, Math.cbrt(mass) * 0.31));
 }
 
-/** The color of a ship's square and half its size, going by what the scanners can tell about it. */
+/** The color of a ship's mark and half its size, going by what the scanners can tell about it. */
 export function contactLook(
-	{ ship, known, faction, hostile }: RadarShip,
-	{ scanMass, scanFaction }: Pick<RadarView, 'scanMass' | 'scanFaction'>,
+	{ ship, known, faction, hostile, friend, disabled }: RadarShip,
+	{
+		scanMass,
+		scanFaction,
+		scanThreats
+	}: Pick<RadarView, 'scanMass' | 'scanFaction' | 'scanThreats'>,
 	palette: HudPalette
 ): { color: string; half: number } {
 	const half = scanMass ? dotSize(ship) : DOT_SIZE;
 	if (hostile) return { color: palette.low, half };
 	const named = nameColor(palette, known);
 	if (named) return { color: named, half };
+	if (scanThreats) {
+		const side = friend ? palette.gain : palette.highlight;
+		return { color: disabled ? palette.disabled : side, half };
+	}
 	const scanned = scanFaction && faction;
 	return { color: scanned ? toHex(FACTIONS[faction].color) : palette.radarShip, half };
+}
+
+/** A triangle around (`x`, `y`) that points along `angle`, clockwise from up. */
+function traceTriangle(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	angle: number,
+	size: number
+): void {
+	const [s, c] = [Math.sin(angle), Math.cos(angle)];
+	const at = (ahead: number, side: number): [number, number] => [
+		x + (s * ahead + c * side) * size,
+		y + (s * side - c * ahead) * size
+	];
+	ctx.beginPath();
+	ctx.moveTo(...at(1.4, 0));
+	ctx.lineTo(...at(-0.9, 0.9));
+	ctx.lineTo(...at(-0.9, -0.9));
+	ctx.closePath();
+}
+
+/** A place's mark: stars have rays, planets are discs, stations squares and everything else a ring. */
+export function drawPlace(
+	ctx: CanvasRenderingContext2D,
+	object: SystemObject,
+	x: number,
+	y: number,
+	half: number,
+	color: string
+): void {
+	const star = starColor(object);
+	if (star) return drawStar(ctx, x, y, toHex(star), half);
+	ctx.save();
+	ctx.fillStyle = ctx.strokeStyle = color;
+	ctx.beginPath();
+	if (object.kind === 'station') ctx.rect(x - half, y - half, half * 2, half * 2);
+	else ctx.arc(x, y, half, 0, Math.PI * 2);
+	if (object.kind === 'phenomenon') {
+		ctx.lineWidth = 1.5;
+		ctx.stroke();
+	} else ctx.fill();
+	ctx.restore();
+}
+
+/** Dots behind a ship at (`x`, `y`), back to where it was a moment ago, fainter the longer ago that is. */
+function drawTrail(
+	ctx: CanvasRenderingContext2D,
+	ship: ShipState,
+	placing: Placing,
+	[x, y]: [number, number],
+	scale: number,
+	seconds = TRAIL.seconds
+): void {
+	const [toX, toY] = placing(ship);
+	const [fromX, fromY] = placing({
+		x: ship.x - ship.vx * seconds,
+		y: ship.y - ship.vy * seconds
+	});
+	const long = Math.hypot(fromX - toX, fromY - toY);
+	if (long < TRAIL.least) return;
+	const share = Math.min(1, (TRAIL.most * scale * (seconds / TRAIL.seconds)) / long);
+	const count = Math.round(seconds * TRAIL.dots);
+	for (let i = 1; i <= count; i++) {
+		const back = (i / count) * share;
+		ctx.globalAlpha = 0.8 * (1 - (i - 1) / count);
+		ctx.beginPath();
+		ctx.arc(x + (fromX - toX) * back, y + (fromY - toY) * back, 0.75 * scale, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.globalAlpha = 1;
+}
+
+/**
+ * A ship's mark at (`x`, `y`) with its trail, its brackets and whatever sensors add. `scale` is how
+ * much larger than on the radar it is. Returns how far the mark goes from its middle.
+ */
+export function drawContact(
+	ctx: CanvasRenderingContext2D,
+	contact: RadarShip,
+	[x, y]: [number, number],
+	placing: Placing,
+	view: Pick<RadarView, 'scanMass' | 'scanFaction' | 'scanThreats' | 'trail' | 'ahead'>,
+	palette: HudPalette,
+	scale = 1
+): number {
+	const { ship, targeted, disabled, job, ghost, hot, condition } = contact;
+	const { color, half } = contactLook(contact, view, palette);
+	const size = (1.6 + half * 0.75) * scale;
+	const out = size * 1.4;
+	ctx.save();
+	ctx.lineWidth = 1;
+	ctx.fillStyle = ctx.strokeStyle = color;
+	drawTrail(ctx, ship, placing, [x, y], scale, view.trail);
+	if (view.ahead) {
+		const [fromX, fromY] = placing(ship);
+		const [toX, toY] = placing({
+			x: ship.x + ship.vx * view.ahead,
+			y: ship.y + ship.vy * view.ahead
+		});
+		ctx.setLineDash([2 * scale, 2 * scale]);
+		ctx.beginPath();
+		ctx.moveTo(x, y);
+		ctx.lineTo(x + toX - fromX, y + toY - fromY);
+		ctx.stroke();
+		ctx.setLineDash([]);
+	}
+	if (hot) {
+		ctx.fillStyle = palette.heat;
+		ctx.globalAlpha = 0.3;
+		for (const radius of [out * 1.9, out * 1.3]) {
+			ctx.beginPath();
+			ctx.arc(x, y, radius, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		ctx.globalAlpha = 1;
+		ctx.fillStyle = color;
+	}
+	traceTriangle(ctx, x, y, ship.angle, size);
+	if (ghost) ctx.stroke();
+	else ctx.fill();
+	if (condition) {
+		const wide = 10 * scale;
+		const bars = [
+			[condition.shield, palette.shield],
+			[condition.hull, palette.hull]
+		] as const;
+		for (const [row, [share, bar]] of bars.entries()) {
+			const top = y + out + 2 + row * 2 * scale;
+			ctx.fillStyle = palette.line;
+			ctx.fillRect(x - wide / 2, top, wide, 1.5 * scale);
+			ctx.fillStyle = bar;
+			ctx.fillRect(x - wide / 2, top, wide * Math.max(0, Math.min(1, share)), 1.5 * scale);
+		}
+	}
+	if (targeted || job) {
+		const usual = disabled ? palette.disabled : palette.highlight;
+		ctx.strokeStyle = job ? palette.job : usual;
+		drawBrackets(ctx, x, y, out + (targeted ? 3 : 1.5) * scale, targeted ? 3 : 2);
+	}
+	ctx.restore();
+	return out;
+}
+
+/** Missiles, as small triangles that point the way they fly. */
+export function drawMissiles(
+	ctx: CanvasRenderingContext2D,
+	missiles: NonNullable<RadarView['missiles']>,
+	placing: Placing,
+	color: string,
+	size: number
+): void {
+	ctx.fillStyle = color;
+	for (const missile of missiles) {
+		traceTriangle(ctx, ...placing(missile), Math.atan2(missile.vx, -missile.vy), size);
+		ctx.fill();
+	}
 }
 
 /**
@@ -238,10 +423,10 @@ export function drawJumpEdge(
 
 /**
  * Draws the radar around (`rx`, `ry`), with the ship in the middle and everything within `reach`
- * around it. What's close by gets more room than what's far off (`radarPlacing`). Ships on the move have a tail
- * behind them. Other players and special captains always have their own colors. Out of its reach,
+ * around it. What's close by gets more room than what's far off (`radarPlacing`). Ships point
+ * where their nose does, and those on the move have a trail behind them. Other players and special captains always have their own colors. Out of its reach,
  * players are an arrow at the edge, and so are hostile and targeted ships up to `RADAR_REACH`. Every
- * other ship is the same square until a scanner can tell what it is.
+ * other ship is the same triangle until a scanner can tell what it is.
  */
 export function drawRadar(
 	ctx: CanvasRenderingContext2D,
@@ -258,6 +443,7 @@ export function drawRadar(
 		ships,
 		scanMass,
 		scanFaction,
+		scanThreats,
 		course,
 		jammed,
 		calm,
@@ -271,7 +457,12 @@ export function drawRadar(
 		echoes = [],
 		signals = [],
 		whale,
-		interference = 0
+		interference = 0,
+		far = RADAR_REACH,
+		trail,
+		ahead,
+		missiles = [],
+		fields = []
 	}: RadarView
 ): void {
 	const { highlight, muted, line, ink, radarObject } = palette;
@@ -306,10 +497,8 @@ export function drawRadar(
 		ctx.restore();
 		return;
 	}
-	if (course) {
-		ctx.strokeStyle = highlight;
-		drawJumpEdge(ctx, course.blockers, placing, (radius / reach) * 1.5, 2, 3);
-	}
+	ctx.strokeStyle = highlight;
+	drawJumpEdge(ctx, course?.blockers ?? fields, placing, (radius / reach) * 1.5, 2, 3);
 	if (ping) {
 		ctx.strokeStyle = highlight;
 		ctx.globalAlpha = Math.max(0, 1 - ping.radius / ping.reach);
@@ -351,20 +540,17 @@ export function drawRadar(
 		const [x, y] = placing(place);
 		return [x + wander(), y + wander()];
 	};
-	ctx.fillStyle = radarObject;
 	ctx.strokeStyle = highlight;
 	for (const object of objects) {
 		const [x, y] = seen(object);
 		const lost = noise() < flicker * 0.4;
-		const half = object.kind === 'planet' ? 3.5 : 2;
 		const wanted = jobPorts?.has(object.id);
 		if (wanted) ctx.strokeStyle = palette.job;
 		if (object === target || wanted) drawBrackets(ctx, x, y, object === target ? 7 : 5, 3);
 		ctx.strokeStyle = highlight;
 		if (lost && object !== target) continue;
-		const star = starColor(object);
-		if (star) drawStar(ctx, x, y, toHex(star));
-		else ctx.fillRect(x - half, y - half, half * 2, half * 2);
+		const half = HALVES[starColor(object) ? 'star' : object.kind];
+		drawPlace(ctx, object, x, y, half, radarObject);
 	}
 	if (whale) {
 		ctx.save();
@@ -376,25 +562,21 @@ export function drawRadar(
 		ctx.stroke();
 		ctx.restore();
 	}
+	const scans = { scanMass, scanFaction, scanThreats };
 	for (const contact of ships) {
-		const { ship, targeted, disabled, job } = contact;
+		const { ship, targeted } = contact;
 		const [x, y] = seen(ship);
 		if (noise() < flicker * 0.5 && !targeted && contact.trader) continue;
-		const { color, half } = contactLook(contact, { scanMass, scanFaction }, palette);
-		ctx.fillStyle = color;
 		const away = Math.hypot(ship.x - me.x, ship.y - me.y);
 		if (away > reach) {
-			const matters = (contact.hostile || targeted) && away <= RADAR_REACH;
+			const matters = (contact.hostile || targeted) && away <= far;
+			ctx.fillStyle = contactLook(contact, scans, palette).color;
 			if (!contact.trader || matters) drawArrow(ctx, me, ship, radius);
 			continue;
 		}
-		drawTail(ctx, ship, placing, [x, y], color);
-		ctx.fillRect(x - half, y - half, half * 2, half * 2);
-		if (!targeted && !job) continue;
-		const usual = disabled ? palette.disabled : highlight;
-		ctx.strokeStyle = job ? palette.job : usual;
-		drawBrackets(ctx, x, y, half + (targeted ? 4 : 2), targeted ? 3 : 2);
+		drawContact(ctx, contact, [x, y], placing, { ...scans, trail, ahead }, palette);
 	}
+	drawMissiles(ctx, missiles, placing, palette.low, 1.8);
 	ctx.restore();
 	if (flicker > 0) {
 		ctx.save();
@@ -406,7 +588,8 @@ export function drawRadar(
 		ctx.restore();
 	}
 	ctx.fillStyle = ink;
-	ctx.fillRect(-2, -2, 4, 4);
+	traceTriangle(ctx, 0, 0, me.angle, 3.2);
+	ctx.fill();
 	if (course) {
 		ctx.rotate(course.bearing);
 		ctx.fillStyle = palette.course;
@@ -433,32 +616,6 @@ function drawArrow(
 	ctx.lineTo(radius - 1 - ARROW, ARROW * 0.6);
 	ctx.lineTo(radius - 1 - ARROW, -ARROW * 0.6);
 	ctx.fill();
-	ctx.restore();
-}
-
-/** A line behind a ship at (`x`, `y`) on the radar, back to where it was a moment ago. */
-function drawTail(
-	ctx: CanvasRenderingContext2D,
-	ship: ShipState,
-	placing: Placing,
-	[x, y]: [number, number],
-	color: string
-): void {
-	const [toX, toY] = placing(ship);
-	const [fromX, fromY] = placing({
-		x: ship.x - ship.vx * TAIL.seconds,
-		y: ship.y - ship.vy * TAIL.seconds
-	});
-	const long = Math.hypot(fromX - toX, fromY - toY);
-	if (long < TAIL.least) return;
-	const share = Math.min(1, TAIL.most / long);
-	ctx.save();
-	ctx.strokeStyle = color;
-	ctx.globalAlpha = 0.55;
-	ctx.beginPath();
-	ctx.moveTo(x, y);
-	ctx.lineTo(x + (fromX - toX) * share, y + (fromY - toY) * share);
-	ctx.stroke();
 	ctx.restore();
 }
 

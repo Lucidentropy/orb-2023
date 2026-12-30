@@ -196,7 +196,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 							{
 								title: 'Select a contact',
 								input: ['Tab', 'K'],
-								text: 'Click a ship, port or crate to select it. Tab cycles through nearby targets, and K opens the target list. Click the radar for a local system map.'
+								text: 'Click a ship, port or crate to select it. Tab cycles through nearby targets, and K opens the target list. Click the radar for a local system map, where you can click things or their names to select them, zoom with the mouse wheel and drag to look around.'
 							},
 							{
 								title: 'Land or dock',

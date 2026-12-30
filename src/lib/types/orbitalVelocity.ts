@@ -2118,6 +2118,7 @@ export type OutfitId =
 	| 'hull-plating'
 	| 'mass-scanner'
 	| 'faction-scanner'
+	| 'threat-analyzer'
 	| 'retro-thrusters'
 	| 'inertia-dampeners'
 	| 'fuel-tank'
@@ -2265,6 +2266,8 @@ export interface OutfitEffects {
 	scanMass?: boolean;
 	/** The radar shows who ships fly for. */
 	scanFaction?: boolean;
+	/** The radar shows whether ships are friends. */
+	scanThreats?: boolean;
 	/** Slows the ship down without turning it around first. */
 	retroThrusters?: boolean;
 	/** Slows the ship down on its own whenever the engines are off. */

@@ -80,6 +80,11 @@ export class SignalTracker {
 		return [...this.tracked.values()].flatMap(({ found, signal }) => (found ? [signal] : []));
 	}
 
+	/** All of them, found or not. */
+	get hidden(): Signal[] {
+		return [...this.tracked.values()].map(({ signal }) => signal);
+	}
+
 	/** A ping has gone out, which everything that isn't found yet answers after a moment. */
 	ping({ x, y }: Spot, { reach }: Pick<PingStats, 'reach'>): void {
 		const hears = Math.max(SIGNALS.hearsLeast, reach * SIGNALS.hears);

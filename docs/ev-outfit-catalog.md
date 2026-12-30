@@ -21,7 +21,7 @@ The ship systems, upgrades and passes in Escape Velocity (1996), EV Override (19
 | Fuel | Fuel tank, fuel scoop | Battery Pack, Solar Panels, reactors, Fuel Scoop |
 | Jumping from closer in | Mass damper | Horizontal Booster (500 off the usual 1000) |
 | Radar by mass | Mass scanner | Density Scanner, Gravimetric Sensors |
-| Radar by who they are | Faction scanner | IFF Decoder. Theirs shows friend or foe, ours shows the faction |
+| Radar by who they are | Faction scanner, Threat analyzer | IFF Decoder. The Threat analyzer shows friend or foe as theirs does, the faction scanner shows the faction |
 | Mining | Mining laser and turret | Asteroid Mining Laser |
 | Less ion damage | Hardened circuits | Ion Dissipator, partly: it also sheds charge faster and holds more |
 | No drifting | Inertialess drive | An effect Nova allows on an outfit |

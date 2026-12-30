@@ -176,6 +176,7 @@ export type HudPart =
 	| 'radar'
 	| 'pilots'
 	| 'range'
+	| 'ping'
 	| 'bars'
 	| 'course'
 	| 'target'
@@ -420,10 +421,29 @@ export function drawStatus(
 	return { height: STATUS_HEIGHT, boxes };
 }
 
-/** Around the middle of the button for the radar's range, so that it's easier to hit. */
-const RANGE_ROOM = 3;
+/** The size of the round buttons in the radar's corners as a share of its own, and the room around them that makes them easier to hit. */
+const CORNER = 0.07;
+const CORNER_ROOM = 3;
 
-/** The button in the radar's bottom left corner for how far it looks: an A, a plus or a minus. Returns where it is. */
+/** Where a round button in one of the radar's bottom corners is. */
+function cornerOf(radar: Place, size: number, side: 'left' | 'right') {
+	const radius = size * CORNER;
+	const out = size / 2 - radius - 3;
+	const x = radar.x + radar.width - size / 2 + (side === 'left' ? -out : out);
+	const y = radar.y + size - radius - 3;
+	const half = radius + CORNER_ROOM;
+	return {
+		x,
+		y,
+		radius,
+		box: { x: x - half, y: y - half, width: half * 2, height: half * 2 }
+	};
+}
+
+/**
+ * The button in the radar's bottom left corner for how far it looks: a speedometer when that goes by
+ * speed, arrows inward for close and outward for wide. Returns where it is.
+ */
 export function drawRange(
 	ctx: CanvasRenderingContext2D,
 	range: RadarRange,
@@ -431,39 +451,39 @@ export function drawRange(
 	size: number,
 	{ highlight, well, ink }: HudPalette
 ): Omit<HudBox, 'part'> {
-	const radius = size * 0.06;
-	const cx = radar.x + (radar.width - size) / 2 + radius + 4;
-	const cy = radar.y + size - radius - 4;
-	const arm = radius * 0.5;
+	const { x, y, radius, box } = cornerOf(radar, size, 'left');
 	ctx.save();
+	ctx.translate(x, y);
 	ctx.lineWidth = 2;
 	ctx.fillStyle = well;
 	ctx.strokeStyle = highlight;
 	ctx.beginPath();
-	ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+	ctx.arc(0, 0, radius, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.stroke();
+	ctx.scale(radius / 10, radius / 10);
 	ctx.lineWidth = 1.5;
+	ctx.lineCap = ctx.lineJoin = 'round';
 	ctx.strokeStyle = ink;
 	ctx.beginPath();
 	if (range === 'auto') {
-		ctx.moveTo(cx - arm * 0.9, cy + arm);
-		ctx.lineTo(cx, cy - arm);
-		ctx.lineTo(cx + arm * 0.9, cy + arm);
-		ctx.moveTo(cx - arm * 0.5, cy + arm * 0.3);
-		ctx.lineTo(cx + arm * 0.5, cy + arm * 0.3);
+		ctx.arc(0, 1.5, 5.5, Math.PI * 0.9, Math.PI * 2.1);
+		ctx.moveTo(0, 1.5);
+		ctx.lineTo(2.6, -1.4);
 	} else {
-		ctx.moveTo(cx - arm, cy);
-		ctx.lineTo(cx + arm, cy);
-	}
-	if (range === 'close') {
-		ctx.moveTo(cx, cy - arm);
-		ctx.lineTo(cx, cy + arm);
+		const [tip, back] = range === 'wide' ? [5, 1.2] : [1.2, 5];
+		const bend = range === 'wide' ? 1.6 : 4.6;
+		for (const side of [-1, 1]) {
+			ctx.moveTo(side * back, -side * back);
+			ctx.lineTo(side * tip, -side * tip);
+			ctx.moveTo(side * bend, -side * tip);
+			ctx.lineTo(side * tip, -side * tip);
+			ctx.lineTo(side * tip, -side * bend);
+		}
 	}
 	ctx.stroke();
 	ctx.restore();
-	const half = radius + RANGE_ROOM;
-	return { x: cx - half, y: cy - half, width: half * 2, height: half * 2 };
+	return box;
 }
 
 const COURSE_ROW = 17;
@@ -1108,45 +1128,48 @@ function drawMeters(
 }
 
 /**
- * How ready the radar ping is: a ring in the corner of the radar that fills up again after each one,
- * with the key in it. (`x`, `y`) is the radar's middle.
+ * The button in the radar's bottom right corner for a ping: waves going out, in a ring that fills up
+ * again after each one. Returns where it is.
  */
 export function drawPing(
 	ctx: CanvasRenderingContext2D,
 	ready: number,
-	x: number,
-	y: number,
+	radar: Place,
 	size: number,
-	{ power, well, letters, ink }: HudPalette
-): void {
-	const radius = size * 0.06;
-	const [cx, cy] = [x + size / 2 - radius - 4, y + size / 2 - radius - 4];
-	const done = ready >= 1;
+	{ power, well, ink }: HudPalette
+): Omit<HudBox, 'part'> {
+	const { x, y, radius, box } = cornerOf(radar, size, 'right');
 	ctx.save();
+	ctx.translate(x, y);
 	ctx.lineWidth = 2;
 	ctx.fillStyle = well;
 	ctx.strokeStyle = power;
 	ctx.beginPath();
-	ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+	ctx.arc(0, 0, radius, 0, Math.PI * 2);
 	ctx.fill();
 	ctx.globalAlpha = 0.25;
 	ctx.stroke();
 	ctx.globalAlpha = 1;
 	ctx.beginPath();
-	ctx.arc(cx, cy, radius, -Math.PI / 2, Math.PI * (2 * Math.min(1, ready) - 0.5));
+	ctx.arc(0, 0, radius, -Math.PI / 2, Math.PI * (2 * Math.min(1, ready) - 0.5));
 	ctx.stroke();
-	ctx.globalAlpha = done ? 1 : 0.4;
-	ctx.fillStyle = ink;
-	if (radius > 8) {
-		ctx.font = `12px ${letters}`;
-		ctx.textAlign = 'center';
-		ctx.fillText('R', cx, cy + 4);
-	} else {
-		ctx.beginPath();
-		ctx.arc(cx, cy, 2, 0, Math.PI * 2);
-		ctx.fill();
-	}
+	ctx.globalAlpha = ready >= 1 ? 1 : 0.4;
+	ctx.scale(radius / 10, radius / 10);
+	ctx.lineWidth = 1.4;
+	ctx.lineCap = 'round';
+	ctx.fillStyle = ctx.strokeStyle = ink;
+	ctx.beginPath();
+	ctx.arc(0, 0, 1.5, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.beginPath();
+	for (const middle of [0, Math.PI])
+		for (const out of [3.6, 6.2]) {
+			ctx.moveTo(Math.cos(middle - 0.75) * out, Math.sin(middle - 0.75) * out);
+			ctx.arc(0, 0, out, middle - 0.75, middle + 0.75);
+		}
+	ctx.stroke();
 	ctx.restore();
+	return box;
 }
 
 /**

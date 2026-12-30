@@ -109,8 +109,8 @@
 		sandboxSystem
 	} from '$lib/data/orbitalVelocity/sandbox';
 	import { shipFor } from '$lib/data/orbitalVelocity/sandboxMissions';
-	import { CENTER_ARROW_FROM, RADAR_RANGES, SYSTEM_EDGE } from '$lib/data/orbitalVelocity/space';
-	import { systemRadius } from '$lib/data/orbitalVelocity/systemEdge';
+	import { CENTER_ARROW_FROM, RADAR_RANGES, RADAR_REACH, SYSTEM_EDGE } from '$lib/data/orbitalVelocity/space';
+	import { systemRadius, systemWidth } from '$lib/data/orbitalVelocity/systemEdge';
 	import { specialLook } from '$lib/data/orbitalVelocity/specialPilots';
 	import {
 		bearingTo,
@@ -362,6 +362,7 @@
 	import { BACK_ENTRY, onBackEntry } from './backEntry';
 	import { BeaconField } from './beacons';
 	import { SignalTracker } from './signals';
+	import { SIGNAL_KINDS } from '$lib/data/orbitalVelocity/signals';
 	import { Flags } from './flags';
 	import BeaconWindow from './BeaconWindow.svelte';
 	import { Probes } from './probes';
@@ -369,6 +370,7 @@
 	import { rockFindName } from '$lib/data/orbitalVelocity/rockFinds';
 	import { npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
 	import { GravityGrid } from './gravityGrid';
+	import { drawsGround, viewRests } from './groundView';
 	import { PingRings } from './pingRings';
 	import { Found, passes, Pings, type Ping } from './pings';
 	import { canSurvey, SURVEY, surveyText } from '$lib/data/orbitalVelocity/survey';
@@ -422,6 +424,7 @@
 	} from '$lib/data/orbitalVelocity/missions';
 	import { VOLATILE_BLAST } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { minds, sightsLeft, TOURS } from '$lib/data/orbitalVelocity/tours';
+	import { isDesolate, sellsAmmo } from '$lib/data/orbitalVelocity/desolate';
 	import { sellsFuel } from '$lib/data/orbitalVelocity/fuel';
 	import { checkedPrices, formatCredits, GOOD_IDS, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
@@ -522,6 +525,8 @@
 	import HudButtons from './HudButtons.svelte';
 	import IssueCount from './IssueCount.svelte';
 	import LocalMap from './LocalMap.svelte';
+	import SensorBox from './SensorBox.svelte';
+	import { SENSOR_STRENGTHS, type SensorId } from '$lib/data/orbitalVelocity/sensors';
 	import type { LocalMapView } from './localMap';
 	import TargetList, { type TargetEntry } from './TargetList.svelte';
 	import { showroom, ShowroomScene } from './showroom';
@@ -1265,12 +1270,12 @@
 		const take = () => {
 			const at = time.now();
 			const next = active.now({
+				shipClass: ownShip.shipClass,
 				ship: condition,
 				sunshine: effectsOf(ownShip).fuelRegen ? sunshine : 0,
 				truces: [...truces].flatMap(([faction, until]) =>
 					until > at ? [[faction, (until - at) / 1000]] : []
 				)
-				shipClass: ownShip.shipClass,
 			});
 			if (next.length || effectsNow.length) effectsNow = next;
 		};
@@ -1562,10 +1567,30 @@
 		};
 	});
 	const RANGE_TITLES = {
-		auto: 'Radar range goes by your speed. Click for close range',
-		close: 'Radar on close range. Click for wide range',
-		wide: 'Radar on wide range. Click to have it go by your speed'
+		auto: {
+			title: 'Radar range: by speed',
+			text: 'It looks farther the faster you fly. Click for close range.'
+		},
+		close: {
+			title: 'Radar range: close',
+			text: 'It only shows what’s near you, with more room for it. Click for wide range.'
+		},
+		wide: {
+			title: 'Radar range: wide',
+			text: 'It always looks as far as it can. Click to have it go by your speed.'
+		}
 	};
+	/** Longer explanations, for instruments that are only an icon. */
+	let hudTips = $derived.by((): Partial<Record<HudPart, { title: string; text: string }>> => {
+		if (inHyperspace || intro || port) return {};
+		return {
+			range: RANGE_TITLES[options.current.radarRange],
+			ping: {
+				title: padWords('Radar ping (R)'),
+				text: `Sends out a wave that finds cloaked ships and hidden signals. Everyone nearby sees it. It’s ready again after ${Math.round(pingOf(ownShip).rest)} seconds, when the ring is full.`
+			}
+		};
+	});
 	/** What clicking each instrument does. */
 	let hudTitles = $derived.by((): Partial<Record<HudPart, string>> => {
 		if (inHyperspace || intro) return {};
@@ -1588,7 +1613,6 @@
 				? {}
 				: {
 						radar: 'Open a map of this system',
-						range: RANGE_TITLES[options.current.radarRange],
 						target: 'Pick a target (K), or right-click for what you can do with it'
 					})
 		};
@@ -5139,6 +5163,46 @@
 	/** How fast the radar's range follows, per second. */
 	const RADAR_EASE = 2;
 
+	/** Sensors an admin has switched on or off to see what the radar and the map would show. */
+	let simulated = $state<Partial<Record<SensorId, boolean>>>({});
+	let simulatedStatic = $state(false);
+
+	/** Whether the radar and the map show what a sensor does. */
+	function senses(id: SensorId): boolean {
+		const wanted = simulated[id];
+		if (wanted !== undefined) return wanted;
+		const fitted = effectsOf(ownShip);
+		if (id === 'mass') return fitted.scanMass;
+		if (id === 'faction') return fitted.scanFaction;
+		if (id === 'threat') return fitted.scanThreats;
+		if (id === 'filter') return fitted.clearsInterference > 0;
+		if (id === 'cloak') return fitted.seesCloaked;
+		if (id === 'salvage') return salvages;
+		return false;
+	}
+
+	const arrayPower = () => (senses('array') ? SENSOR_STRENGTHS.array : 1);
+
+	/** The share of the static that the ship clears. */
+	function staticCleared(): number {
+		if (simulated.filter === undefined) return effectsOf(ownShip).clearsInterference;
+		return simulated.filter ? SENSOR_STRENGTHS.filter : 0;
+	}
+
+	const ORE_MS = 500;
+	let oreSeen: { at: number; rocks: Asteroid[] } = { at: -Infinity, rocks: [] };
+
+	/** The rocks with something in them, for a simulated ore pinger. */
+	function oreAround(): Asteroid[] {
+		const now = performance.now();
+		if (now - oreSeen.at > ORE_MS) {
+			const { x, y } = eye();
+			const near = scene.asteroids.within(x, y, RADAR_REACH * arrayPower());
+			oreSeen = { at: now, rocks: near.filter((rock) => lodeOf(rock)) };
+		}
+		return oreSeen.rocks;
+	}
+
 	function toggleLocalMap() {
 		localMapOpen = !localMapOpen && mayOpenRadial();
 		focusGame();
@@ -5158,28 +5222,38 @@
 			[from(clientX, box.left), from(clientY, box.top)],
 			size,
 			eye(),
-			radarReach
+			radarReach * arrayPower()
 		);
 		if (!spot) return openTargets();
 		offerSpot({ ...spot, reach: RADAR_CLICK }, event);
 	}
 
-	/** Opens a menu of what can be done with a spot in the system. `reach` is in whatever `awayFrom` measures, or pixels. */
+	/** Targets something that was clicked on the local map. */
+	function pickOnMap(key: TargetEntry['key']) {
+		if (jump || malfunctions.down('radar')) return;
+		targetables()
+			.find((entry) => entry.key === key)
+			?.pick();
+	}
+
+	/**
+	 * Opens a menu of what can be done with a spot in the system, and with whatever has the `key`, or
+	 * else is closest to the spot within `reach`, as `awayFrom` measures it.
+	 */
 	function offerSpot(
-		spot: {
-			x: number;
-			y: number;
-			reach: number;
-			awayFrom?: (place: { x: number; y: number }) => number;
-		},
+		spot: { x: number; y: number } & (
+			| { key: TargetEntry['key'] | null }
+			| { reach: number; awayFrom: (place: { x: number; y: number }) => number }
+		),
 		{ clientX, clientY }: MouseEvent
 	) {
 		if (jump || malfunctions.down('radar')) return;
-		const away = (entry: TargetEntry) =>
-			spot.awayFrom?.(entry) ?? Math.hypot(entry.x - spot.x, entry.y - spot.y);
-		const [near] = targetables()
-			.filter((entry) => away(entry) <= spot.reach)
-			.toSorted((a, b) => away(a) - away(b));
+		const [near] =
+			'key' in spot
+				? targetables().filter(({ key }) => key === spot.key)
+				: targetables()
+						.filter((entry) => spot.awayFrom(entry) <= spot.reach)
+						.toSorted((a, b) => spot.awayFrom(a) - spot.awayFrom(b));
 		const object = system.objects.find((one) => one === near?.key);
 		const edge = canvas.getBoundingClientRect();
 		spaceMenu = {
@@ -5263,6 +5337,7 @@
 
 	function pressInstrument(part: HudPart, event: MouseEvent & { currentTarget: HTMLElement }) {
 		if (part === 'radar') return pressRadar(event);
+		if (part === 'ping') return press(sendPing);
 		if (part === 'range') {
 			const next = RADAR_RANGE_ORDER.indexOf(options.current.radarRange) + 1;
 			return press(() =>
@@ -8313,7 +8388,7 @@
 		const effects = effectsOf(ownShip);
 		const has: Record<ShipSystem, boolean> = {
 			radar: true,
-			scanners: effects.scanMass || effects.scanFaction,
+			scanners: effects.scanMass || effects.scanFaction || effects.scanThreats,
 			afterburner: effects.afterburner,
 			jump: effects.runningJump || effects.jumpTime < 1
 		};
@@ -9832,9 +9907,17 @@
 				sector ? { name: sector.name, color: sectorColor(sector) } : undefined
 			);
 		add('system', HUD_NAME_HEIGHT);
-		const range = !inHyperspace && drawRange(ctx, options.current.radarRange, place, size, palette);
+		const corners: HudBox[] = inHyperspace
+			? []
+			: [
+					{
+						part: 'range',
+						...drawRange(ctx, options.current.radarRange, place, size, palette)
+					},
+					{ part: 'ping', ...drawPing(ctx, pingReady(), place, size, palette) }
+				];
 		add('radar', size);
-		if (range) boxes.push({ part: 'range', ...range });
+		boxes.push(...corners);
 		const seconds = isCalm() ? 0 : now / 1000;
 		if (own) add('own', drawOwnShip(ctx, describeOwnShip(meters), place, palette, ownPicture));
 		else add('bars', drawBars(ctx, bars, place, palette));
@@ -9942,6 +10025,7 @@
 	/** Whether a port lets the pilot land, and what else it sells. */
 	function portFacts(place: SystemObject): HudFact[] {
 		if (!place.landable || place.gateway) return [];
+		if (isDesolate(place)) return [{ label: 'Port', value: 'None, desolate' }];
 		const shops = [place.shipyard && 'Ships', place.outfitter && 'Outfits'].filter(Boolean);
 		return [
 			landingBlock(place)
@@ -10078,19 +10162,40 @@
 			palette,
 			radarView()
 		);
-		drawPing(
-			ctx,
-			pingReady(),
-			w - size / 2 - HUD_GAP,
-			HUD_GAP + HUD_NAME_HEIGHT + HUD_SEAM + size / 2,
-			size,
-			palette
-		);
 	}
 
-	/** What the ship's radar and scanners pick up, for the radar and the local map. */
-	function radarView(): LocalMapView {
+	/** What sensors tell about a ship beyond its place. */
+	function sensed(id: string, ship: ShipState) {
+		const faction = factions.get(id);
+		const standing = (faction && holdings.standing[faction]) || 0;
+		return {
+			friend:
+				combat.isEscort(id) || !!combat.wingmateOf(id) || standing >= SENSOR_STRENGTHS.friends,
+			ghost: npcCloaks.unseen(id, false),
+			hot: senses('heat') && (ship.thrust || ship.boost || firedLately(id)),
+			condition: senses('hulls') ? combat.conditionOf(id) : null
+		};
+	}
+
+	/** A ship's name on the local map. The Null's false contacts have none, so there the names of others would give those away. */
+	function nameOnMap(id: string, ship: ShipState): string | undefined {
+		const matters = id === targetShip || !traders.has(id) || isMissionShip(id);
+		if (!matters && (dissonance.sector === 'null' || !canTarget(ship))) return undefined;
+		if (!senses('cargo') || !traders.has(id)) return nameOf(id);
+		const { cargo } = bootyOf(id, ship.shipClass, factions.get(id));
+		return `${nameOf(id)} · ${cargoLine(cargo).toLowerCase()}`;
+	}
+
+	/** What the ship's radar and scanners pick up, for the radar and the local map, which has names too. */
+	function radarView(named = false): LocalMapView {
 		const scanned = !malfunctions.down('scanners');
+		const blockers =
+			course || senses('gravity')
+				? jumpBlockers(system, jumpDistanceOf(ownShip), heavyAround())
+				: [];
+		const cloaksShow = senses('cloak');
+		const hidden = (id: string) =>
+			npcCloaks.unseen(id, cloaksShow || pingShown.has(id)) || outOfTouch.shown(id) < 0.4;
 		return {
 			jammed: malfunctions.down('radar'),
 			calm: isCalm(),
@@ -10099,18 +10204,28 @@
 			target,
 			jobPorts,
 			me: eye(),
-			reach: radarReach,
+			reach: radarReach * arrayPower(),
+			far: RADAR_REACH * arrayPower(),
+			trail: senses('wakes') ? SENSOR_STRENGTHS.wakes : undefined,
+			ahead: senses('vectors') ? SENSOR_STRENGTHS.vectors : undefined,
+			missiles: senses('missiles') ? combat.threats() : [],
+			fields: blockers,
 			interference:
 				Math.max(
-					Math.max(interferenceIn(system, Date.now()), malfunctions.distortion) *
-						(1 - effectsOf(ownShip).clearsInterference),
+					Math.max(
+						interferenceIn(system, Date.now()),
+						malfunctions.distortion,
+						simulatedStatic ? SENSOR_STRENGTHS.static : 0
+					) *
+						(1 - staticCleared()),
 					dissonance.snow
 				),
 			distortion: malfunctions.distortion,
 			ships: [
 				...shown
-					.filter(([id]) => !unseen(id))
+					.filter(([id]) => !hidden(id))
 					.map(([id, ship]) => ({
+						key: canTarget(ship) ? id : undefined,
 						ship,
 						trader: traders.has(id),
 						known: knownAs(id),
@@ -10119,7 +10234,8 @@
 						hostile: combat.isHostile(id),
 						disabled: !!combat.downOf(id),
 						job: isMissionShip(id),
-						name: id === targetShip || !traders.has(id) || isMissionShip(id) ? nameOf(id) : undefined
+						name: named ? nameOnMap(id, ship) : undefined,
+						...sensed(id, ship)
 					})),
 				...dissonance.contacts
 			],
@@ -10128,21 +10244,36 @@
 				...whaleNow,
 				shown: Math.max(0, 1 - Math.abs(whaleNow.depth) * 1.6)
 			},
-			lodes,
-			crates: crates.crates,
+			lodes: simulated.ore ? oreAround() : simulated.ore === false ? [] : lodes,
+			crates: crates.crates.map((crate) => ({
+				x: crate.x,
+				y: crate.y,
+				key: crate,
+				name: named ? crateName(crate) : undefined
+			})),
 			crate: targetCrate,
-			wrecks: hulksInReach().map(({ ship }) => ship),
+			wrecks: (senses('salvage') && !inHyperspace ? hulks.all : []).map((hulk) => ({
+				x: hulk.ship.x,
+				y: hulk.ship.y,
+				key: `hulk:${hulk.id}`,
+				name: named ? hulkTitle(hulk) : undefined
+			})),
 			wreck: hulks.withId(targetHulk)?.ship,
-			beacons: beacons.all,
+			beacons: beacons.all.map(({ x, y }) => ({ x, y, name: 'Message' })),
 			echoes: signals.rings,
-			signals: signals.found,
-			scanMass: scanned && effectsOf(ownShip).scanMass,
-			scanFaction: scanned && effectsOf(ownShip).scanFaction,
+			signals: (senses('signals') ? signals.hidden : signals.found).map(({ x, y, kind }) => ({
+				x,
+				y,
+				name: SIGNAL_KINDS[kind].name
+			})),
+			scanMass: scanned && senses('mass'),
+			scanFaction: scanned && senses('faction'),
+			scanThreats: scanned && senses('threat'),
 			next: course?.name,
 			garbling: garblingNow(),
 			course: course && {
 				bearing: bearingTo(system, course),
-				blockers: jumpBlockers(system, jumpDistanceOf(ownShip), heavyAround())
+				blockers
 			}
 		};
 	}
@@ -10671,6 +10802,7 @@
 			const unchanged = held || (kept && onlySky && !showroom.now);
 			keptSky = sky;
 			onlySky = still && !showroom.now;
+			viewRests(unchanged && landed);
 			if (!unchanged) stage.begin(dpr);
 			const sharp = window.devicePixelRatio || 1;
 			const [across, down] = [Math.round(w * sharp), Math.round(h * sharp)];
@@ -10679,7 +10811,7 @@
 				overlay.height = down;
 				marksDue = 0;
 			}
-			const resting = held || (unchanged && now < marksDue);
+			const resting = held || (unchanged && (now < marksDue || drawsGround()));
 			if (!resting) {
 				marksDue = now + LANDED_HUD_MS;
 				marks.setTransform(sharp, 0, 0, sharp, 0, 0);
@@ -11624,6 +11756,7 @@
 			<HudButtons
 				boxes={hudBoxes}
 				titles={hudTitles}
+				tips={hudTips}
 				onpress={pressInstrument}
 				onwheel={onWheel}
 			/>
@@ -11674,12 +11807,29 @@
 		{#if localMapOpen}
 			<LocalMap
 				name={system.name}
-				read={radarView}
+				across={systemWidth(system)}
+				read={() => radarView(true)}
 				right={hudRight + HUD_GAP}
 				bottom={floorOf() + 8}
-				onpick={offerSpot}
+				onpick={pickOnMap}
+				onmenu={offerSpot}
 				onclose={toggleLocalMap}
+				below={rights.admin ? sensorBox : undefined}
 			/>
+			{#snippet sensorBox()}
+				<SensorBox
+					on={senses}
+					noisy={simulatedStatic}
+					changed={simulatedStatic || Object.keys(simulated).length > 0}
+					onset={(id, on) => press(() => (simulated[id] = on))}
+					onnoise={(on) => press(() => (simulatedStatic = on))}
+					onreset={() =>
+						press(() => {
+							simulated = {};
+							simulatedStatic = false;
+						})}
+				/>
+			{/snippet}
 		{/if}
 		{#if options.current.metrics && frameStats && !menuOpen && !localMapOpen && !targetsOpen && panel !== 'options'}
 			{@const row = hudBoxes.find(({ part }) => part === 'performance')}
@@ -11881,7 +12031,7 @@
 							onpin={(id, on) => ask({ type: 'note', pin: id, on })}
 							modes={fireModes}
 							onmode={setFireMode}
-							landed={!!port}
+							landed={!!port && sellsAmmo(port)}
 							onrearm={rearm}
 							{escorts}
 							order={escortOrder}

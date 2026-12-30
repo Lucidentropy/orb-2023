@@ -102,6 +102,18 @@ export function fitted(shape: ShipShape, outfits: OutfitId[], { length }: ShipSt
 					mirror: true
 				})
 			);
+		} else if (outfit === 'threat-analyzer') {
+			const y = along(outline, 0.2);
+			const z = center.top(y);
+			const top = z + 0.05 * s;
+			parts.push(
+				mast([0, y, z], 0.05 * s),
+				block('trim', [0, y, top], [0.07 * s, 0.012 * s, 0.012 * s]),
+				block('glass', [0.035 * s, y, top], [0.012 * s, 0.014 * s, 0.014 * s], {
+					light: 'blink',
+					mirror: true
+				})
+			);
 		} else if (outfit === 'shield-booster') {
 			const y = along(outline, 0.5);
 			const x = outline.width(y);

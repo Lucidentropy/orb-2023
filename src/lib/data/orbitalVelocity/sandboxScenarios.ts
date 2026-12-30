@@ -268,6 +268,94 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'system-map',
+		group: 'Flying',
+		label: 'Radar and system map',
+		about:
+			'You fly a Vulture, which sees wrecks, with planets, a station, traffic, pirates, wrecks and crates around you. Click the radar to open the map, click things on it or their names to target them, turn the mouse wheel to zoom and drag to move around. Admins have a box of sensors to simulate under it.',
+		commands: [
+			{
+				do: 'add',
+				view: false,
+				things: [
+					{ kind: 'planet', type: 'earthlike', name: 'Near planet', radius: 200, x: 1400, y: -700 },
+					{ kind: 'planet', type: 'desert', name: 'Far planet', radius: 260, x: -3200, y: 2400 },
+					{ kind: 'station', type: 'shipyard', name: 'Map station', x: -900, y: -900 }
+				]
+			},
+			{ do: 'player', ship: 'magpie', ...START },
+			{ do: 'pilot', standing: { gold: 35 } },
+			...wrecksOf(['light-freighter', 100, 500], ['corvette', 200, 700]),
+			{ do: 'spawn', ship: 'shuttle', count: 3, faction: null, stance: 'idle', bearing: 300, distance: 1000 },
+			{ do: 'spawn', ship: 'heavy-freighter', faction: 'gold', stance: 'idle', bearing: 20, distance: 1500 },
+			{ do: 'spawn', ship: 'light-freighter', faction: 'green', stance: 'idle', bearing: 60, distance: 1100 },
+			{ do: 'spawn', ship: 'fighter', count: 2, faction: 'pirates', bearing: 180, distance: 2500 }
+		]
+	},
+	{
+		id: 'threat-analyzer',
+		group: 'Flying',
+		label: 'Threat analyzer',
+		about:
+			'You fly a Corvette with a Threat analyzer, and Tally Mercantile likes you. On the radar their Heavy freighter is green, the other traders are blue, the Lost Cause, which has no power, is gray and the pirates are red. Take the analyzer off under You to compare.',
+		commands: [
+			{ do: 'pilot', standing: { gold: 35 } },
+			{ do: 'player', ship: 'corvette', outfits: ['threat-analyzer'], ...START },
+			{
+				do: 'add',
+				view: false,
+				things: [
+					{ kind: 'ship', type: 'light-freighter', name: 'Lost Cause', derelict: true, x: -700, y: 500 }
+				]
+			},
+			{ do: 'spawn', ship: 'heavy-freighter', faction: 'gold', stance: 'idle', bearing: 20, distance: 1200 },
+			{ do: 'spawn', ship: 'light-freighter', faction: 'green', stance: 'idle', bearing: 80, distance: 900 },
+			{ do: 'spawn', ship: 'shuttle', faction: null, stance: 'idle', bearing: 300, distance: 800 },
+			{ do: 'spawn', ship: 'fighter', count: 2, faction: 'pirates', bearing: 180, distance: 2500 }
+		]
+	},
+	{
+		id: 'open-ground',
+		group: 'Landing',
+		label: 'Land on empty planets',
+		about:
+			'Five planets with no port, one of each type of ground, under a green nebula. Land on them to see each from the ground. The gray one beside you has no air, so the nebula fills its sky.',
+		commands: [
+			{
+				do: 'setting',
+				sky: {
+					seed: 695,
+					nebula: {
+						brightness: 1,
+						zoom: 1.6,
+						softness: 0.4,
+						cloud: [0.007, 0.03, 0.001],
+						accent: [0.004, 0.03, 0.006],
+						core: [0.11, 0.027, 0.005]
+					}
+				}
+			},
+			{
+				do: 'add',
+				view: false,
+				things: ['crateredRock', 'earthlike', 'desert', 'ice', 'lava'].map((type, i) => ({
+					kind: 'planet',
+					type,
+					landable: true,
+					quiet: true,
+					market: 'none',
+					shipyard: false,
+					outfitter: false,
+					postOffice: false,
+					radius: 90,
+					x: 300 + (i % 3) * 400,
+					y: i < 3 ? 0 : 400
+				}))
+			},
+			{ do: 'player', ship: 'shuttle', ...START, angle: 90 }
+		]
+	},
+	{
 		id: 'full-complement',
 		group: 'Landing',
 		label: 'Full crew on a small ship',

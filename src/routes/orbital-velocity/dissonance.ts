@@ -145,6 +145,7 @@ export class Dissonance {
 				y: me.y - Math.cos(side) * away,
 				vx: Math.sin(heading) * BLIPS.speed,
 				vy: -Math.cos(heading) * BLIPS.speed,
+				angle: heading,
 				landed: null,
 				jumping: false
 			}

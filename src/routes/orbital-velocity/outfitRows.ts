@@ -187,6 +187,7 @@ const ROWS: {
 	seesCloaked: inWords('Lets you see', 'Cloaked ships'),
 	scanMass: inWords('Radar shows', 'How heavy ships are'),
 	scanFaction: inWords('Radar shows', 'Who ships fly for'),
+	scanThreats: inWords('Radar shows', 'Friend or foe'),
 	scanCargo: inWords('Shows a target’s', 'Cargo'),
 	scanContraband: inWords('Shows a target’s', 'Illegal cargo'),
 	pingPower: (part) => [{ label: 'Radar ping strength', value: share(part) }],

@@ -262,6 +262,18 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { scanFaction: true }
 	},
+	'threat-analyzer': {
+		id: 'threat-analyzer',
+		group: 'electronics',
+		name: 'Threat analyzer',
+		description:
+			'An IFF decoder, for identifying friend or foe. On the radar, friends are green, neutral ships blue, hostile ones red and ships without power gray. While it’s fitted, these take the place of a faction scanner’s colors.',
+		mass: 1,
+		price: 12000,
+		mount: null,
+		weapon: null,
+		effects: { scanThreats: true }
+	},
 	'retro-thrusters': {
 		id: 'retro-thrusters',
 		group: 'engines',
@@ -2134,6 +2146,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		health: 0,
 		scanMass: false,
 		scanFaction: false,
+		scanThreats: false,
 		retroThrusters: !!ship.shipClass && SHIPS[ship.shipClass].flags.hasRetroThrusters,
 		inertiaDampeners: !!ship.shipClass && SHIPS[ship.shipClass].flags.hasInertiaDampeners,
 		fuel: 0,
@@ -2182,6 +2195,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.health += effects.health ?? 0;
 		all.scanMass ||= effects.scanMass ?? false;
 		all.scanFaction ||= effects.scanFaction ?? false;
+		all.scanThreats ||= effects.scanThreats ?? false;
 		all.retroThrusters ||= effects.retroThrusters ?? false;
 		all.inertiaDampeners ||= effects.inertiaDampeners ?? false;
 		all.fuel += effects.fuel ?? 0;

@@ -15,6 +15,8 @@ const { clicksThrough, closestLandable, isOccluded, objectAt, OCCLUDED, targetHi
 	await page('targeting.ts');
 const { Zoom } = await page('zoom.ts');
 const { EdgeGrid } = await page('edgeGrid.ts');
+const { contactLook } = await page('radar.ts');
+const { dragMap, markAt, placeOnMap, WHOLE_SYSTEM, zoomMap } = await page('localMap.ts');
 const { SHIPS } = await data('ships');
 const { SYSTEM_RADIUS } = await data('space');
 const { sizeClassOf } = await data('sizeClasses');
@@ -810,5 +812,74 @@ describe('Jumps across several systems', () => {
 		assert.ok(!inLeap(HOME_SYSTEM, route[1], 1));
 		assert.ok(!inLeap(HOME_SYSTEM, route[2], 2));
 		assert.ok(inLeap(HOME_SYSTEM, route[2], 3));
+	});
+});
+
+test('a threat analyzer colors ships by whether they are friends, before who they fly for', () => {
+	const palette = {
+		low: 'red',
+		gain: 'green',
+		highlight: 'blue',
+		disabled: 'gray',
+		radarShip: 'plain',
+		radarPlayer: 'teal'
+	};
+	const colorOf = (contact, scans) =>
+		contactLook({ ship: { shipClass: 'shuttle' }, ...contact }, scans, palette).color;
+	const both = { scanFaction: true, scanThreats: true };
+	assert.equal(colorOf({ faction: 'gold', friend: true }, both), 'green');
+	assert.equal(colorOf({ faction: 'gold' }, both), 'blue');
+	assert.equal(colorOf({ faction: 'gold', friend: true, disabled: true }, both), 'gray');
+	assert.equal(colorOf({ faction: 'gold', friend: true, hostile: true }, both), 'red');
+	assert.equal(colorOf({ known: 'player' }, both), 'teal');
+	assert.equal(colorOf({ friend: true }, {}), 'plain');
+});
+
+describe('The local map', () => {
+	const [size, radius] = [700, 7500];
+
+	test('zooming keeps what is under the pointer where it is', () => {
+		const from = [120, -80];
+		const before = placeOnMap(from, size, radius);
+		const camera = zoomMap(WHOLE_SYSTEM, from, size, radius, 3);
+		const after = placeOnMap(from, size, radius, camera);
+		assert.equal(camera.zoom, 3);
+		close(after.x, before.x);
+		close(after.y, before.y);
+	});
+
+	test('zooming all the way out shows the whole system again', () => {
+		const close = zoomMap(WHOLE_SYSTEM, [300, 300], size, radius, 5);
+		assert.deepEqual(zoomMap(close, [-200, 50], size, radius, 0.01), WHOLE_SYSTEM);
+		assert.ok(zoomMap(close, [0, 0], size, radius, 1000).zoom < 100);
+	});
+
+	test('dragging moves the map with the pointer, but not out of the system', () => {
+		const camera = zoomMap(WHOLE_SYSTEM, [0, 0], size, radius, 4);
+		const before = placeOnMap([10, 20], size, radius, camera);
+		const after = placeOnMap([60, -10], size, radius, dragMap(camera, [50, -30], size, radius));
+		close(after.x, before.x);
+		close(after.y, before.y);
+		const far = dragMap(camera, [1e5, 0], size, radius);
+		assert.ok(far.x > -radius && far.x < 0);
+		assert.deepEqual(dragMap(WHOLE_SYSTEM, [80, 80], size, radius), WHOLE_SYSTEM);
+	});
+
+	test('a click on a name finds what it belongs to, not what is near it', () => {
+		const name = { left: 48, top: -8, right: 120, bottom: 8 };
+		const planet = { key: 'planet', x: 0, y: 0, half: 40, place: true, targeted: true, name };
+		const ship = { key: 'ship', x: 100, y: 10, half: 0, place: false, targeted: false };
+		assert.equal(markAt([planet, ship], [100, 0], 12).key, 'planet');
+		assert.equal(markAt([planet, ship], [100, 7], 12).key, 'ship');
+	});
+
+	test('a click finds the ship before the planet behind it, and then the planet', () => {
+		const planet = { key: 'planet', x: 0, y: 0, half: 40, place: true, targeted: false };
+		const ship = { key: 'ship', x: 20, y: 0, half: 0, place: false, targeted: false };
+		assert.equal(markAt([planet, ship], [18, 0], 12).key, 'ship');
+		const targeted = { ...ship, targeted: true };
+		assert.equal(markAt([planet, targeted], [18, 0], 12).key, 'planet');
+		assert.equal(markAt([planet, ship], [-30, 0], 12).key, 'planet');
+		assert.equal(markAt([planet, ship], [200, 0], 12), undefined);
 	});
 });

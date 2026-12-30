@@ -58,6 +58,7 @@ const EFFECTS: {
 	health: (amount) => ['Hull', `+${amount}`],
 	scanMass: () => ['Radar shows', 'How heavy each ship is'],
 	scanFaction: () => ['Radar shows', 'Who each ship flies for'],
+	scanThreats: () => ['Radar shows', 'Friend or foe'],
 	retroThrusters: () => ['Braking', 'S or Down stops the ship without turning around'],
 	inertiaDampeners: () => ['Drifting', 'Slows to a stop when the engines are off'],
 	inertialess: () => ['Drifting', 'None. The ship moves the way it points'],

@@ -123,7 +123,7 @@
 				{
 					input: 'Click the radar',
 					action:
-						'Open a map of the system you’re in. Click a spot on it to target what’s there, or fly there with a nav computer. Right-clicking the radar does the same for that spot.'
+						'Open a map of the system you’re in. Click anything on it, or its name, to target it. Zoom with the mouse wheel, drag to look around once you’re zoomed in, and right-click a spot to fly there with a nav computer. Right-clicking the radar does the same for that spot.'
 				},
 				{ input: 'Click', action: 'Target a ship, crate, planet or station.' },
 				{ input: 'Click a message', action: 'Target the ship it came from.' },

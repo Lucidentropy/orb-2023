@@ -53,6 +53,9 @@ export const ORBIT_GROWTH = 1;
 /** Ships stay within this distance of the middle of a system with a usual star. `systemRadius` has each one's own. */
 export const SYSTEM_RADIUS = 7500;
 
+/** Pixels in what the system map calls a light second, so that a system with a usual star is 2.5 across. */
+export const LIGHT_SECOND = 6000;
+
 export const SYSTEM_EDGE = {
 	/** The size of star that `SYSTEM_RADIUS` is for, and the least any star gives. */
 	usualStar: 310,
