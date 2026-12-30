@@ -330,7 +330,7 @@ export type OrbitalVelocityClientMessage =
 	/** The pilot's probes have covered a planet in the system they're in, which is taken on trust. */
 	| { type: 'survey'; object: string }
 	/** The pilot opened a letter at a post office. */
-	| { type: 'mail'; read: LetterId }
+	| { type: 'mail'; read: MailId }
 	/** Picks a choice of the event that's waiting for the pilot, by its place in the list. */
 	| { type: 'event'; answer: StoryEventId; choice: number }
 	/** At the prison colony: a shift the pilot has worked, or a way they want to leave. */
@@ -526,7 +526,7 @@ export type OvDealing =
 	 * what a ship or a port said when it was hailed, throws a note away, or pins or unpins one.
 	 */
 	| { type: 'note'; turn: number; line: number }
-	| { type: 'note'; letter: LetterId }
+	| { type: 'note'; letter: MailId }
 	| ({ type: 'note' } & HailSaid)
 	| { type: 'note'; forget: string }
 	| { type: 'note'; pin: string; on: boolean }
@@ -2974,12 +2974,22 @@ export interface Letter {
 	when?: (save: PilotSave, tester: boolean) => boolean;
 }
 
-/** A letter in a pilot's mailbox, and the day it was sent. */
-export interface ReceivedLetter {
-	id: LetterId;
-	day: number;
-	read: boolean;
+/** Thanks for issue reports that have been fixed, with the first one's number in the ID. */
+export type BountyId = `bounty-${number}`;
+
+export type MailId = LetterId | BountyId;
+
+export interface FixedReport {
+	id: number;
+	summary: string;
 }
+
+/** A letter in a pilot's mailbox, and the day it was sent. */
+export type ReceivedLetter = { day: number; read: boolean } & (
+	| { id: LetterId }
+	/** `each` is what a report paid when the letter was sent. */
+	| { id: BountyId; reports: FixedReport[]; each: number }
+);
 
 export type CrewId =
 	| 'sam'

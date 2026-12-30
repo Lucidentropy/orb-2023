@@ -301,5 +301,38 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 			},
 			{ do: 'player', ship: 'handcart', ...START, angle: 90 }
 		]
+	},
+	{
+		id: 'bug-bounty',
+		group: 'Landing',
+		label: 'Letter for fixed reports',
+		about:
+			'Two reports you sent have been fixed. Land, go to the Port authority and open the letter about them. It pays for both the first time you open it, and nothing after that.',
+		commands: [
+			{
+				do: 'pilot',
+				credits: 20000,
+				mail: [
+					{
+						id: 'bounty-1',
+						day: 1,
+						read: false,
+						reports: [
+							{ id: 1, summary: 'My ship points the wrong way after a jump' },
+							{ id: 2, summary: 'The coffee at Orb Station has no sound' }
+						],
+						each: 5000
+					}
+				]
+			},
+			{
+				do: 'add',
+				view: false,
+				things: [
+					{ kind: 'station', type: 'shipyard', name: 'Mail stop', postOffice: true, x: 700, y: 0 }
+				]
+			},
+			{ do: 'player', ship: 'shuttle', ...START, angle: 90 }
+		]
 	}
 ];

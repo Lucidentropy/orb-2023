@@ -2,16 +2,17 @@ import { hashText } from '$lib/orbitalVelocity/random';
 import type {
 	BarNote,
 	HailSaid,
-	LetterId,
+	MailId,
 	NoteKind,
 	PilotSave,
+	ReceivedLetter,
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 import type { Heard, LanguageId, Voice } from '$lib/types/ovLanguages';
 import { heard, isLanguage, LANGUAGES, overheard } from './languages';
 import { isObject } from './lookTuning';
-import { LETTERS } from './mail';
+import { letterOf } from './mail';
 import { SYSTEMS } from './systems';
 
 /** How many notes a pilot can keep, how long one can be, and how many a crew translates. */
@@ -115,18 +116,21 @@ const short = (value: unknown, most: number): value is string =>
 const isCommon = (value: unknown): value is Voice['common'] =>
 	value === 'fluent' || value === 'some' || value === 'none';
 
-export const letterNoteId = (letter: LetterId): string => `letter:${letter}`;
+const cut = (text: string): string =>
+	text.length > NOTES.longest ? `${text.slice(0, NOTES.longest - 1)}…` : text;
 
-/** A letter as a note, copied down at a port's post office. */
+export const letterNoteId = (letter: MailId): string => `letter:${letter}`;
+
+/** A letter as a note, copied down at a port's post office. A very long one is cut short. */
 export const noteFromLetter = (
-	letter: LetterId,
+	letter: ReceivedLetter,
 	port: SystemObject,
 	system: StarSystem
 ): Omit<BarNote, 'day'> => ({
-	id: letterNoteId(letter),
+	id: letterNoteId(letter.id),
 	kind: 'letter',
-	from: LETTERS[letter].from,
-	text: LETTERS[letter].text.join('\n\n'),
+	from: letterOf(letter).from,
+	text: cut(letterOf(letter).text.join('\n\n')),
 	language: null,
 	translated: false,
 	systems: [],

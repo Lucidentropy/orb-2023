@@ -46,6 +46,7 @@ const vite = await createServer({
 const tickets = await vite.ssrLoadModule('/src/lib/server/orbot/tickets.ts');
 const fixes = await vite.ssrLoadModule('/src/lib/server/orbot/fixes.ts');
 const reports = await vite.ssrLoadModule('/src/lib/server/games/reports.ts');
+const bounties = await vite.ssrLoadModule('/src/lib/server/games/bounties.ts');
 const news = await vite.ssrLoadModule('/src/lib/server/orbot/news.ts');
 
 const user = (n) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -112,7 +113,11 @@ before(async () => {
 			game text NOT NULL DEFAULT 'orbital-velocity', kind text, areas text[], severity text, happens text,
 			details text, context jsonb, created_at timestamptz DEFAULT now(), updated_at timestamptz
 		);`);
-	for (const name of ['036_orbot_direct_messages', '037_game_report_fixes'])
+	for (const name of [
+		'036_orbot_direct_messages',
+		'037_game_report_fixes',
+		'041_game_report_paid'
+	])
 		await sql.unsafe(await readFile(new URL(`../migrations/${name}.sql`, import.meta.url), 'utf8'));
 	const [{ temporary }] = await sql`
 		SELECT bool_and(relpersistence = 't') AS temporary FROM pg_class
@@ -242,6 +247,25 @@ test('reopening drops the message, and won’t fix or duplicate never send one',
 	await fixes.syncFixes(ctx);
 	assert.equal(sent.length, 0);
 	assert.equal(await fixMessage(1), null);
+});
+
+const due = async (n) => (await bounties.unpaidReports(user(n), GAME)).map(({ id }) => id);
+
+test('a fixed report pays once, with or without Discord, once the fix is live', async () => {
+	await mark(1);
+	await mark(3);
+	assert.deepEqual(await due(1), [1, 3]);
+	assert.deepEqual(await due(2), []);
+	await sql`UPDATE game_reports SET updated_at = ${new Date(BUILT_AT + MINUTE)} WHERE id = 3`;
+	assert.deepEqual(await due(1), [1]);
+	await bounties.markPaid([1]);
+	await mark(1, 'open');
+	await mark(1);
+	assert.deepEqual(await due(1), []);
+	await mark(3, 'wontfix');
+	assert.deepEqual(await due(1), []);
+	await mark(3);
+	assert.deepEqual(await due(1), [3]);
 });
 
 test('word of a fix is kept while the site hands over, and says why it couldn’t go out', async () => {

@@ -56,7 +56,14 @@ import {
 import { newCards, withHalfTheCards, withStrays } from '$lib/data/orbitalVelocity/arcadian';
 import { logged, sameUntil, withLog, withMissions } from '$lib/data/orbitalVelocity/captainsLog';
 import { DEEDS, isDone, withDeeds } from '$lib/data/orbitalVelocity/deeds';
-import { isLetter, LETTERS, newMail, withLetter, withMail } from '$lib/data/orbitalVelocity/mail';
+import {
+	bountyMail,
+	bountyNote,
+	letterOf,
+	newMail,
+	withLetter,
+	withMail
+} from '$lib/data/orbitalVelocity/mail';
 import { helmetOf, mayWear, readHelmet } from '$lib/data/orbitalVelocity/helmets';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import {
@@ -231,6 +238,7 @@ import { Crews } from '$lib/server/games/ovCrew';
 import { Markets } from '$lib/server/games/ovMarkets';
 import { Elites } from '$lib/server/games/ovElites';
 import { Projects } from '$lib/server/games/ovProjects';
+import { markPaid, unpaidReports } from '$lib/server/games/bounties';
 import { SandboxRoom, type SandboxNews } from '$lib/server/games/sandboxRoom';
 import {
 	claimGameSave,
@@ -265,6 +273,7 @@ import type {
 	OrbitalVelocityServerMessage,
 	OvShipsMessage,
 	PilotSave,
+	ReceivedLetter,
 	PortPlace,
 	PortSpot,
 	ProjectId,
@@ -350,6 +359,8 @@ interface Account {
 	/** What the game was last told about it. */
 	saving: SavingState;
 	copiedAt: number;
+	/** Reports whose bounty is in the save, but not marked as paid yet. */
+	owed: number[];
 	sealedAt: number;
 	/** Has the testing bypasses: ships and jumps from anywhere, and special ships. */
 	tests: boolean;
@@ -2630,6 +2641,7 @@ export const orbitalVelocity = {
 			let removed: Spare[] = [];
 			let left = false;
 			let inArena = false;
+			let bounty: ReceivedLetter | null = null;
 			try {
 				if (!player.guest) {
 					while (writing.has(player.id)) await writing.get(player.id);
@@ -2642,6 +2654,8 @@ export const orbitalVelocity = {
 					account.changed = left || removed.length > 0;
 					if (saved === null) await startPilot(player.id, account, save);
 					else keepCopy(player.id, account);
+					if (save.introduced) bounty = await claimBounties(player.id, account, save);
+					if (bounty) save = { ...save, mail: [...save.mail, bounty] };
 				}
 			} catch (err) {
 				console.error('[orbital-velocity] loading a pilot failed:', err);
@@ -2650,6 +2664,7 @@ export const orbitalVelocity = {
 				save = NEW_PILOT;
 				account.keeps = account.changed = false;
 				removed = [];
+				bounty = null;
 				left = false;
 			}
 			account.save = save;
@@ -2663,6 +2678,8 @@ export const orbitalVelocity = {
 			room.send(player.id, { type: 'escorts', escorts: save.escorts });
 			if (removed.length)
 				tell(player.id, { done: [], failed: [], notes: [], asides: [removedNote(removed)] });
+			if (bounty)
+				tell(player.id, { done: [], failed: [], notes: [], asides: [bountyNote(bounty)] });
 			if (!left) return;
 			// Not a count that a game which lost its connection may still be sending.
 			account.swaps = Date.now();
@@ -2671,6 +2688,33 @@ export const orbitalVelocity = {
 				account,
 				`${inArena ? 'You left the game, so your bout in the arena is over.' : 'You left the game in a borrowed ship, so that mission is off.'} ${ownShipNote(save)}`
 			);
+		}
+
+		/** A letter for a pilot's fixed reports, which count as paid once a save with it is written. */
+		async function claimBounties(
+			id: string,
+			account: Account,
+			save: PilotSave
+		): Promise<ReceivedLetter | null> {
+			try {
+				const due = await unpaidReports(id, SLUG);
+				account.owed = due.map((report) => report.id);
+				if (due.length) account.changed = true;
+				return bountyMail(save, due);
+			} catch (err) {
+				console.error('[orbital-velocity] reading bounties failed:', err);
+				return null;
+			}
+		}
+
+		function settleBounties(account: Account): void {
+			const { owed } = account;
+			if (!owed.length) return;
+			account.owed = [];
+			markPaid(owed).catch((err) => {
+				account.owed = owed;
+				console.error('[orbital-velocity] marking bounties as paid failed:', err);
+			});
 		}
 
 		/** Tells a pilot whether the server can save them. Guests and trials have nothing to save. */
@@ -2706,9 +2750,10 @@ export const orbitalVelocity = {
 			const pilot = pilots.get(id);
 			const port = pilot && portOf(pilot);
 			if (!port?.postOffice || isDerelict(port)) return refuse(id, 'There’s no post office here');
-			if (!isLetter(letter) || !save.mail.some((had) => had.id === letter && !had.read)) return;
-			const mail = save.mail.map((had) => (had.id === letter ? { ...had, read: true } : had));
-			const credits = save.credits + (LETTERS[letter].credits ?? 0);
+			const opened = save.mail.find((had) => had.id === letter && !had.read);
+			if (!opened) return;
+			const mail = save.mail.map((had) => (had === opened ? { ...had, read: true } : had));
+			const credits = save.credits + (letterOf(opened).credits ?? 0);
 			keep(id, account, { ...save, mail, credits });
 		}
 
@@ -2814,6 +2859,7 @@ export const orbitalVelocity = {
 				.then((held) => {
 					if (!held) return lostClaim(id, account);
 					account.unsavedSince = null;
+					settleBounties(account);
 					keepCopy(id, account);
 					sendCopy(id, account);
 				})
@@ -2949,6 +2995,7 @@ export const orbitalVelocity = {
 					unsavedSince: player.guest || inSandbox ? null : Date.now(),
 					saving: 'works',
 					copiedAt: 0,
+					owed: [],
 					sealedAt: 0,
 					tests: inSandbox || player.rights.includes('test'),
 					taken: new Set<string>(),

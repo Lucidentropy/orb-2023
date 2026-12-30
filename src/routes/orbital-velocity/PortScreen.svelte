@@ -40,7 +40,7 @@
 		SavedEscort,
 		CrewId,
 		GoodId,
-		LetterId,
+		MailId,
 		LicenseId,
 		MarketPrice,
 		MissionNews,
@@ -187,9 +187,9 @@
 		/** Takes on someone in the bar as crew. */
 		onjoin: (id: CrewId) => void;
 		/** Opens a letter for the first time. */
-		onread: (id: LetterId) => void;
+		onread: (id: MailId) => void;
 		/** Copies a letter into the pilot's notes. */
-		oncopy: (id: LetterId) => void;
+		oncopy: (id: MailId) => void;
 		/** What the pilot is up to here, for the list of who's online. */
 		onspot: (spot: PortSpot | null) => void;
 		onleave: () => void;

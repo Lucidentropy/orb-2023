@@ -1,8 +1,19 @@
-import type { Letter, LetterId, PilotSave, ReceivedLetter } from '$lib/types/orbitalVelocity';
+import type {
+	FixedReport,
+	Letter,
+	LetterId,
+	PilotSave,
+	ReceivedLetter
+} from '$lib/types/orbitalVelocity';
 import { formatCredits } from './goods';
+import { SUMMARY_LENGTH } from './issueReports';
 import { isObject } from './lookTuning';
 
+/** What each fixed report pays, in credits: about as much as a mission. */
+export const BOUNTY = 5000;
+
 const INES = { from: 'Ines Okoro', role: 'Postmaster, Mail Corps' };
+const FEDERATION = { from: 'Terran Federation', role: 'Bureau of Bug Control' };
 const WILMA = { from: 'Wilma Tack', role: 'Dockmaster, Orb Station' };
 
 /**
@@ -98,6 +109,32 @@ export const LETTERS: Record<LetterId, Letter> = {
 	}
 };
 
+function bountyLetter(reports: FixedReport[], each: number): Letter {
+	const one = reports.length === 1;
+	const credits = reports.length * each;
+	return {
+		...FEDERATION,
+		subject: one
+			? `Stipend notice: bug #${reports[0].id} eliminated`
+			: `Stipend notice: ${reports.length} bugs eliminated`,
+		text: [
+			`Citizen: this notice confirms that the Terran Federation has received, reviewed and closed the following bug ${one ? 'report' : 'reports'}, filed by you while in good standing:`,
+			...reports.map(({ id, summary }) => `#${id}: “${summary}”`),
+			one
+				? 'The bug has been located and eliminated. The affected sector is now certified free of bugs.'
+				: 'All bugs listed have been located and eliminated. The affected sectors are now certified free of bugs.',
+			`In recognition of your service in the war on bugs, the Federation has approved a stipend of ${formatCredits(each)}${one ? '' : ` for each bug, for a total of ${formatCredits(credits)}`}. It is enclosed.`,
+			'Should you see another bug, do not approach it. It is every citizen’s duty to report bugs. Reporting is voluntary, and your participation has been noted.',
+			'Thank you for your service, Citizen. The only good bug is a closed bug.'
+		],
+		credits
+	};
+}
+
+/** What a letter in a pilot's mailbox says. */
+export const letterOf = (letter: ReceivedLetter): Letter =>
+	'reports' in letter ? bountyLetter(letter.reports, letter.each) : LETTERS[letter.id];
+
 const LETTER_IDS = Object.keys(LETTERS) as LetterId[];
 
 export const isLetter = (value: unknown): value is LetterId =>
@@ -115,7 +152,20 @@ export function withMail(save: PilotSave, tester = false): PilotSave {
 }
 
 export const newMail = (before: PilotSave, after: PilotSave): LetterId[] =>
-	after.mail.flatMap(({ id }) => (before.mail.some((had) => had.id === id) ? [] : [id]));
+	after.mail.flatMap(({ id }) =>
+		!isLetter(id) || before.mail.some((had) => had.id === id) ? [] : [id]
+	);
+
+/** One letter for all of a pilot's fixed reports that no earlier one was about, or null if there are none. */
+export function bountyMail({ mail, day }: PilotSave, fixed: FixedReport[]): ReceivedLetter | null {
+	const had = new Set(
+		mail.flatMap((letter) => ('reports' in letter ? letter.reports.map(({ id }) => id) : []))
+	);
+	const reports = fixed.filter(({ id }) => !had.has(id));
+	return reports.length
+		? { id: `bounty-${reports[0].id}`, day, read: false, reports, each: BOUNTY }
+		: null;
+}
 
 export const unreadIn = (mail: ReceivedLetter[]): number => mail.filter(({ read }) => !read).length;
 
@@ -128,18 +178,41 @@ export function mailNote(letters: LetterId[]): string {
 		: `There are ${letters.length} letters for you${enclosed}. Any Port authority that takes mail has them.`;
 }
 
+/** What a pilot hears when their reports have been fixed. */
+export const bountyNote = (letter: ReceivedLetter): string =>
+	`Something you reported is fixed. There’s a letter for you from the ${FEDERATION.from}, with ${formatCredits(letterOf(letter).credits ?? 0)} inside. Any Port authority that takes mail has it.`;
+
+function readReports(value: unknown): FixedReport[] {
+	if (!Array.isArray(value)) return [];
+	const reports = new Map<number, FixedReport>();
+	for (const report of value) {
+		if (!isObject(report)) continue;
+		const { id, summary } = report;
+		if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1) continue;
+		if (typeof summary !== 'string') continue;
+		reports.set(id, { id, summary: summary.slice(0, SUMMARY_LENGTH) });
+	}
+	return [...reports.values()];
+}
+
 /** Reads saved mail. Letters that are no longer in the game are left out. */
 export function readMail(value: unknown): ReceivedLetter[] {
 	if (!Array.isArray(value)) return [];
-	const mail = new Map<LetterId, ReceivedLetter>();
+	const mail = new Map<string, ReceivedLetter>();
 	for (const letter of value) {
-		if (!isObject(letter) || !isLetter(letter.id)) continue;
-		const { id, day, read } = letter;
-		mail.set(id, {
-			id,
-			day: typeof day === 'number' && day >= 1 ? Math.floor(day) : 1,
-			read: read === true
-		});
+		if (!isObject(letter)) continue;
+		const { id } = letter;
+		const reports = readReports(letter.reports);
+		const sent = {
+			day: typeof letter.day === 'number' && letter.day >= 1 ? Math.floor(letter.day) : 1,
+			read: letter.read === true
+		};
+		if (isLetter(id)) mail.set(id, { id, ...sent });
+		else if (reports.length) {
+			const first = `bounty-${reports[0].id}` as const;
+			const each = typeof letter.each === 'number' && letter.each > 0 ? letter.each : BOUNTY;
+			mail.set(first, { id: first, ...sent, reports, each });
+		}
 	}
 	return [...mail.values()];
 }

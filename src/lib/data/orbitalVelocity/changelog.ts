@@ -45,7 +45,8 @@ export const CHANGELOG: Release[] = [
 			'Miner class ships have a bonus called Undesired Cargo. Because your cargo is rocks and scrap, pirates don’t hunt you or attack you unprovoked. If you start a fight with them, they fight back, and pirates a mission or an encounter sends after you still come.',
 			'Your ship’s panel has a Hold bar under Heat. It fills up as your hold does, and the number is how many tons of space you have left.',
 			'You can play with a controller now, Xbox or PlayStation style. The left stick points your ship, the left trigger is thrust and the right trigger fires. On a controller without sticks, the D-pad flies instead. Turn off Directional controls in Options if you’d rather have left and right turn the ship. It works in the map, the menus and ports too, and what’s on screen names the buttons instead of the keys while you use it. Controls under Star guides has the full list.',
-			'Your name, credits, the radio, FPS and latency share one panel at the bottom right now, instead of a box each. How many pilots are in the system is there too, next to your name instead of on the radar. While the radio plays, it shows the name of the song. You can still click each part.'
+			'Your name, credits, the radio, FPS and latency share one panel at the bottom right now, instead of a box each. How many pilots are in the system is there too, next to your name instead of on the radar. While the radio plays, it shows the name of the song. You can still click each part.',
+			'When something you reported gets fixed, you get a letter from the Terran Federation with 5,000 cr inside, once the fix is in the game. Every report that gets fixed pays, but only once each. If several are fixed at once, one letter pays for all of them. Reports that were fixed before this update pay too. You can pick up the letter at any Port authority that takes mail. You need an account for it, but not Discord.'
 		]
 	},
 	{

@@ -54,7 +54,6 @@ import {
 	toTranslate,
 	withNote
 } from '$lib/data/orbitalVelocity/notes';
-import { isLetter } from '$lib/data/orbitalVelocity/mail';
 import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { effectsOf, OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
 import { counted, feltBy } from '$lib/data/orbitalVelocity/record';
@@ -712,9 +711,8 @@ export class Dealings {
 		if (letter === undefined)
 			return noteFrom(system, port, { turn, line }, Date.now(), save.rounds);
 		const here = port.postOffice && !isDerelict(port);
-		return here && isLetter(letter) && save.mail.some((had) => had.id === letter)
-			? noteFromLetter(letter, port, system)
-			: null;
+		const had = here && save.mail.find(({ id }) => id === letter);
+		return had ? noteFromLetter(had, port, system) : null;
 	}
 
 	private note(id: string, save: PilotSave, update: Record<string, unknown>): void {

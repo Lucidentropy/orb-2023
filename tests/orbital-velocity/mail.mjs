@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { data, page, render, server, ship, storage } from './game.mjs';
+import { data, database, page, render, server, ship, storage } from './game.mjs';
 
-const { LETTERS, mailNote, newMail, readMail, unreadIn, withLetter, withMail } = await data('mail');
+const { LETTERS, letterOf, mailNote, newMail, readMail, unreadIn, withLetter, withMail } =
+	await data('mail');
 const { FIRST_JOB } = await data('intro');
 const { STORY_STEPS } = await data('missionStories');
 const { taken } = await data('missions');
 const { objectProps, readObjectProps } = await data('objectTuning');
 const { NEW_PILOT, readPilotSave } = await data('pilotSave');
-const { hailNoteId, labelOf, letterNoteId, readNotes, textOf } = await data('notes');
+const { NOTES, hailNoteId, labelOf, letterNoteId, noteFromLetter, readNotes, textOf } =
+	await data('notes');
 const { placePlanet } = await data('planets');
 const { isDerelict } = await data('projects');
 const { SYSTEMS } = await data('systems/index');
@@ -195,6 +197,66 @@ describe('Mail on the server', () => {
 		const one = await fly({ landed: 'orb-station', missions: [mission] });
 		await one.land('orb-prime');
 		assert.deepEqual(ids(one.mail()).sort(), ['alpha', 'first-job', 'welcome']);
+	});
+	const report = (id) => ({ id, summary: `Thing ${id} broke` });
+	const bounties = (mail) => mail.filter(({ id }) => id.startsWith('bounty-'));
+	test('fixed reports share one letter, which pays for each of them once', async () => {
+		database.reset();
+		database.rows.game_reports = [report(7), report(9)];
+		const one = await fly({ day: 3 });
+		await one.land('orb-station');
+		assert.deepEqual(ids(bounties(one.mail())), ['bounty-7']);
+		one.read('bounty-7');
+		one.read('bounty-7');
+		one.read('bounty-8');
+		assert.equal(one.credits(), NEW_PILOT.credits + 10_000);
+		one.note({ letter: 'bounty-7' });
+		assert.match(one.notes()[0].text, /Thing 7 broke[^]*Thing 9 broke/);
+		const save = one.leave();
+		await setImmediate();
+		const paid = database.writes.filter(({ table }) => table === 'game_reports');
+		assert.deepEqual(paid[0].values, [[7, 9]]);
+		// As if marking them as paid had failed, so they're still due.
+		database.rows.game_reports.push(report(12));
+		const again = await fly(save);
+		await again.land('orb-station');
+		const kept = again.leave();
+		assert.deepEqual(
+			bounties(kept.mail).map(({ reports }) => ids(reports)),
+			[[7, 9], [12]]
+		);
+		assert.equal(kept.credits, save.credits);
+		database.reset();
+	});
+	test('bounties wait for the introduction, and a pilot opens without them if they can’t be read', async () => {
+		database.reset();
+		database.rows.game_reports = [report(7)];
+		const early = await fly({ introduced: false });
+		assert.deepEqual(bounties(early.leave().mail), []);
+		database.down = true;
+		const one = await fly({ day: 3 });
+		await one.land('orb-station');
+		assert.deepEqual(bounties(one.leave().mail), []);
+		database.reset();
+	});
+	test('only a real bounty is read from a save, and it fits in a note', () => {
+		const good = { id: 'bounty-7', day: 2, read: false, reports: [], each: 4000 };
+		for (let id = 7; id < 17; id++) good.reports.push({ id, summary: 'x'.repeat(140) });
+		const bad = [
+			{ ...good, id: 'bounty-8', reports: undefined },
+			{ ...good, id: 'bounty-9', reports: [{ id: 0, summary: 'x' }, { id: 9 }] }
+		];
+		assert.deepEqual(readMail([good, ...bad]), [good]);
+		assert.equal(letterOf(good).credits, 40_000);
+		const said = letterOf(good).text.join('\n\n');
+		for (const { id } of good.reports) assert.ok(said.includes(`#${id}: `));
+		const kept = { ...noteFromLetter(good, { name: 'Port' }, { name: 'System' }), day: 1 };
+		assert.equal(kept.text.length, NOTES.longest);
+		assert.deepEqual(readNotes([kept]), [kept]);
+		const html = render(PostOffice, {
+			props: { mail: [good], notes: [], onread() {}, onkeep() {} }
+		}).body;
+		assert.match(html, /Stipend notice: 10 bugs eliminated/);
 	});
 	test('a port without a post office has no mail', async () => {
 		const one = await fly({ system: 'crown', landed: 'crown-observatory' });

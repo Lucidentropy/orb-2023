@@ -13,7 +13,7 @@ const kit = {
 	'$env/dynamic/private': "export const env = { AUTH_SECRET: 'tests' };",
 	'$env/static/private': 'export const DATABASE_URL = "";',
 	// Production rules matter here. Dev mode allows refitting in flight.
-	'$app/environment': 'export const dev = false, browser = false;',
+	'$app/environment': 'export const dev = false, browser = false, version = String(Date.now());',
 	'$app/state':
 		'export const page = { url: new URL("https://example.invalid/orbital-velocity"), params: {}, data: {} };',
 	'$app/navigation':

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
-	import { LETTERS } from '$lib/data/orbitalVelocity/mail';
+	import { letterOf } from '$lib/data/orbitalVelocity/mail';
 	import { letterNoteId } from '$lib/data/orbitalVelocity/notes';
-	import type { BarNote, LetterId, ReceivedLetter } from '$lib/types/orbitalVelocity';
+	import type { BarNote, MailId, ReceivedLetter } from '$lib/types/orbitalVelocity';
 	import MailIcon from './ui/MailIcon.svelte';
 	import WriteDown from './ui/WriteDown.svelte';
 
@@ -11,15 +11,15 @@
 		mail: ReceivedLetter[];
 		notes: BarNote[];
 		/** The pilot opened a letter for the first time. */
-		onread: (id: LetterId) => void;
+		onread: (id: MailId) => void;
 		/** Copies a letter into the pilot's notes. */
-		onkeep: (id: LetterId) => void;
+		onkeep: (id: MailId) => void;
 	}
 
 	let { mail, notes, onread, onkeep }: Props = $props();
 
 	let newest = $derived([...mail].reverse());
-	let openId = $state<LetterId | null>(null);
+	let openId = $state<MailId | null>(null);
 	let open = $derived(newest.find(({ id }) => id === openId) ?? null);
 
 	function pick({ id, read }: ReceivedLetter) {
@@ -49,7 +49,7 @@
 			aria-label="Your mail"
 		>
 			{#each newest as letter (letter.id)}
-				{@const { from, subject } = LETTERS[letter.id]}
+				{@const { from, subject } = letterOf(letter)}
 				<li class="m-0">
 					<button
 						class="game-tile"
@@ -77,7 +77,7 @@
 			{/each}
 		</ul>
 		{#if open}
-			{@const { from, role, subject, text, credits } = LETTERS[open.id]}
+			{@const { from, role, subject, text, credits } = letterOf(open)}
 			<article class="letter game-item flex flex-col gap-5 p-5!">
 				<header class="flex items-start gap-4">
 					<div class="flex min-w-0 flex-1 flex-col gap-2">
