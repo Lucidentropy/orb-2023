@@ -870,6 +870,7 @@
 				{#if kept}
 					<ShowRail
 						large
+						headings
 						items={owned}
 						picked={kept.id}
 						label="Your ships"
@@ -892,6 +893,7 @@
 				{:else if tested}
 					<ShowRail
 						large
+						headings
 						items={testShipsShown}
 						picked={tested.id}
 						label="Test ships"
@@ -906,11 +908,12 @@
 				{:else}
 					<ShowRail
 						large
+						headings
 						items={ships}
 						picked={ship.id}
 						label={port ? 'Ships for sale' : 'Ships'}
 						tag={classWord}
-						centerTag
+						backdropTag
 						tier={({ careerTier }) => careerTier}
 						corner={(option) => sizeClassOf(option).letter}
 						onpick={({ id }) => (chosen = id)}

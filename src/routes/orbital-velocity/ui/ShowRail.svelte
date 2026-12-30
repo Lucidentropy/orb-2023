@@ -19,8 +19,8 @@
 		note: Snippet<[Item]>;
 		/** A few words over an item's picture, such as its class. */
 		tag?: (item: Item) => string;
-		/** Puts those words in the middle of a large card instead of its corner, in capitals. */
-		centerTag?: boolean;
+		/** Writes those words in big, faint capitals across a large card, behind its picture. */
+		backdropTag?: boolean;
 		/** An item's tier, for a large card's top right corner. */
 		tier?: (item: Item) => number | undefined;
 		/** One or two letters in the card's bottom right corner, such as a size class. Nothing for an empty one. */
@@ -29,6 +29,8 @@
 		badge?: (item: Item) => { count: number; label: string };
 		/** Gives the pictures most of the card, and lets the name overlap them a little. */
 		large?: boolean;
+		/** Sets the names in bigger, bolder letters, and the lines under them in a font to match. */
+		headings?: boolean;
 		/** Low tiles instead, with a small picture beside the name. */
 		compact?: boolean;
 		/** Draws an item instead of `picture` or `image`. */
@@ -48,11 +50,12 @@
 		image,
 		note,
 		tag,
-		centerTag = false,
+		backdropTag = false,
 		tier,
 		corner,
 		badge,
 		large = false,
+		headings = false,
 		compact = false,
 		art,
 		ondown,
@@ -120,21 +123,17 @@
 				oncontextmenu={onmenu && ((event) => onmenu(event, item))}
 				{@attach centered(item.id === picked)}
 			>
-				{#if words && !compact}
+				{#if words && large && backdropTag}
+					<span class="backdrop">{words}</span>
+				{:else if words && !compact}
 					<span
-						class={[
-							'block text-orb-muted',
-							centerTag ? 'text-sm uppercase' : 'text-xs',
-							large && 'absolute top-1.5 z-10',
-							large && (centerTag ? 'over inset-x-0 text-center' : 'left-2')
-						]}>{words}</span
+						class={['block text-xs text-orb-muted', large && 'absolute top-1.5 left-2 z-10']}
+						>{words}</span
 					>
 				{/if}
 				{#if large && level}
-					<span class="over absolute top-1.5 right-2 z-10 text-sm">
-						<span class="tier" style:color="var(--game-tier-{level})" aria-hidden="true"
-							>T{level}</span
-						>
+					<span class="tier" style:--tier="var(--game-tier-{level})">
+						<span aria-hidden="true">T{level}</span>
 						<span class="sr-only">Tier {level}</span>
 					</span>
 				{/if}
@@ -154,11 +153,17 @@
 				<span class={['min-w-0', large && 'over relative', compact && 'flex-1']}>
 					<span
 						class={[
+							headings && 'heading',
 							'game-text block truncate leading-tight text-white',
 							compact && mark?.count && 'pr-6'
 						]}>{item.name}</span
 					>
-					<span class={['block truncate text-sm text-orb-muted', letter && 'pr-6']}
+					<span
+						class={[
+							'block truncate text-sm text-orb-muted',
+							headings && 'figures',
+							letter && 'pr-6'
+						]}
 						>{@render note(item)}</span
 					>
 				</span>
@@ -183,10 +188,70 @@
 			0 0 0.5rem var(--game-solid);
 	}
 
-	[aria-pressed='true'] .tier {
-		background: var(--game-solid-ink);
-		box-shadow: 0 0 0 0.125rem var(--game-solid-ink);
+	.tier {
+		position: absolute;
+		top: 0;
+		right: 0;
+		z-index: 1;
+		padding: 0.3125rem 0.375rem;
+		font-family: 'Saira Extra Condensed', var(--font-display);
+		font-size: 1.0625rem;
+		font-weight: 700;
+		line-height: 1;
+		text-shadow:
+			0 0 1px var(--orb-bg-deep),
+			0 0 2px var(--orb-bg-deep),
+			0 1px 3px var(--orb-bg-deep),
+			0 0 5px var(--orb-bg-deep);
+	}
+
+	.tier > span:first-child {
+		color: var(--tier) !important;
+	}
+
+	[aria-pressed='true'] .tier > span:first-child {
+		color: color-mix(in srgb, var(--tier) 22%, var(--game-solid-ink)) !important;
+	}
+
+	[aria-pressed='true'] :is(.tier, .heading, .figures) {
 		text-shadow: none;
+		-webkit-text-stroke: 0;
+	}
+
+	.heading {
+		font-family: 'Saira Extra Condensed', var(--font-display);
+		font-size: 1.3125rem;
+		font-weight: 700;
+		letter-spacing: 0.02em;
+		line-height: 1.375rem;
+	}
+
+	.figures {
+		font-family: 'Rajdhani', var(--font-display);
+		font-size: 1rem;
+		font-weight: 600;
+		line-height: 1.125rem;
+	}
+
+	.backdrop {
+		position: absolute;
+		inset: 0.375rem 0 auto;
+		font-family: 'Saira Extra Condensed', var(--font-display);
+		font-size: 1.875rem;
+		font-weight: 700;
+		line-height: 1;
+		opacity: 0.22;
+		text-align: center;
+		text-transform: uppercase;
+		-webkit-text-stroke: 0;
+	}
+
+	[aria-pressed='true'] .backdrop {
+		opacity: 0.34;
+	}
+
+	.large :is(img, canvas) {
+		position: relative;
 	}
 
 	.low {
@@ -245,6 +310,14 @@
 	@media (height < 50rem) {
 		.large {
 			width: 8rem;
+		}
+
+		.backdrop {
+			font-size: 1.375rem;
+		}
+
+		.heading {
+			font-size: 1.125rem;
 		}
 
 		.large :is(img, canvas) {
