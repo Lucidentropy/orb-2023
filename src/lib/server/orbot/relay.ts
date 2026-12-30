@@ -11,6 +11,7 @@ import {
 	type AnyThreadChannel,
 	type Client,
 	type Guild,
+	type Message,
 	type TextChannel
 } from 'discord.js';
 import { MESSAGE_LIMIT } from '$lib/data/admin/orbotRelay';
@@ -363,6 +364,52 @@ export async function relayPost(
 			: refused,
 		status
 	};
+}
+
+/** One of Orbot's own posts. Those with buttons, such as the LFG board, belong to its other features. */
+async function ownPost(
+	ctx: OrbotContext,
+	id: string,
+	thread: string | null
+): Promise<Message | RelayRefusal> {
+	const channel = await target(ctx, thread);
+	if ('refused' in channel) return channel;
+	if (!(await holdsLease()) || !ctx.live())
+		return { refused: 'Orbot is moving to another copy of the site. Try again.', status: 503 };
+	try {
+		const message: Message = await channel.messages.fetch(id);
+		return message.author.id === ctx.guild.client.user.id && !message.components.length
+			? message
+			: { refused: "That isn't one of Orbot's posts for Claude.", status: 403 };
+	} catch (err) {
+		return (err as { code?: unknown }).code === RESTJSONErrorCodes.UnknownMessage
+			? { refused: `No such message in #${channel.name}.`, status: 404 }
+			: { refused: `Discord wouldn't give the message: ${errorText(err)}`, status: 502 };
+	}
+}
+
+/** Replaces the text of one of Orbot's posts, or deletes it when `text` is null. An edit keeps its pictures. */
+export async function relayChange(
+	ctx: OrbotContext,
+	{ id, thread, text }: { id: string; thread: string | null; text: string | null }
+): Promise<{ id: string; link: string } | RelayRefusal> {
+	const content = text?.replace(/\r\n?/g, '\n').trim();
+	if (content === '') return { refused: 'The message is empty.', status: 400 };
+	if (content && content.length > MESSAGE_LIMIT)
+		return {
+			refused: `One message holds ${MESSAGE_LIMIT} characters, and this is ${content.length}.`,
+			status: 400
+		};
+	const message = await ownPost(ctx, id, thread);
+	if ('refused' in message) return message;
+	try {
+		if (content) await message.edit({ content, allowedMentions: { parse: [] } });
+		else await message.delete();
+	} catch (err) {
+		return { refused: `Discord wouldn't change the message: ${errorText(err)}`, status: 502 };
+	}
+	ctx.log('info', `Claude ${content ? 'edited' : 'deleted'} a post of its own`);
+	return { id, link: message.url };
 }
 
 /** Finds the game's ready-made pictures by names such as `ships/scout`. */

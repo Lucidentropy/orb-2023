@@ -1,7 +1,8 @@
 // Reads and posts in Orbot's Claude channel, asks people about their issue reports and sends game news, all through
 // the live site. Usage is in .claude/skills/ov-chat/SKILL.md.
 import { execFileSync } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -22,15 +23,17 @@ const POLL_MS = 60 * 1000;
 /** How long someone has to stop writing before their answer counts as finished. */
 const SETTLE_MS = 2 * 60 * 1000;
 const VERSION_FILE = 'src/lib/data/orbitalVelocity/version.ts';
+/** About two Discord messages. */
+const MAX_NOTES = 4000;
 
 function stop(message) {
 	console.error(message);
 	process.exit(1);
 }
 
-async function call(query, body, endpoint = 'relay') {
+async function call(query, body, endpoint = 'relay', method = body ? 'POST' : 'GET') {
 	const res = await fetch(`${SITE}/api/orbot/${endpoint}${query}`, {
-		method: body ? 'POST' : 'GET',
+		method,
 		headers: {
 			authorization: `Bearer ${KEY}`,
 			'user-agent': 'orbot-chat',
@@ -143,16 +146,59 @@ async function say(options) {
 	console.log(`Posted${inParts(parts)}: ${link}`);
 }
 
-/** Posts the pushed version's notes once the live site is running it. */
+const messageId = (options) =>
+	/^\d{17,20}$/.test(options.message ?? '') ? options.message : stop('Add --message <message id>.');
+
+/** Replaces the text of one of Orbot's own posts. */
+async function edit(options) {
+	const id = messageId(options);
+	const text = await stdin();
+	const { link } = await call('', { id, thread: options.thread, text }, 'relay', 'PATCH');
+	console.log(`Edited: ${link}`);
+}
+
+/** Deletes one of Orbot's own posts. */
+async function remove(options) {
+	const id = messageId(options);
+	await call('', { id, thread: options.thread }, 'relay', 'DELETE');
+	console.log(`Deleted message ${id}.`);
+}
+
+const versionIn = (source) =>
+	source.match(/VERSION = '([\d.]+)/)?.[1] ?? stop(`No version in ${VERSION_FILE}.`);
+
+/** Changes whenever the version, text or pictures do, so a yes only counts for what was shown. */
+const approvalCode = (...shown) =>
+	createHash('sha256').update(JSON.stringify(shown)).digest('hex').slice(0, 8);
+
+/**
+ * Without --approved, only shows the notes and the code for posting them. With it, posts the pushed version's notes
+ * once the live site is running it.
+ */
 async function notes(options) {
 	const text = await stdin();
 	const pictures = options.pictures
 		?.split(',')
 		.map((name) => name.trim())
 		.filter(Boolean);
+	if (text.length > MAX_NOTES)
+		stop(
+			`Not posted. The notes are ${text.length} characters, and ${MAX_NOTES} is the most. Shorten them.`
+		);
+	if (!options.approved) {
+		const next = versionIn(await readFile(VERSION_FILE, 'utf8'));
+		console.log(`NOT POSTED. Show the user exactly this and wait for their yes:\n`);
+		console.log(`**Orbital Velocity v${next}**\n${text}\n`);
+		console.log(`Pictures: ${pictures?.join(', ') || 'none'}`);
+		console.log(`After their yes, add --approved ${approvalCode(next, text, pictures ?? [])}`);
+		return;
+	}
 	const source = execFileSync('git', ['show', `origin/main:${VERSION_FILE}`], { encoding: 'utf8' });
-	const version =
-		source.match(/VERSION = '([\d.]+)/)?.[1] ?? stop(`No version in ${VERSION_FILE}.`);
+	const version = versionIn(source);
+	if (options.approved !== approvalCode(version, text, pictures ?? []))
+		stop(
+			"Not posted. The version, text or pictures aren't the ones that were shown. Run it without --approved and show the user again."
+		);
 	const deadline = Date.now() + DEPLOY_WAIT_MS;
 	while (true) {
 		let problem;
@@ -251,14 +297,17 @@ const { positionals, values } = parseArgs({
 		thread: { type: 'string' },
 		files: { type: 'string' },
 		reply: { type: 'string' },
+		message: { type: 'string' },
 		pictures: { type: 'string' },
+		approved: { type: 'string' },
 		ticket: { type: 'string' },
 		hours: { type: 'string' },
 		count: { type: 'boolean' }
 	}
 });
-const command = { read, say, notes, ask, answers, wait, news }[positionals[0]];
-if (!command || positionals.length > 1) stop('Use read, say, notes, ask, answers, wait or news.');
+const command = { read, say, edit, remove, notes, ask, answers, wait, news }[positionals[0]];
+if (!command || positionals.length > 1)
+	stop('Use read, say, edit, remove, notes, ask, answers, wait or news.');
 if (!KEY)
 	stop(
 		'ORBOT_RELAY_KEY is missing from .env. Make a key on the Claude tab of /admin/dashboard/orbot.'

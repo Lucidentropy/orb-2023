@@ -1,7 +1,14 @@
+import type { RequestEvent } from './$types';
 import { jsonObject } from '$lib/server/inputs';
 import { notFound } from '$lib/server/notFound';
 import { orbotContext } from '$lib/server/orbot/client';
-import { liveVersion, relayHistory, relayNotes, relayPost } from '$lib/server/orbot/relay';
+import {
+	liveVersion,
+	relayChange,
+	relayHistory,
+	relayNotes,
+	relayPost
+} from '$lib/server/orbot/relay';
 import { allowed, answer, OFFLINE, refuse } from '$lib/server/orbot/relayApi';
 import { rateLimiter } from '$lib/server/rateLimit';
 
@@ -10,6 +17,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_MESSAGES = 500;
 const canRead = rateLimiter(60, 10 * 60 * 1000);
 const canPost = rateLimiter(20, 10 * 60 * 1000);
+const canChange = rateLimiter(20, 10 * 60 * 1000);
 
 /** An optional message or thread ID: null when absent, undefined when it isn't one. */
 function snowflake(value: unknown): string | null | undefined {
@@ -56,3 +64,23 @@ export const POST = async (event) => {
 			: await relayNotes(ctx, String(body.version), body.text, pictures)
 	);
 };
+
+async function change(event: RequestEvent, deleting: boolean) {
+	if (!(await allowed(event))) return notFound(event);
+	const body = await jsonObject(event.request);
+	const id = snowflake(body.id);
+	const thread = snowflake(body.thread);
+	if (!id || thread === undefined || (!deleting && typeof body.text !== 'string'))
+		return refuse('Needs the ID of a message, and text to edit it.', 400);
+	if (!canChange('relay')) return refuse('Too many changes for now.', 429);
+	const ctx = orbotContext();
+	if (!ctx) return refuse(OFFLINE, 503);
+	const text = deleting ? null : (body.text as string);
+	return answer(await relayChange(ctx, { id, thread, text }));
+}
+
+/** Replaces the text of one of Orbot's own posts, by its `id`. */
+export const PATCH = (event) => change(event, false);
+
+/** Deletes one of Orbot's own posts, by its `id`. */
+export const DELETE = (event) => change(event, true);

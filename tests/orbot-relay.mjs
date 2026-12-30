@@ -40,12 +40,18 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const relay = await vite.ssrLoadModule('/src/lib/server/orbot/relay.ts');
-const { GET, POST } = await vite.ssrLoadModule('/src/routes/api/orbot/relay/+server.ts');
+const { GET, POST, PATCH, DELETE } = await vite.ssrLoadModule(
+	'/src/routes/api/orbot/relay/+server.ts'
+);
 
 const CHANNEL = '100000000000000001';
 const OTHER = '100000000000000002';
 const THREAD = '100000000000000003';
 const OTHER_THREAD = '100000000000000004';
+const OWN = '300000000000000001';
+const BOARD = '300000000000000002';
+const THEIRS = '300000000000000003';
+const ELSEWHERE = '300000000000000004';
 const NOW = Date.now();
 const user = (id, username) => ({ id, username, global_name: null });
 const message = (n, extra = {}) => ({
@@ -60,7 +66,7 @@ const message = (n, extra = {}) => ({
 	...extra
 });
 
-let history, sent, reads, allowed, failAt;
+let history, sent, reads, allowed, failAt, posts, changes;
 
 function channel(id, name) {
 	return {
@@ -73,6 +79,20 @@ function channel(id, name) {
 			if (sent.length === failAt) throw new Error('Discord is down');
 			sent.push({ id, options });
 			return { id: '9', url: 'https://discord.com/channels/1/2/9' };
+		},
+		messages: {
+			fetch: async (post) => {
+				const found = posts.get(post);
+				if (found?.channel !== id)
+					throw Object.assign(new Error('Unknown Message'), { code: 10008 });
+				return {
+					author: { id: found.author },
+					components: found.components ?? [],
+					url: `https://discord.com/channels/1/2/${post}`,
+					edit: async (options) => void changes.push({ post, options }),
+					delete: async () => void changes.push({ post, deleted: true })
+				};
+			}
 		}
 	};
 }
@@ -94,6 +114,7 @@ const guild = {
 	members: { me: {}, cache: new Map([['7', { displayName: 'Pilot Seven' }]]) },
 	roles: { cache: new Map() },
 	client: {
+		user: { id: '1' },
 		application: { flags: { bitfield: 1 << 19 }, fetch: async () => {} },
 		rest: {
 			get: async (route, { query }) => {
@@ -110,12 +131,12 @@ const guild = {
 guild.channels.cache.get(OTHER).isThread = () => false;
 
 function request(options = {}) {
-	const { key, query = '', body } = options;
+	const { key, query = '', body, method = body ? 'POST' : 'GET' } = options;
 	const url = new URL(`https://example.invalid/api/orbot/relay${query}`);
 	return {
 		url,
 		request: new Request(url, {
-			method: body ? 'POST' : 'GET',
+			method,
 			headers: {
 				...(key ? { authorization: `Bearer ${key}` } : {}),
 				...(body ? { 'content-type': 'application/json' } : {})
@@ -132,6 +153,13 @@ beforeEach(() => {
 	reads = [];
 	allowed = true;
 	failAt = null;
+	changes = [];
+	posts = new Map([
+		[OWN, { channel: CHANNEL, author: '1' }],
+		[BOARD, { channel: CHANNEL, author: '1', components: [{}] }],
+		[THEIRS, { channel: CHANNEL, author: '7' }],
+		[ELSEWHERE, { channel: OTHER, author: '1' }]
+	]);
 	globalThis.relayContext = { guild, live: () => true, log() {} };
 });
 
@@ -227,6 +255,34 @@ test('posts without pinging anyone', async () => {
 	assert.equal(sent[0].options.reply.messageReference, reply);
 	assert.equal((await POST(request({ key, body: { text: '  ' } }))).status, 400);
 	assert.equal(sent.length, 1);
+});
+
+test('only Orbot’s own posts in the channel can be edited or deleted', async () => {
+	const key = await setUp();
+	const edit = async (id, text, by = key) =>
+		(await PATCH(request({ key: by, method: 'PATCH', body: { id, text } }))).status;
+	const remove = async (id, by = key) =>
+		(await DELETE(request({ key: by, method: 'DELETE', body: { id } }))).status;
+	assert.equal(await edit(OWN, 'hi', 'x'), 404);
+	assert.equal(await remove(OWN, 'x'), 404);
+	for (const [id, status] of [
+		[BOARD, 403],
+		[THEIRS, 403],
+		[ELSEWHERE, 404],
+		['x', 400]
+	]) {
+		assert.equal(await edit(id, 'hi'), status);
+		assert.equal(await remove(id), status);
+	}
+	for (const text of [undefined, null, ' ', 'x'.repeat(2001)])
+		assert.equal(await edit(OWN, text), 400);
+	assert.deepEqual(changes, []);
+	assert.equal(await edit(OWN, ' @everyone short '), 200);
+	assert.equal(await remove(OWN), 200);
+	assert.deepEqual(changes, [
+		{ post: OWN, options: { content: '@everyone short', allowedMentions: { parse: [] } } },
+		{ post: OWN, deleted: true }
+	]);
 });
 
 test('change notes go out once, for the version that is live', async () => {
