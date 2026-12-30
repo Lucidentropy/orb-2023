@@ -145,6 +145,7 @@ import {
 } from '$lib/data/orbitalVelocity/outfits';
 import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
 import { NEW_PILOT, newShip, readPilot, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+import { sellsAmmo } from '$lib/data/orbitalVelocity/desolate';
 import { refuelOf, sellsFuel } from '$lib/data/orbitalVelocity/fuel';
 import {
 	backInGame,
@@ -1820,7 +1821,9 @@ export const orbitalVelocity = {
 		function rearm(id: string, account: Account, ammo: unknown, auto = false): void {
 			const pilot = pilots.get(id);
 			const save = account.save!;
-			if (!pilot || !portOf(pilot)) return refuse(id, 'You need to be landed to rearm');
+			const port = pilot && portOf(pilot);
+			if (!port) return refuse(id, 'You need to be landed to rearm');
+			if (!sellsAmmo(port)) return refuse(id, 'There’s no ammunition for sale here');
 			if (ammo !== undefined && ammo !== null && !isAmmo(ammo)) return;
 			const { cost, rounds, ship } = rearmOf(save.ship, ammo);
 			if (!rounds && auto) return;
@@ -3302,7 +3305,7 @@ export const orbitalVelocity = {
 				}
 				if (update.autoAmmo === true && previous && !previous.ship.landed) {
 					const port = portOf(pilot);
-					if (port && !isDerelict(port)) rearm(player.id, account, null, true);
+					if (port && sellsAmmo(port)) rearm(player.id, account, null, true);
 				}
 			},
 			tick() {

@@ -1,6 +1,11 @@
 <script module lang="ts">
 	/** The last place landed at, so it stays the same picture after a visit to a shop. */
-	let kept: { key: string; picture: HTMLCanvasElement } | null = null;
+	let kept: { key: string; picture: HTMLCanvasElement | ImageBitmap } | null = null;
+
+	function keep(key: string, picture: HTMLCanvasElement | ImageBitmap) {
+		if (kept && 'close' in kept.picture) kept.picture.close();
+		kept = { key, picture };
+	}
 </script>
 
 <script lang="ts">
@@ -15,13 +20,16 @@
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
 	import { untrack } from 'svelte';
-	import { graphics } from './graphics';
-	import { drawGround, padIn } from './groundView';
+	import { graphics, isCalm } from './graphics';
+	import { drawGround, groundCamera, padIn, type DrawGlobe } from './groundView';
 	import { sunlightAt } from './lighting';
+	import { blowOver } from './groundWeather';
 	import { reachOfPicture } from './shipReach';
 
 	/** How long the window has to keep its size before the view is drawn for it, in ms. */
 	const STEADY = 250;
+	/** How long a ground view can take before the planet is shown from space meanwhile, in ms. */
+	const QUICK = 700;
 	/** The most pixels across. */
 	const WIDEST = 1920;
 	/** How a station is framed: its size, and where its middle is, as shares of the picture. */
@@ -42,6 +50,8 @@
 		port: SystemObject;
 		star: StarSystem;
 		ship: ShipClassId;
+		/** A planet with nowhere to land but open ground. */
+		bare?: boolean;
 		portrait: (
 			ctx: CanvasRenderingContext2D,
 			w: number,
@@ -50,6 +60,8 @@
 			across?: number,
 			down?: number
 		) => boolean;
+		/** Draws the other planets in the sky, where there's a scene that has them. */
+		globe?: DrawGlobe;
 		preview: (
 			ctx: CanvasRenderingContext2D | null,
 			ship: ShipClass,
@@ -60,14 +72,17 @@
 		) => boolean | void;
 	}
 
-	let { port, star, ship, portrait, preview }: Props = $props();
+	let { port, star, ship, bare = false, portrait, globe, preview }: Props = $props();
 
 	let width = $state(0);
 	let height = $state(0);
 	let space = $state<HTMLCanvasElement>();
 	let place = $state<HTMLCanvasElement>();
+	let air = $state<HTMLCanvasElement>();
 	/** The ground view is on its canvas. */
 	let landed = $state(false);
+	/** The planet from space stands in for a ground view that takes a while. */
+	let standsIn = $state(false);
 
 	let id = $derived(port.id);
 	/** Ships too big to land send a shuttle down. */
@@ -151,59 +166,67 @@
 	function draw(w: number, h: number, under: HTMLCanvasElement, over: HTMLCanvasElement) {
 		const stop = new AbortController();
 		const timers: ReturnType<typeof setTimeout>[] = [];
+		let weather: (() => void) | null = null;
 		const later = (run: () => void, ms: number) =>
 			timers.push(setTimeout(() => !stop.signal.aborted && run(), ms));
 
-		const withShip = (
-			canvas: HTMLCanvasElement,
-			paint: (ctx: CanvasRenderingContext2D) => void,
-			onGround: boolean
-		) => {
-			const ctx = sized(canvas, w, h);
-			paint(ctx);
-			const add = (tries: number) => {
-				if (!addShip(ctx, w, h, onGround) && tries) later(() => add(tries - 1), RETRY);
-			};
-			add(PATIENCE);
+		const withShip = (ctx: CanvasRenderingContext2D, onGround: boolean, tries = PATIENCE) => {
+			if (!addShip(ctx, w, h, onGround) && tries)
+				later(() => withShip(ctx, onGround, tries - 1), RETRY);
 		};
 
 		if (port.kind === 'planet') {
 			const planet = port;
 			const { surface, atmosphere, cities } = planet;
-			const key = JSON.stringify([id, w, h, graphics.planetDetail, surface, atmosphere, cities]);
-			const show = (picture: HTMLCanvasElement) => {
-				withShip(over, (ctx) => ctx.drawImage(picture, 0, 0, w, h), true);
+			const looks = [surface, atmosphere, cities, star.sky, bare];
+			const key = JSON.stringify([id, w, h, graphics.planetDetail, graphics.nebula, ...looks]);
+			const show = (picture: HTMLCanvasElement | ImageBitmap) => {
+				const ctx = sized(over, w, h);
+				ctx.drawImage(picture, 0, 0, w, h);
+				if (!bare) withShip(ctx, true);
 				landed = true;
+				if (!air || isCalm()) return;
+				const scale = Math.min(1, WIDEST / w);
+				air.width = Math.round(w * scale);
+				air.height = Math.round(h * scale);
+				weather = blowOver(air, picture, planet, groundCamera(planet, bare, w, h));
 			};
 			if (kept?.key === key) show(kept.picture);
 			else {
+				const began = performance.now();
 				const fromSpace = () => {
-					if (!landed && !portrait(sized(under, w, h), w, h)) later(fromSpace, RETRY);
+					if (landed) return;
+					if (!portrait(sized(under, w, h), w, h)) return later(fromSpace, RETRY);
+					later(() => (standsIn = true), QUICK - (performance.now() - began));
 				};
+				// Drawn before the ground view starts, as drawing meanwhile holds up Firefox.
+				fromSpace();
 				later(() => {
-					drawGround(planet, star, lightHere(), w, h, stop.signal)
+					drawGround(planet, star, lightHere(), bare, w, h, stop.signal, globe)
 						.then((picture) => {
 							if (stop.signal.aborted) return;
-							if (!picture) return fromSpace();
-							kept = { key, picture };
+							if (!picture) return;
+							keep(key, picture);
 							show(picture);
 						})
 						.catch((err) => {
 							console.error('[orbital-velocity] ground view failed:', err);
-							if (!stop.signal.aborted) fromSpace();
 						});
 				}, STEADY);
 			}
 		} else {
 			const { stationClass, colors, damage } = port as Station;
 			const key = JSON.stringify([id, w, h, stationClass, colors, damage]);
-			const show = (picture: HTMLCanvasElement) =>
-				withShip(under, (ctx) => ctx.drawImage(picture, 0, 0, w, h), false);
+			const show = (picture: HTMLCanvasElement | ImageBitmap) => {
+				const ctx = sized(under, w, h);
+				ctx.drawImage(picture, 0, 0, w, h);
+				withShip(ctx, false);
+			};
 			const take = () => {
 				const picture = document.createElement('canvas');
 				const { share, across, down } = STATION;
 				if (!portrait(sized(picture, w, h), w, h, share, across, down)) return later(take, RETRY);
-				kept = { key, picture };
+				keep(key, picture);
 				show(picture);
 			};
 			if (kept?.key === key) show(kept.picture);
@@ -211,6 +234,7 @@
 		}
 		return () => {
 			stop.abort();
+			weather?.();
 			timers.forEach(clearTimeout);
 		};
 	}
@@ -222,7 +246,13 @@
 	class="scene pointer-events-none absolute inset-0 overflow-hidden"
 	aria-hidden="true"
 >
-	<canvas bind:this={space} class="absolute inset-0 size-full object-cover"></canvas>
+	<canvas
+		bind:this={space}
+		class={[
+			'absolute inset-0 size-full object-cover transition-opacity duration-500 motion-reduce:transition-none',
+			port.kind === 'planet' && !standsIn && 'opacity-0'
+		]}
+	></canvas>
 	<canvas
 		bind:this={place}
 		class={[
@@ -230,7 +260,14 @@
 			!landed && 'opacity-0'
 		]}
 	></canvas>
-	<div class="shade absolute inset-0"></div>
+	<canvas
+		bind:this={air}
+		class={[
+			'absolute inset-0 size-full object-cover transition-opacity duration-1000 motion-reduce:transition-none',
+			!landed && 'opacity-0'
+		]}
+	></canvas>
+	<div class={['shade absolute inset-0', bare && 'open']}></div>
 </div>
 
 <style>
@@ -245,5 +282,12 @@
 			linear-gradient(var(--orb-bg-deep), transparent 34%),
 			linear-gradient(to top, var(--orb-bg-deep) 12%, transparent 52%);
 		opacity: 0.88;
+	}
+
+	/* Open ground has nothing to visit, so only the footer covers it. */
+	.shade.open {
+		background:
+			linear-gradient(var(--orb-bg-deep), transparent 34%),
+			linear-gradient(to top, var(--orb-bg-deep) 8%, transparent 20%);
 	}
 </style>

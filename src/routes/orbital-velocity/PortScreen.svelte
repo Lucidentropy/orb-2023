@@ -21,6 +21,7 @@
 	import { formatCredits, marketOf, systemOf } from '$lib/data/orbitalVelocity/goods';
 	import { unreadIn } from '$lib/data/orbitalVelocity/mail';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { hasNoPort, isDesolate, sellsAmmo } from '$lib/data/orbitalVelocity/desolate';
 	import { refuelOf, sellsFuel } from '$lib/data/orbitalVelocity/fuel';
 	import { pardonCost, portFaction } from '$lib/data/orbitalVelocity/law';
 	import { roomFor } from '$lib/data/orbitalVelocity/missions';
@@ -134,6 +135,7 @@
 		/** Another window is over this one, so keys aren't for the port. */
 		covered: boolean;
 		portrait: ComponentProps<typeof PortScene>['portrait'];
+		globe: ComponentProps<typeof PortScene>['globe'];
 		preview: ComponentProps<typeof PortScene>['preview'];
 		previewWeapon: (
 			ctx: CanvasRenderingContext2D | null,
@@ -224,6 +226,7 @@
 		aside,
 		covered,
 		portrait,
+		globe,
 		preview,
 		previewWeapon,
 		diagram,
@@ -272,15 +275,8 @@
 	/** The shared project that's still rebuilding this station. */
 	let rebuilding = $derived(isDerelict(port) ? projectAt(port) : null);
 	/** Somewhere to land, and nothing else. */
-	let bare = $derived(
-		!rebuilding &&
-			!port.waystation &&
-			!!port.quiet &&
-			!port.shipyard &&
-			!port.outfitter &&
-			!port.postOffice &&
-			!Object.keys(marketOf(port)).length
-	);
+	let bare = $derived(hasNoPort(port));
+	let desolate = $derived(isDesolate(port));
 	/** These fill the window, and buying is what they're for. */
 	let showroom = $derived(view === 'shipyard' || view === 'outfitter');
 	/** The main page has a picture of the place all over it. */
@@ -387,12 +383,13 @@
 							? `${stored} ${stored === 1 ? 'thing' : 'things'} in your storage here`
 							: 'Weapons and equipment'
 					},
-				magazinesOf(ship).length && {
-					place: 'ammo',
-					label: TITLES.ammo,
-					note: rearming ? `Fill up for ${formatCredits(rearming)}` : 'Every magazine is full',
-					news: !!rearming
-				},
+				sellsAmmo(port) &&
+					magazinesOf(ship).length && {
+						place: 'ammo',
+						label: TITLES.ammo,
+						note: rearming ? `Fill up for ${formatCredits(rearming)}` : 'Every magazine is full',
+						news: !!rearming
+					},
 				sellsFuel(port) && {
 					place: 'fuel',
 					label: 'Buy fuel',
@@ -633,7 +630,7 @@
 <GameWindow
 	title={view === 'port' ? port.name : view === 'bar' ? bar.name : TITLES[view]}
 	kicker={view === 'port'
-		? `${system} system · ${rebuilding ? 'Derelict' : bare ? 'No port' : port.waystation ? 'Small port' : `Tech ${techOf(port)}`}`
+		? `${system} system · ${rebuilding ? 'Derelict' : desolate ? 'Desolate' : bare ? 'No port' : port.waystation ? 'Small port' : `Tech ${techOf(port)}`}`
 		: port.name}
 	prominent={outside || view === 'bar'}
 	size={showroom ? 'full' : 'medium'}
@@ -743,14 +740,17 @@
 		/>
 	{:else}
 		{#if ready}
-			<PortScene {port} {star} ship={ship.shipClass} {portrait} {preview} />
+			<PortScene {port} {star} ship={ship.shipClass} {bare} {portrait} {globe} {preview} />
 		{/if}
 		<div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 sm:px-5">
 			<p class="about m-0 max-w-md text-lg text-white">{port.description}</p>
 			{#if bare}
-				<p class="about m-0 max-w-md text-orb-muted">
-					There’s no port here, only somewhere flat enough to set down.{#if !sellsFuel(port)}
-						Nobody sells fuel.{/if}
+				<p class="about m-0 max-w-md text-white">
+					{#if desolate}
+						<strong>Desolate:</strong> There’s nothing here, only somewhere flat enough to set down.
+					{:else}
+						There’s no port here, only somewhere flat enough to set down.
+					{/if}
 				</p>
 			{:else if port.waystation}
 				<p class="about m-0 max-w-md text-orb-muted">

@@ -14,6 +14,7 @@ import { graphics, isCalm } from './graphics';
 import type { Pause } from './pause';
 import { between, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import { StarField, type Star } from './starField';
+import { NEBULA } from './nebulaShader';
 import { finishGpu, startGpu } from './gpuMeter';
 import { fromHex } from '$lib/orbitalVelocity/colors';
 import { textureTarget, type Stage } from './stage';
@@ -44,6 +45,7 @@ uniform float uSoftness;
 uniform vec3 uCloud;
 uniform vec3 uAccent;
 uniform vec3 uCore;
+uniform int uLoops;
 out vec4 color;
 
 float hash(vec2 p) {
@@ -63,38 +65,10 @@ float noise(vec2 p) {
 	);
 }
 
-float fbm(vec2 p) {
-	float sum = 0.0;
-	float weight = 1.0;
-	float total = 0.0;
-	for (int i = 0; i < 6; i++) {
-		sum += weight * noise(p);
-		total += weight;
-		p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.3;
-		weight *= 0.5 - 0.3 * uSoftness;
-	}
-	return sum / total;
-}
-
+${NEBULA}
 void main() {
-	vec2 p = (vUv - 0.5) * vec2(${ASPECT}, 1.0) / uZoom;
-	vec2 q = p * 2.4 + uOffset;
-	vec2 warp = vec2(fbm(q), fbm(q + 5.2)) - 0.5;
-	float gas = fbm(q + warp * 2.2);
-	float wisps = fbm(q * 2.3 + warp * 3.5 + 11.0);
-
-	// A loose diagonal river of gas, so there are bright regions and properly empty ones.
-	float across = dot(p, normalize(vec2(-0.45, 1.0))) + warp.x * 0.55;
-	float river = exp(-across * across * 11.0);
-	float density = smoothstep(0.32, 0.8, gas) * (0.12 + 0.88 * river);
-	density *= 0.55 + 0.9 * wisps;
-
-	float dust = smoothstep(0.5, 0.72, fbm(q * 1.5 - warp * 3.0 + 31.0)) * river;
-	float hue = smoothstep(0.4, 0.62, fbm(q * 0.7 + 47.0));
-	float hot = pow(smoothstep(0.5, 0.82, gas * 0.65 + wisps * 0.4), 2.0) * river;
-
-	vec3 light = mix(uCloud, uAccent, hue) * density * 1.9 + uCore * hot * 0.5;
-	light *= (1.0 - 0.8 * dust) * uBrightness;
+	vec2 p = (vUv - 0.5) * vec2(${ASPECT}, 1.0);
+	vec3 light = nebula(p, uOffset, vec3(uBrightness, uZoom, uSoftness), uCloud, uAccent, uCore);
 	vec3 shown = pow(light, vec3(1.0 / 2.2));
 	// Dark gradients band badly in 8 bits, which a little noise hides.
 	shown += (hash(gl_FragCoord.xy) + hash(gl_FragCoord.xy + 91.7) - 1.0) / 255.0;

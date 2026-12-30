@@ -1,7 +1,20 @@
+/** The categories on the Tests tab, which sorts them and their tests by name. */
+export const SANDBOX_GROUPS = [
+	'Careers',
+	'Controller',
+	'Fighting',
+	'Flying',
+	'In port',
+	'Landing',
+	'Tractor beams'
+] as const;
+
 export interface SandboxScenario {
 	id: string;
-	/** The heading it goes under. */
-	group: string;
+	/** The category it goes in. */
+	group: (typeof SANDBOX_GROUPS)[number];
+	/** The submenu of the category it goes in, for categories that get long. Any name makes one. */
+	subgroup?: string;
 	label: string;
 	/** What to do once it's set up. */
 	about: string;
@@ -34,7 +47,8 @@ const stationAt = (type: string, name: string, x: number) => ({
 export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	{
 		id: 'salvage-cut',
-		group: 'Salvage',
+		group: 'Careers',
+		subgroup: 'Mining & Salvage',
 		label: 'Cut up wrecks',
 		about:
 			'Three ships blow up around your Vulture. Get close to a wreck and press Space to turn the salvage gear on. What comes off drifts to you. Space again stows the arms.',
@@ -45,7 +59,8 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'salvage-tow',
-		group: 'Salvage',
+		group: 'Careers',
+		subgroup: 'Mining & Salvage',
 		label: 'Tow a wreck to port',
 		about:
 			'A Corvette blows up beside your Vulture. Target the wreck, get alongside and press B to hook it on. Then land at the shipyard, which buys scrap.',
@@ -57,7 +72,8 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'salvagers',
-		group: 'Salvage',
+		group: 'Careers',
+		subgroup: 'Mining & Salvage',
 		label: 'Salvage ships show up',
 		about:
 			'Five wrecks that nobody is working on. Salvage ships jump in within a minute or so, nine times out of ten, and wait nearby. Once the wrecks have been left alone for a while they cut them up or tow them to the shipyard.',
@@ -114,7 +130,8 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'salvagers-fight',
-		group: 'Salvage',
+		group: 'Careers',
+		subgroup: 'Mining & Salvage',
 		label: 'Salvage ships around a fight',
 		about:
 			'Four wrecks, and a fight right next to them. The salvage ships that turn up circle around it, back off when it gets close, and move in once it’s over.',
@@ -132,7 +149,8 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'salvagers-yours',
-		group: 'Salvage',
+		group: 'Careers',
+		subgroup: 'Mining & Salvage',
 		label: 'Lose your ship to salvagers',
 		about:
 			'Three salvage ships are on their way in, and a pirate destroyer is after your Shuttlecraft. Once it gets you, they all go for your wreck while you’re looking at the window about it.',
@@ -146,7 +164,8 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'undesired-cargo',
-		group: 'Fighting',
+		group: 'Careers',
+		subgroup: 'Mining & Salvage',
 		label: 'Pirates leave Miners alone',
 		about:
 			'There’s a pirate raid on and four pirate Fighters around your Miner, and none of them come for you. Keep shooting one and they fight back. To compare, start this test over and switch to a Light freighter: they attack within half a minute or so.',
@@ -169,7 +188,8 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'tow-mission',
-		group: 'Missions',
+		group: 'Careers',
+		subgroup: 'Mining & Salvage',
 		label: 'Tow a stranded ship',
 		about:
 			'Land and take the towing job at the Mission center. Take off, fly up to the ship that’s adrift, press B to hook it up and bring it to the port it’s for.',
@@ -180,7 +200,8 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'bulk-contract',
-		group: 'Missions',
+		group: 'Careers',
+		subgroup: 'Freight baron',
 		label: 'Freight baron contract',
 		about:
 			'You fly a Hinterland, which is big enough for any of them. Land, take the contract at the Mission center and bring the load to the other port.',
@@ -191,7 +212,8 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'smuggling',
-		group: 'Missions',
+		group: 'Careers',
+		subgroup: 'Freelancer',
 		label: 'Smuggle past a blockade',
 		about:
 			'You fly a Blockade runner, and every patrol here scans whoever comes close. Land, take the smuggling job at the Mission center and fly right past the Corvettes on the way to the other port. They get nothing. To compare, start this test over, switch to a Heavy freighter and do the same: once one has been next to you for a few seconds you’re fined and the job is lost.',
@@ -204,7 +226,7 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'fuel',
-		group: 'Landing',
+		group: 'In port',
 		label: 'Pay for fuel',
 		about:
 			'Your Light freighter is nearly out of fuel and you have 20,000 cr. Land at the station. With the checkbox on the Buy fuel button ticked it fills up by itself, and without it you click to buy. The price comes off your credits either way.',
@@ -218,7 +240,7 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'ammo',
-		group: 'Landing',
+		group: 'In port',
 		label: 'Pay for ammunition',
 		about:
 			'Fire a few of your Corvette’s missiles with 1 and 2, then land. Tick the checkbox on the Ammo depot to fill up, and from then on it’s done whenever you land.',
@@ -231,7 +253,7 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'no-fuel',
-		group: 'Landing',
+		group: 'In port',
 		label: 'Places without fuel',
 		about:
 			'Target the two stations and the one above has Fuel: None. Land there and there’s no Buy fuel button. The one on the right sells it.',
@@ -250,7 +272,7 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'controller',
-		group: 'Flying',
+		group: 'Controller',
 		label: 'Fly with a controller',
 		about:
 			'Connect a controller and press any button on it. Point the ship with the left stick, thrust with the left trigger and fire with the right one. A pirate Fighter comes at you from above. Click the right stick to target it, and use the D-pad for the secondaries. Hold Y for the ring, point at something and let go. Then press A to land at the station and go through its windows with the D-pad, A and B.',
@@ -356,8 +378,54 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
-		id: 'full-complement',
+		id: 'random-ground',
 		group: 'Landing',
+		label: 'Land on generated planets',
+		about:
+			'Nine empty planets made from seeds, as the game makes its own: three earthlike, two desert, and one each of water, ice, lava and cratered rock. Land on them to see each from the ground, with the others and a ringed gas giant in its sky. Where there’s air, it carries snow, sand or embers.',
+		commands: [
+			{
+				do: 'add',
+				view: false,
+				things: [
+					['earthlike', 11],
+					['earthlike', 24],
+					['earthlike', 37],
+					['desert', 5],
+					['desert', 18],
+					['waterWorld', 7],
+					['ice', 3],
+					['lava', 9],
+					['crateredRock', 14]
+				].map(([type, random], i) => ({
+					kind: 'planet',
+					type,
+					random,
+					landable: true,
+					quiet: true,
+					market: 'none',
+					shipyard: false,
+					outfitter: false,
+					postOffice: false,
+					radius: 90,
+					x: 300 + (i % 3) * 400,
+					y: Math.floor(i / 3) * 400
+				}))
+			},
+			{
+				do: 'add',
+				view: false,
+				things: [
+					{ kind: 'planet', type: 'gasGiant', random: 21, look: { rings: {} }, x: 1900, y: 400 }
+				]
+			},
+			{ do: 'player', ship: 'shuttle', ...START, angle: 90 }
+		]
+	},
+	{
+		id: 'full-complement',
+		group: 'Careers',
+		subgroup: 'Passenger pilot',
 		label: 'Full crew on a small ship',
 		about:
 			'You fly a Jitney, the smallest Passenger pilot ship, with five crew aboard and one sitting out. Open the Crew tab of the status window to see them all in their seats. Land at the shipyard to swap who sits where. To compare, switch to a Shuttlecraft, which only has a seat for the first of them.',
@@ -377,7 +445,8 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'tally-staff',
-		group: 'Landing',
+		group: 'Careers',
+		subgroup: 'Trader',
 		label: 'Get hired by Tally',
 		about:
 			'You fly a Trader ship and Tally Mercantile likes you. Land, go to the Port authority’s Licenses and get the Tally staff pass for free. There’s no freight gate here to use it on.',
@@ -403,7 +472,7 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	},
 	{
 		id: 'bug-bounty',
-		group: 'Landing',
+		group: 'In port',
 		label: 'Letter for fixed reports',
 		about:
 			'Two reports you sent have been fixed. Land, go to the Port authority and open the letter about them. It pays for both the first time you open it, and nothing after that.',

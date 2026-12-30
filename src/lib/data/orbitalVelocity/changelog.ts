@@ -33,6 +33,7 @@ export const CHANGELOG: Release[] = [
 			'The market has a 1,000 t button when you fly a Freight baron ship.',
 			'An escort adds at most 3,000 t to your hold, and a ship you board has at most 4,000 t aboard.',
 			'Planets with no port have a view from the ground now when you land: craters, dunes, ice or whatever the planet is made of. They used to show a landing pad and buildings that weren’t there. Where there’s no air, the sky is black with the system’s nebula in it.',
+			'The other planets of the system are in the sky when you’ve landed on one. Where there’s air, snow, sand or embers blow past, unless you have reduced motion on.',
 			'In Firefox on Windows, landing on a planet shows the view from the ground too, instead of the planet from space. The first time on each type of planet it takes a few seconds, and you see the planet from space until then.',
 			'Places with nothing on them are marked Desolate when you target them or land there. The Ammo depot is only at ports now, so you can’t fill up on ammunition in the middle of nowhere anymore.',
 			'Destroyed ships leave a wreck now, which drifts around for about 12 minutes. With a salvage tool you can target it and cut it up for scrap, machinery, electronics and sometimes a weapon that’s still in one piece.',

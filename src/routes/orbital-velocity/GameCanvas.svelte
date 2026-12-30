@@ -12451,6 +12451,7 @@
 								aside={panel === 'system' || panel === 'ship'}
 								covered={!!panel || mapOpen || !!eventShown || !!radial || !!spaceMenu}
 								portrait={(ctx, ...framing) => scene.portrait(ctx, here, ...framing)}
+								globe={(...drawn) => scene.globe(...drawn)}
 								preview={drawPreview}
 								previewWeapon={drawWeapon}
 								diagram={drawDiagram}

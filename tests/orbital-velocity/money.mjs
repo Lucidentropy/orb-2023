@@ -14,6 +14,7 @@ const { cantTake, offerOf, taken } = await data('missions');
 const { canCarry, OUTFITS, readFit } = await data('outfits');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { cantBuyOutfit, cantBuyShip, LICENSES, techOf } = await data('prices');
+const { hasNoPort, isDesolate, sellsAmmo } = await data('desolate');
 const { fuelPrice, refuelOf, sellsFuel } = await data('fuel');
 const { projectPort, PROJECTS, setDeliveries } = await data('projects');
 const { SHIPS } = await data('ships');
@@ -463,6 +464,31 @@ describe('Buying equipment', () => {
 			const full = after < credits;
 			assert.deepEqual([own.credits, own.ship.rounds === undefined], [after, full]);
 		}
+		const [system, empty] = SYSTEMS.flatMap(({ id, objects }) =>
+			objects.filter(isDesolate).map((object) => [id, object.id])
+		)[0];
+		const out = await join({ ship: spent, credits: cost + 5, system, landed: null });
+		out.update(system, { landed: null, autoAmmo: true });
+		out.update(system, { landed: empty, autoAmmo: true });
+		out.say('rearm');
+		assert.ok(out.refused().includes('There’s no ammunition for sale here'));
+		assert.equal(out.saved().credits, cost + 5);
+	});
+	test('ammunition is sold at every port, but not where there is none', () => {
+		const place = { ...prime, landable: true };
+		const empty = {
+			...place,
+			quiet: true,
+			market: 'none',
+			shipyard: false,
+			outfitter: false,
+			postOffice: false
+		};
+		assert.ok(sellsAmmo(place) && !isDesolate(place));
+		assert.ok(!sellsAmmo(empty) && isDesolate(empty));
+		assert.ok(sellsAmmo({ ...empty, waystation: true }));
+		const fuelOnly = { ...empty, fuel: 'yes' };
+		assert.ok(hasNoPort(fuelOnly) && !isDesolate(fuelOnly) && !sellsAmmo(fuelOnly));
 	});
 });
 

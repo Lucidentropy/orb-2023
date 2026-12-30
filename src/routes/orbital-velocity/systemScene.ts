@@ -7,7 +7,7 @@ import { AsteroidRenderer } from './asteroidRenderer';
 import type { ChaseCamera, PlanetOccluder, ViewRotation } from './chaseCamera';
 import type { SkyGlow } from './fog';
 import { Glare } from './glare';
-import { sunlightAt } from './lighting';
+import { sunlightAt, type Sunlight } from './lighting';
 import { gentle, nextFrame, type Pause } from './pause';
 import { PhenomenonRenderer } from './phenomenonRenderer';
 import { companionPlace, PlanetRenderer } from './planetRenderer';
@@ -319,6 +319,23 @@ export class SystemScene {
 		});
 		if (object.kind === 'planet') return this.planets.shows(object);
 		return object.kind !== 'station' || this.stations.shows(object);
+	}
+
+	/**
+	 * Draws the planet with this ID alone in the middle of a square canvas, `half` of its radii from there to each
+	 * edge, lit from `from`. Returns false while the planet is still being made or fading in.
+	 */
+	globe(ctx: CanvasRenderingContext2D, id: string, half: number, from: LinearColor): boolean {
+		const { planets, stage, system } = this;
+		const planet = system.objects.find((object) => object.id === id);
+		if (planet?.kind !== 'planet' || !planets.shows(planet)) return false;
+		const size = 2 * half * planet.radius;
+		const sun: Sunlight = { from, color: [1, 1, 1], sky: [1, 1, 1], shade: null, lit: 1 };
+		stage.print(ctx, () => {
+			stage.zoom(ctx.canvas.width / size);
+			planets.draw(planet, planet.x, planet.y, size, size, sun);
+		});
+		return true;
 	}
 
 	/** Makes every planet's maps fine enough for a radius of this many pixels, even before they're first made. */
