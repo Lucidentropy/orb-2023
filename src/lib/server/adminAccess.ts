@@ -65,7 +65,7 @@ const PERMISSION_PATHS: [string, Permission][] = [
 ];
 
 // Open to everyone even though a path above covers them.
-const OPEN_PATHS = ['/api/orbital-velocity/online'];
+const OPEN_PATHS = ['/api/orbital-velocity/online', '/api/orbital-velocity/stories'];
 
 const matchesPath = (paths: string[], pathname: string) =>
 	paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));

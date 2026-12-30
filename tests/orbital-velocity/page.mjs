@@ -11,7 +11,8 @@ const { default: Outfitter } = await page('Outfitter.svelte');
 const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
 const { formatCredits } = await data('goods');
 const { sellsShip } = await data('prices');
-const { findSystem } = await data('systems/index');
+const { fitTabOf, fitTabsFor } = await data('outfitterTabs');
+const { findSystem, SYSTEMS } = await data('systems/index');
 const { hardpointsOf, OUTFITS, spaceOf } = await data('outfits');
 const { SHIPS } = await data('ships');
 
@@ -85,7 +86,7 @@ describe('Page loading and title screen', () => {
 			const data = await visit({ id: 'three', displayName: 'Sam', flags });
 			assert.deepEqual(data.rights, NO_RIGHTS);
 			const { body } = render(Page, { props: { data } });
-			assert.match(body, /isn’t enabled for your account yet/);
+			assert.match(body, /Your account needs approval to play the alpha/);
 			assert.match(body, /<button[^>]* disabled[^>]*>\s*Start game/);
 			assert.match(body, /Planet|planet/);
 		}
@@ -210,11 +211,11 @@ describe('Port components', () => {
 		const swapped = outfitter({ ...handcart, mounts: [other.id] });
 		assert.doesNotMatch(button(swapped), / disabled/);
 		assert.match(swapped, /Fit to[^<]*(<!--.*?-->)*\s*gun 1/);
-		const gun = outfitter({ ...handcart, mounts: [other.id] }, 'ship')
+		const gun = outfitter({ ...handcart, mounts: [other.id] }, 'guns')
 			.match(/<li[\s\S]*?<\/li>/g)
 			.find((row) => row.includes(`aria-label="Gun 1: ${other.name}"`));
 		assert.ok(gun);
-		const bare = outfitter({ ...handcart, mounts: [null] }, 'ship');
+		const bare = outfitter({ ...handcart, mounts: [null] }, 'guns');
 		assert.match(bare, /aria-label="Gun 1: empty"/);
 		assert.doesNotMatch(bare, /Your gear/);
 
@@ -231,6 +232,67 @@ describe('Port components', () => {
 		const none = outfitter(newShip(unarmed.id));
 		assert.match(button(none), / disabled/);
 		assert.match(none, /no gun hardpoint|Doesn’t fit this ship/);
+	});
+
+	test('each part of the ship has a tab with only what goes there', () => {
+		const ship = { ...newShip('handcart'), outfits: ['mass-scanner', 'fuel-tank'] };
+		const tabs = outfitter(ship)
+			.match(/<button[^>]*role="tab"[\s\S]*?<\/button>/g)
+			.map((tab) => tab.match(/truncate leading-tight[^>]*>(?:<!--.*?-->)*([^<]+)/)[1].trim());
+		assert.deepEqual(tabs, ['Shop', 'Secondaries', 'Fit guns/turrets', 'Sensors', 'Equipment']);
+		const rows = (part) =>
+			outfitter(ship, part)
+				.match(/<li[\s\S]*?<\/li>/g)
+				?.join() ?? '';
+		assert.match(rows('sensors'), /Mass scanner/);
+		assert.doesNotMatch(rows('sensors'), /Fuel tank|Gun 1/);
+		assert.match(rows('equipment'), /Fuel tank/);
+		assert.doesNotMatch(rows('equipment'), /Mass scanner|Gun 1/);
+		assert.match(rows('guns'), /Gun 1/);
+		assert.doesNotMatch(rows('guns'), /Mass scanner|Fuel tank/);
+
+		const fitTabs = fitTabsFor('handcart');
+		for (const outfit of Object.values(OUTFITS)) {
+			const { mounts, inside } = fitTabOf(fitTabs, outfit);
+			assert.ok(outfit.mount ? mounts.includes(outfit.mount) : inside(outfit), outfit.id);
+		}
+	});
+
+	test('storage shows ships and equipment here, and what is at other ports apart from it', () => {
+		const other = Object.values(SYSTEMS)
+			.flatMap(({ id, objects }) => objects.map((port) => ({ system: id, port })))
+			.find(({ port }) => port.outfitter && port.shipyard && port.id !== yard.id);
+		const at = { system: other.system, port: other.port.id };
+		const here = { system: star.id, port: yard.id };
+		const html = render(Outfitter, {
+			props: {
+				ship: newShip('shuttle'),
+				port: yard,
+				part: 'storage',
+				onspares() {},
+				holdings: {
+					...NEW_PILOT,
+					spares: [{ id: 'cloak-scanner' }],
+					storage: [
+						{ ...here, spares: [{ id: 'fuel-tank' }, { id: 'fuel-tank' }] },
+						{ ...at, spares: [{ id: 'mass-scanner' }] }
+					],
+					hangar: [
+						{ id: 'ship-1', ship: newShip('fighter'), ...here },
+						{ id: 'ship-2', ship: newShip('handcart'), ...at }
+					]
+				}
+			}
+		}).body;
+		const part = (label) => html.split(`aria-label="${label}"`)[1].split('</section>')[0];
+		assert.match(part('Stored here'), /Fuel tank/);
+		assert.match(part('Stored here'), /× 2/);
+		assert.ok(part('Stored here').includes(SHIPS.fighter.name));
+		assert.doesNotMatch(part('Stored here'), /Mass scanner|away/);
+		assert.match(part('In your hold'), /Cloak scanner/);
+		assert.match(part('Stored elsewhere'), /Mass scanner/);
+		assert.ok(part('Stored elsewhere').includes(SHIPS.handcart.name));
+		assert.ok(part('Stored elsewhere').includes(other.port.name));
 	});
 
 	test('the outfitter has a row for everything that equipment does', async () => {

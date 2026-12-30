@@ -43,6 +43,7 @@
 		creator: boolean;
 		/** Shows the tuners, which write the game's source files. */
 		local: boolean;
+		comments: boolean;
 		onopen: (page: CodexPage) => void;
 		/** Called once a change is saved. */
 		onchange: () => void;
@@ -58,6 +59,7 @@
 		admin,
 		creator,
 		local,
+		comments,
 		preview,
 		previewWeapon,
 		previewCaptain,
@@ -301,7 +303,7 @@
 	{#if mentions.length}
 		<CodexList title="Mentioned in" found={mentions} {onopen} />
 	{/if}
-	<CodexComments page="{section.id}:{entry.id}" {admin} />
+	{#if comments}<CodexComments page="{section.id}:{entry.id}" {admin} />{/if}
 </article>
 
 <style>

@@ -32,7 +32,7 @@ export const CHANGELOG: Release[] = [
 			'Buying or selling a lot of one good moves its price a fifth as much as before, for everyone.',
 			'The market has a 1,000 t button when you fly a Freight baron ship.',
 			'An escort adds at most 3,000 t to your hold, and a ship you board has at most 4,000 t aboard.',
-			'Planets with no port have a view from the ground now when you land: craters, dunes, ice or whatever the planet is made of. They used to show a landing pad and buildings that weren’t there. Your ship is no longer in the picture on any planet. Where there’s no air, the sky is black with the system’s nebula in it.',
+			'Planets with no port have a view from the ground now when you land: craters, dunes, ice or whatever the planet is made of. They used to show a landing pad and buildings that weren’t there. Where there’s no air, the sky is black with the system’s nebula in it.',
 			'In Firefox on Windows, landing on a planet shows the view from the ground too, instead of the planet from space. The first time on each type of planet it takes a few seconds, and you see the planet from space until then.',
 			'Places with nothing on them are marked Desolate when you target them or land there. The Ammo depot is only at ports now, so you can’t fill up on ammunition in the middle of nowhere anymore.',
 			'Destroyed ships leave a wreck now, which drifts around for about 12 minutes. With a salvage tool you can target it and cut it up for scrap, machinery, electronics and sometimes a weapon that’s still in one piece.',
@@ -56,8 +56,12 @@ export const CHANGELOG: Release[] = [
 			'The bottom right corner of the system map says how far across the system is, in light seconds (Ls).',
 			'On the radar and the system map, ships are triangles that point where their nose does. Planets are circles, and stations and crates are squares. The line behind a moving ship is a trail of dots now, and the system map has it too.',
 			'Outfitters sell a Threat analyzer. It colors ships on the radar and the system map: green for friends, blue for neutral, red for hostile and gray for ships without power. Friends are your escorts and ships of any faction you’re Friendly with or better. If you have a faction scanner too, these colors replace its own.',
+			'The outfitter has a row of tabs across the top: Shop, Secondaries, Fit guns/turrets, Sensors, Equipment and Storage. They take the place of Fit your ship, and each one only shows the things that go there. You can still drag things on and off your ship, or right-click them. Your secondaries are in boxes over the ship.',
+			'The Storage tab at the outfitter shows the ships and equipment you keep at that port, laid out like an inventory. What you have at other ports is grayed out below, under the name of the port it’s at.',
 			'The two buttons in the radar’s corners have icons instead of letters. Point at one to see what it does. You can click the ping button now, as well as pressing R.',
-			'When something you reported gets fixed, you get a letter from the Terran Federation with 5,000 cr inside, once the fix is in the game. Every report that gets fixed pays, but only once each. If several are fixed at once, one letter pays for all of them. Reports that were fixed before this update pay too. You can pick up the letter at any Port authority that takes mail. You need an account for it, but not Discord.'
+			'At the shipyard, a ship’s class is in big, faint letters behind its picture, so it doesn’t look like the ship’s name.',
+			'When something you reported gets fixed, you get a letter from the Terran Federation with 5,000 cr inside, once the fix is in the game. Every report that gets fixed pays, but only once each. If several are fixed at once, one letter pays for all of them. Reports that were fixed before this update pay too. You can pick up the letter at any Port authority that takes mail. You need an account for it, but not Discord.',
+			'Anyone can read the Codex now, without an account. Comments are still only for people who can play.'
 		]
 	},
 	{

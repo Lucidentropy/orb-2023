@@ -10,10 +10,11 @@
 	interface Props {
 		sections: CodexSection[];
 		links: CodexLinks;
+		comments: boolean;
 		onopen: (page: CodexPage) => void;
 	}
 
-	let { sections, links, onopen }: Props = $props();
+	let { sections, links, comments, onopen }: Props = $props();
 
 	/** The entry whose picture stands for its section, another one each time the Codex is opened. */
 	const luck = Math.random();
@@ -24,7 +25,7 @@
 </script>
 
 <div class="flex flex-col gap-6">
-	<CodexRecent {links} {onopen} />
+	{#if comments}<CodexRecent {links} {onopen} />{/if}
 	{#each CHAPTERS as { id, title } (id)}
 		<section class="m-0 flex flex-col gap-3">
 			<h3 class="game-heading m-0">

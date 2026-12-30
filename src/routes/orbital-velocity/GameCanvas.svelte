@@ -8711,9 +8711,10 @@
 	/** Lets go of what draws the Codex's ships while the game isn't loaded. */
 	let stopDrawing: (() => void) | null = null;
 
-	/** Whether ships can be drawn. The game is never loaded for signed-out visitors, so the Codex gets only its ships then. */
+	/** Whether ships can be drawn. The game is never loaded for those who can't play, so the Codex gets only its ships then. */
 	function canDraw(): boolean {
-		if (!stage && !stopDrawing && !account && !sandbox && !trial && panel === 'codex') {
+		const loads = sandbox || trial || (account && rights.play);
+		if (!stage && !stopDrawing && !loads && panel === 'codex') {
 			const made = Stage.create(document.createElement('canvas'));
 			stopDrawing = () => {};
 			if (made) {
@@ -9120,7 +9121,7 @@
 				{ label: 'Outfitting', ...pageItem('outfitting') },
 				{ label: 'Space objects', ...pageItem('objects') },
 				{ label: 'Helmets', ...pageItem('helmets') },
-				...(rights.play ? [{ label: 'Codex', ...pageItem('codex') }] : [])
+				{ label: 'Codex', ...pageItem('codex') }
 			]
 		},
 		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
@@ -9158,12 +9159,12 @@
 
 	const screenOf = (shown: typeof panel) => (isScreen(shown) ? shown : null);
 
-	/** Whether this visitor may open a screen. The Codex would spoil the game for those who can't play yet. */
+	/** Whether this visitor may open a screen. */
 	function mayOpen(screen: Screen): boolean {
 		if (['server', 'issues', 'special-ships'].includes(screen)) return rights.admin;
 		if (screen === 'ship-classes') return rights.test || rights.admin;
 		if (screen === 'users') return rights.accounts;
-		return rights.play || screen !== 'codex';
+		return true;
 	}
 
 	/** The screen the address names. Panels change the address without SvelteKit loading a page. */
@@ -9273,7 +9274,7 @@
 			const screen = wanted && mayOpen(wanted) ? wanted : null;
 			if (!screen) arriving?.lift();
 			if (screen === screenOf(panel)) return;
-			if (screen === 'codex' && account) loadWanted = true;
+			if (screen === 'codex' && account && rights.play) loadWanted = true;
 			if (screen) panel = screen;
 			else if (screenOf(panel)) panel = null;
 			if (!screen || !arriving) return;
@@ -11924,6 +11925,7 @@
 								admin={rights.admin}
 								creator={rights.create}
 								local={rights.edit}
+								comments={rights.play}
 								start={codexStart}
 								current={system}
 								{explored}
@@ -12621,16 +12623,17 @@
 			graphics={graphicsChoices}
 			header={full ? null : header}
 			changes={pageItem('changes')}
+			codex={pageItem('codex')}
 			{started}
 			loading={loadHidden}
 			starting={startWhenReady}
 			note={started
 				? 'The game keeps going while the menu is open.'
 				: account && !rights.play
-					? 'Orbital Velocity isn’t enabled for your account yet.'
+					? 'Your account needs approval to play the alpha.'
 					: account
 						? `Pilot: ${account.name}`
-						: 'You need a Clan Orb account to play.'}
+						: 'You need an Orb account and approval to play.'}
 			problem={started ? '' : blocked || trouble}
 			behind={!!panel}
 			bind:online={titleOnline}

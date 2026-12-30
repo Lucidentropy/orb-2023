@@ -66,6 +66,7 @@
 		header: { hidden: boolean; toggle: () => void } | null;
 		/** Opens the change log, from the corner of the menu. */
 		changes: Pick<Item, 'action' | 'href'>;
+		codex: Pick<Item, 'action' | 'href'>;
 	}
 
 	let {
@@ -82,7 +83,8 @@
 		view,
 		graphics,
 		header,
-		changes
+		changes,
+		codex
 	}: Props = $props();
 
 	/** By label, what each view size does and its icon: solid where the game is, in the outline of a screen. */
@@ -137,10 +139,8 @@
 		};
 	});
 
-	const canPlay = $derived.by(() => {
-		const { account, rights } = page.data;
-		return !!account && !account.guest && !!rights?.play;
-	});
+	const signedIn = $derived(!!page.data.account && !page.data.account.guest);
+	const canPlay = $derived(signedIn && !!page.data.rights?.play);
 
 	/** The site's modal can't be seen over the game in full screen, so that ends first. */
 	function showDiscord() {
@@ -409,27 +409,45 @@
 				{/if}
 			</div>
 			{#if !started}
-				<p class="intro mt-3 mb-0 max-w-xl text-sm text-orb-muted">
-					Orbital Velocity is a passion project to recreate the spirit of Matt Burch’s
-					<a
-						class="text-btn"
-						href="https://en.wikipedia.org/wiki/Escape_Velocity_(video_game)"
-						target="_blank"
-						rel="noopener noreferrer">Escape Velocity</a
-					>
-					(1996) as a 3D role-playing space trading and combat MMO.
+				<div class="intro mt-3 flex max-w-xl flex-col gap-3 text-sm text-orb-muted">
+					<p class="m-0">
+						Orbital Velocity is a passion project to recreate the spirit of Matt Burch’s
+						<a
+							class="text-btn"
+							href="https://en.wikipedia.org/wiki/Escape_Velocity_(video_game)"
+							target="_blank"
+							rel="noopener noreferrer">Escape Velocity</a
+						>
+						(1996) as a 3D role-playing space trading and combat MMO. This is a browser based game and
+						needs no download to play, with limited support on mobile devices. This game is in alpha,
+						much of it is expected to change. The
+						<button class="text-btn" onclick={() => openGroup('Star guides')}>star guide</button>
+						and
+						<a
+							class="text-btn"
+							href={codex.href}
+							data-sveltekit-noscroll
+							data-sveltekit-keepfocus
+							data-sveltekit-preload-data="false"
+							onclick={codex.action}>codex</a
+						>
+						is always updated to reflect current mechanics.
+					</p>
 					{#if !canPlay}
-						The game is currently in alpha, so access is limited, but you may read the
-						<button class="text-btn" onclick={() => openGroup('Star guides')}>guides</button>
-						and use the
-						<a class="text-btn" href="/orbital-velocity/planet-creator">Planet Creator</a>. Please
-						inquire in the
-						<button class="text-btn" onclick={showDiscord}>Orb Discord</button>
-						in #orbital-velocity for access.
+						<p class="m-0">
+							{#if signedIn}
+								To play now, you’ll need to be manually approved to play the alpha - access is
+								limited.
+							{:else}
+								To play now, you’ll need both an Orb account and to be manually approved to play the
+								alpha - access is limited.
+							{/if}
+							Please inquire in the
+							<button class="text-btn" onclick={showDiscord}>Orb Discord</button>
+							in #orbital-velocity for more info.
+						</p>
 					{/if}
-					This is a browser based game and needs no download to play, with varying support on mobile
-					devices.
-				</p>
+				</div>
 			{/if}
 		</header>
 

@@ -41,6 +41,8 @@
 		creator: boolean;
 		/** Shows the tools that write the game's source files. */
 		local: boolean;
+		/** Shows what pilots wrote, which only those who can play may read. */
+		comments: boolean;
 		/** The section to open on, and the entry in it. */
 		start?: { tab: string; id?: string };
 		/** Where the player is, and where they've been. */
@@ -55,6 +57,7 @@
 		admin,
 		creator,
 		local,
+		comments,
 		start,
 		current,
 		explored,
@@ -326,6 +329,7 @@
 							admin={admin && !asPlayer}
 							creator={creator && !asPlayer}
 							local={local && !asPlayer}
+							{comments}
 							{preview}
 							{previewWeapon}
 							{previewCaptain}
@@ -345,7 +349,7 @@
 				{:else if page}
 					<p class="game-empty">You haven’t come across that yet.</p>
 				{:else}
-					<CodexHome {sections} {links} onopen={open} />
+					<CodexHome {sections} {links} {comments} onopen={open} />
 				{/if}
 			</div>
 		</div>
