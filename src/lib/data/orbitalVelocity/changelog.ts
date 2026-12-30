@@ -33,8 +33,11 @@ export const CHANGELOG: Release[] = [
 			'There are three salvage tools at the outfitter: a cutter, a cutter turret and an arm. The arm has to get closer, but it’s faster and gentler, so more equipment comes out whole.',
 			'You can tow a wreck too, even one much bigger than your ship. Target it, get alongside and press B, then land somewhere that buys scrap.',
 			'Old wrecks drift in some of the far systems. The map says which ones once you’ve been there or have a chart, and bartenders know about the closest.',
-			'The Magpie is a new tier 2 Miner ship for salvage work, with robot arms that reach out and pull wrecks apart, cutters and a hold for scrap. It costs 480,000 cr.',
-			'When a lot of ships get destroyed in one place, salvage ships show up to cut up the wrecks or tow them away.'
+			'The Vulture is a new tier 2 Miner ship for salvage work, with robot arms that reach out and pull wrecks apart, cutters and a hold for scrap. It costs 480,000 cr.',
+			'On a ship with salvage tools and no guns, like the Vulture, Space turns the salvage gear on and off. The arms come out, the rollers turn and amber lights go around while it’s on, and it takes apart any wreck you get close to, without targeting it first.',
+			'When a lot of ships get destroyed in one place, salvage ships show up to cut up the wrecks or tow them away.',
+			'Your ship’s panel has a Hold bar under Heat. It fills up as your hold does, and the number is how many tons of space you have left.',
+			'You can play with a controller now, Xbox or PlayStation style. The left stick points your ship, the left trigger is thrust and the right trigger fires. On a controller without sticks, the D-pad flies instead. It works in the map, the menus and ports too, and what’s on screen names the buttons instead of the keys while you use it. Controls under Star guides has the full list.'
 		]
 	},
 	{

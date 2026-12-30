@@ -162,7 +162,7 @@
 	import { Follow, type WayOut } from '$lib/orbitalVelocity/follow';
 	import { leapOf, legsOf } from '$lib/orbitalVelocity/leaps';
 	import { distortionNear, distortionOf } from '$lib/orbitalVelocity/distortion';
-	import { SCOOP_REACH } from '$lib/orbitalVelocity/drift';
+	import { HAUL, SCOOP_REACH } from '$lib/orbitalVelocity/drift';
 	import { pullShip } from '$lib/orbitalVelocity/gravity';
 	import { burdenOf, endOfShip, TOW } from '$lib/orbitalVelocity/tow';
 	import { Grip, HOLD, holdBack, tooHeavy } from '$lib/orbitalVelocity/tractor';
@@ -357,9 +357,10 @@
 	import { GAME_RULES, SANDBOX_RULES } from '$lib/data/orbitalVelocity/gameRules';
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
-	import { drawTorch } from './shotDrawing';
+	import { drawBeacon, drawTorch } from './shotDrawing';
 	import { Shots, type ShotHit } from './shots';
 	import { Fishing } from './fishing';
+	import { FISHING } from '$lib/data/orbitalVelocity/fishing';
 	import { BACK_ENTRY, onBackEntry } from './backEntry';
 	import { BeaconField } from './beacons';
 	import { SignalTracker } from './signals';
@@ -411,13 +412,15 @@
 	import { beaconSpot } from '$lib/data/orbitalVelocity/beacons';
 	import {
 		cantTake,
+		cargoSpaceOf,
 		fill,
 		fishFits,
 		namesOf,
 		nextStep,
 		portAt,
 		roomFor,
-		shortWith
+		shortWith,
+		spaceTaken
 	} from '$lib/data/orbitalVelocity/missions';
 	import { VOLATILE_BLAST } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { minds, sightsLeft, TOURS } from '$lib/data/orbitalVelocity/tours';
@@ -512,6 +515,10 @@
 	import type { StatusTab } from './StatusRail.svelte';
 	import RadialMenu from './RadialMenu.svelte';
 	import { RADIAL_ICONS, type RadialItem } from './radialMenu';
+	import { pad, padWords, watchPad, type Stick } from './gamepad.svelte';
+	import { PadDriver, type PadAction, type PadMode } from './padDriver';
+	import { PadFocus } from './padFocus';
+	import PadTest, { padTest } from './PadTest.svelte';
 	import type { Tone } from './ui/tone';
 	import SpaceMenu, { type SpaceMenuItem, type SpaceMenuSection } from './SpaceMenu.svelte';
 	import HudButtons from './HudButtons.svelte';
@@ -827,6 +834,12 @@
 		escorts: saved.escorts ?? []
 	});
 	let fullness = $derived(fullnessOf({ ship: ownShip, ...holdings }));
+	let holdSpace = $derived({
+		used: spaceTaken({ ship: ownShip, ...holdings }),
+		most: cargoSpaceOf({ ship: ownShip, ...holdings }),
+		free: roomFor({ ship: ownShip, ...holdings }, null)
+	});
+	const holdNote = () => `${holdSpace.free.toLocaleString('en-US')} t`;
 	let captainsLog = $state.raw(saved.log);
 	/** Their sentence as the prison colony shows it. Going in and coming out wait until the view is black. */
 	let locked = $state.raw(saved.sentence);
@@ -1052,6 +1065,13 @@
 	let hulks: Hulks;
 	/** Whether the ship has a tool that finds wrecks and takes them apart. */
 	let salvages = $derived(weaponsOn(ownShip).some(({ weapon }) => weapon.salvage));
+	/** With no guns fitted, only salvage tools, Space turns those on and off instead. */
+	let gearShip = $derived(
+		salvages &&
+			weaponsOn(ownShip).every(
+				({ weapon }) => weapon.salvage || weapon.tractor || weapon.secondary || weapon.auto
+			)
+	);
 	/** Seconds a derelict own ship drifts without being hit before its power comes back. */
 	const DERELICT_FOR = 30;
 	/** Seconds that nobody goes for a ship that has just come back, unless it fires first. */
@@ -1198,6 +1218,8 @@
 	/** The key after the secondaries, for the ship's fighters or drones, and how long it's held to dock them, in ms. */
 	const CRAFT_SLOT = 4;
 	const HOLD_TO_DOCK = 600;
+	/** Pixels a controller's stick turns the wheel by in a second. */
+	const PAD_ZOOM = 900;
 	let craftHeld: ReturnType<typeof setTimeout> | null = null;
 	/** How the secondaries and the ship's craft are doing, for their tiles. */
 	let slotsNow = $state.raw<SlotNow[]>([]);
@@ -1223,7 +1245,7 @@
 		untrack(() => (fireModes = savedFireModes()[id] ?? []));
 	});
 	let slotsShown = $derived(
-		!port && !inHyperspace && !menuOpen && (secondaries.length > 0 || !!wingOf(shipClass).most)
+		!port && !inHyperspace && !menuOpen && (gearShip || secondaries.length > 0 || !!wingOf(shipClass).most)
 	);
 	$effect(() => {
 		if (!slotsShown) return;
@@ -1592,6 +1614,8 @@
 		fire: false,
 		boost: false
 	};
+	/** Where a controller's left stick points, which is where the ship turns to. */
+	let stick: Stick | null = null;
 	const others = new ShipPlayback();
 	/** Other ships that have been seen going into hyperspace, so each flashes once. */
 	const jumpedOut = new Set<string>();
@@ -1704,6 +1728,58 @@
 	function aimAtHulk(id: string) {
 		target = targetShip = targetCrate = null;
 		targetHulk = id;
+	}
+
+	/** The wreck the salvage tools are on, which needn't be the targeted one. */
+	let workedHulk: string | null = null;
+	let gearOn = $state(false);
+	let gearPressed = false;
+	let gearHeld = false;
+
+	function toggleGear() {
+		if (port || jump) return;
+		if (condition.derelict) return reply(NO_POWER);
+		gearOn = !gearOn;
+		if (gearOn && cloak.on) dropCloak('The salvage gear gives you away');
+		reply(gearOn ? 'Salvage gear on' : 'Salvage gear off and stowed');
+	}
+
+	/** Takes Space for the salvage gear, and stows it when the ship can't use it. */
+	function stepGear(idle: boolean) {
+		const pressed = gearPressed || (keys.fire && !gearHeld);
+		gearPressed = false;
+		gearHeld = keys.fire;
+		if (gearShip && !cycling && pressed) toggleGear();
+		if (!gearShip || idle || cloak.on) gearOn = false;
+		if (gearOn) ships.geared.add(myId);
+		else ships.geared.delete(myId);
+	}
+
+	/**
+	 * The wreck the salvage tools work on: the targeted one, or with the gear on and that one out of
+	 * reach, the closest they do reach, staying with the one they're at.
+	 */
+	function wreckToWork(): DriftingHulk | undefined {
+		const targeted = hulks.withId(targetHulk);
+		if (!gearOn) return targeted && !towsHulk(targeted.id) ? targeted : undefined;
+		const off = ({ ship }: DriftingHulk) =>
+			Math.hypot(ship.x - me.x, ship.y - me.y) - (lengthOf(ship) + lengthOf(me)) / 2;
+		const ahead = ({ ship }: DriftingHulk) =>
+			Math.abs(shortestTurn(me.angle, Math.atan2(ship.x - me.x, me.y - ship.y))) < HAUL.arc;
+		const tools = weaponsOn(ownShip).filter(({ weapon }) => weapon.salvage);
+		const near = hulksInReach().filter(
+			(hulk) =>
+				!hulk.info.tow &&
+				tools.some(
+					({ weapon, mount }) =>
+						off(hulk) < rangeOf(weapon) && (mount === 'turret' || mount === 'heavy' || ahead(hulk))
+				)
+		);
+		return (
+			near.find(({ id }) => id === targetHulk) ??
+			near.find(({ id }) => id === workedHulk) ??
+			near.sort((a, b) => off(a) - off(b))[0]
+		);
 	}
 
 	/** The wrecks the pilot can target, which takes a salvage tool. */
@@ -1971,7 +2047,7 @@
 
 	/** Slides the view to its focus. Flying, jumping or closing the editor brings it back to the ship. */
 	function moveCamera(dt: number) {
-		const flying = keys.left || keys.right || keys.thrust || keys.reverse || autopilot || follow;
+		const flying = steering() || autopilot || follow;
 		if (sandbox && focus && (flying || death)) zoom.hold(null);
 		if ((panel !== 'system' && !sandbox) || jump || flying || death) focus = null;
 		const [x, y] = focus ? [focus.x - eye().x, focus.y - eye().y] : [0, 0];
@@ -1993,6 +2069,10 @@
 	function onWheel(event: WheelEvent) {
 		if (event.ctrlKey || port || (boxed && document.activeElement !== canvas)) return;
 		event.preventDefault();
+		turnWheel(event);
+	}
+
+	function turnWheel(event: WheelEvent) {
 		if (chaseFrame) {
 			chaseDistance = Math.max(0.72, Math.min(2.8, chaseDistance / wheelFactor(event)));
 			return;
@@ -2198,7 +2278,7 @@
 	/** How far past where it can jump a ship heads to go after one that has left, in pixels. */
 	const FOLLOW_ROOM = 40;
 
-	const steering = () => keys.left || keys.right || keys.thrust || keys.reverse;
+	const steering = () => !!stick || keys.left || keys.right || keys.thrust || keys.reverse;
 
 	const canFollow = (id: string) =>
 		fliesByClick() && !combat.wingmateOf(id) && !combat.isEscort(id) && !combat.downOf(id);
@@ -2328,7 +2408,7 @@
 
 	function watchOnward() {
 		if (!onward) return;
-		if (steering() || keys.fire || keys.boost) stopOnward();
+		if (steering() || (keys.fire && !gearShip) || keys.boost) stopOnward();
 		else if (!jump) jumpOn();
 	}
 
@@ -2611,6 +2691,8 @@
 		const ails = ailing(condition);
 		const heat = heatEffects(condition.heat);
 		const idle = away || condition.derelict || ails.offline || combat.spectated;
+		stepGear(idle);
+		const firing = keys.fire && (!gearShip || cycling);
 		const weapons = idle ? [] : armed;
 		shots.reloadScale = (partEffects(condition.parts).reload * heat.reload) / (1 + bonus('reload'));
 		shots.jitter = ails.scrambled * SCRAMBLED_AIM;
@@ -2631,7 +2713,7 @@
 		}
 		shots.modes = cycler ? [] : fireModes;
 		const clearing = clearingTurret(ownShip.shipClass);
-		const clears = !!clearing && !keys.fire && shots.modes[clearing.index] === 'auto';
+		const clears = !!clearing && !firing && shots.modes[clearing.index] === 'auto';
 		shots.clearing = clears ? clearing : null;
 		const around = inReach();
 		shots.ships = around.map(([id, ship]) => ({
@@ -2650,11 +2732,11 @@
 		}));
 		shots.locked = targetShip;
 		shots.pulls = shipPulled(around, away || condition.derelict);
-		shots.haul = cloak.on ? null : targetCrate;
+		const stowed = gearShip && !gearOn;
+		shots.haul = cloak.on || stowed ? null : targetCrate;
 		const worked =
-			cloak.on || condition.derelict || (targetHulk && towsHulk(targetHulk))
-				? undefined
-				: hulks.withId(targetHulk);
+			cloak.on || stowed || condition.derelict || port || jump ? undefined : wreckToWork();
+		workedHulk = worked?.id ?? null;
 		shots.wreck = worked ? hulks.workedAt(worked, me) : null;
 		shots.owner = myId;
 		shots.threats = combat.threats();
@@ -2669,7 +2751,7 @@
 		const mends = weapons.find(({ weapon, index }) => weapon.repairs && launches(index));
 		const fixed = !!mends && !worn();
 		const trigger = {
-			guns: keys.fire,
+			guns: firing,
 			secondaries: launches,
 			allows: ({ weapon }: MountedWeapon) => !(weapon.repairs && fixed),
 			loaded: (mounted: MountedWeapon) => !!cycler || magazine.loaded(mounted)
@@ -2677,8 +2759,8 @@
 		const launching = weapons.some(
 			({ weapon, index }) => weapon.secondary && !weapon.repairs && launches(index)
 		);
-		if (keys.fire || launching) leftAloneUntil = 0;
-		if (cloak.on && (keys.fire || launching)) dropCloak('Firing gives you away');
+		if (firing || launching) leftAloneUntil = 0;
+		if (cloak.on && (firing || launching)) dropCloak('Firing gives you away');
 		shots.dim(dt);
 		shots.fire(me, weapons, trigger, dt, scene.asteroids, (weapon, shot) =>
 			ships.muzzle(myId, me, weapon, shot)
@@ -3905,12 +3987,14 @@
 			}
 			if (hit.ship) time.hit(weapon.id);
 			if (hit.hauls && weapon.salvage) {
-				const hulk = hulks.withId(targetHulk);
+				const hulk = hulks.withId(workedHulk);
 				const bites =
 					weapon.shot === 'grab' ? ships.burns(myId, me).filter(({ biting }) => biting) : null;
 				const bite = bites?.[Math.floor(Math.random() * bites.length)]?.at;
 				const at = bite ? { x: me.x + bite[0], y: me.y + bite[1] } : bites ? null : hit;
-				if (own && hulk) hulks.cut(hulk, weapon.salvage.tons, at, effects);
+				if (!own || !hulk) continue;
+				hulks.cut(hulk, weapon.salvage.tons, at, effects);
+				if (!target && !targetShip && !targetCrate && !targetHulk) aimAtHulk(hulk.id);
 				continue;
 			}
 			if (hit.hauls) {
@@ -4115,8 +4199,15 @@
 		if (!fishFits({ ship: ownShip, ...holdings }))
 			return reply('There’s no room in the hold for a fish');
 		if (place) fishing.cast(me, place, lengthOf(me) / 2);
+		else if (pad.active) castLine(aheadOf(me));
 		else casting = true;
 	}
+
+	/** Where a line goes that's cast with a controller, which has nothing to point with. */
+	const aheadOf = ({ x, y, angle }: ShipState) => ({
+		x: x + Math.sin(angle) * FISHING.range,
+		y: y - Math.cos(angle) * FISHING.range
+	});
 
 	/** A click on the bobber, which catches whatever is on the line. */
 	function reelIn() {
@@ -4427,8 +4518,9 @@
 			hulkPaints.set(id, from === myId ? ownPaint() : mark ? { ...paint, faction: mark } : paint);
 		}
 		for (const { id, by } of list) {
-			const hulk = by && hulks.withId(id);
-			if (hulk) combat.salvage(by, { ...hulk.ship, size: lengthOf(hulk.ship) });
+			const hulk = by?.length && hulks.withId(id);
+			if (!hulk) continue;
+			for (const ship of by) combat.salvage(ship, { ...hulk.ship, size: lengthOf(hulk.ship) });
 		}
 		const ids = new Set(hulks.ids());
 		for (const id of hulkPaints.keys()) if (!ids.has(id)) hulkPaints.delete(id);
@@ -5230,6 +5322,14 @@
 				label: 'Cast line',
 				icon: RADIAL_ICONS.fish,
 				action: () => castLine()
+			});
+		// Its key has no button on a controller.
+		const craft = pad.active && combat.craftNow();
+		if (craft)
+			aboard.push({
+				label: `${craft.doing === 'docked' ? 'Launch' : 'Dock'} ${craftName.toLowerCase()}`,
+				icon: RADIAL_ICONS.escorts,
+				action: deployCraft
 			});
 		const items: RadialItem[] =
 			aboard.length > 1
@@ -7176,6 +7276,7 @@
 
 	/** Tells the pilot something in the box at the top of the view. */
 	function notify(text: string, weight?: EventWeight, speaker?: string) {
+		text = padWords(text);
 		time.tell(speaker ? `${nameOf(speaker)}: ${text}` : text);
 		events.add(text, weight, speaker, namesIn(text));
 	}
@@ -7227,6 +7328,7 @@
 
 	/** Answers a key or a click, which only needs a glance. */
 	function reply(text: string) {
+		text = padWords(text);
 		time.hear(text);
 		events.add(text, 'quick', undefined, namesIn(text));
 	}
@@ -9201,8 +9303,89 @@
 		if (!key) return;
 		event.preventDefault();
 		if (down && key !== 'fire') takeOver();
+		if (down && key === 'fire' && !event.repeat) gearPressed = true;
 		keys[key] = down;
 	}
+
+	/** What A does in flight: whatever can be done with the target, or else landing. */
+	function useTarget() {
+		if (fishing.busy) return reelIn();
+		const id = targetShip;
+		const boards = !!id && (!!combat.downOf(id) || !!towFor(id) || mayPull(id));
+		if (!targetHulk && !boards) return askOrLand();
+		stopOnward();
+		boardOrPull();
+	}
+
+	const padActions: Record<PadAction, () => void> = {
+		use: useTarget,
+		hail: () => (answerAt ? answerHail() : hailTarget()),
+		next: selectNext,
+		list: openTargets,
+		radial: () => openRadial(true),
+		map: toggleMap,
+		jump: startJump,
+		ping: sendPing,
+		hostile: targetHostile,
+		menu: openMenu
+	};
+	const PAD_KEEPS_COURSE: PadAction[] = ['map', 'jump', 'use', 'hostile', 'menu'];
+	let radialMenu = $state.raw<RadialMenu>();
+	const padFocus = new PadFocus(() => {
+		if (discord.modalOpen) return document.body;
+		// The instruments around a hail are left alone, as the ship is still being flown.
+		const talking = padMode() === 'talk' && view.querySelector<HTMLElement>('.game-window-layer');
+		return talking || view;
+	});
+
+	/** These stay open beside the ship while it's flown. */
+	const isBeside = () => !panel || ['sandbox', 'system', 'ship'].includes(panel);
+
+	function padMode(): PadMode {
+		if (loadHidden || blackout || mapHeld) return 'off';
+		if (discord.modalOpen || menuOpen || eventShown || deathReport) return 'menu';
+		if (radial) return 'radial';
+		if (port || mapOpen || targetsOpen || spaceMenu) return 'menu';
+		if (panel === 'merchant' || (panel === 'hail' && !hail?.boarded)) return 'talk';
+		return isBeside() ? 'fly' : 'menu';
+	}
+
+	function padBack() {
+		if (spaceMenu) return closeSpaceMenu();
+		if (targetsOpen) return closeTargets();
+		const atPort = port && portView === 'port' && !panel && !mapOpen;
+		if (!menuOpen && !eventShown && !discord.modalOpen && (atPort || deathReport)) return;
+		goBack();
+	}
+
+	const padDriver = new PadDriver({
+		mode: padMode,
+		sticks: () => pad.sticks,
+		front: () => [panel, portView, menuOpen, mapOpen, eventShown?.id, !!spaceMenu].join(),
+		keys,
+		steer: (to) => (stick = to),
+		slot: pressSlot,
+		act(action) {
+			if (!PAD_KEEPS_COURSE.includes(action)) stopOnward();
+			padActions[action]();
+		},
+		zoom: (amount) => turnWheel(new WheelEvent('wheel', { deltaY: -amount * PAD_ZOOM })),
+		radial: () => radialMenu,
+		menu: {
+			move: (direction) => padFocus.move(direction),
+			choose: () => padFocus.choose(),
+			more: () => padFocus.more(),
+			back: padBack,
+			tab: (step) => padFocus.tab(step),
+			scroll: (...how) => padFocus.scroll(...how),
+			settle: (now) => pad.active && padFocus.settle(now),
+			map: () =>
+				(mapOpen || (!menuOpen && !eventShown && !deathReport && isBeside())) && toggleMap(),
+			menu: () => (menuOpen ? goBack() : openMenu())
+		}
+	});
+
+	onMount(() => watchPad((state, now) => padDriver.step(state, now)));
 
 	function hold(key: keyof typeof keys) {
 		return (node: HTMLElement) => {
@@ -9331,6 +9514,11 @@
 		if (byHand || leadTo || boosting) takeOver();
 		if (keys.left) me.angle -= turnRate * dt;
 		if (keys.right) me.angle += turnRate * dt;
+		if (stick && chaseFrame) me.angle += stick.x * turnRate * dt;
+		else if (stick) {
+			const turn = shortestTurn(me.angle, Math.atan2(stick.x, -stick.y));
+			me.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
+		}
 		const { retroThrusters: hasRetros, inertiaDampeners, inertialess } = effectsOf(ownShip);
 		const straight = hasRetros || inertialess;
 		const quirks = { brakes: straight, dampeners: inertiaDampeners, inertialess };
@@ -9340,7 +9528,7 @@
 		const slowing =
 			!chaseReverse && straight && keys.reverse && !keys.thrust && brake(me, acceleration, dt);
 		me.retro = hasRetros && slowing;
-		const turning = keys.left || keys.right;
+		const turning = !!stick || keys.left || keys.right;
 		if (!chaseReverse && keys.reverse && !straight && !turning && Math.hypot(me.vx, me.vy) > 1) {
 			const retro = Math.atan2(-me.vx, me.vy);
 			const turn = shortestTurn(me.angle, retro);
@@ -9492,6 +9680,13 @@
 				color: palette.heat,
 				note: `${Math.round(hot * 100)}%`,
 				alarm: condition.heat.over || hot > 0.85
+			},
+			{
+				label: 'Hold',
+				share: holdSpace.most ? holdSpace.used / holdSpace.most : 0,
+				color: palette.highlight,
+				note: holdNote(),
+				alarm: holdSpace.used > holdSpace.most
 			}
 		];
 	}
@@ -9556,6 +9751,13 @@
 			color: palette.heat,
 			warns: 'full',
 			note: condition.heat.over ? 'Overheated' : `${Math.round(hot * 100)}%`
+		});
+		bars.push({
+			label: 'Hold',
+			value: holdSpace.used,
+			most: holdSpace.most,
+			color: holdSpace.used > holdSpace.most ? palette.low : palette.highlight,
+			note: holdNote()
 		});
 		return bars;
 	}
@@ -9640,7 +9842,7 @@
 						: garbling
 							? 'No lock on destination'
 							: condition.canJump
-								? 'Ready to jump (J)'
+								? padWords('Ready to jump (J)')
 								: 'Not enough fuel'
 		};
 	}
@@ -9999,8 +10201,8 @@
 				const hint = relicOf(target)
 					? `${target.name} · Hail it (Y)`
 					: targetHint(target, me, system.objects, reachFor(target), mustAsk(target));
-				if (jobPorts.has(target.id)) wanted = hint;
-				if (!brief || wanted || !hint.endsWith(' away')) lines.push(hint);
+				if (jobPorts.has(target.id)) wanted = padWords(hint);
+				if (!brief || wanted || !hint.endsWith(' away')) lines.push(padWords(hint));
 			}
 			for (const { planet, cover } of probes?.underWay() ?? [])
 				lines.push(
@@ -10281,8 +10483,7 @@
 				spentRounds.length > 0 ||
 				me.shipClass !== sentClass ||
 				me.thrust !== sentThrust ||
-				(!port &&
-					(me.thrust || autopilot || follow || held || keys.left || keys.right || keys.reverse)) ||
+				(!port && (me.thrust || autopilot || follow || held || steering())) ||
 				// Still easing back after the afterburner.
 				(!port && Math.hypot(me.vx, me.vy) > ownStats().maxSpeed + 1);
 			const turned =
@@ -10295,6 +10496,7 @@
 				const fight = watched
 					? reports.next(now, combat, shots, targetShip, !fightable)
 					: undefined;
+				const brawl = systemId ? combat.brawl() : [];
 				const spent = spentRounds.length ? Array.from(spentRounds, (n) => n ?? 0) : undefined;
 				socket.send({
 					type: 'ship',
@@ -10310,7 +10512,8 @@
 					...(cameBack ? { returned: true } : {}),
 					...(shipSwap ? { swap: shipSwap } : {}),
 					...(fight ? { fight } : {}),
-					...(crates.crates.length ? { busy: combat.busy() } : {})
+					...(crates.crates.length || hulks.all.length ? { busy: combat.busy() } : {}),
+					...(brawl.length ? { brawl } : {})
 				});
 				gratis = false;
 				spentRounds = [];
@@ -10937,9 +11140,14 @@
 				otherShots.addShots(stage, cx, cy);
 				flares.draw(stage.lights, cx, cy);
 				wrecks.addLights(stage, cx, cy);
-				for (const [id, ship] of [[myId, me] as const, ...shown])
+				for (const [id, ship] of [[myId, me] as const, ...shown]) {
+					for (const [i, [x, y]] of ships.beacons(id, ship).entries()) {
+						const way = isCalm() ? Math.PI / 2 : performance.now() / 260 + i * 1.6;
+						drawBeacon(stage.lights, cx + ship.x + x, cy + ship.y + y, way);
+					}
 					for (const { at } of ships.burns(id, ship))
 						drawTorch(stage.lights, cx + ship.x + at[0], cy + ship.y + at[1], 1.3);
+				}
 				for (const [id, ship] of shown) {
 					const theirs = traders.has(id) ? combat.shotsOf(id) : otherShots.shotsOf(id);
 					if (!theirs?.busy && !combat.isHostile(id)) continue;
@@ -11221,6 +11429,7 @@
 
 <div
 	bind:this={view}
+	data-pad={pad.active || undefined}
 	onfullscreenchange={() => (full = document.fullscreenElement === view)}
 	class={[
 		'game-ui flex flex-col overflow-hidden',
@@ -11360,6 +11569,7 @@
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 h-full w-full"
 		></canvas>
+		{#if sandbox && padTest.shown}<PadTest />{/if}
 		{#if !deathReport}
 			<HudButtons
 				boxes={hudBoxes}
@@ -11393,7 +11603,13 @@
 				class="pointer-events-none absolute inset-x-0"
 				style:bottom="{boxed ? 8 : barHeight}px"
 			>
-				<SecondaryBar slots={slotsNow} craft={craftNow} onpress={pressSlot} />
+				<SecondaryBar
+					slots={slotsNow}
+					craft={craftNow}
+					gear={gearShip ? gearOn : null}
+					ongear={() => press(toggleGear)}
+					onpress={pressSlot}
+				/>
 			</div>
 		{/if}
 		{#if trouble}
@@ -11438,7 +11654,7 @@
 			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />
 		{/if}
 		{#if radial && !port}
-			<RadialMenu {...radial} key="q" onclose={closeRadial} />
+			<RadialMenu bind:this={radialMenu} {...radial} key="q" onclose={closeRadial} />
 		{/if}
 	</div>
 	<div
@@ -12118,7 +12334,9 @@
 			<button class="game-btn-secondary" {@attach hold('right')}>▶</button>
 		</div>
 		<div class={['flex flex-wrap gap-2 select-none sm:hidden', port && 'hidden']}>
-			<button class="game-btn-secondary" {@attach hold('fire')}>Fire</button>
+			<button class="game-btn-secondary" {@attach hold('fire')}
+				>{gearShip ? (gearOn ? 'Stow gear' : 'Salvage') : 'Fire'}</button
+			>
 			{#if effectsOf(ownShip).afterburner}
 				<button class="game-btn-secondary" {@attach hold('boost')}>Boost</button>
 			{/if}
@@ -12171,7 +12389,7 @@
 			class="absolute inset-0 z-35 bg-(--game-scrim)"
 			style:bottom={boxed ? `${barHeight}px` : null}
 		>
-			<RadialMenu {...radial} key="q" onclose={closeRadial} />
+			<RadialMenu bind:this={radialMenu} {...radial} key="q" onclose={closeRadial} />
 		</div>
 	{/if}
 	{#if eventShown}
