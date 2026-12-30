@@ -9711,7 +9711,7 @@
 				lines.push(
 					`Surveying ${planet.name} · ${Math.floor(cover * 100)}% of ${SURVEY.cover * 100}% covered`
 				);
-			const beyond = gateAhead && findSystem(gateAhead.gateway?.system);
+			const beyond = gateAhead && findSystem(gateExit?.system);
 			if (beyond) {
 				const done = Math.floor((spare?.scene.progress ?? 0) * 100);
 				lines.push(`Opening the way to ${beyond.name} · ${done}%`);

@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.79',
+		date: '2026-12-30',
+		changes: [
+			'When you go through a gate with several ways out, the message at the bottom names the place you picked. It used to name the first one on the list.'
+		]
+	},
+	{
 		version: 'v0.004.78',
 		date: '2026-12-29',
 		changes: [
