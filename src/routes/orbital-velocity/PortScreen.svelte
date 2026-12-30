@@ -362,8 +362,8 @@
 		]);
 		const offers = market?.offers.length;
 		const mine = sizeClassOf(SHIPS[ship.shipClass]).id;
-		const suited = market?.offers.filter(
-			({ sizeClass }) => !sizeClass || sizeClass === mine
+		const suited = market?.offers.filter(({ sizeClass, career }) =>
+			career ? career === SHIPS[ship.shipClass].career : !sizeClass || sizeClass === mine
 		).length;
 		open.push([
 			'Work and trade',

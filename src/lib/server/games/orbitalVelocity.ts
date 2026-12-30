@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type LooseCrate, putAstern, scatter } from '$lib/orbitalVelocity/drift';
 import { approach } from '$lib/orbitalVelocity/flight';
 import { distanceToJumpRange } from '$lib/orbitalVelocity/jump';
+import { inLeap, leapOf } from '$lib/orbitalVelocity/leaps';
 import { readFight } from '$lib/orbitalVelocity/sharedFights';
 import { packMove, rosterOf } from '$lib/orbitalVelocity/shipMoves';
 import { AMMO, isAmmo, keptRounds, rearmOf, spendRounds } from '$lib/data/orbitalVelocity/ammo';
@@ -97,6 +98,7 @@ import { STORY_STEPS } from '$lib/data/orbitalVelocity/missionStories';
 import { contrabandFound, isSuspect } from '$lib/data/orbitalVelocity/patrols';
 import { bountyFor } from '$lib/data/orbitalVelocity/elites';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
+import { bulkOffersAt } from '$lib/data/orbitalVelocity/bulkMissions';
 import { projectOffersAt } from '$lib/data/orbitalVelocity/projectMissions';
 import { searchOffersAt } from '$lib/data/orbitalVelocity/searches';
 import { specialOffersAt } from '$lib/data/orbitalVelocity/specialMissions';
@@ -127,8 +129,11 @@ import {
 	jumpDistanceOf,
 	readFit,
 	fuelCapacityOf,
-	spareMass
+	massOf,
+	spareMass,
+	weaponsOn
 } from '$lib/data/orbitalVelocity/outfits';
+import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
 import { NEW_PILOT, newShip, readPilot, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
 import {
 	backInGame,
@@ -173,6 +178,17 @@ import {
 	WRECKED_INTERNALS
 } from '$lib/data/orbitalVelocity/shipLoss';
 import { cratesOf, bootyOf, PLUNDER, spillOf } from '$lib/data/orbitalVelocity/plunder';
+import {
+	breakupSeconds,
+	canTow,
+	careOf,
+	cutRate,
+	hulkName,
+	ownWorth,
+	SALVAGE,
+	salvageLeft,
+	wreckageOf
+} from '$lib/data/orbitalVelocity/salvage';
 import { findIn } from '$lib/data/orbitalVelocity/rockFinds';
 import { isInBar, readSpot } from '$lib/data/orbitalVelocity/portSpots';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
@@ -203,7 +219,10 @@ import { Arena } from '$lib/server/games/ovArena';
 import { Beacons } from '$lib/server/games/ovBeacons';
 import { Collectors } from '$lib/server/games/ovCollectors';
 import { AdriftCargo } from '$lib/server/games/ovCrates';
+import { trail } from '$lib/orbitalVelocity/tow';
 import { Fights } from '$lib/server/games/ovFights';
+import { Hulks } from '$lib/server/games/ovHulks';
+import { SALVAGERS, Salvagers } from '$lib/server/games/ovSalvagers';
 import { Crews } from '$lib/server/games/ovCrew';
 import { Markets } from '$lib/server/games/ovMarkets';
 import { Elites } from '$lib/server/games/ovElites';
@@ -232,6 +251,7 @@ import type {
 	Gateway,
 	GoodId,
 	LicenseId,
+	Hulk,
 	LostShip,
 	Mission,
 	MissionNews,
@@ -279,7 +299,7 @@ const MOST_STEP = 0.25;
 /** How often prices that trades have moved are written to the database. */
 const MARKET_SAVE_MS = 5000;
 /** The most tons one trade can move. */
-const MOST_TONS = 10_000;
+const MOST_TONS = 200_000;
 
 /** The longest a system goes without a full list of its ships, for anyone who missed the last one. */
 const ROSTER_MS = 3000;
@@ -353,6 +373,8 @@ interface Account {
 	spot: PortSpot | null;
 	/** The system of the friendly port they've picked to come back at, until they're there. */
 	refuge: string | null;
+	/** When their salvage tools last cut something, in ms. */
+	cutAt?: number;
 }
 
 /** The least time between two fight reports of a kind, in ms. */
@@ -380,6 +402,11 @@ const ROCK_REACH = 3000;
 /** The least time between two flags from one pilot, in ms. */
 const FLAG_GAP = FLAG_SECONDS * 1000 * PING_SLACK;
 const MINUTE = 60_000;
+/** The most seconds of cutting that one report from a game can be for, and how much faster than its tools it can say it was. */
+const MOST_CUTTING = 1.5;
+const CUT_SLACK = 1.3;
+/** How far out old wrecks are, as a share of the way to the edge of a system. */
+const OLD_WRECKS_OUT = 0.7;
 
 function finite(value: unknown): number | null {
 	return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -492,7 +519,8 @@ function canMove(
 			!licenseMissing('gates', object.id, licenses) &&
 			exitsOf(object).some((exit) => exit.system === to?.id)
 	);
-	return !to || !from || to === from || gates || lanesOf(from).includes(to.id);
+	if (!to || !from || to === from || gates || lanesOf(from).includes(to.id)) return true;
+	return inLeap(from, to, leapOf(SHIPS[ship.shipClass]));
 }
 
 /** The system of a port a pilot asks to come back at, or null if it isn't one that's friendly to them. */
@@ -581,6 +609,7 @@ export const orbitalVelocity = {
 				if (system) sendBeacons(system.id);
 		});
 		const adrift = new AdriftCargo();
+		const hulks = new Hulks();
 		/** Traders that a pilot has destroyed or robbed, which the others may still see. */
 		const reported = new Set<string>();
 		const emptied = new Set<string>();
@@ -616,6 +645,145 @@ export const orbitalVelocity = {
 					);
 			}
 		});
+
+		/** Tells everyone in a system about wrecks that changed and those that are gone. */
+		function sendHulks(id: string, list: Hulk[], gone: string[] = []): void {
+			const system = findSystem(id);
+			if (!system) return;
+			room.sendAll(
+				inSystem(system).map(([player]) => player),
+				{ type: 'hulks', system: id, hulks: list, ...(gone.length ? { gone } : {}) }
+			);
+		}
+
+		const salvagers = new Salvagers(hulks, { tell: sendHulks });
+
+		function stepHulks(): void {
+			for (const [system, gone] of hulks.expire()) sendHulks(system, [], gone);
+			for (const [system, ships] of traffic) {
+				const busy = new Set(inSystem(system).flatMap(([, pilot]) => pilot.busy ?? []));
+				salvagers.step(system, ships, busy);
+			}
+		}
+
+		/** Leaves the wreck of a ship that has started to break up, unless it was too small to leave one. */
+		function leaveHulk(system: StarSystem, from: string, ship: Omit<LostShip, 'ship'>, worth = 1) {
+			const { escortOf, stats } = SHIPS[ship.shipClass];
+			if (escortOf) return;
+			const hulk = hulks.add(system.id, {
+				...ship,
+				from,
+				in: breakupSeconds(stats.length),
+				worth
+			});
+			sendHulks(system.id, [hulk]);
+		}
+
+		/** Works on a wreck for a pilot: cuts off what their tools can in the time since the last cut, or hooks it to their tow line. */
+		function salvage(id: string, account: Account, update: Record<string, unknown>): void {
+			const { system, ship } = pilots.get(id) ?? {};
+			if (!system || !ship || ship.landed || ship.jumping) return;
+			const hulk = hulks.find(system.id, update.hulk);
+			if (!hulk || (hulk.tow && hulk.tow !== id)) return;
+			const own = account.save!.ship;
+			const between = (SHIPS[own.shipClass].stats.length + SHIPS[hulk.shipClass].stats.length) / 2;
+			const far = Math.hypot(hulk.x - ship.x, hulk.y - ship.y) - between - SALVAGE.slack;
+			if ('hook' in update) {
+				if (update.hook !== true) {
+					const to = readMotion(update, system);
+					const angle = finite(update.angle);
+					if (hulk.tow !== id) return;
+					const near = to && Math.hypot(to.x - ship.x, to.y - ship.y) < between * 2 + 2000;
+					if (near && angle !== null) hulks.move(system.id, hulk.id, { ...to, angle });
+					const loose = hulks.unhook(system.id, hulk.id);
+					return loose ? sendHulks(system.id, [loose]) : undefined;
+				}
+				if (hulk.tow || far > SALVAGE.hook || !canTow(massOf(own), hulk)) return;
+				if (account.save!.missions.some(({ towed }) => towed)) return;
+				const hooked = hulks.hook(system.id, hulk.id, id);
+				return hooked ? sendHulks(system.id, [hooked]) : undefined;
+			}
+			const cut = finite(update.cut);
+			const tools = weaponsOn(own)
+				.map(({ weapon }) => weapon)
+				.filter((weapon) => weapon.salvage);
+			if (!cut || cut <= 0 || !tools.length) return;
+			if (far > Math.max(...tools.map(rangeOf))) return;
+			const now = Date.now();
+			const seconds = Math.min(MOST_CUTTING, (now - (account.cutAt ?? 0)) / 1000);
+			account.cutAt = now;
+			const tons = Math.min(cut, cutRate(tools) * seconds * CUT_SLACK);
+			const after = hulks.cut(system.id, hulk.id, tons, careOf(tools), ship, now);
+			if (!after) return;
+			if (after.crates.length) setAdrift(system, after.crates);
+			if (after.hulk.left) sendHulks(system.id, [after.hulk]);
+			else sendHulks(system.id, [], [hulk.id]);
+		}
+
+		/** Pays a pilot who lands with a wreck in tow, where someone buys scrap, and returns what to tell them. */
+		function sellHulk(id: string, account: Account, pilot: Pilot): string[] {
+			const { system } = pilot;
+			const port = portOf(pilot);
+			const hulk = system && hulks.towedBy(system.id, id);
+			if (!hulk || !port) return [];
+			const named = hulkName(hulk);
+			const tons = salvageLeft(hulk);
+			const price = markets.loaded ? markets.trade(port, 'scrap', -tons) : null;
+			if (price === null) {
+				dropHulk(id);
+				return [`Nobody at ${port.name} buys wrecks, so you left ${named} outside`];
+			}
+			const credits = Math.round(price * SALVAGE.towed * hulks.worthOf(system.id, hulk.id));
+			hulks.take(system.id, hulk.id);
+			sendHulks(system.id, [], [hulk.id]);
+			const save = account.save!;
+			keep(id, account, {
+				...save,
+				credits: save.credits + credits,
+				record: counted(save.record, { tradeEarned: credits }),
+				standing: thanked(save.standing, port, 'scrap', credits)
+			});
+			sendPrices(port);
+			return [`Sold ${named} at ${port.name} for ${formatCredits(credits)}`];
+		}
+
+		/** Takes the wreck behind a pilot along when they leave a system, and shows them those where they come out. */
+		function moveHulks(id: string, from: StarSystem | null, to: StarSystem | null, ship: ShipState) {
+			if (from) {
+				const lifted = hulks.lift(from.id, id);
+				if (lifted) sendHulks(from.id, [], [lifted]);
+			}
+			if (!to) return;
+			if (!inSandbox)
+				hulks.stock(to.id, wreckageOf(to), to.objects, systemRadius(to) * OLD_WRECKS_OUT);
+			const { length } = SHIPS[ship.shipClass].stats;
+			const back = length + 200;
+			const lowered = hulks.lower(to.id, id, {
+				x: ship.x - Math.sin(ship.angle) * back,
+				y: ship.y + Math.cos(ship.angle) * back,
+				vx: ship.vx,
+				vy: ship.vy,
+				angle: ship.angle
+			});
+			if (lowered) sendHulks(to.id, [lowered]);
+			room.send(id, { type: 'hulks', system: to.id, hulks: hulks.in(to.id), all: true });
+		}
+
+		/** Lets go of a wreck for a pilot who can't tow it any more. */
+		function dropHulk(id: string): void {
+			const { system, ship } = pilots.get(id) ?? {};
+			const hulk = system && hulks.towedBy(system.id, id);
+			hulks.forget(id);
+			if (!hulk) return;
+			if (ship) {
+				const [own, towed] = [ship, hulk].map((one) => SHIPS[one.shipClass].stats.length);
+				const place = { ...ship };
+				trail(place, towed, ship, own);
+				hulks.move(system.id, hulk.id, place);
+			}
+			const loose = hulks.unhook(system.id, hulk.id);
+			if (loose) sendHulks(system.id, [loose]);
+		}
 
 		function collectCrates(): void {
 			for (const system of traffic.keys()) {
@@ -836,7 +1004,8 @@ export const orbitalVelocity = {
 				const brought = [...chases].filter(
 					([id, { to }]) => to === system && pilots.get(id)?.system === system
 				);
-				if (!system.traffic && !tradersIn(system).length && !brought.length) continue;
+				const littered = hulks.unclaimed(system.id, now).length >= SALVAGERS.from;
+				if (!system.traffic && !tradersIn(system).length && !brought.length && !littered) continue;
 				moveObjects(system.objects, now);
 				const ships =
 					traffic.get(system) ??
@@ -940,6 +1109,7 @@ export const orbitalVelocity = {
 			if (isDerelict(port) || port.quiet) return [];
 			return [
 				...projectOffersAt(system, port),
+				...bulkOffersAt(system, port, Date.now()),
 				...specialOffersAt(system, port, Date.now()),
 				...searchOffersAt(system, port, Date.now()),
 				...boardAt(system, port, Date.now(), save.standing)
@@ -1494,9 +1664,10 @@ export const orbitalVelocity = {
 
 		/** Moves on the missions that go to the port a pilot has landed at, and pays for the ones that end there. */
 		function arrive(id: string, account: Account, pilot: Pilot, flewIn: boolean): void {
+			const sold = sellHulk(id, account, pilot);
 			const save = account.save!;
 			const at = { system: pilot.system?.id ?? '', port: pilot.ship.landed ?? '' };
-			const news: MissionNews = { done: [], failed: [], notes: [] };
+			const news: MissionNews = { done: [], failed: [], notes: sold };
 			const reached: Mission[] = [];
 			// One at a time, so that what comes off makes room for what comes aboard.
 			let missions = save.missions;
@@ -2071,14 +2242,25 @@ export const orbitalVelocity = {
 		function lost(id: string, update: Record<string, unknown>): void {
 			const { system, ship: own } = pilots.get(id) ?? {};
 			if (!system || !own || own.landed || own.jumping) return;
-			if (update.type === 'breakup' && !('ship' in update))
+			if (update.type === 'breakup' && !('ship' in update)) {
+				const save = accounts.get(id)?.save;
+				dropHulk(id);
+				if (save && !save.quest) {
+					const { shipClass } = save.ship;
+					const worth = ownWorth(shipClass, save.loss?.fee ?? costOfLoss(save, shipClass, rules()).fee);
+					const { x, y, vx, vy, angle } = own;
+					const name = save.ship.name ?? '';
+					leaveHulk(system, id, { x, y, vx, vy, angle, name, shipClass, faction: null }, worth);
+				}
 				return tellOthers(id, { type: 'fallen', id, back: false });
+			}
 			const ship = readLostShip(update, system);
 			if (!ship) return;
 			if (update.type === 'breakup') {
 				if (!isNews('breakup', ship.ship)) return;
 				tellOthers(id, { type: 'breakup', by: id, lost: ship });
 				endElite(system, ship.ship);
+				leaveHulk(system, ship.ship, ship);
 				dropGear(system, ship);
 				dropPicked(system, ship, true);
 				traffic.get(system)?.lose(ship.ship);
@@ -2764,6 +2946,13 @@ export const orbitalVelocity = {
 				}
 				if (pilot?.system) sendBeacons(pilot.system.id, player.id);
 				if (pilot?.system) sendCrates(player.id, pilot.system);
+				if (pilot?.system)
+					room.send(player.id, {
+						type: 'hulks',
+						system: pilot.system.id,
+						hulks: hulks.in(pilot.system.id),
+						all: true
+					});
 				if (account?.save) sendLog(player.id, account.save);
 				if (account?.save) room.send(player.id, holdings(account.save));
 				if (account?.save) room.send(player.id, { type: 'escorts', escorts: account.save.escorts });
@@ -2774,6 +2963,7 @@ export const orbitalVelocity = {
 			leave(player) {
 				const system = pilots.get(player.id)?.system;
 				if (system) changed.add(system);
+				dropHulk(player.id);
 				pilots.delete(player.id);
 				chases.delete(player.id);
 				fights.left(player.id);
@@ -2863,12 +3053,18 @@ export const orbitalVelocity = {
 					);
 				if (update.type === 'breakup' || update.type === 'spill') return lost(player.id, update);
 				if (update.type === 'haul') return haul(player.id, update);
+				if (update.type === 'salvage') return salvage(player.id, account, update);
 				if (update.type === 'chase') return chase(player.id, update.ship);
 				if (update.type === 'sweep') {
 					const system = pilots.get(player.id)?.system;
 					if (!inSandbox || !system) return;
 					adrift.clear(system.id);
-					for (const [id] of inSystem(system)) sendCrates(id, system);
+					hulks.clear(system.id);
+					salvagers.forget(system.id);
+					for (const [id] of inSystem(system)) {
+						sendCrates(id, system);
+						room.send(id, { type: 'hulks', system: system.id, hulks: [], all: true });
+					}
 					return;
 				}
 				if (update.type === 'respawned') {
@@ -2936,6 +3132,8 @@ export const orbitalVelocity = {
 				const busy = Array.isArray(update.busy) ? update.busy.slice(0, MOST_BUSY) : undefined;
 				const pilot: Pilot = { ship, at: Date.now(), system, from, busy };
 				pilots.set(player.id, pilot);
+				if (system !== (previous?.system ?? null))
+					moveHulks(player.id, previous?.system ?? null, system, ship);
 				if (system !== previous?.system) fights.left(player.id);
 				const fight = system && readFight(update.fight);
 				if (fight) {
@@ -2992,6 +3190,7 @@ export const orbitalVelocity = {
 			tick() {
 				moveTraffic();
 				collectCrates();
+				stepHulks();
 				rollAnomalies();
 				fights.step();
 				tables.step(Date.now());

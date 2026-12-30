@@ -30,11 +30,6 @@
 
 	type Side = 'buy' | 'sell';
 
-	const AMOUNTS = [
-		{ id: 1, label: '1 t' },
-		{ id: 10, label: '10 t' },
-		{ id: 0, label: 'Most' }
-	];
 	const SECTIONS: { id: CargoGroupId; name: string }[] = [
 		{ id: 'provisions', name: 'Provisions' },
 		{ id: 'liquids', name: 'Liquids' },
@@ -63,6 +58,14 @@
 	}
 
 	let { prices, offline, holdings, specialty, room, ontrade, ship, faction }: Props = $props();
+
+	/** The biggest freighters mix several goods, so they get a step between a few tons and a full hold. */
+	let amounts = $derived([
+		{ id: 1, label: '1 t' },
+		{ id: 10, label: '10 t' },
+		...(SHIPS[ship].career === 'freight-baron' ? [{ id: 1000, label: '1,000 t' }] : []),
+		{ id: 0, label: 'Most' }
+	]);
 
 	/** Tons per trade. 0 is as many as can be bought or sold. */
 	let amount = $state(1);
@@ -273,7 +276,7 @@
 							>
 								<span class="truncate text-lg leading-tight">{GOODS[price.good].name}</span>
 								<span class={['text-right tabular-nums', !held && 'none']}>
-									{held ? `${held} t` : '–'}
+									{held ? `${held.toLocaleString('en-US')} t` : '–'}
 								</span>
 								<span class="price text-right text-lg leading-tight tabular-nums">
 									{formatCredits(price.price)}
@@ -362,10 +365,10 @@
 		</p>
 		<dl class="game-facts tabular-nums max-md:hidden">
 			<dt>In your hold</dt>
-			<dd>{held} t</dd>
+			<dd>{held.toLocaleString('en-US')} t</dd>
 			<dt>Room for</dt>
 			<dd>
-				{room(good.id)} t
+				{room(good.id).toLocaleString('en-US')} t
 				{#if CARGO_GROUPS[specialty].goods.includes(good.id)}
 					<span class="game-tag ml-1">Specialty</span>
 				{/if}
@@ -397,14 +400,18 @@
 		<div class="amounts">
 			<Segmented
 				label="Tons per trade"
-				options={AMOUNTS}
+				options={amounts}
 				value={amount}
 				onpick={(id) => (amount = id)}
 			/>
 		</div>
 		{#if side === 'buy'}
-			<button class="game-btn-primary deal" disabled={!buy} onclick={() => ontrade(price.good, buy)}>
-				<span>Buy {buy ? `${buy} t` : ''}</span>
+			<button
+				class="game-btn-primary deal"
+				disabled={!buy}
+				onclick={() => ontrade(price.good, buy)}
+			>
+				<span>Buy {buy ? `${buy.toLocaleString('en-US')} t` : ''}</span>
 				{#if buy}<span class="cost">{formatCredits(tradeAt(price, buy).credits)}</span>{/if}
 			</button>
 			{#if !buy}
@@ -424,13 +431,13 @@
 				disabled={!sell}
 				onclick={() => ontrade(price.good, -sell)}
 			>
-				<span>Sell {sell ? `${sell} t` : ''}</span>
+				<span>Sell {sell ? `${sell.toLocaleString('en-US')} t` : ''}</span>
 				{#if sell}<span class="cost">{formatCredits(tradeAt(price, -sell).credits)}</span>{/if}
 			</button>
 			{#if sell}
 				{@const profit = profitFrom(price, sell)}
 				<p class="m-0 flex justify-between gap-2 text-orb-muted">
-					<span>{profit < 0 ? 'Loss' : 'Profit'} on {sell} t</span>
+					<span>{profit < 0 ? 'Loss' : 'Profit'} on {sell.toLocaleString('en-US')} t</span>
 					<span class={['tabular-nums', profit > 0 ? 'up' : profit < 0 ? 'down' : 'flat']}>
 						{profit > 0 ? '+' : profit < 0 ? '−' : ''}{formatCredits(Math.abs(profit))}
 					</span>

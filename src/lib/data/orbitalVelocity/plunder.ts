@@ -15,6 +15,8 @@ export const PLUNDER = {
 	/** How full a hold is, as shares, for ships that carry freight and for the rest. */
 	freight: [0.25, 0.8] as [number, number],
 	other: [0, 0.25] as [number, number],
+	/** The most tons in it, however big the ship is. */
+	mostTons: 4000,
 	/** Jumps of fuel left in its tanks. */
 	fuel: [1, 3] as [number, number],
 	/** The share of each of the pilot's magazines its stores fill. */
@@ -87,8 +89,9 @@ export function bootyOf(shipId: string, shipClass: ShipClassId, faction?: Factio
 		PLUNDER.mostCredits,
 		Math.round((ship.specs.price * within(random, PLUNDER.credits)) / 10) * 10
 	);
-	const tons = Math.floor(
-		ship.specs.cargo * within(random, hauls ? PLUNDER.freight : PLUNDER.other)
+	const tons = Math.min(
+		PLUNDER.mostTons,
+		Math.floor(ship.specs.cargo * within(random, hauls ? PLUNDER.freight : PLUNDER.other))
 	);
 	const smuggles = behaviorOf(ship, faction, shipId) === 'smuggler';
 	const list = smuggles ? SMUGGLED : pirate ? PIRATE_CARGO : CARGO;

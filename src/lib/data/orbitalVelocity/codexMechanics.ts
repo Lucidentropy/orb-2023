@@ -1,11 +1,14 @@
 import { ENERGY } from '$lib/orbitalVelocity/energy';
 import { MOST_PULL } from '$lib/orbitalVelocity/gravity';
 import { coldHeat, heatEffects, heatSpecs } from '$lib/orbitalVelocity/heat';
+import { leapOf } from '$lib/orbitalVelocity/leaps';
 import { STRAIN_ZONES } from '$lib/orbitalVelocity/shieldStrain';
 import { WRECK_RESERVE } from '$lib/orbitalVelocity/combat';
 import type { MissionKind, OutfitId, ShipClassId, SystemEventId } from '$lib/types/orbitalVelocity';
 import { ARENA } from './arena';
 import { CARGO_TRAITS, VOLATILE_BLAST } from './cargoTraits';
+import { BULK, bulkPay, bulkShips, bulkTons } from './bulkMissions';
+import { CAREERS } from './careers';
 import type { CodexEntry } from './codexTypes';
 import { EVENT_EFFECTS } from './conditions';
 import { SEASONED, seatsOn } from './crew';
@@ -25,10 +28,12 @@ import { AFTERBURNER, OUTFITS } from './outfits';
 import { PATROL_WORK } from './patrols';
 import { PING } from './ping';
 import { PLUNDER } from './plunder';
+import { SALVAGE, salvageIn } from './salvage';
 import { PRISON } from './prison';
 import { STANDINGS } from './record';
 import { SEARCH } from './searches';
 import { LOSS_SHARE, POD_INTERNALS, WRECKED_INTERNALS } from './shipLoss';
+import { LEAPS } from './shipCareers';
 import { SHIPS } from './ships';
 import { classLabel, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { SPECIAL } from './specialMissions';
@@ -239,6 +244,10 @@ const jumping = (): CodexEntry => ({
 	],
 	facts: [
 		['A jump takes', 'One day and one jump of fuel'],
+		[
+			'Freelancers',
+			`Go up to ${LEAPS.freelancer} systems in one jump, or ${leapOf(SHIPS.azimuth)} in the ${SHIPS.azimuth.name}. It takes one day, and a jump of fuel for each system`
+		],
 		['Afterburner', `Burns ${AFTERBURNER.fuel}% of a jump’s fuel a second`]
 	],
 	tables: [
@@ -550,6 +559,35 @@ const fishing = (): CodexEntry => ({
 	]
 });
 
+const salvaging = (): CodexEntry => ({
+	id: 'salvaging',
+	name: 'Salvaging wrecks',
+	group: 'Making money',
+	shows: 'salvage-arm',
+	description:
+		'Most ships leave a wreck when they’re destroyed. With a salvage tool you can target it, cut it up for scrap, or tow it in and sell it whole.',
+	text: [
+		'Your tools work on the targeted wreck by themselves once you’re close. What comes off drifts over to you. Some of it is machinery or electronics, and now and then a weapon or other equipment comes out in one piece. Salvage arms are gentler than cutters.',
+		'Press B next to a wreck to put it on your tow line. It can be a lot bigger than your ship, but it slows you down. Land somewhere that buys scrap to sell it.',
+		'Old wrecks drift in some systems far from the center of things. The map says which, for systems you’ve been to or have a chart of.',
+		'When a lot of ships have been destroyed in one place, salvage ships turn up to clean up. They leave alone what you’re working on.'
+	],
+	facts: [
+		['A wreck lasts', `${SALVAGE.life / 60} minutes, or longer while it’s worked on`],
+		['An old one lasts', `${SALVAGE.oldLife / 60} minutes after someone arrives`],
+		['You can tow', `${SALVAGE.pulls} times your own weight`],
+		['Towing it in pays', `${percent(SALVAGE.towed)} of what the scrap is worth`],
+		['Your own wreck', `Worth ${percent(SALVAGE.ownShare)} of what losing the ship cost you, at most`]
+	],
+	tables: [
+		{
+			title: 'What’s in a wreck',
+			head: ['Ship', 'Salvage'],
+			rows: TARGETS.map((id) => [SHIPS[id].name, `${salvageIn(id)} t`])
+		}
+	]
+});
+
 const surveying = (): CodexEntry => ({
 	id: 'surveying',
 	name: 'Surveying planets',
@@ -652,6 +690,7 @@ export const mechanics = (): CodexEntry[] => [
 	events(),
 	surveying(),
 	fishing(),
+	salvaging(),
 	tribute(),
 	arena()
 ];
@@ -702,6 +741,31 @@ const JOBS: Record<MissionKind, () => Job> = {
 					]
 				],
 				note: `A volatile load takes ${percent(VOLATILE_BLAST)} of your hull with it.`
+			}
+		]
+	}),
+	bulk: () => ({
+		description: 'Move enough for a whole planet or station in one trip.',
+		text: [
+			`Only ${CAREERS.find(({ id }) => id === BULK.career)!.name} ships can take these. Each contract nearly fills one of them, and pays by what that ship costs. Bigger ones can take the smaller contracts too.`
+		],
+		facts: [
+			['Kinds', 'Resupplying planets, repairing stations and setting up colonies'],
+			['Reach', `Up to ${MISSIONS.reach} jumps`],
+			['In a hurry', `${percent(BULK.rushShare)} of them, for ${BULK.rushPay}× the pay`]
+		],
+		tables: [
+			{
+				title: 'By ship',
+				head: ['Sized for', 'Load', 'Pay, 2 jumps away'],
+				rows: bulkShips().map((ship) => {
+					const loads = BULK.load.map((share) => bulkTons(ship, share));
+					return [
+						ship.name,
+						`${loads.map(number).join(' to ')} t`,
+						loads.map((tons) => formatCredits(bulkPay(ship, tons, 2))).join(' to ')
+					];
+				})
 			}
 		]
 	}),

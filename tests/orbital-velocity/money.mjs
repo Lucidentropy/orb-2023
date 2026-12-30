@@ -518,7 +518,7 @@ describe('Trading', () => {
 		const markets = new Markets(true);
 		const priceAt = (now) => markets.pricesAt(prime, now).find((one) => one.good === good).pressure;
 		assert.equal(priceAt(calm), 0);
-		markets.trade(prime, good, 4000, calm);
+		markets.trade(prime, good, 20_000, calm);
 		assert.equal(priceAt(calm).toFixed(6), '0.200000');
 		assert.equal(priceAt(calm + 4 * HOUR).toFixed(6), '0.100000');
 		markets.trade(prime, good, -1e6, calm);

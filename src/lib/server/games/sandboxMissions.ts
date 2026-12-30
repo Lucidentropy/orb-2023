@@ -1,4 +1,5 @@
 import type { AddedMark } from '$lib/data/orbitalVelocity/addedObjects';
+import { bulkOffersAt } from '$lib/data/orbitalVelocity/bulkMissions';
 import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import { landingRefused } from '$lib/data/orbitalVelocity/law';
 import { planetLook } from '$lib/data/orbitalVelocity/lookTuning';
@@ -127,6 +128,7 @@ function offersFrom(
 		return specialOffersAt(system, port, time)
 			.filter(SPECIAL_KINDS[what]!)
 			.map((offer) => ({ offer }));
+	if (what === 'bulk') return bulkOffersAt(system, port, time).map((offer) => ({ offer }));
 	if (what === 'search') return searchOffersAt(system, port, time).map((offer) => ({ offer }));
 	return boardAt(system, port, time)
 		.filter(({ kind }) => kind === what)

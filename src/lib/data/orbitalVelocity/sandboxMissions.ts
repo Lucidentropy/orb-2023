@@ -9,6 +9,7 @@ import { TEST_SHIPS, testShipFit } from './testShips';
 /** The kinds of mission the Sandbox makes up, each between random places in the real game. */
 export const RANDOM_MISSIONS = {
 	delivery: 'Delivery',
+	bulk: 'Freight baron contract',
 	passengers: 'Passengers',
 	repair: 'Repair',
 	service: 'Faction work',

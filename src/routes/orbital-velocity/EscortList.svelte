@@ -2,6 +2,7 @@
 	import { crewHelmet } from '$lib/data/orbitalVelocity/helmets';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import {
+		escortHold,
 		ESCORT_ORDERS,
 		ESCORTS,
 		flyingOf,
@@ -196,7 +197,9 @@
 								<div class="min-w-0">
 									<div class="game-text text-lg leading-tight text-white">{escort.name}</div>
 									<div class="text-sm text-orb-highlight">
-										{ship.name}, {sizeClassOf(ship).name.toLowerCase()} · {ship.specs.cargo} t hold
+										{ship.name}, {sizeClassOf(ship).name.toLowerCase()} · {escortHold(
+											ship.id
+										).toLocaleString('en-US')} t hold
 									</div>
 								</div>
 								<div class="flex items-center gap-3">

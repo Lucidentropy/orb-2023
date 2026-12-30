@@ -863,6 +863,7 @@ const OFFER_FIELDS = [
 	'escorts',
 	'events',
 	'sizeClass',
+	'career',
 	'days',
 	'canAbort'
 ] as const;

@@ -547,11 +547,11 @@ export function codexSections({
 							['Top speed', `${stats.maxSpeed} m/s`],
 							['Turning', degrees(stats.turnRate)],
 							['Jumps', String(specs.fuel)],
-							['Cargo', `${specs.cargo} t`],
+							['Cargo', `${specs.cargo.toLocaleString('en-US')} t`],
 							...(specs.cargo
 								? [
 										['Built to carry', CARGO_GROUPS[specs.specialty].name] as [string, string],
-										['Room for that', `${specialtyTons(specs)} t`] as [string, string]
+										['Room for that', `${specialtyTons(specs).toLocaleString('en-US')} t`] as [string, string]
 									]
 								: []),
 							['Passengers', String(specs.passengers)],

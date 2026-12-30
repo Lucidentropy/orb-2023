@@ -48,6 +48,10 @@ export const SHIP_PATHS: ShipPath[] = [
 				`Comes with mining lasers and turrets, and has ${SHIPS.miner.specs.specialtyRoom} times as much room for ${CARGO_GROUPS.minerals.name.toLowerCase()}.`
 			],
 			[
+				'magpie',
+				'For wrecks rather than rocks. It comes with cutters, robot arms and a tractor beam, and it can tow a good-sized wreck home.'
+			],
+			[
 				'grizzly',
 				'Heavy mining lasers and a much bigger hold. It’s slow and its shields are thin, so hire an escort.'
 			],
@@ -74,11 +78,11 @@ export const SHIP_PATHS: ShipPath[] = [
 			['bulk-hauler', 'A hold this size moves prices by itself, so spread a load over a few ports.'],
 			[
 				'vise',
-				'Holds about a third more, and three times that in ore and metals. It hardly turns, so start braking early.'
+				'Holds more than twice as much, and three times that in ore and metals. It hardly turns, so start braking early.'
 			],
 			[
 				'hinterland',
-				'The biggest hold there is. Fill it with several goods, as a load of just one costs you more than it earns.'
+				'The biggest hold there is. Fill it with several goods, as a load of just one hardly earns anything.'
 			]
 		],
 		after: `The ${tanker.name} makes ${tanker.specs.fuel} jumps on full tanks. The ${drover.name} gives up some room to be much faster, and the ${chandler.name} and ${longhaul.name} are armed for dangerous routes.`

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
-	import { ESCORTS, escortWeapons } from '$lib/data/orbitalVelocity/hiredEscorts';
+	import { escortHold, ESCORTS, escortWeapons } from '$lib/data/orbitalVelocity/hiredEscorts';
 	import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
 	import { shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
@@ -38,7 +38,7 @@
 		shield: most(({ specs }) => specs.shield),
 		hull: most(({ specs }) => specs.health),
 		speed: most(({ stats }) => stats.maxSpeed),
-		cargo: most(({ specs }) => specs.cargo)
+		cargo: most(({ id }) => escortHold(id))
 	};
 
 	const gaugesOf = (id: ShipClassId) => {
@@ -61,7 +61,7 @@
 			{ label: 'Top speed', value: stats.maxSpeed, most: MOST.speed, unit: ' m/s' },
 			{
 				label: 'Cargo',
-				value: specs.cargo,
+				value: escortHold(id),
 				most: MOST.cargo,
 				unit: ' t',
 				scale: 'wide' as const

@@ -24,6 +24,8 @@ export const ESCORTS = {
 	most: 6,
 	/** How many more can fly along for missions, whatever the wing. */
 	forMissions: 3,
+	/** The most tons one makes room for, however big its hold is. */
+	mostCargo: 3000,
 	/** The share of its hull that a broken one still has. */
 	brokenHull: 0.35,
 	/** The crowd in every bar changes this often, at the same moment for everyone. */
@@ -206,11 +208,16 @@ const FOR_HIRE = Object.values(SHIPS)
 	)
 	.map((ship) => ({ ship, weight: 1 / ship.tier ** 1.5 }));
 
+/** Tons an escort makes room for. */
+export const escortHold = (shipClass: ShipClassId): number =>
+	Math.min(ESCORTS.mostCargo, SHIPS[shipClass].specs.cargo);
+
 const roundTo = (value: number, step: number) => Math.round(value / step) * step;
 
 /** What a pilot with this ship charges for a contract, and to be taken on for good. */
 export function feesFor(shipClass: ShipClassId): { fee: number; keep: number } {
-	const { price, cargo } = SHIPS[shipClass].specs;
+	const { price } = SHIPS[shipClass].specs;
+	const cargo = escortHold(shipClass);
 	const { leastFee, leastPerTon, contractShare, keepShare } = ESCORTS;
 	return {
 		fee: Math.max(leastFee, cargo * leastPerTon.contract, roundTo(price * contractShare, 50)),
@@ -220,7 +227,8 @@ export function feesFor(shipClass: ShipClassId): { fee: number; keep: number } {
 
 /** What it costs to have a disabled escort flying again. */
 export function reviveFee(shipClass: ShipClassId): number {
-	const { price, cargo } = SHIPS[shipClass].specs;
+	const { price } = SHIPS[shipClass].specs;
+	const cargo = escortHold(shipClass);
 	const { share, least, perTon } = ESCORTS.revive;
 	return Math.max(least, cargo * perTon, roundTo(price * share, 50));
 }
@@ -339,7 +347,8 @@ export function escortWeapons({
 }: Pick<SavedEscort, 'shipClass' | 'look' | 'faction'>): { id: OutfitId; count: number }[] {
 	const counts = new Map<OutfitId, number>();
 	for (const id of npcFit(shipClass, fitRandom(look), faction).mounts)
-		if (id && !WEAPONS[OUTFITS[id].weapon!].tractor) counts.set(id, (counts.get(id) ?? 0) + 1);
+		if (id && !WEAPONS[OUTFITS[id].weapon!].tractor && !WEAPONS[OUTFITS[id].weapon!].salvage)
+			counts.set(id, (counts.get(id) ?? 0) + 1);
 	return [...counts].map(([id, count]) => ({ id, count }));
 }
 

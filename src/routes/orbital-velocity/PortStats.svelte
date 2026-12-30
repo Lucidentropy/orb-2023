@@ -30,7 +30,11 @@
 		const supplies = suppliesOf(ship);
 		const ammo = supplies.reduce((sum, { left, most }) => sum + left / most, 0) / supplies.length;
 		return [
-			{ label: 'Cargo', text: `${tenths(held)} / ${space} t`, share: space ? held / space : 0 },
+			{
+				label: 'Cargo',
+				text: `${tenths(held).toLocaleString('en-US')} / ${space.toLocaleString('en-US')} t`,
+				share: space ? held / space : 0
+			},
 			...(seats
 				? [{ label: 'Passengers', text: `${aboard} / ${seats}`, share: aboard / seats }]
 				: []),

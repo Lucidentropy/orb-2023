@@ -28,6 +28,7 @@ import { NEW_CREW, readCrew } from './crew';
 import { FLEET, readShipName, withStored } from './hangar';
 import { readRounds } from './ammo';
 import { readArtifacts } from './artifacts';
+import { CAREERS } from './careers';
 import { readLog } from './captainsLog';
 import { NO_COSMETICS, readCosmetics } from './cosmetics';
 import { readCountry } from './flags';
@@ -379,6 +380,7 @@ export function readMissionParts(value: unknown): Mission[] {
 	const search = readSearch(value.search);
 	const tour = readTour(value.tour);
 	const tow = readTow(value.tow);
+	const career = CAREERS.find(({ id }) => id === value.career)?.id;
 	const mission: Mission = {
 		id,
 		kind: Object.hasOwn(MISSION_KINDS, String(value.kind))
@@ -413,6 +415,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		favor: readFavor(value.favor),
 		...(isLicense(value.license) ? { license: value.license } : {}),
 		sizeClass: SIZE_CLASSES.find(({ id }) => id === value.sizeClass)?.id ?? null,
+		...(career ? { career } : {}),
 		jumps,
 		days: old ? null : number(value.days),
 		...(wholeTons(value.seconds) ? { seconds: wholeTons(value.seconds) } : {}),

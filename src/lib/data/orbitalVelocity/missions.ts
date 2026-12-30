@@ -1,5 +1,6 @@
 import { hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import type {
+	CareerId,
 	FactionId,
 	GoodId,
 	LentShip,
@@ -18,12 +19,13 @@ import type {
 	SystemObject,
 	TradeGoodId
 } from '$lib/types/orbitalVelocity';
+import { CAREERS } from './careers';
 import { CARGO_GROUPS } from './cargoGroups';
 import { CARGO_TRAITS, clockText } from './cargoTraits';
 import { FACTIONS } from './factions';
 import { fishTons } from './fishing';
 import { formatCredits, GOOD_IDS, GOODS, TRADE_GOODS } from './goods';
-import { ESCORTS, missionEscorts } from './hiredEscorts';
+import { escortHold, ESCORTS, missionEscorts } from './hiredEscorts';
 import {
 	CLASS_WORK,
 	REGION_WORK,
@@ -82,6 +84,7 @@ export const MISSIONS = {
 
 export const MISSION_KINDS: Record<MissionKind, string> = {
 	delivery: 'Delivery',
+	bulk: 'Bulk contract',
 	passengers: 'Passengers',
 	bounty: 'Bounty',
 	strike: 'Strike',
@@ -683,7 +686,7 @@ function askedAround({ search }: Mission, next: SearchStop, at: MissionPlace): s
 
 /** A mission's cargo in a few words: "12 t of ore", "3 passengers". */
 export function cargoText(cargo: MissionCargo): string {
-	if (cargo.kind === 'goods') return `${cargo.tons} t of ${cargo.name}`;
+	if (cargo.kind === 'goods') return `${cargo.tons.toLocaleString('en-US')} t of ${cargo.name}`;
 	return cargo.count === 1 ? '1 passenger' : `${cargo.count.toLocaleString('en-US')} passengers`;
 }
 
@@ -700,7 +703,7 @@ type Load = Pick<PilotSave, 'ship' | 'cargo' | 'missions' | 'spares' | 'escorts'
 /** Tons the ships flying with a pilot hold for them. */
 export const escortSpaceOf = (escorts: Pick<SavedEscort, 'shipClass' | 'disabled'>[]): number =>
 	escorts.reduce(
-		(sum, { shipClass, disabled }) => sum + (disabled ? 0 : SHIPS[shipClass].specs.cargo),
+		(sum, { shipClass, disabled }) => sum + (disabled ? 0 : escortHold(shipClass)),
 		0
 	);
 
@@ -822,7 +825,7 @@ export const fishFits = (load: Load): boolean =>
 function shortOf(cargo: MissionCargo, load: Load): string | null {
 	if (cargo.kind === 'goods') {
 		const over = spaceShort(load, cargo.good ?? null, cargo.tons);
-		return over > 0 ? `${over} t more space` : null;
+		return over > 0 ? `${over.toLocaleString('en-US')} t more space` : null;
 	}
 	const over = cargo.count - Math.max(0, passengerRoomOf(load.ship) - passengersAboard(load));
 	return over > 0 ? `room for ${over} more ${over === 1 ? 'passenger' : 'passengers'}` : null;
@@ -833,6 +836,12 @@ export function lentShip({ shipClass, name, ...fit }: LentShip): SavedShip {
 	const ship = { shipClass, stats: {}, ...(readFit(shipClass, fit) ?? stockFit(shipClass)) };
 	return name ? { ...ship, name } : ship;
 }
+
+const careerName = (id: CareerId) => CAREERS.find((career) => career.id === id)!.name;
+
+/** The ships a mission is for, for its labels. */
+export const shipsFor = ({ career, sizeClass }: Pick<MissionOffer, 'career' | 'sizeClass'>): string =>
+	career ? `${careerName(career)} ships` : classTag(sizeClass);
 
 /** Why a pilot can't take a mission, or null if they can. One that lends a ship has to fit in that one. */
 export function cantTake(
@@ -853,6 +862,8 @@ export function cantTake(
 	if (offer.tow && save.missions.some(({ tow }) => tow))
 		return 'You can only have one ship to tow at a time';
 	const ship = SHIPS[save.ship.shipClass];
+	if (offer.career && ship.career !== offer.career)
+		return `Only ${careerName(offer.career)} ships can take this`;
 	if (offer.sizeClass && !bigEnough(ship, offer.sizeClass))
 		return `Needs a size ${sizeClassById(offer.sizeClass).letter} ship or bigger, and yours is size ${sizeClassOf(ship).letter}`;
 	if (!offer.cargo || offer.cargo.pickup === 'ship') return null;
@@ -1204,7 +1215,7 @@ export function tagsOf(
 	const fight = own && outmatches(mission, own) ? 'Stronger than your ship' : 'Dangerous';
 	return [
 		{ label: MISSION_KINDS[mission.kind], community: mission.kind === 'project' },
-		{ label: classTag(mission.sizeClass) },
+		{ label: shipsFor(mission) },
 		...(mission.days !== null ? [{ label: 'Deadline', warning: true }] : []),
 		...(mission.seconds ? [{ label: 'Timed', warning: true }] : []),
 		...(mission.cargo?.kind === 'goods' && mission.cargo.trait

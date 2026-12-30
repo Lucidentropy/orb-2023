@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { CAREERS } from '$lib/data/orbitalVelocity/careers';
 	import { clockText } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import {
@@ -11,17 +12,13 @@
 		MISSIONS,
 		nextStep,
 		outmatches,
+		shipsFor,
 		tagsOf,
 		timeLeft
 	} from '$lib/data/orbitalVelocity/missions';
 	import { deliveriesTo, PROJECTS } from '$lib/data/orbitalVelocity/projects';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import {
-		classLabel,
-		classTag,
-		SIZE_CLASSES,
-		sizeClassOf
-	} from '$lib/data/orbitalVelocity/sizeClasses';
+	import { classLabel, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type { Mission, MissionKind, MissionOffer, PilotSave } from '$lib/types/orbitalVelocity';
 	import { tick } from 'svelte';
 	import MissionRoute from './MissionRoute.svelte';
@@ -44,6 +41,7 @@
 	let { offers, pilot, onaccept, onabandon }: Props = $props();
 
 	const ICONS: Record<MissionKind, StatusIconId> = {
+		bulk: 'freight',
 		delivery: 'freight',
 		passengers: 'passengers',
 		repair: 'equipmentSpare',
@@ -97,7 +95,16 @@
 		);
 	const madeFor = (sizeClass: MissionOffer['sizeClass']) =>
 		sorted(
-			(offers ?? []).filter((offer) => offer.sizeClass === sizeClass && offer.kind !== 'project')
+			(offers ?? []).filter(
+				(offer) => offer.sizeClass === sizeClass && !offer.career && offer.kind !== 'project'
+			)
+		);
+	const madeForCareers = (mine: boolean): Group[] =>
+		CAREERS.filter(({ id }) => (id === SHIPS[pilot.ship.shipClass].career) === mine).map(
+			({ id, name }) => ({
+				name: `For ${name} ships`,
+				list: sorted((offers ?? []).filter(({ career }) => career === id))
+			})
 		);
 	let community = $derived(sorted((offers ?? []).filter(({ kind }) => kind === 'project')));
 
@@ -109,14 +116,19 @@
 	let fitting = $derived<Group[]>(
 		[
 			{ name: community.length > 1 ? 'Community goals' : 'Community goal', list: community },
+			...madeForCareers(true),
 			{ name: `For size ${own.letter} ships`, list: madeFor(own.id) },
 			{ name: 'For any ship', list: madeFor(null) }
 		].filter(({ list }) => list.length)
 	);
 	let others = $derived<Group[]>(
-		SIZE_CLASSES.filter(({ id }) => id !== own.id)
-			.map((sizeClass) => ({ name: classLabel(sizeClass), list: madeFor(sizeClass.id) }))
-			.filter(({ list }) => list.length)
+		[
+			...SIZE_CLASSES.filter(({ id }) => id !== own.id).map((sizeClass) => ({
+				name: classLabel(sizeClass),
+				list: madeFor(sizeClass.id)
+			})),
+			...madeForCareers(false)
+		].filter(({ list }) => list.length)
 	);
 	const countOf = (groups: Group[]) => groups.reduce((sum, { list }) => sum + list.length, 0);
 
@@ -327,9 +339,9 @@
 							<p class="game-label m-0 flex flex-wrap items-center gap-2">
 								{#if picked.kind === 'project'}
 									<span class="game-tag game-tag-community">{MISSION_KINDS.project}</span>
-									{classTag(picked.sizeClass)}
+									{shipsFor(picked)}
 								{:else}
-									{MISSION_KINDS[picked.kind]} · {classTag(picked.sizeClass)}
+									{MISSION_KINDS[picked.kind]} · {shipsFor(picked)}
 								{/if}
 							</p>
 							<h3 class="game-text text-2xl leading-tight text-white">{picked.title}</h3>

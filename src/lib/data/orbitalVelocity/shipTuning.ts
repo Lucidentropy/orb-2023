@@ -121,7 +121,7 @@ export const SPEC_NUMBERS: Record<Exclude<keyof ShipSpecs, 'specialty'>, NumberC
 	healthRepair: { label: 'Health repair per second', min: 0, max: 100, step: 0.5 },
 	shield: { label: 'Shield', min: 0, max: 20000, step: 1 },
 	shieldRecharge: { label: 'Shield recharge per second', min: 0, max: 100, step: 0.5 },
-	cargo: { label: 'Cargo (tons)', min: 0, max: 5000, step: 1 },
+	cargo: { label: 'Cargo (tons)', min: 0, max: 50000, step: 1 },
 	passengers: { label: 'Passengers', min: 0, max: 10000, step: 1 },
 	fuel: { label: 'Fuel (jumps)', min: 0, max: 30, step: 1 },
 	mass: { label: 'Mass (tons)', min: 0.1, max: 20000, step: 0.1 },

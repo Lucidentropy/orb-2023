@@ -99,6 +99,7 @@ export type ShipClassId =
 	| 'kestrel'
 	| 'miner'
 	| 'grizzly'
+	| 'magpie'
 	| 'overburden'
 	| 'gunboat'
 	| 'clipper'
@@ -498,7 +499,11 @@ export type OvDealing =
 	/** A ship starts to break up, or the pilot's own does when it doesn't say which. */
 	| ({ type: 'breakup' } & LostShip)
 	| { type: 'breakup' }
-	/** Clears away the crates, which only the Sandbox can do. */
+	/** Tons the pilot's tools have cut out of a wreck since the last time. */
+	| { type: 'salvage'; hulk: string; cut: number }
+	/** Hooks a wreck to the pilot's tow line, or lets go of it where it is. */
+	| ({ type: 'salvage'; hulk: string; hook: boolean; angle: number } & CrateMotion)
+	/** Clears away the crates and wrecks, which only the Sandbox can do. */
 	| { type: 'sweep' }
 	/** The pilot clicked the bobber while something was on the line. */
 	| { type: 'fish' }
@@ -795,6 +800,8 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'crates'; system: string; crates: AdriftCrate[]; all?: boolean }
 	/** Someone took a crate aboard, or has it in a tractor beam. `by` is the ship, if nobody is playing it. */
 	| { type: 'crate'; id: string; to: CrateMotion | null; by?: string }
+	/** Wrecks that are new or have changed in the system the pilot is in, and those that are gone. With `all`, every one that's there. */
+	| { type: 'hulks'; system: string; hulks: Hulk[]; gone?: string[]; all?: boolean }
 	/** A ship that another pilot sees is breaking up. */
 	| { type: 'breakup'; by: string; lost: LostShip }
 	/** Another pilot's ship is breaking up, or they have it back. */
@@ -818,6 +825,29 @@ export interface AdriftCrate extends CrateMotion {
 	find?: RockFind;
 	/** The ID of the only pilot who sees it and can pick it up. */
 	finder?: string;
+}
+
+/** What's left of a ship after its last blast, adrift for everyone in the system. */
+export interface Hulk extends CrateMotion {
+	id: string;
+	/** The ship it was, for one that broke up while pilots were around. */
+	from?: string;
+	shipClass: ShipClassId;
+	faction: FactionId | null;
+	name: string;
+	angle: number;
+	/** Radians a second it turns. */
+	spin: number;
+	/** The share of it that hasn't been cut away. */
+	left: number;
+	/** Seconds since it broke up. Below 0 while it still is. */
+	age: number;
+	/** Whether it was already there when the pilots came. */
+	old?: boolean;
+	/** The ID of the ship or pilot towing it. */
+	tow?: string;
+	/** The ID of the computer-flown ship that's cutting it up. */
+	by?: string;
 }
 
 /** What a rock has in it once in a long while. */
@@ -1626,6 +1656,9 @@ export type WeaponId =
 	| 'tractor-turret'
 	| 'tractor-beam-b'
 	| 'tractor-turret-b'
+	| 'salvage-cutter'
+	| 'salvage-turret'
+	| 'salvage-arm'
 	| 'repair-turret'
 	| 'emp-mine'
 	| 'repair-bot';
@@ -1667,6 +1700,7 @@ export type ShotLook =
 	| 'needle'
 	| 'helix'
 	| 'tractor'
+	| 'grab'
 	| 'repair'
 	| 'drone'
 	| 'dark'
@@ -1789,6 +1823,7 @@ export type WeaponLook =
 	| 'missile-turret'
 	| 'rail-turret'
 	| 'drill-turret'
+	| 'grabber'
 	| 'battery'
 	| 'rail-battery'
 	| 'lance-battery'
@@ -1969,6 +2004,8 @@ export interface Weapon {
 	tractor?: number;
 	/** For tractor beams that pull in ships. The others only pull in crates. */
 	pullsShips?: boolean;
+	/** For tools that take wrecks apart: tons each hit cuts off, and the chance that a piece of equipment comes out in one piece. */
+	salvage?: { tons: number; care: number };
 	/** Mends the ship it's pointed at instead of harming it, this much for each hit. */
 	mends?: { shield: number; hull: number };
 	/** For drones: the share of its own ship's hull that one mends before it's spent. Less on long ships. */
@@ -2125,6 +2162,9 @@ export type OutfitId =
 	| 'tractor-turret'
 	| 'tractor-beam-b'
 	| 'tractor-turret-b'
+	| 'salvage-cutter'
+	| 'salvage-turret'
+	| 'salvage-arm'
 	| 'repair-turret'
 	| 'survey-probes'
 	| 'survey-probes-2'
@@ -3173,7 +3213,9 @@ export type MineralId =
 	| 'earths'
 	| 'gemstones'
 	| 'platinum'
-	| 'voidglass';
+	| 'voidglass'
+	/** Cut out of wrecks. */
+	| 'scrap';
 
 export type GoodId = TradeGoodId | MineralId | AgingGoodId | RareGoodId;
 
@@ -3259,6 +3301,7 @@ export interface MissionPlace {
 /** What kind of job a mission is, for its label. What it asks for is in its other fields. */
 export type MissionKind =
 	| 'delivery'
+	| 'bulk'
 	| 'passengers'
 	| 'bounty'
 	| 'strike'
@@ -3467,6 +3510,8 @@ export interface MissionOffer {
 	license?: LicenseId;
 	/** The class of ship it takes, which a bigger one will do for. Null is for any ship. */
 	sizeClass: SizeClassId | null;
+	/** The only career whose ships can take it. */
+	career?: CareerId;
 	/** Jumps to where it goes, or to its ships. */
 	jumps: number;
 	/** Days the pilot has once they take it. A jump takes a day. Null has no deadline. */
@@ -3581,12 +3626,13 @@ export type ShipView = 'regular' | 'special' | 'careers';
 
 /** A way to make a living, described in `careers.ts`. */
 export type CareerId =
+	| 'nomad'
 	| 'miner'
 	| 'trader'
 	| 'freight-baron'
 	| 'passengers'
 	| 'explorer'
-	| 'runner'
+	| 'freelancer'
 	| 'fighter-pilot'
 	| 'patrol-captain'
 	| 'commander'
@@ -4502,6 +4548,7 @@ export type BehaviorClassId =
 	| 'cruise'
 	| 'port-service'
 	| 'miner'
+	| 'salvager'
 	| 'survey'
 	| 'patrol'
 	| 'navy'

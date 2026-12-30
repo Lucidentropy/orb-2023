@@ -114,6 +114,13 @@ const TRADED: Record<TradeGoodId, Good> = {
 };
 
 const MINERALS: Record<MineralId, Good> = {
+	scrap: {
+		id: 'scrap',
+		name: 'Scrap',
+		base: 450,
+		description: 'Hull plate, frames and wiring, cut out of ships that won’t miss them.',
+		mined: true
+	},
 	copper: {
 		id: 'copper',
 		name: 'Copper',
@@ -238,10 +245,10 @@ export const MARKET = {
 	levels: { low: 0.8, medium: 1, high: 1.25 } satisfies Record<PriceLevel, number>,
 	/**
 	 * How much each ton bought raises the price, or each ton sold lowers it, as a share. Small enough
-	 * that up to about 8,700 t of one good still earns on a low to high run. The Vise and Hinterland
-	 * hold more of their specialty than that, so they have to mix goods.
+	 * that a low to high run earns the most with about 22,500 t of one good. The biggest freighters
+	 * hold more than that, so they have to mix goods.
 	 */
-	impact: 0.00005,
+	impact: 0.00001,
 	/** How far trading can push a price from its level, as shares. */
 	pressure: [-0.5, 1] as [number, number],
 	/** How long it takes a pushed price to get halfway back to its level, in ms. */
@@ -307,23 +314,38 @@ export const STATION_GOODS: Partial<Record<StationClassId, Levels>> = {
 };
 
 const STATION_MINERALS: Partial<Record<StationClassId, Levels>> = {
-	mine: { copper: 'low', helium: 'low', titanium: 'low', earths: 'low' },
+	mine: { copper: 'low', helium: 'low', titanium: 'low', earths: 'low', scrap: 'medium' },
 	refinery: {
 		copper: 'medium',
 		helium: 'high',
 		titanium: 'medium',
 		earths: 'medium',
-		platinum: 'medium'
+		platinum: 'medium',
+		scrap: 'high'
 	},
-	shipyard: { copper: 'medium', titanium: 'high' },
-	drydock: { titanium: 'high', platinum: 'medium' },
+	shipyard: { copper: 'medium', titanium: 'high', scrap: 'high' },
+	drydock: { titanium: 'high', platinum: 'medium', scrap: 'high' },
 	market: { copper: 'medium', gemstones: 'medium', platinum: 'medium', voidglass: 'medium' },
 	observatory: { earths: 'high', voidglass: 'high' },
-	depot: { copper: 'low', helium: 'medium', titanium: 'low', earths: 'low', gemstones: 'low' },
-	spaceport: { copper: 'medium', helium: 'medium', gemstones: 'medium' },
-	starbase: { helium: 'high', titanium: 'medium', earths: 'medium' }
+	depot: {
+		copper: 'low',
+		helium: 'medium',
+		titanium: 'low',
+		earths: 'low',
+		gemstones: 'low',
+		scrap: 'medium'
+	},
+	outpost: { scrap: 'low' },
+	hulk: { scrap: 'low' },
+	spaceport: { copper: 'medium', helium: 'medium', gemstones: 'medium', scrap: 'medium' },
+	starbase: { helium: 'high', titanium: 'medium', earths: 'medium', scrap: 'medium' }
 };
-const PLANET_MINERALS: Levels = { copper: 'medium', helium: 'medium', gemstones: 'high' };
+const PLANET_MINERALS: Levels = {
+	copper: 'medium',
+	helium: 'medium',
+	gemstones: 'high',
+	scrap: 'medium'
+};
 const ALL_MINERALS_HIGH = Object.fromEntries(
 	Object.keys(MINERALS).map((id) => [id, 'high'])
 ) as Levels;
