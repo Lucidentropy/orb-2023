@@ -23,6 +23,7 @@ import {
 	type Temperament
 } from '$lib/data/orbitalVelocity/temperaments';
 import {
+	afflict,
 	ailing,
 	isBreaking,
 	isDerelict,
@@ -38,6 +39,7 @@ import { coldHeat, heatEffects, heatShare, warmByFiring } from '$lib/orbitalVelo
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { coast, keepInSystem, shortestTurn } from '$lib/orbitalVelocity/flight';
 import { drag, drift, trail } from '$lib/orbitalVelocity/tow';
+import { canHold, Grip, HOLD, holdBack, reelIn } from '$lib/orbitalVelocity/tractor';
 import {
 	comeAround,
 	layOut,
@@ -78,7 +80,7 @@ import { armamentOf, NpcPilot, tacticFor, type Armament, type Quarry } from './n
 import { drawsPower, useOf, WeaponSense, type Sighting } from './npcWeapons';
 import { FiringOrders, unharmedRocks } from './otherShots';
 import type { ShipRenderer, ShownWeapon } from './shipRenderer';
-import { Shots, type SeenShip, type ShotHit, type Threat } from './shots';
+import { Shots, type Haul, type SeenShip, type ShotHit, type Threat } from './shots';
 import { ENERGY, rewardKill, sharesEnergy } from '$lib/orbitalVelocity/energy';
 import { npcJamming } from '$lib/data/orbitalVelocity/jamming';
 import { sightBetween } from '$lib/data/orbitalVelocity/sizeClasses';
@@ -172,6 +174,8 @@ const JUMP_IN = 2;
 
 /** How often, in seconds, a ship minding its own business looks for rocks to clear, how far around it, and how close to the player it has to be, in pixels. */
 const LOOK_EVERY = 0.5;
+/** How long a tractor beam shows after the server last said it has a crate, in seconds. */
+const COLLECT_SECONDS = 0.7;
 const CLEARS_WITHIN = 700;
 const CLEARS_NEAR = 2500;
 
@@ -328,6 +332,10 @@ interface Fighter extends Toughness {
 	/** The turret that's keeping rocks off it and the rocks close by, while there are any, and when it looks again, in seconds. */
 	clearing: { turret: MountedWeapon; rocks: AsteroidRenderer } | null;
 	looksAt: number;
+	/** The crate it has in its tractor beam, and until when that's shown, in seconds. */
+	collecting: { crate: Haul; until: number } | null;
+	/** Whose tractor beam has hold of it. */
+	grip: Grip;
 	/** Whether the player's own shots have hit it, so that its end counts for them too. */
 	credited: boolean;
 	/** Who has been aboard since it lost its power. */
@@ -485,9 +493,11 @@ const isAngry = ({ mood }: Fighter) => mood === 'fighting' || mood === 'running'
 const isEnemy = (fighter: Fighter) => isAngry(fighter) && !fighter.friendly && !fighter.spares;
 const isDown = ({ mood }: Fighter) => mood === 'derelict' || mood === 'wrecked';
 
-/** Weapons that can do something to a ship, as against point defense, mining tools and repair beams. */
+/** Weapons that can do something to a ship, as against point defense, tools and repair beams. */
 const attacks = (weapons: MountedWeapon[]) =>
-	weapons.filter(({ weapon }) => !['defense', 'mining', 'repair', 'bots'].includes(useOf(weapon)));
+	weapons.filter(
+		({ weapon }) => !['defense', 'mining', 'tractor', 'repair', 'bots'].includes(useOf(weapon))
+	);
 
 /** How far off the ship it's tending a support ship keeps, in pixels past half that ship's length. */
 const TENDING = 110;
@@ -753,6 +763,8 @@ export class NpcCombat {
 			feuded: -Infinity,
 			target: null,
 			clearing: null,
+			collecting: null,
+			grip: new Grip(),
 			looksAt: this.time + Math.random() * LOOK_EVERY,
 			credited: false,
 			boarded: null,
@@ -1312,14 +1324,27 @@ export class NpcCombat {
 		if (fighter) this.mend(fighter, weapon, share);
 	}
 
-	/** Pulls a ship flown here along a tractor beam that came in at `angle`, less the heavier it is. */
-	tug(id: string, angle: number, pull: number): void {
+	/** Whether a tractor beam gets a hold on a ship: hostile ones, those without power and stranded ones. */
+	canBePulled(id: string): boolean {
 		const fighter = this.fighters.get(id);
-		const ship = fighter?.flown;
-		if (!ship || isDown(fighter)) return;
-		const change = pull / Math.max(fighter.mass, 1);
-		ship.vx -= Math.sin(angle) * change;
-		ship.vy += Math.cos(angle) * change;
+		if (!fighter || fighter.mood === 'gone' || fighter.mood === 'wrecked') return false;
+		if (fighter.tow) return fighter.tow === 'adrift';
+		if (fighter.shrugs || fighter.friendly || fighter.wingmate) return false;
+		return !!this.downOf(id) || this.isHostile(id);
+	}
+
+	/** Pulls a ship flown here toward another one, with one hit of a tractor beam this strong. */
+	pull(id: string, to: ShipState, strength: number): void {
+		const ship = this.fighters.get(id)?.flown;
+		if (ship && this.canBePulled(id)) reelIn(ship, to, strength);
+	}
+
+	/** Has whoever's tractor beam is on a ship hold it back. */
+	private hold(fighter: Fighter, here: Map<string, ShipState>, dt: number): void {
+		const holder = here.get(fighter.grip.holder(this.time) ?? '');
+		if (!holder || !fighter.flown || isDown(fighter)) return;
+		afflict(fighter, HOLD.slow);
+		holdBack(fighter.flown, holder, dt);
 	}
 
 	/** Which side a ship fights on: the player's, its squad's, its carrier's or its faction's. */
@@ -1604,6 +1629,10 @@ export class NpcCombat {
 		if (fighter.mood === 'wrecked') return { on: 'hull', provoked: false };
 		if (fighter.shrugs) return { on: 'shield', provoked: false };
 		if (fighter.remote) return this.passOn(fighter, weapon, share, zone, by);
+		if (weapon.pullsShips) {
+			fighter.grip.take(by, this.time);
+			return { on: 'shield', provoked: false };
+		}
 		const on = takeHit(fighter, weapon, share / this.toughnessOf(fighter), {}, zone);
 		if (this.sink(fighter, ship)) return { on, provoked: false };
 		const shooter = this.fighters.get(by);
@@ -2217,6 +2246,7 @@ export class NpcCombat {
 			),
 			distance: Math.hypot(dx, dy) - foe.size / 2,
 			size: foe.size,
+			holds: !!foe.shipClass && canHold(from.shipClass, foe.shipClass),
 			sight: foe.lit ? 1 : this.sightOf(from, foe),
 			relative: Math.hypot(foe.vx - from.vx, foe.vy - from.vy),
 			off: Math.abs(shortestTurn(from.angle, Math.atan2(dx, -dy))),
@@ -2514,11 +2544,16 @@ export class NpcCombat {
 				: this.markFor(fighter, fighter.flown ?? here.get(id), player, ships, renderer);
 			fighter.target = foe?.id ?? null;
 			fighter.patient = fighter.tends && isAngry(fighter) ? this.patientOf(fighter, ships) : null;
+			this.hold(fighter, here, dt);
 			this.steer(fighter, foe || null, dt);
 			const angry = isAngry(fighter);
 			if (!angry)
 				fighter.grudge = Math.max(0, fighter.grudge - (fighter.grudge / FORGIVEN) * dt - dt);
 			const state = fighter.flown ?? here.get(id);
+			if (state && this.collects(fighter)) {
+				this.pullCrate(fighter, state, dt, rocks, renderer);
+				continue;
+			}
 			if (state && this.clears(fighter, state, rocks)) {
 				hits.push(...this.clearRocks(fighter, state, dt, renderer));
 				continue;
@@ -2566,7 +2601,9 @@ export class NpcCombat {
 					secondaries: fights,
 					// Ships that run or recharge only have their turrets and what fires by itself.
 					allows: (mounted: MountedWeapon) =>
-						!!seen && !(backing && mounted.mount === 'gun') && fighter.sense.wants(mounted, seen)
+						!!seen &&
+						!(backing && (mounted.mount === 'gun' || mounted.weapon.tractor)) &&
+						fighter.sense.wants(mounted, seen)
 				};
 				const ails = ailing(fighter);
 				shots.reloadScale = partEffects(fighter.parts).reload * heat.reload;
@@ -2595,6 +2632,43 @@ export class NpcCombat {
 			else if (struck && shooter.wingmate) struck.hitBy = { id: shooter.id, at: this.time };
 		}
 		return hits;
+	}
+
+	/** Shows a ship's tractor beam on a crate that the server says it's pulling in. */
+	collect(id: string, crate: Haul): void {
+		const fighter = this.fighters.get(id);
+		if (fighter) fighter.collecting = { crate, until: this.time + COLLECT_SECONDS };
+	}
+
+	/** The ships of the traffic that are in a fight here, which leave crates alone. */
+	busy(): string[] {
+		return [...this.fighters.values()].flatMap(({ id, flown, mood }) =>
+			this.isTraffic(id) && (flown || mood !== 'calm') ? [id] : []
+		);
+	}
+
+	private collects(fighter: Fighter): boolean {
+		const { collecting, mood, shots } = fighter;
+		if (collecting && (mood !== 'calm' || this.time > collecting.until)) fighter.collecting = null;
+		shots.haul = fighter.collecting?.crate ?? null;
+		return !!shots.haul;
+	}
+
+	/** Has a ship's tractor beams on the crate it's pulling in. The server moves the crate. */
+	private pullCrate(
+		{ id, shots, weapons }: Fighter,
+		ship: ShipState,
+		dt: number,
+		rocks: AsteroidRenderer,
+		renderer: ShipRenderer
+	): void {
+		const beams = weapons.filter(({ weapon }) => weapon.tractor && !weapon.pullsShips);
+		Object.assign(shots, { ships: [], locked: null, threats: [] });
+		shots.fire(ship, beams, false, dt, rocks, (weapon, shot) =>
+			renderer.muzzle(id, ship, weapon, shot)
+		);
+		shots.takeFired();
+		shots.step(dt, rocks, () => null);
 	}
 
 	/** Whether a ship that isn't fighting has its turret on the rocks around it, where the player can see. */
@@ -3254,6 +3328,8 @@ export class NpcCombat {
 		const zone = hit.zone ?? undefined;
 		if (from) this.splashed(id, fighter.flown, weapon, share, from, zone);
 		else this.struck(id, fighter.flown, weapon, share, around, zone, by);
+		const puller = weapon.pullsShips && !from && around.find(([other]) => other === by)?.[1];
+		if (puller) this.pull(id, puller, (weapon.tractor ?? 0) * share);
 	}
 
 	/** The ships that are run here, how they're doing, and what they've fired, for the others to see. */

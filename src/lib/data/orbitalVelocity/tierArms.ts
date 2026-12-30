@@ -113,7 +113,6 @@ const TIERS: TierArms[] = [
 			'breach-turret',
 			'phase-turret',
 			'prism-turret',
-			'tractor-turret',
 			'shadow-turret'
 		]
 	}

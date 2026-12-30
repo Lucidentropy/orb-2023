@@ -10,6 +10,10 @@ export const MOST_ADRIFT = 200;
 const THROW = 70;
 /** The share of a wreck's crates that the blast flings far out, and how fast. */
 const FLUNG = { share: 0.45, speed: [170, 460] };
+/** How fast a tractor beam brings a crate in, how quickly the crate follows, and how far to the side a fixed beam holds one, in radians. */
+export const HAUL = { speed: 140, perPull: 1 / 12, gives: 4, arc: 0.7 };
+/** How far past its hull a ship picks up crates, in pixels. */
+export const SCOOP_REACH = 28;
 /** How far to the sides cargo is scattered from a ship that breaks up, as shares of its length. */
 const SCATTER = { along: 0.42, across: 0.14 };
 /** How far behind the stern jettisoned cargo comes out, in pixels. */
@@ -28,7 +32,10 @@ export interface CrateSource {
 export type LooseCrate = Pick<
 	AdriftCrate,
 	'good' | 'tons' | 'spare' | 'find' | 'finder' | 'x' | 'y' | 'vx' | 'vy'
->;
+> & {
+	/** Whether it's only for players, and other ships leave it alone. */
+	prize?: boolean;
+};
 
 const thrown = ({ vx, vy }: CrateSource, way: number, speed: number) => ({
 	vx: vx * 0.6 + Math.sin(way) * speed,

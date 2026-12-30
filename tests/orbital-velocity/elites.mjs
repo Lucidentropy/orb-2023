@@ -5,11 +5,16 @@ import { data, logic, page, server, ship } from './game.mjs';
 
 const { NpcCombat } = await page('npcCombat.ts');
 const { orbitalVelocity } = await server('orbitalVelocity');
-const { ELITE, ELITES, travellersAt } = await data('elites');
-const { NEW_PILOT, readPilot } = await data('pilotSave');
+const { dropsOf, ELITE, ELITES, travellersAt } = await data('elites');
+const { NEW_PILOT, newShip, readPilot } = await data('pilotSave');
 const { landWith } = await data('missions');
 const { OUTFITS, spareMass } = await data('outfits');
+const { gearOf } = await data('plunder');
+const { sellsOutfit } = await data('prices');
 const { ROAMERS, roamerAt } = await data('roamers');
+const { SHIPS } = await data('ships');
+const { changeSpares, spareResale } = await data('spares');
+const { SYSTEMS } = await data('systems/index');
 const { WEAPONS } = await data('weapons');
 const { packFlags } = await logic('sharedFights');
 
@@ -160,6 +165,37 @@ describe('Elite ships', () => {
 		assert.deepEqual(got('bob', 'scooped').at(-1).spare, light.spare);
 		say('ann', { type: 'scoop', crate: light.id });
 		assert.equal(got('ann', 'missed').length, 1);
+	});
+	test('class B tractor beams only come from elites, now and then', (t) => {
+		const beams = ['tractor-beam-b', 'tractor-turret-b'];
+		const ports = SYSTEMS.flatMap(({ objects }) => objects);
+		for (const id of beams)
+			for (const port of ports) assert.ok(!sellsOutfit(port, OUTFITS[id], 1), port.id);
+		for (const { id } of Object.values(SHIPS))
+			for (let i = 0; i < 20; i++)
+				assert.ok(!gearOf(`trader-${i}`, id).some((spare) => beams.includes(spare.id)), id);
+		let seed = 1;
+		t.mock.method(Math, 'random', () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+		const kills = Array.from({ length: 2000 }, () => dropsOf(ELITES[0], 'trader-1', 'dreadnought'));
+		const found = kills.map((spares) => spares.filter(({ id }) => beams.includes(id)));
+		assert.ok(found.every((list, i) => list.length <= 1 && kills[i].length === ELITES[0].drops));
+		const share = found.filter(({ length }) => length).length / kills.length;
+		assert.ok(Math.abs(share - ELITE.beam) < 0.04, `${share}`);
+		assert.deepEqual([...new Set(found.flat().map(({ id }) => id))].sort(), beams);
+	});
+	test('a class B tractor beam can be stored, fitted and sold like anything else', () => {
+		const spare = { id: 'tractor-beam-b', edition: 'military' };
+		const at = { system: 'home', port: 'orb-station' };
+		const ship = newShip('kestrel');
+		ship.mounts = ship.mounts.map(() => null);
+		const save = { ...NEW_PILOT, ship, spares: [spare] };
+		const stored = changeSpares(save, { do: 'move', spare, from: 'hold' }, at);
+		assert.deepEqual([stored.spares, stored.storage[0].spares], [[], [spare]]);
+		const fitted = changeSpares(stored, { do: 'fit', spare, from: 'port', index: 0 }, at);
+		assert.equal(fitted.ship.mounts[0], spare.id);
+		assert.equal(readPilot(fitted).save.ship.mounts[0], spare.id);
+		const sold = changeSpares(save, { do: 'sell', spare, from: 'hold' }, at);
+		assert.equal(sold.credits, save.credits + spareResale(spare));
 	});
 	test('it stays put while it’s fought, even for one player, and moves on afterwards', async (t) => {
 		const { fly, got, tick, elite, home } = room(t, 'ann', 'far');

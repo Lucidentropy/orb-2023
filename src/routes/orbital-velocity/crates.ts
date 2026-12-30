@@ -3,7 +3,7 @@ import { LODE_COLORS } from '$lib/data/orbitalVelocity/mining';
 import { rockFindName } from '$lib/data/orbitalVelocity/rockFinds';
 import { spareName } from '$lib/data/orbitalVelocity/spares';
 import { fromHex } from '$lib/orbitalVelocity/colors';
-import { CRATE_DRAG, CRATE_LIFE, MOST_ADRIFT } from '$lib/orbitalVelocity/drift';
+import { CRATE_DRAG, CRATE_LIFE, HAUL, MOST_ADRIFT } from '$lib/orbitalVelocity/drift';
 import { hashText } from '$lib/orbitalVelocity/random';
 import type {
 	AdriftCrate,
@@ -31,9 +31,8 @@ const FULL = 40;
 const SMALLEST = 7;
 /** The same for something rare out of a rock. */
 const FIND = { size: 34, smallest: 22 };
-/** How long a tractor beam's pull lasts after it lets go, in seconds, and how fast it brings a crate in. */
+/** How long a tractor beam's pull lasts after it lets go, in seconds. */
 const HAUL_SECONDS = 0.3;
-const HAUL = { speed: 140, perPull: 1 / 12, gives: 4 };
 const LOOSE_LIFE = 75;
 const LOOSE_WAIT = 0.6;
 const LUMP = 2;
@@ -194,6 +193,10 @@ export class Crates {
 		const gives = Math.min(1, HAUL.gives * dt);
 		crate.vx += (me.vx + (dx / far) * speed - crate.vx) * gives;
 		crate.vy += (me.vy + (dy / far) * speed - crate.vy) * gives;
+	}
+
+	withId(id: string): Crate | undefined {
+		return this.drifting.find((crate) => crate.id === id);
 	}
 
 	/** Whether a crate is still adrift. */

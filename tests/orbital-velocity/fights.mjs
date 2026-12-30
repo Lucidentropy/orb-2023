@@ -3,14 +3,16 @@ import { describe, test } from 'node:test';
 import { data, logic, page, ship } from './game.mjs';
 
 const { NpcCombat } = await page('npcCombat.ts');
-const { Magazine } = await page('npcWeapons.ts');
+const { Magazine, WeaponSense } = await page('npcWeapons.ts');
 const { Shots } = await page('shots.ts');
 const { SHIPS } = await data('ships');
 const { WEAPONS } = await data('weapons');
+const { hardpointsOf, weaponsOn } = await data('outfits');
 const formations = await data('formations');
 const { escortShipId } = await data('hiredEscorts');
 const { fly } = await logic('flight');
 const { layOut } = await logic('formation');
+const { Grip, HOLD, holdBack } = await logic('tractor');
 const { SYSTEM_RADIUS } = await data('space');
 
 const renderer = { covers: () => false, muzzle: () => [0, 0] };
@@ -40,6 +42,91 @@ function run(combat, seconds, target = foe) {
 	for (let i = 0; i < seconds * 30; i++)
 		combat.step(1 / 30, flown(combat), target, [], rocks, renderer);
 }
+
+describe('A class B tractor beam on a ship nobody is playing', () => {
+	const warship = (shipClass) => {
+		const combat = new NpcCombat();
+		const leader = { ship: shipClass, name: 'Leader' };
+		const [[id]] = combat.hunt({ ...squad, leader, wings: [] }, player.ship, 500);
+		const fighter = combat.fighters.get(id);
+		const index = hardpointsOf(shipClass).findIndex(({ mount }) => mount === 'turret');
+		const mounts = hardpointsOf(shipClass).map((_, i) => (i === index ? 'tractor-turret-b' : null));
+		fighter.weapons = weaponsOn({ shipClass, mounts, outfits: [] });
+		fighter.sense = new WeaponSense(fighter.weapons, SHIPS[shipClass].stats.length);
+		return { combat, fighter };
+	};
+	function held(by, shipClass, seconds = 21) {
+		const { combat, fighter } = warship(by);
+		const size = SHIPS[shipClass].stats.length;
+		const mark = { ...foe, x: 0, y: 0, vx: 0, vy: 0, shipClass, size };
+		mark.covers = (x, y) => Math.hypot(x, y) < size / 2;
+		let beats = 0;
+		for (let i = 0; i < seconds * 30; i++) {
+			Object.assign(fighter.flown, { x: 500, y: 0, vx: 0, vy: 0 });
+			const hits = combat.step(1 / 30, flown(combat), mark, [], rocks, renderer);
+			if (hits.some(({ weapon, ship }) => weapon.pullsShips && ship === mark.id)) beats++;
+		}
+		return beats;
+	}
+
+	test('holds smaller ships for a few seconds at a time, and leaves bigger ones alone', () => {
+		const beats = held('battlecruiser', 'fighter');
+		assert.ok(beats > 60 && beats < 21 * 10 * 0.75, `${beats}`);
+		assert.equal(held('battlecruiser', 'dreadnought', 8), 0);
+		assert.equal(held('corvette', 'destroyer', 8), 0);
+	});
+	test('only one ship at a time has a grip, and then nobody does for a while', () => {
+		const grip = new Grip();
+		let [longest, on, total] = [0, 0, 0];
+		for (let i = 0; i < 1200; i++) {
+			for (const by of ['a', 'b', 'c']) grip.take(by, i / 30);
+			on = grip.holder(i / 30) ? on + 1 : 0;
+			if (on) total++;
+			longest = Math.max(longest, on);
+		}
+		assert.ok(longest <= HOLD.lasts * 30 + 1, `${longest}`);
+		assert.ok(total / 1200 < 0.65, `${total}`);
+	});
+	test('a small ship that flies straight away gets out of reach, even if it’s held all the while', (t) => {
+		const { reach } = WEAPONS['tractor-turret-b'];
+		for (const shipClass of ['shuttle', 'scout', 'fighter', 'courier', 'corvette']) {
+			const { stats } = SHIPS[shipClass];
+			const drive = 1 - HOLD.slow.strength;
+			const [free, caught] = [false, true].map((isHeld) => {
+				const me = ship({ shipClass, x: 0, y: -300, vx: 0, vy: 0, angle: 0, thrust: true });
+				const holder = ship({ shipClass: 'battlecruiser', x: 0, y: 0, vx: 0, vy: 0 });
+				for (let i = 0; i < 60 * 30; i++) {
+					const left = isHeld ? drive : 1;
+					fly(me, stats.acceleration * left, stats.maxSpeed * left, 1 / 60);
+					if (isHeld) holdBack(me, holder, 1 / 60);
+					if (-me.y > reach) return i / 60;
+				}
+				return Infinity;
+			});
+			t.diagnostic(`${shipClass}: ${free.toFixed(1)} s free, ${caught.toFixed(1)} s held`);
+			assert.ok(caught > free * 1.2 && caught < 10, `${shipClass} ${free} ${caught}`);
+		}
+	});
+	test('pulls a hostile ship no harder with four beams on it than with one', () => {
+		const speeds = [1, 4].map((beams) => {
+			const { combat, fighter } = warship('corvette');
+			const holder = ship({ shipClass: 'cruiser', x: 2000, y: 0, vx: 0, vy: 0 });
+			const holders = Array.from({ length: beams }, (_, i) => [`holder-${i}`, holder]);
+			const { flown: state } = fighter;
+			Object.assign(state, { x: 1000, y: 0, vx: 0, vy: 0 });
+			Object.assign(fighter, { pilot: null });
+			for (let i = 0; i < 30; i++) {
+				for (const [by] of holders)
+					combat.splashed(fighter.id, state, WEAPONS['tractor-turret-b'], 1, by);
+				combat.step(1 / 30, [...flown(combat), ...holders], null, [], rocks, renderer);
+			}
+			assert.ok(fighter.ailments.slow.level <= HOLD.slow.strength);
+			return state.vx;
+		});
+		assert.ok(speeds[0] > 50, `${speeds}`);
+		assert.ok(Math.abs(speeds[0] - speeds[1]) < 1, `${speeds}`);
+	});
+});
 
 describe('The edge of the system', () => {
 	const outOf = ({ x, y }) => Math.hypot(x, y);

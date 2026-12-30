@@ -196,6 +196,7 @@ import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDe
 import { CardTables, keptGames } from '$lib/server/games/ovArcadian';
 import { Arena } from '$lib/server/games/ovArena';
 import { Beacons } from '$lib/server/games/ovBeacons';
+import { Collectors } from '$lib/server/games/ovCollectors';
 import { AdriftCargo } from '$lib/server/games/ovCrates';
 import { Fights } from '$lib/server/games/ovFights';
 import { Crews } from '$lib/server/games/ovCrew';
@@ -293,7 +294,12 @@ interface Pilot {
 	system: StarSystem | null;
 	/** The last system they were in, or null if they joined in hyperspace. */
 	from: StarSystem | null;
+	/** The ships nobody is playing that are in a fight in their browser. */
+	busy?: string[];
 }
+
+/** The most ships a browser can say are in a fight. */
+const MOST_BUSY = 64;
 
 /** What a player has on their account. Their updates are ignored until it's been read. */
 interface Account {
@@ -593,6 +599,25 @@ export const orbitalVelocity = {
 				if (system) changed.add(system);
 			}
 		});
+
+		const collectors = new Collectors(adrift, {
+			isEmpty: (ship) => emptied.has(ship),
+			tell(id, message) {
+				const system = findSystem(id);
+				if (system)
+					room.sendAll(
+						inSystem(system).map(([player]) => player),
+						message
+					);
+			}
+		});
+
+		function collectCrates(): void {
+			for (const system of traffic.keys()) {
+				const busy = new Set(inSystem(system).flatMap(([, pilot]) => pilot.busy ?? []));
+				collectors.step(system.id, tradersIn(system), busy);
+			}
+		}
 
 		const elites = new Elites(() => tellElites());
 
@@ -2050,12 +2075,16 @@ export const orbitalVelocity = {
 				tellOthers(id, { type: 'breakup', by: id, lost: ship });
 				endElite(system, ship.ship);
 				dropGear(system, ship);
+				dropPicked(system, ship, true);
 				traffic.get(system)?.lose(ship.ship);
 				return;
 			}
 			if (!isNews('spill', ship.ship)) return;
 			const handed = update.handed === true;
-			if (handed) empty(ship.ship);
+			if (handed) {
+				empty(ship.ship);
+				dropPicked(system, ship, false);
+			}
 			const { cargo } = bootyOf(ship.ship, ship.shipClass, ship.faction);
 			const spill = handed
 				? cargo && {
@@ -2065,7 +2094,22 @@ export const orbitalVelocity = {
 				: spillOf(ship.ship, ship.shipClass, ship.faction);
 			if (!spill) return;
 			const { length } = SHIPS[ship.shipClass].stats;
-			setAdrift(system, scatter({ ...ship, length }, spill.good, spill.crates, !handed));
+			const crates = scatter({ ...ship, length }, spill.good, spill.crates, !handed);
+			const prize = elites.hasFelled(ship.ship);
+			setAdrift(system, prize ? crates.map((crate) => ({ ...crate, prize })) : crates);
+		}
+
+		/** Leaves what a ship had picked up out of space adrift again. */
+		function dropPicked(system: StarSystem, lost: LostShip, blast: boolean): void {
+			const trader = traffic.get(system)?.traders.find(({ id }) => id === lost.ship);
+			if (!trader?.picked) return;
+			const { length } = SHIPS[lost.shipClass].stats;
+			const picked = Object.entries(trader.picked) as [GoodId, number][];
+			trader.picked = undefined;
+			setAdrift(
+				system,
+				picked.flatMap(([good, tons]) => scatter({ ...lost, length }, good, cratesOf(tons), blast))
+			);
 		}
 
 		/** Leaves the weapons of a ship that takes several adrift, for whoever gets to them first. */
@@ -2086,6 +2130,7 @@ export const orbitalVelocity = {
 			const system = pilots.get(id)?.system;
 			const to = system && readMotion(update, system);
 			if (!system || !to || !adrift.pull(system.id, update.crate, to)) return;
+			adrift.hold(system.id, update.crate);
 			tellOthers(id, { type: 'crate', id: update.crate as string, to });
 		}
 
@@ -2880,7 +2925,8 @@ export const orbitalVelocity = {
 				if (previous?.system) changed.add(previous.system);
 				if (system) changed.add(system);
 				const from = system ?? previous?.from ?? null;
-				const pilot: Pilot = { ship, at: Date.now(), system, from };
+				const busy = Array.isArray(update.busy) ? update.busy.slice(0, MOST_BUSY) : undefined;
+				const pilot: Pilot = { ship, at: Date.now(), system, from, busy };
 				pilots.set(player.id, pilot);
 				if (system !== previous?.system) fights.left(player.id);
 				const fight = system && readFight(update.fight);
@@ -2937,6 +2983,7 @@ export const orbitalVelocity = {
 			},
 			tick() {
 				moveTraffic();
+				collectCrates();
 				rollAnomalies();
 				fights.step();
 				tables.step(Date.now());

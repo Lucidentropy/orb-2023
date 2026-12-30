@@ -282,7 +282,7 @@ export const HOW_TO_PLAY: GuideSection[] = [
 			],
 			[
 				'Cargo in space',
-				'Destroyed freighters leave crates behind, and so do you if you jettison cargo. Fly over a crate to pick it up. With a tractor beam you can target one and it’s pulled in to you. Other players see the same crates and can grab them first, and they’re gone after a couple of minutes.'
+				'Destroyed freighters leave crates behind, and so do you if you jettison cargo. Fly over a crate to pick it up. With a class A tractor beam you can target one and it’s pulled in to you. Class B is for ships instead, if they’re hostile or without power. No outfitter sells class B, but elite captains sometimes leave one behind. Warships and patrols may use theirs to hold you back in a fight, if your ship is smaller. Fly out of its reach, or wait a few seconds for it to let go. Other players see the same crates and can grab them first. After a while, big ships with a class A tractor beam pick up what’s left, and crates are gone after a couple of minutes anyway.'
 			],
 			[
 				'Taking tribute',

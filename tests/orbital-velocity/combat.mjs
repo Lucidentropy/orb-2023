@@ -458,6 +458,47 @@ describe('Big cargo ships', () => {
 		return { combat, field, hits };
 	}
 
+	test('slow ships with many turrets have a class A tractor turret, also when nobody is playing them', async () => {
+		const { hardpointsOf, stockFit } = await data('outfits');
+		const { npcFit } = await data('loadouts');
+		for (const { id, stats, faction } of Object.values(SHIPS)) {
+			const turrets = hardpointsOf(id).filter(({ mount }) => mount === 'turret').length;
+			const has = (fit) => fit.mounts.flatMap((o, i) => (o === 'tractor-turret' ? [i] : []));
+			const stock = has(stockFit(id));
+			if (stats.turnRate < 0.7 && turrets >= 8) assert.ok(stock.length, id);
+			const flown = faction === 'pirates' ? [] : stock;
+			assert.deepEqual(has(npcFit(id, () => 0.5)), flown, id);
+			assert.deepEqual(has(npcFit(id, () => 0.5, undefined, 'tethers')), [], id);
+		}
+	});
+	test('most warships and some patrol ships have a class B tractor turret, but only while nobody is playing them', async () => {
+		const { OUTFITS, readFit, stockFit } = await data('outfits');
+		const { fitRandom, holdsShips, npcFit, SHIP_HOLDERS } = await data('loadouts');
+		const has = ({ mounts }) => mounts.includes('tractor-turret-b');
+		const { battle, patrol } = SHIP_HOLDERS;
+		for (const { id } of Object.values(SHIPS)) {
+			assert.ok(!has(stockFit(id)), id);
+			const fits = Array.from({ length: 300 }, (_, i) => npcFit(id, fitRandom(`trader-${i}`)));
+			const share = fits.filter(has).length / fits.length;
+			assert.ok(Math.abs(share - holdsShips(id)) < 0.12, `${id} ${share}`);
+			for (const fit of fits.filter(has).slice(0, 5)) {
+				assert.ok(readFit(id, fit), id);
+				const weapons = fit.mounts.map((outfit) => outfit && WEAPONS[OUTFITS[outfit].weapon]);
+				assert.ok(
+					weapons.some((weapon) => weapon && !weapon.tractor),
+					id
+				);
+			}
+		}
+		for (const id of ['spearhead', 'dreadnought', 'battlecruiser', 'destroyer', 'jawbone'])
+			assert.equal(holdsShips(id), battle, id);
+		for (const id of ['corvette', 'bailiff', 'lancet']) {
+			assert.equal(holdsShips(id), patrol, id);
+			assert.equal(holdsShips(id, 'pirates'), 0, id);
+		}
+		for (const id of ['bulk-hauler', 'miner', 'liner', 'fighter', 'shuttle', 'heavy-fighter'])
+			assert.equal(holdsShips(id), 0, id);
+	});
 	test('have a turret for rocks and keep something to fight with', async () => {
 		const { clearingTurret, hardpointsOf, OUTFITS, readFit, stockFit } = await data('outfits');
 		const { fitRandom, npcFit } = await data('loadouts');

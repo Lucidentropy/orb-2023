@@ -50,6 +50,7 @@ import type {
 	FactionId,
 	Fleet,
 	FormationPlace,
+	GoodId,
 	Leg,
 	ShipClass,
 	ShipClassId,
@@ -193,6 +194,8 @@ export interface Trader {
 	/** For one that was followed here: where it came from, and whether it goes on without calling at a port. */
 	came?: StarSystem;
 	passing?: boolean;
+	/** The tons of each good it has picked up out of space. */
+	picked?: Partial<Record<GoodId, number>>;
 }
 
 /** A ship on its way to another system, first, and the escorts that go with it. */

@@ -28,6 +28,7 @@ export class Elites {
 	private gone = new Map<string, number>();
 	/** The ships that were brought down and haven't broken up yet. */
 	private beaten = new Set<string>();
+	private felled = new Set<string>();
 	private told = '{}';
 
 	/** `changed` is called when `away` has. */
@@ -87,6 +88,7 @@ export class Elites {
 		this.fights.delete(id);
 		this.gone.set(elite.pilot, Date.now() + ELITE.rest * 1000);
 		this.beaten.add(id);
+		this.felled.add(id);
 		return { elite, winners: [...fight.helped] };
 	}
 
@@ -94,6 +96,11 @@ export class Elites {
 	drops({ id, pilot, ship }: Trader): Spare[] {
 		const elite = eliteOf(pilot);
 		return elite && this.beaten.delete(id) ? dropsOf(elite, id, ship.shipClass) : [];
+	}
+
+	/** Whether a ship was an elite's that has been brought down. */
+	hasFelled(ship: string): boolean {
+		return this.felled.has(ship);
 	}
 
 	/** Lets one that was brought down come again right away. */

@@ -1171,9 +1171,8 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	'tractor-beam': {
 		id: 'tractor-beam',
 		group: 'tools',
-		name: 'Tractor beam',
-		description:
-			'Holds on to a ship and drags at it. It slows small ships a lot and big ones a little, and never stops anything outright. Target a crate and it pulls that in instead.',
+		name: 'Tractor beam class A',
+		description: 'Pulls in the crate you’ve targeted. It does nothing to ships.',
 		mass: 4,
 		price: 48000,
 		mount: 'gun',
@@ -1183,12 +1182,39 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 	'tractor-turret': {
 		id: 'tractor-turret',
 		group: 'tools',
-		name: 'Tractor turret',
-		description: 'A stronger tractor beam that aims itself. It reaches further for crates too.',
+		name: 'Tractor turret class A',
+		description:
+			'A stronger tractor beam that aims itself, so it pulls in crates from any side and from further away. It does nothing to ships.',
 		mass: 9,
 		price: 130000,
 		mount: 'turret',
 		weapon: 'tractor-turret',
+		effects: {}
+	},
+	'tractor-beam-b': {
+		id: 'tractor-beam-b',
+		group: 'tools',
+		name: 'Tractor beam class B',
+		description:
+			'Pulls in ships that are hostile or have lost their power, up to twice the weight of yours. Keep your nose toward what you’re pulling. It does nothing to crates. Outfitters don’t have it, but elite captains sometimes do.',
+		mass: 7,
+		price: 160000,
+		mount: 'gun',
+		weapon: 'tractor-beam-b',
+		notSold: true,
+		effects: {}
+	},
+	'tractor-turret-b': {
+		id: 'tractor-turret-b',
+		group: 'tools',
+		name: 'Tractor turret class B',
+		description:
+			'The strongest tractor beam there is, and it aims itself. It pulls in ships that are hostile or have lost their power, up to twice the weight of yours, and does nothing to crates. Outfitters don’t have it, but elite captains sometimes do.',
+		mass: 14,
+		price: 380000,
+		mount: 'turret',
+		weapon: 'tractor-turret-b',
+		notSold: true,
 		effects: {}
 	},
 	'repair-turret': {
@@ -1904,10 +1930,15 @@ export function clearingTurret(
 /** The share of its upgrade space a ship's own weapons (`SHIP_ARMS`) may fill past what its tier arms. */
 const OWN_ARMS_SPACE = 0.8;
 
+const SLOW_TURN_RATE = 0.7;
+/** Slow ships with at least this many turrets give one up for a tractor turret if they have no place free. */
+const SPARES_A_TURRET = 8;
+
 /**
  * What a ship of a class comes with: its main battery, and as much as its tier and role give it
  * (`tierArms`), as far as there's room. One with weapons of its own (`SHIP_ARMS`) carries those,
- * each of them at least once, and the secondaries it lists.
+ * each of them at least once, and the secondaries it lists. One that turns slowly gets a tractor
+ * turret if it has a place and room left for it, or in place of its cheapest one if it has many.
  */
 export function stockFit(id: ShipClassId): ShipFit {
 	const ship = SHIPS[id];
@@ -1950,6 +1981,24 @@ export function stockFit(id: ShipClassId): ShipFit {
 	});
 	const clearing = clearingTurret(id);
 	if (clearing) mounts[clearing.index] = clearing.outfit;
+	const hauls = mounts.some((outfit) => outfit && WEAPONS[OUTFITS[outfit].weapon!].tractor);
+	if (ship.stats.turnRate < SLOW_TURN_RATE && !hauls) {
+		const turrets = hardpoints.flatMap(({ mount, outfit }, i) =>
+			mount === 'turret' && !outfit && i !== clearing?.index ? [i] : []
+		);
+		const free = turrets.filter((i) => !mounts[i]);
+		const priceAt = (i: number) => OUTFITS[mounts[i]!].price;
+		const spare =
+			free.length || turrets.length < SPARES_A_TURRET
+				? free
+				: turrets.filter((i) => turrets.every((j) => priceAt(i) <= priceAt(j))).reverse();
+		const at = spare.find((i) => partners[i] === null) ?? spare[0];
+		if (at !== undefined) {
+			const swapped = mounts.with(at, 'tractor-turret');
+			if (spaceUsed({ mounts: swapped, outfits: [] }) <= upgradeSpace)
+				return { mounts: swapped, outfits: [] };
+		}
+	}
 	return { mounts, outfits: [] };
 }
 

@@ -119,6 +119,7 @@ export function gearOf(
 	const weapons = mounts.flatMap((id, index): Spare[] => {
 		const [comesOff, broken] = [random() < PLUNDER.salvage, random() < PLUNDER.damaged];
 		if (!id || !comesOff || OUTFITS[id].mount === 'heavy' || OUTFITS[id].onlyOn) return [];
+		if (id === 'tractor-turret-b') return [];
 		const edition = broken ? 'damaged' : editions?.[index];
 		return [edition ? { id, edition } : { id }];
 	});

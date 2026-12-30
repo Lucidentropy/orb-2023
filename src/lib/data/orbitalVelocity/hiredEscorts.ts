@@ -14,7 +14,9 @@ import type {
 import { FACTIONS } from './factions';
 import { fitRandom, npcFit } from './loadouts';
 import { isObject } from './lookTuning';
+import { OUTFITS } from './outfits';
 import { crewOf, isShipClass, SHIPS } from './ships';
+import { WEAPONS } from './weapons';
 
 /** How escorts work, much like Escape Velocity's: hired in a bar, or captured by boarding. */
 export const ESCORTS = {
@@ -335,7 +337,7 @@ export function escortWeapons({
 }: Pick<SavedEscort, 'shipClass' | 'look' | 'faction'>): { id: OutfitId; count: number }[] {
 	const counts = new Map<OutfitId, number>();
 	for (const id of npcFit(shipClass, fitRandom(look), faction).mounts)
-		if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+		if (id && !WEAPONS[OUTFITS[id].weapon!].tractor) counts.set(id, (counts.get(id) ?? 0) + 1);
 	return [...counts].map(([id, count]) => ({ id, count }));
 }
 

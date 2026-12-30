@@ -136,7 +136,7 @@
 				{
 					keys: ['B'],
 					action:
-						'Board the derelict ship you have targeted, once you’re next to it and flying slowly.'
+						'Board the derelict ship you have targeted, once you’re next to it and flying slowly. With a class B tractor beam, it pulls in a ship that’s further off, or a hostile one, and lets go of it again.'
 				},
 				{
 					keys: ['E'],

@@ -8,10 +8,15 @@ type Kept = Omit<AdriftCrate, 'age'> & { since: number; moved: number };
 /** How far from where it should be a pilot can say a crate they're pulling in is, and how fast. */
 const MOST_PULLED = 1200;
 const MOST_SPEED = 1500;
+/** How long players have a new crate to themselves, and one that they last pulled at, in ms. */
+export const PLAYERS_FIRST = { new: 45_000, pulled: 3000 };
 
 /** The cargo adrift in every system, for as long as crates last. The first pilot to reach a crate gets it. */
 export class AdriftCargo {
 	private systems = new Map<string, Kept[]>();
+	private prizes = new WeakSet<Kept>();
+	/** When a player's tractor beam last had hold of a crate. */
+	private pulledAt = new WeakMap<Kept, number>();
 
 	private out(system: string, now: number): Kept[] {
 		const left = (this.systems.get(system) ?? []).filter(
@@ -30,6 +35,20 @@ export class AdriftCargo {
 		return this.out(system, now).map((crate) => this.shown(crate, now));
 	}
 
+	/** The crates that ships nobody is playing can have: ordinary cargo that no player has got to in time. */
+	unclaimed(system: string, now = Date.now()): AdriftCrate[] {
+		return this.out(system, now)
+			.filter(
+				(crate) =>
+					!crate.spare &&
+					!crate.find &&
+					!this.prizes.has(crate) &&
+					now - crate.since >= PLAYERS_FIRST.new &&
+					now - (this.pulledAt.get(crate) ?? -Infinity) >= PLAYERS_FIRST.pulled
+			)
+			.map((crate) => this.shown(crate, now));
+	}
+
 	counts(now = Date.now()): Map<string, number> {
 		return new Map(
 			[...this.systems.keys()].flatMap((system) => {
@@ -41,13 +60,17 @@ export class AdriftCargo {
 
 	/** Sets crates adrift. `by` is the pilot who put them out of their own hold. */
 	add(system: string, loads: LooseCrate[], by?: string, now = Date.now()): AdriftCrate[] {
-		const added = loads.map((load) => ({
-			...load,
-			id: randomUUID(),
-			...(by ? { by } : {}),
-			since: now,
-			moved: now
-		}));
+		const added = loads.map(({ prize, ...load }) => {
+			const crate: Kept = {
+				...load,
+				id: randomUUID(),
+				...(by ? { by } : {}),
+				since: now,
+				moved: now
+			};
+			if (prize) this.prizes.add(crate);
+			return crate;
+		});
 		this.systems.set(system, [...this.out(system, now), ...added].slice(-MOST_ADRIFT));
 		return added.map((crate) => this.shown(crate, now));
 	}
@@ -71,6 +94,12 @@ export class AdriftCargo {
 		if (Math.hypot(to.vx, to.vy) > MOST_SPEED) return false;
 		Object.assign(crate, to, { moved: now });
 		return true;
+	}
+
+	/** Notes that a player's tractor beam has hold of a crate. */
+	hold(system: string, id: unknown, now = Date.now()): void {
+		const crate = this.out(system, now).find((one) => one.id === id);
+		if (crate) this.pulledAt.set(crate, now);
 	}
 
 	clear(system: string): void {

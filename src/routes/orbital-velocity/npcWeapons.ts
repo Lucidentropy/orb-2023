@@ -2,6 +2,7 @@ import { roundsFor } from '$lib/data/orbitalVelocity/ammo';
 import type { MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
 import type { Toughness } from '$lib/orbitalVelocity/combat';
+import { HOLD } from '$lib/orbitalVelocity/tractor';
 import { ENERGY, energyShare, spendEnergy } from '$lib/orbitalVelocity/energy';
 import type { Weapon } from '$lib/types/orbitalVelocity';
 import type { Shots } from './shots';
@@ -48,6 +49,8 @@ export interface Sighting {
 	/** The target's length, in pixels. */
 	size: number;
 	sight?: number;
+	/** Whether it's one that a tractor beam can hold. */
+	holds?: boolean;
 	/** How fast the target moves next to the shooter, in pixels per second. */
 	relative: number;
 	/** Radians from the shooter's nose to the target, 0 to π. */
@@ -349,13 +352,14 @@ export class WeaponSense {
 				return true;
 			case 'mining':
 				return false;
+			case 'tractor':
+				if (!weapon.pullsShips || !seen.holds || share > 0.95) return false;
+				return (seen.time + this.offset) % (HOLD.lasts + HOLD.rests) < HOLD.lasts;
 			case 'repair':
 				// Its turret only fires once it has found someone on its side to mend.
 				return true;
 			case 'bots':
 				return seen.hull < WORN;
-			case 'tractor':
-				return share < 0.95;
 			case 'push':
 				return share < 0.4;
 			case 'beam':

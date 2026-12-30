@@ -12,6 +12,7 @@ import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { sightBetween } from '$lib/data/orbitalVelocity/sizeClasses';
 import { WEAPON_MODELS } from '$lib/data/orbitalVelocity/weaponModels';
 import { rangeOf, smokeTrail, WEAPONS } from '$lib/data/orbitalVelocity/weapons';
+import { HAUL } from '$lib/orbitalVelocity/drift';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import type {
 	Asteroid,
@@ -37,12 +38,16 @@ const SMALL_ROCK = 22;
 const UNDER_WAY = 10;
 /** How far off its nose a fixed gun can be and still be worth firing, for ships that fly themselves. */
 const GUN_AIM = 0.05;
-/** How far off its nose a fixed tractor beam still gets hold of a crate, in radians. */
-const HAUL_ARC = 0.7;
 
 interface Place {
 	x: number;
 	y: number;
+}
+
+/** What a tractor beam holds on to by itself: a crate, or for one that pulls ships, a `ship` that's `size` pixels long. */
+export interface Haul extends Place {
+	ship?: string;
+	size?: number;
 }
 
 /** A ship that weapons can go after. */
@@ -310,8 +315,9 @@ export class Shots {
 	modes: FireMode[] = [];
 	/** Radians that every shot strays on top of its weapon's own, as when the ship's aim is scrambled. */
 	jitter = 0;
-	/** The crate the pilot has targeted, which tractor beams bring in by themselves. */
-	haul: Place | null = null;
+	/** The crate the pilot has targeted and the ship they're pulling in, which tractor beams go for by themselves. */
+	haul: Haul | null = null;
+	pulls: Haul | null = null;
 	/** Which hardpoints are on it. */
 	private hauling: boolean[] = [];
 	/** The ship each repair beam is on, by hardpoint. */
@@ -423,7 +429,8 @@ export class Shots {
 			return best;
 		};
 		const edge = ({ size }: SeenShip) => size / 2;
-		if (this.hauling[index] && this.haul) return { ...this.haul, vx: 0, vy: 0 };
+		const load = this.hauling[index] && this.heldBy(weapon);
+		if (load) return { x: load.x, y: load.y, vx: 0, vy: 0 };
 		if (weapon.mends) {
 			// Stays on the one it's mending while that one still needs it.
 			const hurt = this.ships.filter(({ mend }) => mend);
@@ -590,15 +597,16 @@ export class Shots {
 			const hauls = allowed && !!weapon.tractor && this.canHaul(mounted, from, ship.angle);
 			this.hauling[index] = hauls;
 			if (weapon.tractor && !turret) this.aims[index] = 0;
+			const fires = allowed && (!weapon.tractor || !!weapon.pullsShips);
 			const pulled =
 				hauls ||
-				(allowed &&
+				(fires &&
 					(!weapon.secondary
 						? guns
 						: typeof secondaries === 'boolean'
 							? secondaries
 							: secondaries(index)));
-			const alone = turret && mode === 'auto' && allowed && !pulled;
+			const alone = turret && mode === 'auto' && fires && !pulled;
 			if (!turret && !pulled && !weapon.auto) continue;
 			let aimed = true;
 			if (turret) {
@@ -613,8 +621,8 @@ export class Shots {
 				aimed = !!mark && Math.abs(off) < (weapon.turret ?? PLAIN_TURRET).aim;
 			} else {
 				const toward = mount === 'secondary' ? this.toward(from, ship, weapon) : null;
-				this.aims[index] =
-					hauls && this.haul ? shortestTurn(ship.angle, bearing(from, this.haul)) : (toward ?? 0);
+				const held = hauls && this.heldBy(weapon);
+				this.aims[index] = held ? shortestTurn(ship.angle, bearing(from, held)) : (toward ?? 0);
 				// Bombs, mines and drones are let go, so there's nothing to line up.
 				const dropped = weapon.guidance === 'bomb' || weapon.guidance === 'drone';
 				if (this.careful && !weapon.auto && !dropped && toward === null)
@@ -678,6 +686,7 @@ export class Shots {
 		const start = place(mounted, barrel);
 		const fan = count > 1 ? (weapon.salvo?.fan ?? 0) * (nth / (count - 1) - 0.5) : 0;
 		const aim = ship.angle + this.aimOf(index);
+		const held = this.hauling[index] && this.heldBy(weapon);
 		this.puffs.push({ ...start, weapon, angle: aim, vx: ship.vx, vy: ship.vy });
 		for (let pellet = 0; pellet < (weapon.pellets ?? 1); pellet++) {
 			const stray = (Math.random() * 2 - 1) * (weapon.spread + this.jitter);
@@ -685,8 +694,8 @@ export class Shots {
 			if (weapon.guidance === 'beam') {
 				const beam = weapon.mends
 					? this.mendTo(weapon, start, angle, this.mending[index])
-					: this.hauling[index] && this.haul
-						? this.haulTo(weapon, start, angle, this.haul)
+					: held
+						? this.haulTo(weapon, start, angle, held)
 						: this.reach(weapon, start, angle, rocks);
 				this.beams.push({ ...beam, index, barrel, stray });
 				continue;
@@ -766,7 +775,7 @@ export class Shots {
 		const [ax, ay] = [Math.sin(angle), -Math.cos(angle)];
 		const rock = rocks.strike(from.x, from.y, from.x + ax * range, from.y + ay * range);
 		const far = rock?.at ?? { x: from.x + ax * range, y: from.y + ay * range };
-		const ship = this.shipOn(from, far);
+		const ship = weapon.tractor && !weapon.pullsShips ? null : this.shipOn(from, far);
 		const end = ship?.at ?? far;
 		if (ship) {
 			// Some beams are at their best up close, and others at the end of their reach.
@@ -798,19 +807,25 @@ export class Shots {
 		};
 	}
 
-	/** Whether a tractor beam reaches the targeted crate. Fixed ones have it somewhere ahead of them. */
-	private canHaul({ mount, weapon, facing = 0, arc }: MountedWeapon, from: Place, heading: number) {
-		if (!this.haul || away(from, this.haul) > rangeOf(weapon)) return false;
-		const off = Math.abs(shortestTurn(heading + facing, bearing(from, this.haul)));
-		const turret = mount === 'turret' || mount === 'heavy';
-		return off <= (turret ? Math.min(arc ?? Math.PI, weapon.turret?.arc ?? Math.PI) : HAUL_ARC);
+	private heldBy(weapon: Weapon): Haul | null {
+		return weapon.pullsShips ? this.pulls : this.haul;
 	}
 
-	/** A tractor beam on a crate, which nothing in its way stops. */
-	private haulTo(weapon: Weapon, from: Place, angle: number, to: Place) {
+	/** Whether a tractor beam reaches what it should hold. Fixed ones have it somewhere ahead of them. */
+	private canHaul({ mount, weapon, facing = 0, arc }: MountedWeapon, from: Place, heading: number) {
+		const held = this.heldBy(weapon);
+		if (!held || away(from, held) - (held.size ?? 0) / 2 > rangeOf(weapon)) return false;
+		const off = Math.abs(shortestTurn(heading + facing, bearing(from, held)));
+		const turret = mount === 'turret' || mount === 'heavy';
+		return off <= (turret ? Math.min(arc ?? Math.PI, weapon.turret?.arc ?? Math.PI) : HAUL.arc);
+	}
+
+	/** A tractor beam on a crate or a ship it's pulling in, which nothing in its way stops. */
+	private haulTo(weapon: Weapon, from: Place, angle: number, to: Haul) {
 		const end = { x: to.x, y: to.y };
-		const hit = { ...end, weapon, rock: null, ship: null, angle, broke: false, share: 1 };
-		this.beamHits.push({ ...hit, hauls: true });
+		const ship = to.ship ?? null;
+		const hit = { ...end, weapon, rock: null, ship, angle, broke: false, share: 1 };
+		this.beamHits.push(ship ? hit : { ...hit, hauls: true });
 		return {
 			weapon,
 			x0: from.x,

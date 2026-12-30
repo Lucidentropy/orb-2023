@@ -548,6 +548,8 @@ export type OvShipMessage = {
 	swap?: number;
 	/** What's going on in the pilot's fights, while there's anyone else to see them. */
 	fight?: FightReport;
+	/** The ships nobody is playing that are in a fight here, while there are crates adrift. */
+	busy?: string[];
 } & ShipState;
 
 /** A ship nobody is playing that's in a fight, as the browser that runs it tells the others. */
@@ -790,8 +792,8 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'sandbox'; scene: ShownSandbox }
 	/** Crates set adrift in the system the pilot is in, or with `all`, every one that's there. */
 	| { type: 'crates'; system: string; crates: AdriftCrate[]; all?: boolean }
-	/** Someone took a crate aboard, or has it in a tractor beam. */
-	| { type: 'crate'; id: string; to: CrateMotion | null }
+	/** Someone took a crate aboard, or has it in a tractor beam. `by` is the ship, if nobody is playing it. */
+	| { type: 'crate'; id: string; to: CrateMotion | null; by?: string }
 	/** A ship that another pilot sees is breaking up. */
 	| { type: 'breakup'; by: string; lost: LostShip }
 	/** Another pilot's ship is breaking up, or they have it back. */
@@ -1621,6 +1623,8 @@ export type WeaponId =
 	| 'helix-turret'
 	| 'tractor-beam'
 	| 'tractor-turret'
+	| 'tractor-beam-b'
+	| 'tractor-turret-b'
 	| 'repair-turret'
 	| 'emp-mine'
 	| 'repair-bot';
@@ -1960,8 +1964,10 @@ export interface Weapon {
 	effect?: WeaponEffect;
 	/** Heat a hit adds to the ship, on top of what its damage does. */
 	heat?: number;
-	/** Pulls what it hits toward the ship that fired, in tons times pixels per second for each hit. */
+	/** How hard a tractor beam pulls, in tons times pixels per second for each hit. */
 	tractor?: number;
+	/** For tractor beams that pull in ships. The others only pull in crates. */
+	pullsShips?: boolean;
 	/** Mends the ship it's pointed at instead of harming it, this much for each hit. */
 	mends?: { shield: number; hull: number };
 	/** For drones: the share of its own ship's hull that one mends before it's spent. Less on long ships. */
@@ -2116,6 +2122,8 @@ export type OutfitId =
 	| 'helix-turret'
 	| 'tractor-beam'
 	| 'tractor-turret'
+	| 'tractor-beam-b'
+	| 'tractor-turret-b'
 	| 'repair-turret'
 	| 'survey-probes'
 	| 'survey-probes-2'

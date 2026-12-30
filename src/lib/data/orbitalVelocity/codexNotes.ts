@@ -179,7 +179,8 @@ function shotLines(weapon: Weapon): Lines {
 			`${name}: ${does[0].toLowerCase()}${does.slice(1)}${by}${effect.seconds ? `, for ${effect.seconds} s` : ', more with every hit'}.`
 		);
 	}
-	if (weapon.tractor) good.push('Pulls the ship it hits toward yours.');
+	if (weapon.pullsShips) good.push('Pulls in ships that are hostile or without power.');
+	else if (weapon.tractor) good.push('Pulls in the crate you’ve targeted.');
 	if (weapon.heat) good.push('Heats up the ship it hits.');
 	if (burn)
 		good.push(`Sets a bare hull on fire, for ${burn.hull} more damage over ${burn.seconds} s.`);

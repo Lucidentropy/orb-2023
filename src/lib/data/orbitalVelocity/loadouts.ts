@@ -14,9 +14,12 @@ import {
 	hardpointsOf,
 	OUTFITS,
 	partnersOf,
+	spaceUsed,
 	stockFit,
 	type MountedWeapon
 } from './outfits';
+import { behaviorOf } from './behaviorClasses';
+import { SHIP_KINDS } from './shipKinds';
 import { SHIPS } from './ships';
 import { temperamentOf } from './temperaments';
 import { SHIP_ARMS } from './shipArms';
@@ -101,10 +104,10 @@ const KITS: Record<KitId, Kit> = {
 		filled: 1,
 		secondary: ['breaker-launcher', 'javelin-launcher', 'scorcher-launcher', 'repair-bot-bay']
 	},
-	/** Small hunters that hang on with a tractor beam and keep their quarry from leaving. */
+	/** Small hunters that slow their quarry down and keep it from leaving. */
 	tethers: {
-		gun: ['tractor-beam', 'tractor-beam', 'scrambler', 'needler', 'tank-piercer'],
-		turret: ['tractor-turret'],
+		gun: ['scrambler', 'needler', 'tank-piercer'],
+		turret: ['ion-turret'],
 		filled: 1,
 		secondary: ['snare-launcher', 'anchor-launcher', 'emp-mine-layer']
 	},
@@ -118,7 +121,6 @@ const KITS: Record<KitId, Kit> = {
 			'helix-turret',
 			'breach-turret',
 			'phase-turret',
-			'tractor-turret',
 			'melter-turret'
 		],
 		editions: { tuned: 0.3 },
@@ -188,7 +190,7 @@ const FIGHTERS_TRY_EVERYTHING = false;
 /** Ships shorter than this with guns count as fighters, as `tacticFor` flies them. */
 const FIGHTER_LENGTH = 100;
 
-/** Every weapon for each kind of hardpoint, but the mining tools, which never fire at ships. */
+/** Every weapon for each kind of hardpoint, but the mining tools and tractor beams, which never fire at ships. */
 const ANYTHING: Record<'gun' | 'turret', OutfitId[]> = {
 	gun: anyFor('gun'),
 	turret: anyFor('turret')
@@ -198,8 +200,8 @@ function anyFor(mount: MountKind): OutfitId[] {
 	return Object.values(OUTFITS)
 		.filter((outfit) => outfit.mount === mount && outfit.weapon && !outfit.needs)
 		.filter(({ weapon }) => {
-			const { rocks = 1, turret } = WEAPONS[weapon!];
-			return rocks <= 2 && turret?.targets !== 'rocks';
+			const { rocks = 1, turret, tractor } = WEAPONS[weapon!];
+			return !tractor && rocks <= 2 && turret?.targets !== 'rocks';
 		})
 		.map(({ id }) => id);
 }
@@ -269,9 +271,32 @@ function poolOf(list: OutfitId[], kit: Kit): OutfitId[] {
 	return kept.length ? kept : list;
 }
 
+function withoutTractors(list: OutfitId[] = []): OutfitId[] | undefined {
+	const kept = list.filter((id) => !WEAPONS[OUTFITS[id].weapon!].tractor);
+	return kept.length ? kept : undefined;
+}
+
 /** What a ship's weapons are picked with. It comes from its ID, so that everyone sees the same guns on it. */
 export const fitRandom = (id: string): Random =>
 	seededRandom(Number(id.replace(/\D/g, '')) * 7919 + 13);
+
+/**
+ * The share of ships nobody is playing that have a tractor turret for holding ships, among the ones
+ * built for battle, which are at least this long with this many turrets, and among patrol ships.
+ */
+export const SHIP_HOLDERS = { battle: 0.75, patrol: 0.4, length: 225, turrets: 4 };
+
+/** How likely a ship of a class is to have a tractor turret for holding ships. */
+export function holdsShips(id: ShipClassId, faction?: FactionId): number {
+	const ship = SHIPS[id];
+	const { length } = ship.stats;
+	const { turrets } = ship.specs;
+	const fights = ['warship', 'raider'].includes(temperamentOf(ship).id);
+	if (!fights || !SHIP_KINDS[id]?.includes('bounty-hunter')) return 0;
+	if (length >= SHIP_HOLDERS.length && turrets >= SHIP_HOLDERS.turrets) return SHIP_HOLDERS.battle;
+	const pirate = (faction ?? ship.faction) === 'pirates';
+	return !pirate && turrets > 1 && behaviorOf(ship) === 'patrol' ? SHIP_HOLDERS.patrol : 0;
+}
 
 /** Armed ships from this tier up have a heat sink this often. */
 const SINKS_FROM = 4;
@@ -280,7 +305,8 @@ const SINKS = 0.4;
 /**
  * The weapons on a ship that nobody is playing: as many and as good as its tier and role give it,
  * as far as there's room. `random` should come from the ship's own ID, so that everyone sees the
- * same guns.
+ * same guns. One whose class comes with a tractor beam for crates has that too, and warships and
+ * patrols often have one for ships (`holdsShips`).
  */
 export function npcFit(
 	id: ShipClassId,
@@ -309,8 +335,8 @@ export function npcFit(
 	// A ship flying for nobody in particular carries what its class is known for.
 	const known = kitId || pirate || tries ? undefined : (SHIP_ARMS[id]?.traffic ?? SHIP_ARMS[id]);
 	const pools = {
-		gun: kit.gun ?? known?.gun ?? poolOf(arms.gun, kit),
-		turret: kit.turret ?? known?.turret ?? poolOf(arms.turret, kit)
+		gun: kit.gun ?? withoutTractors(known?.gun) ?? poolOf(arms.gun, kit),
+		turret: kit.turret ?? withoutTractors(known?.turret) ?? poolOf(arms.turret, kit)
 	};
 	const filled = kit.filled ?? FILLED[temperamentOf(ship, faction).id];
 	const anything =
@@ -375,6 +401,31 @@ export function npcFit(
 	if (clearing) {
 		mounts[clearing.index] = clearing.outfit;
 		editions[clearing.index] = null;
+	}
+	if (!kitId && !pirate && !tries)
+		stockFit(id).mounts.forEach((outfit, i) => {
+			if (!outfit || !WEAPONS[OUTFITS[outfit].weapon!].tractor) return;
+			mounts[i] = outfit;
+			editions[i] = null;
+		});
+	if (!kitId && !tries && random() < holdsShips(id, faction)) {
+		const places = hardpoints.flatMap(({ mount, outfit }, i) =>
+			mount === 'turret' && !outfit && i !== clearing?.index ? [i] : []
+		);
+		const haulers = places.filter((i) => mounts[i] === 'tractor-turret');
+		const armedPlaces = places.filter((i) => mounts[i] && !haulers.includes(i));
+		const at = [
+			...places.filter((i) => !mounts[i]),
+			...armedPlaces.reverse(),
+			...haulers.slice(1)
+		].find((i) => {
+			const swapped = mounts.with(i, 'tractor-turret-b');
+			return spaceUsed({ mounts: swapped, outfits: [] }) <= ship.specs.upgradeSpace;
+		});
+		if (at !== undefined) {
+			mounts[at] = 'tractor-turret-b';
+			editions[at] = null;
+		}
 	}
 	const cooled = ship.tier >= SINKS_FROM && armed.gun + armed.turret > 0 && random() < SINKS;
 	return {

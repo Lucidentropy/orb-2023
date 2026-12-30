@@ -1,5 +1,6 @@
 import type {
 	MissionOffer,
+	OutfitId,
 	ShipClassId,
 	Spare,
 	StarSystem,
@@ -36,13 +37,17 @@ export const ELITE = {
 	/** Seconds from when it loses its power until it breaks up. */
 	meltdown: 10,
 	/** How many jumps away the port that pays the bounty can be. */
-	reach: 6
+	reach: 6,
+	/** The chance that one of the weapons it drops is a tractor beam that pulls ships. */
+	beam: 0.2
 };
 
 /** The least a weapon it drops costs without its edition, so that nobody gets a point defense gun for their trouble. */
 const DROPS_FROM = 75_000;
 /** What its weapons can be, all of it better than ports sell. The first one it drops is always custom. */
 const DROPS: WeaponEditionId[] = ['gold', 'military', 'military', 'experimental', 'experimental'];
+
+const SHIP_BEAMS: OutfitId[] = ['tractor-beam-b', 'tractor-turret-b'];
 
 /** What the clock alone doesn't tell about elites, by pilot: where a fight keeps one, or until when it's gone. */
 export type ElitesAway = Record<string, { system: string } | { until: number }>;
@@ -94,15 +99,25 @@ export function bountyFor(
 	});
 }
 
-/** The weapons one leaves adrift, the better ones off its own hardpoints and in better editions than ports sell. */
+/**
+ * The weapons one leaves adrift, the better ones off its own hardpoints and in better editions than
+ * ports sell. Now and then the last is a tractor beam that pulls ships, which is only found here.
+ */
 export function dropsOf({ drops }: Elite, id: string, shipClass: ShipClassId): Spare[] {
 	const own = npcFit(shipClass, fitRandom(id)).mounts.flatMap((outfit) =>
-		outfit && comesOff(OUTFITS[outfit]) && OUTFITS[outfit].price >= DROPS_FROM ? [outfit] : []
+		outfit &&
+		outfit !== 'tractor-turret' &&
+		outfit !== 'tractor-turret-b' &&
+		comesOff(OUTFITS[outfit]) &&
+		OUTFITS[outfit].price >= DROPS_FROM
+			? [outfit]
+			: []
 	);
 	const weapons = [...new Set(own)];
 	if (!weapons.length) return [];
+	const beam = Math.random() < ELITE.beam;
 	return Array.from({ length: drops }, (_, i) => ({
-		id: pick(Math.random, weapons),
+		id: pick(Math.random, beam && i === drops - 1 ? SHIP_BEAMS : weapons),
 		edition: i ? pick(Math.random, DROPS) : 'gold'
 	}));
 }

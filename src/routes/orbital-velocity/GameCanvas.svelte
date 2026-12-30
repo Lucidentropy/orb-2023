@@ -98,7 +98,7 @@
 		weaponsOn,
 		type MountedWeapon
 	} from '$lib/data/orbitalVelocity/outfits';
-	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
+	import { rangeOf, WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 	import {
 		emptySandbox,
 		sandboxApi,
@@ -160,8 +160,10 @@
 	} from '$lib/orbitalVelocity/flight';
 	import { Follow, type WayOut } from '$lib/orbitalVelocity/follow';
 	import { distortionNear, distortionOf } from '$lib/orbitalVelocity/distortion';
+	import { SCOOP_REACH } from '$lib/orbitalVelocity/drift';
 	import { pullShip } from '$lib/orbitalVelocity/gravity';
 	import { burdenOf, endOfShip, TOW } from '$lib/orbitalVelocity/tow';
+	import { Grip, HOLD, holdBack, tooHeavy } from '$lib/orbitalVelocity/tractor';
 	import {
 		clearPlace,
 		distanceToJumpRange,
@@ -1077,6 +1079,9 @@
 	const flares = new ImpactFlares();
 	/** What hits have left the ship with, as of the last frame, to say so when something new sets in. */
 	let ailed = new Set<AilmentKind>();
+	/** Whose tractor beam has hold of the own ship. */
+	const grip = new Grip();
+	let heldBy = $state.raw<string | null>(null);
 	/** Everything affecting the ship just now, for the icons beside the instruments. */
 	const active = new ActiveEffects();
 	let effectsNow = $state.raw<EffectNow[]>([]);
@@ -1091,6 +1096,8 @@
 	const BOARDING_SPEED = 100;
 	/** Where the own ship was beside the one it boarded, in pixels from that one's middle. */
 	let berth = { x: 0, y: 0 };
+	/** The ship that the own tractor beam is pulling in. */
+	let pulling: string | null = null;
 	const NO_POWER = 'The ship has no power';
 	const DOWN_LABELS = { derelict: 'No power', wrecked: 'Breaking up' };
 	/** What's wrong with the own ship while it's out of action. */
@@ -1357,8 +1364,7 @@
 	const lostElsewhere = new Set<string>();
 	const fallen = new Map<string, 'breaking' | 'gone'>();
 	let fullSaidAt = 0;
-	/** How close past its hull a ship picks a crate up, and the least time between two, in ms. */
-	const SCOOP_REACH = 28;
+	/** The least time between picking up two crates, in ms. */
 	const SCOOP_GAP_MS = 250;
 	/** The least time between two reports of where a tractor beam has a crate, in ms. */
 	const HAUL_GAP_MS = 400;
@@ -2530,12 +2536,23 @@
 		};
 	}
 
+	/** Has the tractor beam that's on the own ship hold it back. */
+	function feelHold(free: boolean, dt: number) {
+		const id = grip.holder(time.now() / 1000);
+		const holder = free ? null : shown.find(([other]) => other === id)?.[1];
+		heldBy = holder ? id : null;
+		if (!holder) return;
+		afflict(condition, HOLD.slow);
+		holdBack(me, holder, dt);
+	}
+
 	/** Turns the turrets, fires while Space or a secondary's key is held, moves the shots on, and lets whoever was provoked fire back. */
 	function shoot(dt: number) {
 		const away = !!port || !!jump || shipScale < 0.5;
 		const cycler = cycling ? cyclerMount() : null;
 		if (cycler) stepCycler(cycler);
 		const armed = cycler ? [cycler] : weaponsOn(ownShip);
+		feelHold(away || condition.derelict, dt);
 		const ails = ailing(condition);
 		const heat = heatEffects(condition.heat);
 		const idle = away || condition.derelict || ails.offline || combat.spectated;
@@ -2545,7 +2562,13 @@
 		malfunctions.jammed = ails.scrambled * 0.8;
 		const kinds = new Set(Object.keys(condition.ailments) as AilmentKind[]);
 		for (const kind of kinds)
-			if (!ailed.has(kind) && !condition.derelict) notify(AILMENTS[kind].starts, 'alert');
+			if (!ailed.has(kind) && !condition.derelict)
+				notify(
+					kind === 'slow' && heldBy
+						? `${nameOf(heldBy)} has you in a tractor beam. Fly out of its reach to break free`
+						: AILMENTS[kind].starts,
+					'alert'
+				);
 		ailed = kinds;
 		if (ails.grounded && jump?.cancel()) {
 			jump = null;
@@ -2571,6 +2594,7 @@
 			mend: combat.isEscort(id) && needsMending(id)
 		}));
 		shots.locked = targetShip;
+		shots.pulls = shipPulled(around, away || condition.derelict);
 		shots.haul = cloak.on ? null : targetCrate;
 		shots.owner = myId;
 		shots.threats = combat.threats();
@@ -3829,6 +3853,10 @@
 				continue;
 			}
 			if (hit.ship === myId) {
+				if (weapon.pullsShips) {
+					if (hit.by) grip.take(hit.by, time.now() / 1000);
+					continue;
+				}
 				// Blasts and near misses light less of the shield than a square hit.
 				const { shield, health, breach } = condition;
 				const on = condition.hit(weapon, share, ownShip, zoneOf(me, x, y));
@@ -3841,11 +3869,6 @@
 				);
 				if (!quiet && cloak.on && effectsOf(ownShip).cloak?.breaksOnHit)
 					dropCloak('The hit knocks the cloak off');
-				if (weapon.tractor && !condition.derelict) {
-					const pull = (weapon.tractor * share) / Math.max(condition.mass, 1);
-					me.vx -= Math.sin(hit.angle) * pull;
-					me.vy += Math.cos(hit.angle) * pull;
-				}
 				if (quiet) continue;
 				if (hit.by) {
 					sawFight();
@@ -3867,10 +3890,10 @@
 			// Other players can't be hurt yet, so their shields always hold.
 			const result = !traders.has(hit.ship)
 				? { on: 'shield' as const, provoked: false }
-				: hit.by && !combat.isEscort(hit.by)
+				: hit.by && (weapon.pullsShips || !combat.isEscort(hit.by))
 					? combat.splashed(hit.ship, struck, weapon, share, hit.by, zoneOf(struck, x, y))
 					: combat.struck(hit.ship, struck, weapon, share, inReach(), zoneOf(struck, x, y));
-			if (weapon.tractor) combat.tug(hit.ship, hit.angle, weapon.tractor * share);
+			if (weapon.pullsShips && !hit.by) combat.pull(hit.ship, me, (weapon.tractor ?? 0) * share);
 			if (quiet) continue;
 			if (own) sawFight();
 			if (result.on === 'shield')
@@ -4112,6 +4135,7 @@
 		if (aboard === 'stripped') return reply(`Someone has already been aboard the ${name}`);
 		if (aboard === 'theirs') return reply(`The ${name} is another pilot’s to deal with`);
 		berth = { x: me.x - ship.x, y: me.y - ship.y };
+		pulling = null;
 		const faction = factions.get(targetShip);
 		hail = {
 			id: targetShip,
@@ -4161,6 +4185,68 @@
 
 	const towLabel = (hooked: boolean) => (hooked ? 'Let go of tow line' : 'Attach tow line');
 
+	/** The fitted tractor beams that can pull a ship. */
+	const shipBeams = () =>
+		ownMounted().filter(({ weapon, index }) => weapon.pullsShips && fireModes[index] !== 'hold');
+
+	/** Pixels that a tractor beam would have to reach to get hold of a ship. */
+	const beamGap = (ship: ShipState) =>
+		Math.hypot(ship.x - me.x, ship.y - me.y) - lengthOf(ship) / 2;
+	const beamReach = () => Math.max(0, ...shipBeams().map(({ weapon }) => rangeOf(weapon)));
+
+	const mayPull = (id: string) =>
+		pulling === id || (traders.has(id) && combat.canBePulled(id) && !!shipBeams().length);
+
+	/** Starts pulling a ship in with the tractor beam, or lets go of it. */
+	function togglePull(id: string) {
+		const ship = shown.find(([other]) => other === id)?.[1];
+		const name = nameOf(id);
+		if (pulling === id) {
+			pulling = null;
+			return reply(`You let go of ${name}`);
+		}
+		if (!ship || port || jump || inHyperspace || !mayPull(id)) return;
+		if (condition.derelict) return reply(NO_POWER);
+		if (cloak.on) return reply('The tractor beam doesn’t work while you’re cloaked');
+		if (tooHeavy(SHIPS[ownShip.shipClass].specs.mass, SHIPS[ship.shipClass].specs.mass))
+			return reply(`${name} is too heavy for your ship to pull in`);
+		if (beamGap(ship) > beamReach()) return reply(`Get closer to ${name} to pull it in`);
+		pulling = id;
+		const fixed = shipBeams().every(({ mount }) => mount === 'gun');
+		reply(`Pulling ${name} in${fixed ? '. Keep your nose toward it' : ''}`);
+	}
+
+	/** The ship being pulled in, for the tractor beams to go for. Lets go of one that got away. */
+	function shipPulled(around: [string, ShipState][], stop: boolean) {
+		if (!pulling) return null;
+		const id = pulling;
+		const ship = around.find(([other]) => other === id)?.[1];
+		if (stop || cloak.on) pulling = null;
+		else if (
+			!ship ||
+			!mayPull(id) ||
+			!combat.canBePulled(id) ||
+			beamGap(ship) > beamReach() * 1.2
+		) {
+			pulling = null;
+			reply('Your tractor beam lost its hold');
+		}
+		return pulling && ship ? { x: ship.x, y: ship.y, ship: id, size: lengthOf(ship) } : null;
+	}
+
+	/** Boards the targeted ship or hooks it up when it's alongside, and otherwise pulls it in. */
+	function boardOrPull() {
+		const id = targetShip;
+		const ship = shown.find(([other]) => other === id)?.[1];
+		if (!id || !ship || port || inHyperspace || !mayPull(id)) return board();
+		const gap = Math.hypot(ship.x - me.x, ship.y - me.y) - (lengthOf(ship) + lengthOf(me)) * 0.35;
+		const waits = combat.downOf(id) || towFor(id);
+		if (waits && gap <= BOARDING_REACH) return board();
+		togglePull(id);
+	}
+
+	const pullLabel = (id: string) => (pulling === id ? 'Let go with tractor beam' : 'Pull it in');
+
 	/** Attaches a tow line to a stranded ship, once the own ship is alongside, or lets go of it. */
 	function hookUp(id: string) {
 		const tow = towFor(id);
@@ -4176,6 +4262,7 @@
 		}
 		if (!sendToServer({ type: 'mission', tow: tow.mission, hook: !tow.hooked }))
 			return reply('Not connected to the server');
+		if (pulling === id) pulling = null;
 		if (panel === 'hail') {
 			panel = null;
 			focusGame();
@@ -4493,6 +4580,14 @@
 			if (ship && !tow.hooked && fliesByClick())
 				items.push({ label: 'Fly there', action: () => flyTo({ x: ship.x, y: ship.y }) });
 		}
+		if (mayPull(id))
+			items.push({
+				label: pullLabel(id),
+				action: () => {
+					aimAtShip(id);
+					togglePull(id);
+				}
+			});
 		const own = combat.wingmateOf(id);
 		if (own) {
 			if (escorts.some((escort) => escort.id === own))
@@ -5059,6 +5154,12 @@
 				label: towLabel(tow.hooked),
 				icon: RADIAL_ICONS.escorts,
 				action: () => hookUp(ship)
+			});
+		if (ship && mayPull(ship))
+			items.push({
+				label: pullLabel(ship),
+				icon: RADIAL_ICONS.escorts,
+				action: () => togglePull(ship)
 			});
 		if (ship && canFollow(ship))
 			items.push(
@@ -5649,6 +5750,8 @@
 					notify('Something fell out of that rock. Fly over it to pick it up');
 			}
 		} else if (data.type === 'crate') {
+			const crate = data.to && data.by ? crates.withId(data.id) : undefined;
+			if (crate) combat.collect(data.by!, crate);
 			if (data.to) crates.move(data.id, data.to);
 			else crates.remove(data.id);
 		} else if (data.type === 'breakup') {
@@ -8760,7 +8863,7 @@
 			m: toggleMap,
 			j: startJump,
 			y: () => (panel === 'hail' ? (panel = null) : hailTarget()),
-			b: board,
+			b: boardOrPull,
 			f: fadeOut,
 			g: deployCraft,
 			e: nextEscortOrder,
@@ -9363,6 +9466,8 @@
 						: '',
 					searchText(targetShip, ship),
 					sightText(targetShip, ship),
+					pulling === targetShip ? 'In your tractor beam' : '',
+					heldBy === targetShip ? 'Has you in its tractor beam' : '',
 					jams,
 					scanner ? `Has a ${OUTFITS[scanner].name.toLowerCase()}` : ''
 				].filter(Boolean),
@@ -9905,7 +10010,8 @@
 					...(gratis ? { gratis } : {}),
 					...(cameBack ? { returned: true } : {}),
 					...(shipSwap ? { swap: shipSwap } : {}),
-					...(fight ? { fight } : {})
+					...(fight ? { fight } : {}),
+					...(crates.crates.length ? { busy: combat.busy() } : {})
 				});
 				gratis = false;
 				spentRounds = [];
