@@ -52,7 +52,7 @@ const WAVES: ShipClassId[][] = [
 	['kestrel', 'heavy-fighter', 'heavy-fighter'],
 	['transit', 'gunboat', 'gunboat', 'fighter'],
 	['corvette', 'heavy-fighter', 'heavy-fighter', 'fighter'],
-	['lancet', 'zenith', 'zenith', 'picket'],
+	['lancet', 'gunboat', 'gunboat', 'picket'],
 	['warden', 'kestrel', 'fighter', 'fighter'],
 	['destroyer', 'corvette', 'fighter', 'fighter']
 ];

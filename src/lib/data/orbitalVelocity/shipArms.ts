@@ -37,6 +37,11 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		turret: ['mining-turret'],
 		secondary: ['breaching-charges', 'repair-bot-bay']
 	},
+	magpie: {
+		gun: ['salvage-cutter'],
+		turret: ['salvage-arm', 'tractor-turret'],
+		secondary: ['breaching-charges', 'repair-bot-bay']
+	},
 	grizzly: {
 		gun: ['heavy-mining-laser', 'mining-laser'],
 		turret: ['mining-turret'],
@@ -232,13 +237,13 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	doorstop: { gun: ['autocannon'], secondary: ['rocket-pod', 'mine-layer'] },
 	zenith: {
 		gun: ['pulse-laser'],
-		secondary: ['dart-launcher', 'hornet-pod', 'interceptor-launcher']
+		secondary: ['dart-launcher', 'hornet-pod', 'interceptor-launcher', 'repair-bot-bay']
 	},
 	picket: { gun: ['pulse-laser'], secondary: ['dart-launcher', 'repair-bot-bay'] },
 	sledge: {
 		gun: ['autocannon'],
 		turret: ['autocannon-turret'],
-		secondary: ['torpedo-tube', 'bomb-rack', 'rocket-pod', 'repair-bot-bay']
+		secondary: ['torpedo-tube', 'bomb-rack', 'rocket-pod']
 	},
 	transit: {
 		gun: ['pulse-laser'],

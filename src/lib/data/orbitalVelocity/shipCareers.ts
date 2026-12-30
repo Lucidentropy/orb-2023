@@ -15,6 +15,7 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 
 	miner: 'miner',
 	puffin: 'miner',
+	magpie: 'miner',
 	grizzly: 'miner',
 	overburden: 'miner',
 
@@ -46,18 +47,18 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 	sounding: 'explorer',
 	perennial: 'explorer',
 
-	courier: 'runner',
-	clipper: 'runner',
-	azimuth: 'runner',
-	kestrel: 'runner',
-	'blockade-runner': 'runner',
+	courier: 'freelancer',
+	clipper: 'freelancer',
+	azimuth: 'freelancer',
+	kestrel: 'freelancer',
+	'blockade-runner': 'freelancer',
 
 	doorstop: 'fighter-pilot',
 	fighter: 'fighter-pilot',
+	sledge: 'fighter-pilot',
 	'heavy-fighter': 'fighter-pilot',
 	gunboat: 'fighter-pilot',
 	zenith: 'fighter-pilot',
-	sledge: 'fighter-pilot',
 
 	truncheon: 'patrol-captain',
 	chandler: 'patrol-captain',
@@ -80,6 +81,12 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 	spearhead: 'fleet-captain'
 };
 
+/** How many systems a freelancer goes in one jump, and the ships that go further. */
+export const LEAPS: { freelancer: number; ships: Partial<Record<ShipClassId, number>> } = {
+	freelancer: 2,
+	ships: { azimuth: 3 }
+};
+
 /** Ships of a career up to this tier are for anyone with the money, with no license. */
 export const OPEN_TIERS = 3;
 
@@ -92,6 +99,7 @@ export const SHIP_TIERS: Partial<Record<ShipClassId, number>> = {
 
 	miner: 1,
 	puffin: 1,
+	magpie: 2,
 	grizzly: 3,
 	overburden: 6,
 
@@ -131,10 +139,10 @@ export const SHIP_TIERS: Partial<Record<ShipClassId, number>> = {
 
 	doorstop: 1,
 	fighter: 2,
-	'heavy-fighter': 3,
-	zenith: 4,
+	sledge: 3,
+	'heavy-fighter': 4,
 	gunboat: 5,
-	sledge: 6,
+	zenith: 6,
 
 	truncheon: 1,
 	chandler: 2,

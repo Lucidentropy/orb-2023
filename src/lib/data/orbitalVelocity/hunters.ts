@@ -39,9 +39,9 @@ export const HUNTER_SQUADS: HunterSquad[] = [
 	},
 	{
 		id: 'hollow-point',
-		leader: { name: 'Dutch Vance', ship: 'sledge' },
+		leader: { name: 'Dutch Vance', ship: 'zenith' },
 		wings: [
-			{ ship: 'zenith', count: [1, 2] },
+			{ ship: 'sledge', count: [1, 2] },
 			{ ship: 'heavy-fighter', count: [1, 1], kit: 'tethers' },
 			{ ship: 'heavy-fighter', count: [1, 1], kit: 'support' }
 		],
@@ -108,7 +108,7 @@ export const RAID_SQUADS: HunterSquad[] = [
 		wings: [
 			{ ship: 'sledge', count: [1, 2], kit: 'breakers' },
 			{ ship: 'fighter', count: [3, 4] },
-			{ ship: 'zenith', count: [2, 3], kit: 'tethers' },
+			{ ship: 'heavy-fighter', count: [2, 3], kit: 'tethers' },
 			{ ship: 'picket', count: [1, 1], kit: 'support' }
 		],
 		callsign: 'Knife'

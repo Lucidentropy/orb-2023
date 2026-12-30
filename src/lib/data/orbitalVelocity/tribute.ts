@@ -48,7 +48,7 @@ interface Wave {
 const DEFENDERS: Wave[] = [
 	{ lead: 'corvette', wings: [{ ship: 'fighter', count: 3 }] },
 	{ lead: 'corvette', wings: [{ ship: 'heavy-fighter', count: 4 }] },
-	{ lead: 'warden', wings: [{ ship: 'zenith', count: 4 }] },
+	{ lead: 'warden', wings: [{ ship: 'gunboat', count: 4 }] },
 	{ lead: 'destroyer', wings: [{ ship: 'corvette', count: 2 }] },
 	{
 		lead: 'destroyer',
@@ -62,7 +62,7 @@ const DEFENDERS: Wave[] = [
 		lead: 'cruiser',
 		wings: [
 			{ ship: 'destroyer', count: 2 },
-			{ ship: 'zenith', count: 2 }
+			{ ship: 'gunboat', count: 2 }
 		]
 	},
 	{
@@ -157,7 +157,7 @@ const PATROLS: { lead: ShipClassId; wing: ShipClassId; count: [number, number] }
 	{ lead: 'gunboat', wing: 'fighter', count: [1, 2] },
 	{ lead: 'truncheon', wing: 'picket', count: [2, 2] },
 	{ lead: 'corvette', wing: 'heavy-fighter', count: [2, 3] },
-	{ lead: 'warden', wing: 'zenith', count: [2, 3] },
+	{ lead: 'warden', wing: 'gunboat', count: [2, 3] },
 	{ lead: 'destroyer', wing: 'corvette', count: [1, 2] },
 	{ lead: 'cruiser', wing: 'corvette', count: [2, 3] }
 ];

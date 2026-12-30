@@ -137,7 +137,7 @@ const LAUNCH_SPEED = 320;
 const FIGHTERS_FROM = 600;
 const FIGHTER_EVERY = 150;
 /** The fighters a carrier launches, picked at random, its own carrier fighter most often. */
-const WING: ShipClassId[] = ['picket', 'picket', 'fighter', 'zenith', 'heavy-fighter'];
+const WING: ShipClassId[] = ['picket', 'picket', 'fighter', 'fighter', 'heavy-fighter'];
 /** Seconds a craft takes to come out of its bay to full size, and to go back into it. */
 const EMERGING = 0.5;
 const DOCKING = 0.8;
@@ -176,6 +176,8 @@ const JUMP_IN = 2;
 const LOOK_EVERY = 0.5;
 /** How long a tractor beam shows after the server last said it has a crate, in seconds. */
 const COLLECT_SECONDS = 0.7;
+/** The same for salvage tools on a wreck, which the server tells of less often. */
+const SALVAGE_SECONDS = 3.5;
 const CLEARS_WITHIN = 700;
 const CLEARS_NEAR = 2500;
 
@@ -333,7 +335,7 @@ interface Fighter extends Toughness {
 	clearing: { turret: MountedWeapon; rocks: AsteroidRenderer } | null;
 	looksAt: number;
 	/** The crate it has in its tractor beam, and until when that's shown, in seconds. */
-	collecting: { crate: Haul; until: number } | null;
+	collecting: { crate: Haul; until: number; wreck?: boolean } | null;
 	/** Whose tractor beam has hold of it. */
 	grip: Grip;
 	/** Whether the player's own shots have hit it, so that its end counts for them too. */
@@ -2640,6 +2642,13 @@ export class NpcCombat {
 		if (fighter) fighter.collecting = { crate, until: this.time + COLLECT_SECONDS };
 	}
 
+	/** Shows a ship's salvage tools on a wreck that the server says it's cutting up. */
+	salvage(id: string, wreck: Haul): void {
+		const fighter = this.fighters.get(id);
+		if (fighter)
+			fighter.collecting = { crate: wreck, until: this.time + SALVAGE_SECONDS, wreck: true };
+	}
+
 	/** The ships of the traffic that are in a fight here, which leave crates alone. */
 	busy(): string[] {
 		return [...this.fighters.values()].flatMap(({ id, flown, mood }) =>
@@ -2650,11 +2659,13 @@ export class NpcCombat {
 	private collects(fighter: Fighter): boolean {
 		const { collecting, mood, shots } = fighter;
 		if (collecting && (mood !== 'calm' || this.time > collecting.until)) fighter.collecting = null;
-		shots.haul = fighter.collecting?.crate ?? null;
-		return !!shots.haul;
+		const { crate = null, wreck } = fighter.collecting ?? {};
+		shots.haul = wreck ? null : crate;
+		shots.wreck = wreck ? crate : null;
+		return !!crate;
 	}
 
-	/** Has a ship's tractor beams on the crate it's pulling in. The server moves the crate. */
+	/** Has a ship's tractor beams on the crate it's pulling in, or its salvage tools on a wreck. The server does the rest. */
 	private pullCrate(
 		{ id, shots, weapons }: Fighter,
 		ship: ShipState,
@@ -2662,7 +2673,9 @@ export class NpcCombat {
 		rocks: AsteroidRenderer,
 		renderer: ShipRenderer
 	): void {
-		const beams = weapons.filter(({ weapon }) => weapon.tractor && !weapon.pullsShips);
+		const beams = weapons.filter(({ weapon }) =>
+			shots.wreck ? weapon.salvage : weapon.tractor && !weapon.pullsShips
+		);
 		Object.assign(shots, { ships: [], locked: null, threats: [] });
 		shots.fire(ship, beams, false, dt, rocks, (weapon, shot) =>
 			renderer.muzzle(id, ship, weapon, shot)

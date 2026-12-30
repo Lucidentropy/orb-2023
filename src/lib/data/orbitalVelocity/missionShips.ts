@@ -36,7 +36,7 @@ export const MISSION_SQUADS = {
 		leader: { name: 'A gang', ship: 'kestrel' },
 		wings: [
 			{ ship: 'fighter', count: [1, 2] },
-			{ ship: 'zenith', count: [1, 1] }
+			{ ship: 'heavy-fighter', count: [1, 1] }
 		],
 		callsign: 'Jackal'
 	},

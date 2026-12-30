@@ -12,9 +12,13 @@ export const CHANGELOG: Release[] = [
 		date: '2026-12-30',
 		changes: [
 			'When you go through a gate with several ways out, the message at the bottom names the place you picked. It used to name the first one on the list.',
+			'The Runner class is called Freelancer now, and its ships go two systems in one jump. The Azimuth goes three. It takes one day, and a jump of fuel for each system. They don’t go past a stop you added or a system your mission is in.',
 			'The Bailiff, the old patrol cutter, is gone, and the Chandler is called the Bailiff now. It’s a military transport, with room for 40 passengers instead of 16 and 260 t of cargo instead of 320. It’s a little faster, costs 1,042,000 cr instead of 962,000 and is tier 2. If you have an old Bailiff, it’s one of these now, with your equipment aboard.',
 			'The Truncheon is the first Patrol captain ship now, at tier 1. It costs 680,000 cr instead of 1,072,000. It’s still the fastest of them, but it’s a bit slower than it was, with less shield and hull, less room for equipment, three secondaries instead of four and 6 jumps instead of 7.',
-			'Patrol missions rent you a Truncheon now.'
+			'Patrol missions rent you a Truncheon now.',
+			'The Zenith is the top Fighter pilot ship now, at tier 6. It’s as fast as ever and turns as wide as before, with 250 hull instead of 90, 330 energy instead of 155, more than twice the room for equipment, a fourth secondary and 4 jumps instead of 3. It costs 666,000 cr instead of 426,000.',
+			'The Sledge is tier 3 now and costs 408,000 cr instead of 698,000. It’s still slow and tough for its price, but with less hull and energy than it had, less room for equipment and three secondaries instead of four. If yours has more on it than fits now, the rest is in storage.',
+			'The Heavy fighter is tier 4 now. It and the Gunboat have a bit more hull, energy and room for equipment, and cost 50,000 cr more.'
 		]
 	},
 	{
