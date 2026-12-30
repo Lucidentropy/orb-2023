@@ -1616,6 +1616,9 @@
 	};
 	/** Where a controller's left stick points, which is where the ship turns to. */
 	let stick: Stick | null = null;
+	/** Whether the ship flies where `stick` points too, once it's nearly facing there. */
+	let stickGoes = false;
+	const STICK_GO_WITHIN = Math.PI / 4;
 	const others = new ShipPlayback();
 	/** Other ships that have been seen going into hyperspace, so each flashes once. */
 	const jumpedOut = new Set<string>();
@@ -9363,7 +9366,8 @@
 		sticks: () => pad.sticks,
 		front: () => [panel, portView, menuOpen, mapOpen, eventShown?.id, !!spaceMenu].join(),
 		keys,
-		steer: (to) => (stick = to),
+		steer: (to, go) => ([stick, stickGoes] = [to, go]),
+		likeKeys: () => !!chaseFrame || !options.current.directional,
 		slot: pressSlot,
 		act(action) {
 			if (!PAD_KEEPS_COURSE.includes(action)) stopOnward();
@@ -9514,10 +9518,12 @@
 		if (byHand || leadTo || boosting) takeOver();
 		if (keys.left) me.angle -= turnRate * dt;
 		if (keys.right) me.angle += turnRate * dt;
-		if (stick && chaseFrame) me.angle += stick.x * turnRate * dt;
+		let going = false;
+		if (stick && (chaseFrame || !options.current.directional)) me.angle += stick.x * turnRate * dt;
 		else if (stick) {
 			const turn = shortestTurn(me.angle, Math.atan2(stick.x, -stick.y));
 			me.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
+			going = stickGoes && Math.abs(turn) < STICK_GO_WITHIN;
 		}
 		const { retroThrusters: hasRetros, inertiaDampeners, inertialess } = effectsOf(ownShip);
 		const straight = hasRetros || inertialess;
@@ -9535,7 +9541,7 @@
 			me.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
 		}
 		const led = !!leadTo && lead(me, flown, leadTo, dt, inertialess);
-		me.thrust = keys.thrust || led || boosting;
+		me.thrust = keys.thrust || going || led || boosting;
 		me.boost = boosting;
 		stepFollow(dt, flown);
 		if (jump) return;

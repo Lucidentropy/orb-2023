@@ -3,6 +3,7 @@ import type { Jump } from '$lib/orbitalVelocity/jump';
 import { distanceText } from '$lib/orbitalVelocity/units';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
 import { SECTOR_SIZE, SECTOR_TOP, sectorColor } from './dissonance';
+import { padWords } from './gamepad.svelte';
 import { garbleText, writeApart, type Garbling } from './garble';
 import type { HudBox, HudPalette } from './hud';
 
@@ -387,7 +388,7 @@ export class JumpGauge {
 		if (garbling) return { ...face, status: 'No lock on destination', fill: 1 };
 		tried.clear ||= now;
 		if (now - tried.clear > READY_SECONDS) return (this.tried = null);
-		return { ...face, status: 'Ready to jump (J)', fill: 1 };
+		return { ...face, status: padWords('Ready to jump (J)'), fill: 1 };
 	}
 
 	private paint(

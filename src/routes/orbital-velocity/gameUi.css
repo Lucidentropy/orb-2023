@@ -219,6 +219,12 @@
 		outline-offset: 1px;
 	}
 
+	/* Browsers don't count a controller as a keyboard, so :focus-visible misses it. */
+	.game-ui[data-pad] :is(button, a, input, select, textarea, [role='button']):focus {
+		outline: 2px solid white !important;
+		outline-offset: 2px;
+	}
+
 	.game-ui button:disabled {
 		cursor: not-allowed;
 		opacity: 0.45;

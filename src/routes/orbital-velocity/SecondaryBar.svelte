@@ -17,6 +17,7 @@
 <script lang="ts">
 	import type { CraftNow } from './npcCombat';
 	import SlotTile from './ui/SlotTile.svelte';
+	import { pad, padName } from './gamepad.svelte';
 
 	interface Props {
 		slots: SlotNow[];
@@ -29,6 +30,9 @@
 	let { slots, craft, onpress }: Props = $props();
 
 	const CRAFT = 4;
+	/** Where each slot is on a controller's D-pad. */
+	const ON_PAD = ['↑', '→', '↓', '←'];
+	let withRb = $derived(pad.sticks ? '' : `${padName('rb')} `);
 	const ORDERS: Record<CraftNow['doing'], [label: string, note: string]> = {
 		docked: ['Launch', ''],
 		out: ['Recall', 'Hold to dock'],
@@ -74,7 +78,7 @@
 >
 	{#each slots as { label, shape, tone, left, ready, auto }, slot (slot)}
 		<SlotTile
-			key={slot + 1}
+			key={pad.active ? withRb + ON_PAD[slot] : slot + 1}
 			{shape}
 			{label}
 			{tone}
@@ -91,7 +95,7 @@
 		{@const [label, note] = ORDERS[craft.doing]}
 		{@const kind = craft.fighters ? 'fighters' : 'drones'}
 		<SlotTile
-			key={CRAFT + 1}
+			key={pad.active ? '' : CRAFT + 1}
 			shape="craft"
 			label={craft.doing === 'docked' ? `${label} ${kind}` : label}
 			{note}

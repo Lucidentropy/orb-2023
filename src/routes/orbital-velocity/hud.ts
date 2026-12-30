@@ -7,6 +7,7 @@ import {
 } from '$lib/orbitalVelocity/shieldStrain';
 import { distanceText, speedText } from '$lib/orbitalVelocity/units';
 import type { RadarRange } from '$lib/types/orbitalVelocity';
+import { pad, padName } from './gamepad.svelte';
 import { garbleText, writeApart, type Garbling } from './garble';
 import { nameColor, type Known } from './names';
 import { drawTopView, drawWire } from './wireframe';
@@ -521,7 +522,7 @@ export function drawCourse(
 		);
 	} else {
 		line('No course set', 37, ink, 17);
-		line('M for the map', 54, highlight, 14);
+		line(pad.active ? `${padName('view')} for the map` : 'M for the map', 54, highlight, 14);
 	}
 	ctx.restore();
 	return COURSE_HEIGHT;
@@ -791,7 +792,12 @@ export function drawTarget(
 		ctx.textAlign = 'center';
 		ctx.fillStyle = highlight;
 		ctx.font = `14px ${letters}`;
-		ctx.fillText('Click or Tab to pick one', middle, y + height / 2 + 12, inner);
+		ctx.fillText(
+			pad.active ? `${padName('x')} for the next one` : 'Click or Tab to pick one',
+			middle,
+			y + height / 2 + 12,
+			inner
+		);
 		ctx.restore();
 		return height;
 	}

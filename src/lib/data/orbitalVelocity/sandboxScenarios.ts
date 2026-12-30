@@ -181,6 +181,25 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'controller',
+		group: 'Flying',
+		label: 'Fly with a controller',
+		about:
+			'Connect a controller and press any button on it. Point the ship with the left stick, thrust with the left trigger and fire with the right one. A pirate Fighter comes at you from above. Click the right stick to target it, and use the D-pad for the secondaries. Hold Y for the ring, point at something and let go. Then press A to land at the station and go through its windows with the D-pad, A and B.',
+		commands: [
+			stationAt('spaceport', 'Pad practice', 700),
+			{ do: 'player', ship: 'corvette', ...START },
+			{
+				do: 'spawn',
+				ship: 'fighter',
+				bearing: 0,
+				distance: 900,
+				faction: 'pirates',
+				stance: 'attack'
+			}
+		]
+	},
+	{
 		id: 'tally-staff',
 		group: 'Landing',
 		label: 'Get hired by Tally',

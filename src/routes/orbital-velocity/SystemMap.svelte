@@ -68,6 +68,8 @@
 	import type { SeenMarket } from './knownPrices';
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import { browserStorage } from './browserStorage';
+	import { pad } from './gamepad.svelte';
+	import type { PadPan } from './padFocus';
 	import { nebulaPicture, type NebulaPicture } from './mapNebulae';
 	import {
 		cornerOf,
@@ -167,6 +169,8 @@
 	];
 	/** Screen pixels to a map unit. */
 	const ZOOM = { least: 0.2, most: 3, start: 0.95, step: 1.25 };
+	/** How many times closer a controller's trigger gets in a second. */
+	const PAD_ZOOM = 3;
 	/** Milliseconds between updates of the live view, unless a pilot is moving between systems. */
 	const LIVE_EVERY = 1000;
 	const SPREAD = { wait: 150, jump: 170, speedUp: 600, longestFrame: 40 };
@@ -1087,6 +1091,17 @@
 		});
 	}
 
+	/** Moves and zooms with a controller. */
+	function pannable(node: HTMLElement) {
+		const pan = (event: Event) => {
+			const { x, y, zoom: way, seconds } = (event as CustomEvent<PadPan>).detail;
+			if (x || y) moveBy(x / zoom, y / zoom);
+			if (way) zoomBy(PAD_ZOOM ** (way * seconds));
+		};
+		node.addEventListener('padpan', pan);
+		return () => node.removeEventListener('padpan', pan);
+	}
+
 	interface Match {
 		system: StarSystem;
 		name: string;
@@ -1709,6 +1724,7 @@
 		tabindex="-1"
 		data-map
 		{@attach (node) => node.focus({ preventScroll: true })}
+		{@attach pannable}
 		bind:clientWidth={width}
 		bind:clientHeight={height}
 		{onpointerdown}
@@ -1760,6 +1776,7 @@
 						? ', in your notes'
 						: ''}{wanted.length ? ', wanted for a mission' : ''}{prison ? ', prison system' : ''}"
 					onclick={(event) => (event.shiftKey ? plot(system) : pick(system))}
+					onfocus={() => pad.active && centerOn(system)}
 					oncontextmenu={(event) => openMenu(event, system)}
 				>
 					{#each happening as event (event.id)}

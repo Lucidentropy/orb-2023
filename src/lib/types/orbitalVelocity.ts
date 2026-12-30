@@ -3788,6 +3788,8 @@ export interface GameOptions {
 	/** Shows the pilot's own ship among the instruments with its nose down. */
 	shipFlipped: boolean;
 	radarRange: RadarRange;
+	/** A controller's stick or D-pad points where the ship goes. Otherwise it turns the ship, like the arrow keys. */
+	directional: boolean;
 	/** Loads the game as soon as the page opens, rather than when it's started. */
 	autoLoad: boolean;
 	/** Null follows the device. */
@@ -3828,6 +3830,7 @@ export type GraphicsQuality = Omit<
 	| 'ownRing'
 	| 'shipFlipped'
 	| 'radarRange'
+	| 'directional'
 	| 'autoLoad'
 	| 'reducedMotion'
 	| 'flightMusic'

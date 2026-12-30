@@ -117,6 +117,7 @@
 		| 'pauseUnfocused'
 		| 'metrics'
 		| 'ownRing'
+		| 'directional'
 		| 'autoLoad'
 		| 'reducedMotion',
 	label: string,
@@ -224,6 +225,14 @@
 				{@render level('flightMusic')}
 				{@render level('music')}
 				{@render level('crowd')}
+			</section>
+			<section class="group">
+				<h3 class="game-heading">Controller</h3>
+				{@render flag(
+					'directional',
+					'Directional controls',
+					'The ship goes the way you point. When off, left and right turn it, and up and down on the D-pad are thrust and brake'
+				)}
 			</section>
 			<section class="group">
 				<h3 class="game-heading">Starting up</h3>

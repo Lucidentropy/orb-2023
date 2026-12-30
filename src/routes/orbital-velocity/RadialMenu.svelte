@@ -61,7 +61,7 @@
 		item.action?.();
 	}
 
-	function goBack() {
+	export function goBack() {
 		if (!opened.length) return onclose();
 		opened = opened.slice(0, -1);
 		lit = null;
@@ -89,8 +89,24 @@
 		else goBack();
 	}
 
+	/** Points at whatever is that way from the middle, as a controller's stick does. */
+	export function aim(dx: number, dy: number) {
+		const far = RING.label / Math.hypot(dx, dy);
+		const place = placeAt(dx * far, dy * far, places);
+		lit = place !== null && place < ring.length ? place : null;
+	}
+
+	export function choose() {
+		pick(lit);
+	}
+
 	function onkeyup(event: KeyboardEvent) {
-		if (!holding || event.key.toLowerCase() !== key) return;
+		if (event.key.toLowerCase() === key) letGo();
+	}
+
+	/** What opened it is let go. */
+	export function letGo() {
+		if (!holding) return;
 		holding = false;
 		if (performance.now() - since <= HOLD_MS) return;
 		if (pointed) pick(lit);

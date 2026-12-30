@@ -37,7 +37,7 @@ export const CHANGELOG: Release[] = [
 			'On a ship with salvage tools and no guns, like the Vulture, Space turns the salvage gear on and off. The arms come out, the rollers turn and amber lights go around while it’s on, and it takes apart any wreck you get close to, without targeting it first.',
 			'When a lot of ships get destroyed in one place, salvage ships show up to cut up the wrecks or tow them away.',
 			'Your ship’s panel has a Hold bar under Heat. It fills up as your hold does, and the number is how many tons of space you have left.',
-			'You can play with a controller now, Xbox or PlayStation style. The left stick points your ship, the left trigger is thrust and the right trigger fires. On a controller without sticks, the D-pad flies instead. It works in the map, the menus and ports too, and what’s on screen names the buttons instead of the keys while you use it. Controls under Star guides has the full list.'
+			'You can play with a controller now, Xbox or PlayStation style. The left stick points your ship, the left trigger is thrust and the right trigger fires. On a controller without sticks, the D-pad flies instead. Turn off Directional controls in Options if you’d rather have left and right turn the ship. It works in the map, the menus and ports too, and what’s on screen names the buttons instead of the keys while you use it. Controls under Star guides has the full list.'
 		]
 	},
 	{

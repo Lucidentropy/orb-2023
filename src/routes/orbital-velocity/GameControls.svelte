@@ -1,5 +1,6 @@
 <script lang="ts">
 	import GameWindow from './ui/GameWindow.svelte';
+	import { padName } from './gamepad.svelte';
 
 	interface Props {
 		onclose: () => void;
@@ -166,6 +167,110 @@
 			]
 		}
 	];
+
+	/** What a controller's buttons do. */
+	const PAD_CONTROLS: { title: string; controls: { buttons: string[]; action: string }[] }[] =
+		$derived([
+			{
+				title: 'Controller, in flight',
+				controls: [
+					{
+						buttons: ['Left stick'],
+						action:
+							'Point the ship that way. With Directional controls off in Options, left and right turn it.'
+					},
+					{ buttons: [padName('lt')], action: 'Speed up.' },
+					{
+						buttons: [padName('lb')],
+						action: 'Turn against the way you’re drifting, or brake, the same as S.'
+					},
+					{ buttons: [padName('rb')], action: 'Hold to burn the afterburner.' },
+					{
+						buttons: [padName('rt')],
+						action: 'Hold to fire your guns, turrets and tools, the same as Space.'
+					},
+					{
+						buttons: ['D-pad'],
+						action: 'Use the secondaries: up is 1, right is 2, down is 3 and left is 4.'
+					},
+					{
+						buttons: [padName('a')],
+						action:
+							'Ask to land, and again to land. With a wreck or a ship without power targeted, tow it or board it. While you’re fishing, reel in.'
+					},
+					{
+						buttons: [padName('b')],
+						action: 'Hail your target, or answer a ship that’s calling you.'
+					},
+					{ buttons: [padName('x')], action: 'Next target. Hold it for the list of targets.' },
+					{
+						buttons: [padName('y')],
+						action: `Open the ring, which has your fighters, escorts, cloak and so on. Hold it, point with a stick and let go, or tap it and pick with ${padName('a')}.`
+					},
+					{
+						buttons: [padName('r3')],
+						action: 'Click the right stick to target the closest ship that’s after you.'
+					},
+					{ buttons: [padName('l3')], action: 'Click the left stick to send out a radar ping.' },
+					{ buttons: ['Right stick'], action: 'Up and down zoom in and out.' },
+					{ buttons: [padName('view')], action: 'Open the map. Hold it to jump.' },
+					{ buttons: [padName('menu')], action: 'Open the menu.' }
+				]
+			},
+			{
+				title: 'Controller without sticks, in flight',
+				controls: [
+					{
+						buttons: ['D-pad'],
+						action:
+							'Fly that way, diagonals too. With Directional controls off in Options, or in the view from behind the ship, it works like the arrow keys.'
+					},
+					{
+						buttons: [padName('rb')],
+						action: 'Turn against the way you’re drifting, or brake, the same as S.'
+					},
+					{ buttons: [padName('lb')], action: 'Hold to fire, the same as Space.' },
+					{
+						buttons: [`${padName('rb')} + D-pad`],
+						action: 'Use the secondaries: up is 1, right is 2, down is 3 and left is 4.'
+					},
+					{
+						buttons: [`${padName('rb')} + ${padName('lb')}`],
+						action: 'Burn the afterburner.'
+					},
+					{
+						buttons: [`${padName('rb')} + ${padName('x')}`],
+						action: 'Target the closest ship that’s after you.'
+					},
+					{ buttons: [`${padName('rb')} + ${padName('b')}`], action: 'Send out a radar ping.' },
+					{
+						buttons: [`${padName('rb')} + ${padName('y')}`, `${padName('rb')} + ${padName('a')}`],
+						action: 'Zoom in and out.'
+					}
+				]
+			},
+			{
+				title: 'Controller, in windows',
+				controls: [
+					{
+						buttons: ['D-pad', 'Left stick'],
+						action:
+							'Move around. Left and right change a slider. During a hail only the D-pad does this, and the rest flies the ship.'
+					},
+					{ buttons: [padName('a')], action: 'Pick what’s outlined.' },
+					{ buttons: [padName('b')], action: 'Go back, or hang up.' },
+					{ buttons: [padName('x')], action: 'The same as a right-click.' },
+					{
+						buttons: [padName('lb'), padName('rb')],
+						action: 'The tab before or after. On the map, between the systems and the buttons.'
+					},
+					{
+						buttons: ['Right stick'],
+						action: `Scroll, or move the map. ${padName('lt')} and ${padName('rt')} zoom the map.`
+					}
+				]
+			}
+		]);
 </script>
 
 <GameWindow title="Controls" {onclose}>
@@ -186,4 +291,24 @@
 			{/each}
 		</dl>
 	{/each}
+	{#each PAD_CONTROLS as { title, controls } (title)}
+		<h3 class="game-heading mt-2 mb-0">{title}</h3>
+		<dl class="m-0 grid gap-x-6 gap-y-2 sm:grid-cols-[11rem_1fr]">
+			{#each controls as { buttons, action } (action)}
+				<div class="contents">
+					<dt class="flex flex-wrap items-center gap-1 self-start text-white">
+						{#each buttons as button (button)}
+							<kbd class="game-key">{button}</kbd>
+						{/each}
+					</dt>
+					<dd class="m-0 text-orb-highlight max-sm:mb-2">{action}</dd>
+				</div>
+			{/each}
+		</dl>
+	{/each}
+	<p class="m-0 text-orb-muted">
+		The game notices a controller once you press a button on it. The D-pad flies the ship until you
+		move a stick, and then it uses the secondaries. If nothing happens on a Steam Deck, pick a
+		gamepad layout for the browser in Steam’s controller settings.
+	</p>
 </GameWindow>

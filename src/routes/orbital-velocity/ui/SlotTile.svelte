@@ -4,8 +4,8 @@
 	import AmmoIcon from './AmmoIcon.svelte';
 
 	interface Props extends Omit<HTMLButtonAttributes, 'class'> {
-		/** The number key that uses it. */
-		key: number;
+		/** The key or button that uses it. */
+		key: number | string;
 		/** What's in it, or null while it's empty. */
 		shape: ComponentProps<typeof AmmoIcon>['shape'] | null;
 		label: string;
