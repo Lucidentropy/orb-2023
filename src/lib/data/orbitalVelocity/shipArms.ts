@@ -240,11 +240,6 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		turret: ['autocannon-turret'],
 		secondary: ['torpedo-tube', 'bomb-rack', 'rocket-pod', 'repair-bot-bay']
 	},
-	bailiff: {
-		gun: ['scrambler'],
-		turret: ['tractor-turret', 'laser-turret'],
-		secondary: ['snare-launcher', 'anchor-launcher', 'repair-bot-bay']
-	},
 	transit: {
 		gun: ['pulse-laser'],
 		turret: ['autocannon-turret'],
@@ -301,7 +296,7 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	truncheon: {
 		gun: ['autocannon', 'pulse-laser'],
 		turret: ['tractor-turret'],
-		secondary: ['snare-launcher', 'hornet-pod', 'emp-mine-layer', 'repair-bot-bay']
+		secondary: ['snare-launcher', 'hornet-pod', 'repair-bot-bay']
 	},
 	bellwether: {
 		gun: ['phase-cannon'],

@@ -159,7 +159,7 @@ describe('NPC traffic', () => {
 	test('a ship only one faction flies never comes where that faction has no traffic', () => {
 		const share = (factions) =>
 			new Map(classOdds({ ...savedTraffic({}), factions }, 3).map(([s, p]) => [s.id, p])).get(
-				'bailiff'
+				'nacre'
 			);
 		assert.equal(share({ blue: 1 }), 0);
 		assert.ok(share({ blue: 1, white: 1 }) > 0);

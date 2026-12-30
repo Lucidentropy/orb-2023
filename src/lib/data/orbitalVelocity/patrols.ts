@@ -8,7 +8,7 @@ import { temperamentOf } from './temperaments';
 
 /** Missions to look through holds for a faction, in a ship it rents out. */
 export const PATROL_WORK = {
-	ship: 'bailiff' as ShipClassId,
+	ship: 'truncheon' as ShipClassId,
 	/** The share of boards that have one, where the faction bans any goods, and how many jumps away it can be. */
 	offered: 0.5,
 	reach: 2,

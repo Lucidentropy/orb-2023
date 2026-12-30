@@ -155,7 +155,7 @@ export function defendersOf(port: SystemObject, wave: number): HunterSquad {
 
 const PATROLS: { lead: ShipClassId; wing: ShipClassId; count: [number, number] }[] = [
 	{ lead: 'gunboat', wing: 'fighter', count: [1, 2] },
-	{ lead: 'bailiff', wing: 'picket', count: [2, 2] },
+	{ lead: 'truncheon', wing: 'picket', count: [2, 2] },
 	{ lead: 'corvette', wing: 'heavy-fighter', count: [2, 3] },
 	{ lead: 'warden', wing: 'zenith', count: [2, 3] },
 	{ lead: 'destroyer', wing: 'corvette', count: [1, 2] },

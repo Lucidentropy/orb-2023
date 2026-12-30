@@ -582,17 +582,6 @@
 		"allowRandomPalette": true,
 		"takesLivery": true
 	},
-	"bailiff": {
-		"canHaveHangarBay": false,
-		"fitsInHangarBay": false,
-		"canUseRetroThrusters": true,
-		"hasRetroThrusters": false,
-		"hasInertiaDampeners": false,
-		"stationary": false,
-		"untargetable": false,
-		"allowRandomPalette": true,
-		"takesLivery": true
-	},
 	"transit": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,

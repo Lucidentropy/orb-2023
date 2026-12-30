@@ -690,21 +690,6 @@
 				"below": 9.459999999999994
 			}
 		},
-		"bailiff": {
-			"key": "17x8dnu",
-			"version": "1tefqfk",
-			"reach": {
-				"left": 55.44,
-				"right": 46.47999999999999,
-				"top": 31.36,
-				"bottom": 22.11999999999999
-			},
-			"stand": {
-				"around": 57.0730840860047,
-				"above": 19.320000000000007,
-				"below": 9.239999999999995
-			}
-		},
 		"transit": {
 			"key": "1r1fmij",
 			"version": "gyler6",

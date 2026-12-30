@@ -46,7 +46,6 @@ export type ShipClassId =
 	| 'zenith'
 	| 'picket'
 	| 'sledge'
-	| 'bailiff'
 	| 'transit'
 	| 'sextant'
 	| 'chandler'

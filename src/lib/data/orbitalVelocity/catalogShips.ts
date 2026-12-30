@@ -18,7 +18,6 @@ export { azimuth } from './azimuth';
 export { zenith } from './zenith';
 export { picket } from './picket';
 export { sledge } from './sledge';
-export { bailiff } from './bailiff';
 export { transit } from './transit';
 export { sextant } from './sextant';
 
@@ -38,7 +37,7 @@ export const dinghy: ShipDesign = {
 	notSold: true
 };
 
-/** The Chandler's stripes: a band around its bow and a leaning one on each side, broad and then thin. */
+/** The Bailiff's stripes: a band around its bow and a leaning one on each side, broad and then thin. */
 function chandlerStripes({ parts }: Kit) {
 	const around = (color: Paint, aft: number, fore: number) => {
 		const ring = (y: number): Point[] => {
@@ -77,11 +76,11 @@ function chandlerStripes({ parts }: Kit) {
 
 export const chandler = design(
 	'chandler',
-	'Chandler',
+	'Bailiff',
 	'hallam',
 	4,
 	'Drums',
-	'A merchantman with a gun tub on each corner. It sells to captains whose routes are profitable because nobody else will fly them.',
+	'A military transport with a gun tub on each corner. It moves troops, their supplies and whatever the patrols have seized, and it doesn’t need an escort to do it.',
 	(k, e) => {
 		const { parts, hull, panel, box, link, grille, battery, station, finish } = k;
 		hull(

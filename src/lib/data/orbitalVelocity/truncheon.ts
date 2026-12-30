@@ -135,7 +135,7 @@ export const TRUNCHEON: ShipDesign = design(
 	'truncheon',
 	'Truncheon',
 	'corran',
-	4,
+	3,
 	'Drums',
 	'Built to pull over smugglers, then bought by the smugglers. Both sides agree that it handles beautifully and that the seats are terrible.',
 	(k, e) => {

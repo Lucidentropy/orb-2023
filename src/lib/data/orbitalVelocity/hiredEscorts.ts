@@ -15,7 +15,7 @@ import { FACTIONS } from './factions';
 import { fitRandom, npcFit } from './loadouts';
 import { isObject } from './lookTuning';
 import { OUTFITS } from './outfits';
-import { crewOf, isShipClass, SHIPS } from './ships';
+import { crewOf, isShipClass, savedShipClass, SHIPS } from './ships';
 import { WEAPONS } from './weapons';
 
 /** How escorts work, much like Escape Velocity's: hired in a bar, or captured by boarding. */
@@ -258,8 +258,9 @@ export const missionTows = (missions: Pick<Mission, 'id' | 'tow' | 'towed'>[]): 
 /** Reads the ship a saved mission has to tow, or null if it's no longer in the game. */
 export function readTow(value: unknown): MissionTow | null {
 	if (!isObject(value) || typeof value.system !== 'string') return null;
-	if (!isShipClass(value.shipClass) || !canEscort(value.shipClass)) return null;
-	const { system, shipClass } = value;
+	const shipClass = savedShipClass(value.shipClass);
+	if (!shipClass || !canEscort(shipClass)) return null;
+	const { system } = value;
 	return { system, name: cleanName(value.name) || SHIPS[shipClass].name, shipClass };
 }
 
@@ -268,12 +269,13 @@ export function readMissionEscorts(value: unknown): MissionEscort[] {
 	if (!Array.isArray(value)) return [];
 	return value
 		.flatMap((saved): MissionEscort[] => {
-			if (!isObject(saved) || !isShipClass(saved.shipClass) || !canEscort(saved.shipClass))
-				return [];
+			if (!isObject(saved)) return [];
+			const shipClass = savedShipClass(saved.shipClass);
+			if (!shipClass || !canEscort(shipClass)) return [];
 			return [
 				{
-					shipClass: saved.shipClass,
-					name: cleanName(saved.name) || SHIPS[saved.shipClass].name,
+					shipClass,
+					name: cleanName(saved.name) || SHIPS[shipClass].name,
 					...(isFaction(saved.faction) ? { faction: saved.faction } : {}),
 					...(saved.broken === true ? { broken: true } : {})
 				}
@@ -416,7 +418,9 @@ export function readEscorts(value: unknown): SavedEscort[] {
 	const escorts: SavedEscort[] = [];
 	for (const saved of value) {
 		if (escorts.length >= ESCORTS.most) break;
-		if (!isObject(saved) || !isShipClass(saved.shipClass) || !canEscort(saved.shipClass)) continue;
+		if (!isObject(saved)) continue;
+		const shipClass = savedShipClass(saved.shipClass);
+		if (!shipClass || !canEscort(shipClass)) continue;
 		const { id, kind, jumps } = saved;
 		if (typeof id !== 'string' || !/^[a-z]{1,8}$/.test(id)) continue;
 		if (escorts.some((other) => other.id === id) || !isLook(saved.look)) continue;
@@ -425,8 +429,8 @@ export function readEscorts(value: unknown): SavedEscort[] {
 		if (kind === 'contract' && (left === null || left < 1)) continue;
 		const escort: SavedEscort = {
 			id,
-			shipClass: saved.shipClass,
-			name: cleanName(saved.name) || SHIPS[saved.shipClass].name,
+			shipClass,
+			name: cleanName(saved.name) || SHIPS[shipClass].name,
 			look: saved.look,
 			kind,
 			jumps: kind === 'contract' ? left : null

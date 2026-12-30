@@ -603,7 +603,7 @@ describe('Big cargo ships', () => {
 		}
 		for (const id of ['spearhead', 'dreadnought', 'battlecruiser', 'destroyer', 'jawbone'])
 			assert.equal(holdsShips(id), battle, id);
-		for (const id of ['corvette', 'bailiff', 'lancet']) {
+		for (const id of ['corvette', 'chandler', 'lancet']) {
 			assert.equal(holdsShips(id), patrol, id);
 			assert.equal(holdsShips(id, 'pirates'), 0, id);
 		}

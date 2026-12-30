@@ -170,7 +170,7 @@ export function freighterBelly(): ModelPart[] {
 	return parts;
 }
 
-/** The Chandler's drives: an armored nacelle on each side, fed and cooled from the hull between them. */
+/** The Bailiff's drives: an armored nacelle on each side, fed and cooled from the hull between them. */
 export function chandlerDrives(k: Kit & Pick<ReturnType<typeof frameKit>, 'hull'>): void {
 	const { parts, box, link } = k;
 	const x = 0.255;

@@ -198,10 +198,6 @@
 		"panelLines": 0.55,
 		"wear": 0.25
 	},
-	"bailiff": {
-		"panelLines": 0.55,
-		"wear": 0.12
-	},
 	"transit": {
 		"finish": 2,
 		"panelLines": 0.4,

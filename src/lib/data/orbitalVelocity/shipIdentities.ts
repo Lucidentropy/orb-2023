@@ -109,14 +109,12 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 		'A small carrier fighter from the same family as the Kestrel: a dark steel pod with a red slit down each side, a ribbed collar, two folding wings that reach forward to a long gun on each tip, and a pair of short fins leaning back over one big engine.',
 	sledge:
 		'A slab-sided Harrow bomber built around two launch tubes as long as itself, flat armored faces and no wings, slow and unbothered.',
-	bailiff:
-		'A crisp patrol cutter in navy colors, with a forward cabin, side lights and a gun mount, official-looking and slightly smug.',
 	transit:
 		'A small, quick passenger ship: a round white cabin with five big windows a side, an open truss behind it, and wings that bend down at the ends, painted red and blue with a gun on each tip.',
 	sextant:
 		'The top of the Burch catalog: the same rounded lines with a long gun boom along each side of the bow, a bounty hunter’s gunship.',
 	chandler:
-		'A sturdy, boxy merchantman with a gun tub on each corner, bolted plates, patrol stripes and a light bar on its bridge.',
+		'A boxy, armored military transport with a gun tub on each corner, four holds under hatch covers, rows of portholes for the troops, bolted plates, patrol stripes and a light bar on its bridge.',
 	warden:
 		'A navy frigate with clean lines, a bridge with a light bar, a blue and a red stripe around its bow, turret mounts and escort lights: the smallest ship that looks like it can hold a system alone.',
 	drover:

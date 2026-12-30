@@ -281,6 +281,21 @@ describe('Equipment on a ship class that changes', () => {
 		assert.equal(paid.credits, NEW_PILOT.credits + worth);
 		assert.equal(storedAt(paid.storage, at.port).length, MOST_SPARES);
 	});
+	test('a ship that was replaced by another becomes that one, wherever it is', () => {
+		const old = { ...newShip('chandler'), shipClass: 'bailiff', name: 'Old Faithful' };
+		const at = { system: NEW_PILOT.system, port: NEW_PILOT.landed };
+		const { save, removed } = readPilot({
+			...NEW_PILOT,
+			ship: old,
+			hangar: [{ id: 'ship-1', ship: old, ...at }]
+		});
+		for (const ship of [save.ship, save.hangar[0].ship]) {
+			assert.equal(ship.shipClass, 'chandler');
+			assert.equal(ship.name, 'Old Faithful');
+			assert.deepEqual(pieces(ship), pieces(old));
+		}
+		assert.deepEqual(removed, []);
+	});
 	test('is saved and told to the pilot once', async (t) => {
 		const ship = changed(t, ({ guns }) => ({ guns: guns - 1 }));
 		const pilot = { id: 'one', name: 'One', connected: true, guest: false, rights: [] };

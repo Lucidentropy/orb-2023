@@ -370,13 +370,6 @@
 		"lean": 0.5,
 		"length": 88
 	},
-	"bailiff": {
-		"maxSpeed": 560,
-		"acceleration": 300,
-		"turnRate": 2.1817,
-		"lean": 0.5,
-		"length": 112
-	},
 	"transit": {
 		"maxSpeed": 480,
 		"acceleration": 230,
@@ -392,8 +385,8 @@
 		"length": 148
 	},
 	"chandler": {
-		"maxSpeed": 330,
-		"acceleration": 120,
+		"maxSpeed": 370,
+		"acceleration": 140,
 		"turnRate": 0.8727,
 		"lean": 0.25,
 		"length": 205
@@ -441,8 +434,8 @@
 		"length": 540
 	},
 	"truncheon": {
-		"maxSpeed": 800,
-		"acceleration": 480,
+		"maxSpeed": 720,
+		"acceleration": 430,
 		"turnRate": 2.7925,
 		"lean": 0.6,
 		"length": 104

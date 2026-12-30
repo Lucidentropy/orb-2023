@@ -207,7 +207,6 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	zenith: shipClass(catalog.zenith),
 	picket: shipClass({ ...catalog.picket, npcOnly: true, launchedBy: 'kestrel' }),
 	sledge: shipClass(catalog.sledge),
-	bailiff: shipClass({ ...catalog.bailiff, faction: 'white', npcOnly: true }),
 	transit: shipClass(catalog.transit),
 	sextant: shipClass({ ...catalog.sextant, npcOnly: true }),
 	chandler: shipClass(catalog.chandler),
@@ -340,6 +339,15 @@ export const STARTING_SHIP: ShipClassId = 'shuttle';
 
 export function isShipClass(id: unknown): id is ShipClassId {
 	return typeof id === 'string' && Object.hasOwn(SHIPS, id);
+}
+
+/** Ships that are no longer in the game, with the one that took each one's place. */
+const REPLACED: Record<string, ShipClassId> = { bailiff: 'chandler' };
+
+/** The ship a saved ID stands for now, or null if it's nothing the game knows. */
+export function savedShipClass(id: unknown): ShipClassId | null {
+	if (isShipClass(id)) return id;
+	return typeof id === 'string' && Object.hasOwn(REPLACED, id) ? REPLACED[id] : null;
 }
 
 applyCodexEdits('ship', SHIPS);

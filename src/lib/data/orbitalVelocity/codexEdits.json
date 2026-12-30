@@ -230,9 +230,6 @@
 		"sledge": {
 			"purpose": "Torpedo bomber"
 		},
-		"bailiff": {
-			"purpose": "Customs and patrol cutter"
-		},
 		"transit": {
 			"purpose": "Small, quick passenger ship"
 		},
@@ -240,7 +237,7 @@
 			"purpose": "Bounty hunter gunship"
 		},
 		"chandler": {
-			"purpose": "Armed heavy hauler"
+			"purpose": "Military transport"
 		},
 		"warden": {
 			"purpose": "Convoy escort frigate"

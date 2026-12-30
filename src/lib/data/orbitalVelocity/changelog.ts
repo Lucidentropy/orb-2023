@@ -11,7 +11,10 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.79',
 		date: '2026-12-30',
 		changes: [
-			'When you go through a gate with several ways out, the message at the bottom names the place you picked. It used to name the first one on the list.'
+			'When you go through a gate with several ways out, the message at the bottom names the place you picked. It used to name the first one on the list.',
+			'The Bailiff, the old patrol cutter, is gone, and the Chandler is called the Bailiff now. It’s a military transport, with room for 40 passengers instead of 16 and 260 t of cargo instead of 320. It’s a little faster, costs 1,042,000 cr instead of 962,000 and is tier 2. If you have an old Bailiff, it’s one of these now, with your equipment aboard.',
+			'The Truncheon is the first Patrol captain ship now, at tier 1. It costs 680,000 cr instead of 1,072,000. It’s still the fastest of them, but it’s a bit slower than it was, with less shield and hull, less room for equipment, three secondaries instead of four and 6 jumps instead of 7.',
+			'Patrol missions rent you a Truncheon now.'
 		]
 	},
 	{

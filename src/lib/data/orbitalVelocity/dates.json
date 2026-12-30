@@ -52,17 +52,16 @@
 		"zenith": {"name":"Zenith","added":"2026-12-21T11:44:42Z","modified":"2026-12-29T23:44:40Z","print":"z8kuig"},
 		"picket": {"name":"Windhover","added":"2026-12-21T11:44:42Z","modified":"2026-12-28T21:59:45Z","print":"9c7fqj"},
 		"sledge": {"name":"Sledge","added":"2026-12-21T11:44:42Z","modified":"2026-12-28T21:59:45Z","print":"mxqe12"},
-		"bailiff": {"name":"Bailiff","added":"2026-12-21T11:44:42Z","modified":"2026-12-24T23:28:02Z","print":"1trxbuf"},
 		"transit": {"name":"Transit","added":"2026-12-21T11:44:42Z","modified":"2026-12-29T03:33:45Z","print":"1yr0gxc"},
 		"sextant": {"name":"Sextant","added":"2026-12-21T11:44:42Z","modified":"2026-12-28T18:30:31Z","print":"1agf6j8"},
-		"chandler": {"name":"Chandler","added":"2026-12-21T11:44:42Z","modified":"2026-12-29T05:20:25Z","print":"p7gwgm"},
+		"chandler": {"name":"Bailiff","added":"2026-12-21T11:44:42Z","modified":"2026-12-30T13:08:09Z","print":"1xnr5t0"},
 		"warden": {"name":"Warden","added":"2026-12-21T11:44:42Z","modified":"2026-12-29T00:32:00Z","print":"1ds7vbq"},
 		"drover": {"name":"Drover","added":"2026-12-21T11:44:42Z","modified":"2026-12-29T20:01:05Z","print":"5h5x4d"},
 		"mortar": {"name":"Mortar","added":"2026-12-21T11:44:42Z","modified":"2026-12-24T23:28:02Z","print":"1kk6425"},
 		"caravan": {"name":"Caravan","added":"2026-12-21T11:44:42Z","modified":"2026-12-29T20:01:05Z","print":"z69v8f"},
 		"crucible": {"name":"Crucible","added":"2026-12-21T11:44:42Z","modified":"2026-12-26T05:09:28Z","print":"s0p77j"},
 		"nutcracker": {"name":"Nutcracker","added":"2026-12-23T03:20:17Z","modified":"2026-12-30T00:51:48Z","print":"enyalg"},
-		"truncheon": {"name":"Truncheon","added":"2026-12-23T03:20:17Z","modified":"2026-12-29T00:26:00Z","print":"9gt3xu"},
+		"truncheon": {"name":"Truncheon","added":"2026-12-23T03:20:17Z","modified":"2026-12-30T13:08:09Z","print":"rkdst3"},
 		"bellwether": {"name":"Bellwether","added":"2026-12-23T03:20:17Z","modified":"2026-12-24T23:28:02Z","print":"md5c35"},
 		"threshold": {"name":"Far Threshold","added":"2026-12-21T03:31:15Z","modified":"2026-12-21T18:58:02Z","print":"65ejta"},
 		"late-show": {"name":"Late Show","added":"2026-12-21T11:44:42Z","modified":"2026-12-21T18:58:02Z","print":"6q40rw"},
@@ -1270,6 +1269,7 @@
 		{"kind":"places","id":"test-fortress","name":"Fortress","added":"2026-12-19T20:02:10Z","removed":"2026-12-19T21:02:35Z"},
 		{"kind":"places","id":"test-observatory","name":"Observatory","added":"2026-12-19T20:02:10Z","removed":"2026-12-19T21:02:35Z"},
 		{"kind":"places","id":"test-spaceport","name":"Spaceport","added":"2026-12-19T20:02:10Z","removed":"2026-12-19T21:02:35Z"},
-		{"kind":"places","id":"test-hulk","name":"Old freighter","added":"2026-12-19T20:02:10Z","removed":"2026-12-19T21:02:35Z"}
+		{"kind":"places","id":"test-hulk","name":"Old freighter","added":"2026-12-19T20:02:10Z","removed":"2026-12-19T21:02:35Z"},
+		{"kind":"ships","id":"bailiff","name":"Bailiff","added":"2026-12-21T11:44:42Z","removed":"2026-12-30T13:08:09Z"}
 	]
 }

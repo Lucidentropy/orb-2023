@@ -56,7 +56,7 @@ import { readInternals, readShipLoss } from './shipLoss';
 import { readSentence } from './prison';
 import { readEvents, readMissionEvents } from './storyEvents';
 import { readSpares, readStorage, storeRemoved } from './spares';
-import { flownStats, isShipClass, SHIPS, STARTING_SHIP } from './ships';
+import { flownStats, savedShipClass, SHIPS, STARTING_SHIP } from './ships';
 import { COMPLAINTS } from './tours';
 import { portNamed } from './tribute';
 import { readSignals } from './signals';
@@ -445,16 +445,18 @@ export function readMissionParts(value: unknown): Mission[] {
 
 /** Reads a saved ship, adding what no longer fits it to `removed`. */
 function readShip(value: unknown, removed: Spare[]): SavedShip {
-	if (!isObject(value) || !isShipClass(value.shipClass)) return NEW_PILOT.ship;
+	if (!isObject(value)) return NEW_PILOT.ship;
+	const shipClass = savedShipClass(value.shipClass);
+	if (!shipClass) return NEW_PILOT.ship;
 	const given = isObject(value.stats) ? value.stats : {};
 	const stats: SavedShip['stats'] = {};
 	for (const key of ['maxSpeed', 'acceleration', 'turnRate'] as const) {
 		const stat = given[key];
 		if (typeof stat === 'number' && Number.isFinite(stat) && stat > 0) stats[key] = stat;
 	}
-	const { fit, left } = salvageFit(value.shipClass, value);
+	const { fit, left } = salvageFit(shipClass, value);
 	removed.push(...left);
-	const ship: SavedShip = { shipClass: value.shipClass, stats, ...fit };
+	const ship: SavedShip = { shipClass, stats, ...fit };
 	const name = readShipName(value.name);
 	if (name) ship.name = name;
 	const { fuel } = value;
@@ -487,12 +489,14 @@ function readQuest(value: unknown, removed: Spare[]): QuestFlight | null {
 }
 
 function readLent(value: unknown): LentShip | null {
-	if (!isObject(value) || !isShipClass(value.shipClass)) return null;
+	if (!isObject(value)) return null;
+	const shipClass = savedShipClass(value.shipClass);
+	if (!shipClass) return null;
 	const name = readShipName(value.name);
 	return {
-		shipClass: value.shipClass,
+		shipClass,
 		...(name ? { name } : {}),
-		...readFit(value.shipClass, value)
+		...readFit(shipClass, value)
 	};
 }
 
@@ -501,7 +505,7 @@ function readHangar(value: unknown, removed: Spare[]): StoredShip[] {
 	let hangar: StoredShip[] = [];
 	if (!Array.isArray(value)) return hangar;
 	for (const stored of value.slice(0, FLEET.most - 1)) {
-		if (!isObject(stored) || !isObject(stored.ship) || !isShipClass(stored.ship.shipClass))
+		if (!isObject(stored) || !isObject(stored.ship) || !savedShipClass(stored.ship.shipClass))
 			continue;
 		const system = findSystem(stored.system);
 		const port = system?.objects.find(({ id, shipyard }) => shipyard && id === stored.port);

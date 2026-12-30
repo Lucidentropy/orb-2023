@@ -21,7 +21,7 @@ import { formatCredits, GOOD_IDS, GOODS } from './goods';
 import { ratingOf, RATINGS } from './law';
 import { isObject } from './lookTuning';
 import { LICENSES } from './prices';
-import { isShipClass, SHIPS } from './ships';
+import { savedShipClass, SHIPS } from './ships';
 import { STAR_STAMPS, stampName } from './stamps';
 import { surveyedPlanet } from './survey';
 import { findSystem } from './systems';
@@ -296,7 +296,7 @@ export function readLog(value: unknown, day: number, landed: string | null): Log
 				what: entry.what,
 				at: text(entry.at),
 				name: text(entry.name),
-				ship: isShipClass(entry.ship) ? entry.ship : undefined,
+				ship: savedShipClass(entry.ship) ?? undefined,
 				times: amount(entry.times),
 				tons: amount(entry.tons),
 				credits: amount(entry.credits),

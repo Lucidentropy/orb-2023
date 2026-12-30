@@ -58,7 +58,6 @@ export const SHIP_METERS: Record<ShipClassId, number> = {
 	zenith: 18,
 	picket: 12,
 	sledge: 31,
-	bailiff: 42,
 	transit: 48,
 	sextant: 62,
 	chandler: 115,
