@@ -67,8 +67,17 @@ describe('Crew', () => {
 	});
 	test('bigger ships have more seats, from one to five', () => {
 		const seats = {};
-		for (const { id } of Object.values(SHIPS)) seats[sizeClassOf(SHIPS[id]).letter] = seatsOn(id);
+		for (const { id, career } of Object.values(SHIPS))
+			if (career !== 'passengers') seats[sizeClassOf(SHIPS[id]).letter] = seatsOn(id);
 		assert.deepEqual(seats, { A: 1, B: 2, C: 3, D: 4, E: 5, F: 5 });
+	});
+	test('every Passenger pilot ship has five seats, whatever its size', () => {
+		const ships = Object.values(SHIPS).filter(({ career }) => career === 'passengers');
+		assert.ok(new Set(ships.map((one) => sizeClassOf(one).letter)).size > 1);
+		for (const { id } of ships) assert.equal(seatsOn(id), 5, id);
+		const crew = with_({ marta: 0, sam: 3, milo: SEASONED, wes: 0, bo: 0 });
+		assert.equal(aboard(crew, 'jitney').length, 5);
+		assert.deepEqual(aboard(crew, 'shuttle'), ['marta']);
 	});
 	test('a bonus grows with days in a seat, and only for those who have one', () => {
 		assert.equal(bonusAfter('marta', 0), 0.05);

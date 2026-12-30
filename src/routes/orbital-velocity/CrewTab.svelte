@@ -5,6 +5,7 @@
 		bonusText,
 		CREW,
 		CREW_IDS,
+		MOST_SEATS,
 		SEASONED,
 		seatsOn
 	} from '$lib/data/orbitalVelocity/crew';
@@ -88,7 +89,9 @@
 		</ul>
 		<p class="m-0 text-sm text-orb-muted">
 			Crew only help while they have a seat, and get better with every day in one. Bigger ships have
-			more seats. {landed ? '' : 'Land somewhere to change who has one.'}
+			more seats, and Passenger pilot class ships always have {MOST_SEATS}. {landed
+				? ''
+				: 'Land somewhere to change who has one.'}
 		</p>
 	</section>
 	{#if resting.length}

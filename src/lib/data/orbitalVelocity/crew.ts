@@ -13,11 +13,12 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { GOOD_IDS } from './goods';
 import { isObject } from './lookTuning';
+import { hasFullComplement } from './shipCareers';
 import { flownStats, SHIPS } from './ships';
 import { sizeClassOf } from './sizeClasses';
 
 /** How many crew each size of ship has seats for. */
-const SEATS: Record<SizeClassId, number> = {
+export const CREW_SEATS: Record<SizeClassId, number> = {
 	small: 1,
 	light: 2,
 	medium: 3,
@@ -25,6 +26,8 @@ const SEATS: Record<SizeClassId, number> = {
 	capital: 5,
 	supercapital: 5
 };
+
+export const MOST_SEATS = Math.max(...Object.values(CREW_SEATS));
 
 /** The days in a seat after which a crew member is as good as they get. */
 export const SEASONED = 60;
@@ -379,7 +382,8 @@ export const isCrew = (id: unknown): id is CrewId =>
 
 export const NEW_CREW: CrewBook = { days: {}, seats: [], tries: {}, paid: {} };
 
-export const seatsOn = (shipClass: ShipClassId): number => SEATS[sizeClassOf(SHIPS[shipClass]).id];
+export const seatsOn = (shipClass: ShipClassId): number =>
+	hasFullComplement(shipClass) ? MOST_SEATS : CREW_SEATS[sizeClassOf(SHIPS[shipClass]).id];
 
 /** Who's aboard. Those past the last seat wait for a bigger ship. */
 export const aboard = ({ seats }: CrewBook, shipClass: ShipClassId): CrewId[] =>

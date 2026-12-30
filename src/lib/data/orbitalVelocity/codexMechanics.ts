@@ -11,7 +11,7 @@ import { BULK, bulkPay, bulkShips, bulkTons } from './bulkMissions';
 import { CAREERS } from './careers';
 import type { CodexEntry } from './codexTypes';
 import { EVENT_EFFECTS } from './conditions';
-import { SEASONED, seatsOn } from './crew';
+import { CREW_SEATS, MOST_SEATS, SEASONED } from './crew';
 import { FACTIONS } from './factions';
 import { FISH_PER_TON, FISHING } from './fishing';
 import { FORMATIONS } from './formations';
@@ -36,7 +36,7 @@ import { SEARCH } from './searches';
 import { LOSS_SHARE, POD_INTERNALS, WRECKED_INTERNALS } from './shipLoss';
 import { LEAPS } from './shipCareers';
 import { SHIPS } from './ships';
-import { classLabel, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
+import { classLabel, SIZE_CLASSES } from './sizeClasses';
 import { SPECIAL } from './specialMissions';
 import { PLANET_CLASSES, SURVEY } from './survey';
 import { EVENT_KINDS } from './systemEvents';
@@ -456,27 +456,24 @@ const escorts = (): CodexEntry => ({
 	]
 });
 
-const seats = (): CodexEntry => {
-	const example = (id: string) => Object.values(SHIPS).find((ship) => sizeClassOf(ship).id === id);
-	return {
-		id: 'crew-seats',
-		name: 'Crew seats',
-		group: 'Dealing with people',
-		description:
-			'Crew members help while they have a seat on your ship, and get better with every day in it.',
-		facts: [['As good as they get after', `${SEASONED} days`]],
-		tables: [
-			{
-				title: 'Seats by size of ship',
-				head: ['Size', 'Seats'],
-				rows: SIZE_CLASSES.flatMap((size) => {
-					const ship = example(size.id);
-					return ship ? [[classLabel(size), `${seatsOn(ship.id)}`]] : [];
-				})
-			}
-		]
-	};
-};
+const seats = (): CodexEntry => ({
+	id: 'crew-seats',
+	name: 'Crew seats',
+	group: 'Dealing with people',
+	description:
+		'Crew members help while they have a seat on your ship, and get better with every day in it.',
+	facts: [
+		['As good as they get after', `${SEASONED} days`],
+		['Seats on Passenger pilot class ships', `${MOST_SEATS}, whatever their size`]
+	],
+	tables: [
+		{
+			title: 'Seats by size of ship',
+			head: ['Size', 'Seats'],
+			rows: SIZE_CLASSES.map((size) => [classLabel(size), `${CREW_SEATS[size.id]}`])
+		}
+	]
+});
 
 const prices = (): CodexEntry => ({
 	id: 'prices',

@@ -257,6 +257,26 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'full-complement',
+		group: 'Landing',
+		label: 'Full crew on a small ship',
+		about:
+			'You fly a Jitney, the smallest Passenger pilot ship, with five crew aboard and one sitting out. Open the Crew tab of the status window to see them all in their seats. Land at the shipyard to swap who sits where. To compare, switch to a Shuttlecraft, which only has a seat for the first of them.',
+		commands: [
+			{
+				do: 'pilot',
+				crew: {
+					days: { hattie: 60, dill: 60, ada: 60, wes: 60, per: 60, milo: 10 },
+					seats: ['hattie', 'dill', 'ada', 'wes', 'per'],
+					tries: {},
+					paid: {}
+				}
+			},
+			stationAt('shipyard', 'Crew change', 700),
+			{ do: 'player', ship: 'jitney', ...START, angle: 90 }
+		]
+	},
+	{
 		id: 'tally-staff',
 		group: 'Landing',
 		label: 'Get hired by Tally',

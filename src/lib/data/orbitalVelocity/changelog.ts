@@ -14,6 +14,7 @@ export const CHANGELOG: Release[] = [
 			'When you go through a gate with several ways out, the message at the bottom names the place you picked. It used to name the first one on the list.',
 			'The Runner class is called Freelancer now, and its ships go two systems in one jump. The Azimuth goes three. It takes one day, and a jump of fuel for each system. They don’t go past a stop you added or a system your mission is in.',
 			'Freelancer class ships have a new bonus, No Questions Asked: patrols and customs can’t scan them, whatever they carry.',
+			'Passenger pilot class ships have a new bonus, Full Complement: they all have 5 crew seats, as many as the biggest ships, even the little Jitney. Their free fuel is called On the House now.',
 			'Mission centers have smuggling jobs, at ports that don’t mind the goods. You bring contraband to a port where it’s illegal, for about twice what an honest delivery pays. Any ship can take one, but if a patrol scans you it takes the load and fines you, and the job is lost. Some have a deadline that only a ship that jumps two systems at a time is likely to make, and those pay the most.',
 			'The Shuttlecraft you start in has a class now, called Nomad. The Puffin is in it too, at tier 2, instead of being a Miner ship.',
 			'Explorer class ships fill in the map two jumps out wherever they go, with no Area map aboard. With a map, they see a jump further than other ships do.',

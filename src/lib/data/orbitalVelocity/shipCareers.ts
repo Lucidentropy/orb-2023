@@ -96,6 +96,10 @@ export const hasUndesiredCargo = (shipClass: ShipClassId): boolean =>
 export const isUnscannable = (shipClass: ShipClassId): boolean =>
 	SHIP_CAREERS[shipClass] === 'freelancer';
 
+/** Whether a ship has as many crew seats as the biggest ones, whatever its size. */
+export const hasFullComplement = (shipClass: ShipClassId): boolean =>
+	SHIP_CAREERS[shipClass] === 'passengers';
+
 /** Ships of a career up to this tier are for anyone with the money, with no license. */
 export const OPEN_TIERS = 3;
 

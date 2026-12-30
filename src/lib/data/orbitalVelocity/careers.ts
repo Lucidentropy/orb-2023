@@ -1,6 +1,7 @@
 import type { CareerId, ShipClass } from '$lib/types/orbitalVelocity';
 import { leapOf } from '$lib/orbitalVelocity/leaps';
 import { specialtyTons } from './cargoGroups';
+import { MOST_SEATS } from './crew';
 import { LEAPS } from './shipCareers';
 import { SHIPS, tierOf } from './ships';
 
@@ -158,8 +159,15 @@ export const CAREERS: Career[] = [
 		name: 'Passenger pilot',
 		about: 'Tourists and passenger travel',
 		plays: 'You fly from port to port and stay out of fights.',
-		edge: 'Gets free fuel at every port.',
+		edge: `Gets free fuel at every port, and has ${MOST_SEATS} crew seats whatever the ship’s size.`,
 		edgeBuilt: true,
+		passives: [
+			{
+				name: 'Full Complement',
+				about: `Every ship has ${MOST_SEATS} crew seats, as many as the biggest ships in the game.`
+			},
+			{ name: 'On the House', about: 'Fuel is free at every port that sells it.' }
+		],
 		planned: ['Carries VIPs, who tip for a calm trip.'],
 		missions: {
 			open: [{ name: 'VIP trips' }, { name: 'Sightseeing', built: 'anyone' }],
