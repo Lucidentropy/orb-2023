@@ -126,7 +126,57 @@ function pod(
 		plate('nozzles', shell(1), [z + h * 0.62, z + h * 0.72], { mirror }),
 		plate(paint, shell(0.975), [z + h * 0.72, top], { mirror, top: 0.74 })
 	];
+	const side = (
+		color: ModelPart['color'],
+		[along, up]: [number, number],
+		[long, tall]: [number, number],
+		out: number
+	) =>
+		block(color, [x + w * 0.4925, y + along * l, z + up * h], [out * 2, long * l, tall * h], {
+			mirror,
+			closeUp: true
+		});
+	parts.push(
+		side('trim', [0, 0.45], [0.4, 0.3], 0.004),
+		side(paint, [0, 0.45], [0.36, 0.25], 0.008),
+		...[-0.12, -0.04, 0.04, 0.12].map((along) =>
+			side('plating', [along, 0.45], [0.025, 0.23], 0.012)
+		),
+		...[-0.225, 0.225].flatMap((along) => [
+			side('plating', [along, 0.48], [0.024, 0.46], 0.011),
+			side('crates', [along, 0.67], [0.05, 0.1], 0.016)
+		]),
+		...[-1, 1].flatMap((s) =>
+			[-1, 1].map((end) =>
+				plate(
+					'trim',
+					[
+						[x + s * w * 0.3, y + end * l * 0.387],
+						[x + s * w * 0.37, y + end * l * 0.338],
+						[x + s * w * 0.385, y + end * l * 0.362],
+						[x + s * w * 0.315, y + end * l * 0.411]
+					],
+					[z + h * 0.24, z + h * 0.62],
+					{ mirror, closeUp: true }
+				)
+			)
+		)
+	);
 	if (!exposed) return parts;
+	const seam = (scale: number, low: number, high: number, color: ModelPart['color']) =>
+		plate(color, shell(scale), [top + low, top + high], { mirror });
+	parts.push(
+		seam(0.69, -0.002, 0.003, 'nozzles'),
+		seam(0.665, 0, 0.0055, paint),
+		...[-1, 1].flatMap((s) =>
+			[-1, 1].map((end) =>
+				block('trim', [x + s * w * 0.265, y + end * l * 0.13, top + 0.006], [0.012, 0.012, 0.008], {
+					mirror,
+					closeUp: true
+				})
+			)
+		)
+	);
 	const r = Math.min(w, l) * 0.162;
 	const socket = (color: ModelPart['color'], radius: number, dz: number, height: number) =>
 		plate(
@@ -150,11 +200,16 @@ function pod(
 				mirror,
 				closeUp: true
 			}),
-			block('trim', [x, y + s * l * 0.245, top + 0.009], [w * 0.13, l * 0.132, 0.005], {
+			block('nozzles', [x, y + s * l * 0.245, top + 0.009], [w * 0.15, l * 0.125, 0.002], {
 				mirror,
-				closeUp: true,
-				surface: 'radiator'
+				closeUp: true
 			}),
+			...[-0.045, -0.015, 0.015, 0.045].map((off) =>
+				block('trim', [x, y + (s * 0.245 + off) * l, top + 0.011], [w * 0.15, l * 0.011, 0.005], {
+					mirror,
+					closeUp: true
+				})
+			),
 			block('crates', [x + s * w * 0.413, y, top - 0.106 * h], [w * 0.093, l * 0.29, h * 0.21], {
 				mirror,
 				bevel: 0.005

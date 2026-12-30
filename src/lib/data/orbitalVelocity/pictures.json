@@ -91,8 +91,8 @@
 			}
 		},
 		"fighter": {
-			"key": "1v27id3",
-			"version": "kgui",
+			"key": "hfot27",
+			"version": "1c397u5",
 			"reach": {
 				"left": 23,
 				"right": 20.375,
@@ -151,16 +151,16 @@
 			}
 		},
 		"light-freighter": {
-			"key": "vjaaw",
-			"version": "1ftf3w0",
+			"key": "1nw375v",
+			"version": "n1w15v",
 			"reach": {
-				"left": 66.7,
+				"left": 66.9875,
 				"right": 53.1875,
 				"top": 38.2375,
 				"bottom": 31.049999999999997
 			},
 			"stand": {
-				"around": 70.46400626277999,
+				"around": 70.26585044676317,
 				"above": 25.5875,
 				"below": 13.512500000000003
 			}
@@ -586,33 +586,33 @@
 			}
 		},
 		"jitney": {
-			"key": "tbn3f8",
-			"version": "1y1ezg1",
+			"key": "1p7korv",
+			"version": "rvgiwt",
 			"reach": {
 				"left": 29.54,
-				"right": 23.659999999999997,
+				"right": 23.939999999999998,
 				"top": 16.1,
 				"bottom": 12.739999999999995
 			},
 			"stand": {
 				"around": 29.8862938868021,
-				"above": 7.140000000000001,
-				"below": 5.18
+				"above": 6.859999999999999,
+				"below": 5.32
 			}
 		},
 		"handcart": {
-			"key": "1cxijzc",
-			"version": "vonsd6",
+			"key": "1659fcz",
+			"version": "retgfl",
 			"reach": {
 				"left": 38.480000000000004,
-				"right": 33.67,
-				"top": 20.35,
-				"bottom": 19.24000000000001
+				"right": 34.78,
+				"top": 20.534999999999997,
+				"bottom": 19.980000000000004
 			},
 			"stand": {
-				"around": 40.48104074844079,
-				"above": 12.024999999999999,
-				"below": 7.399999999999999
+				"around": 40.523909566323184,
+				"above": 11.655000000000001,
+				"below": 7.585000000000001
 			}
 		},
 		"doorstop": {
@@ -1936,16 +1936,16 @@
 			}
 		},
 		"parallax": {
-			"key": "rkgr14",
-			"version": "kesnux",
+			"key": "1dx5v7b",
+			"version": "16760an",
 			"reach": {
-				"left": 45.36,
+				"left": 48,
 				"right": 45.359999999999985,
-				"top": 23.760000000000005,
+				"top": 24.240000000000002,
 				"bottom": 29.279999999999987
 			},
 			"stand": {
-				"around": 50.414352013753,
+				"around": 50.42066559941188,
 				"above": 26.160000000000004,
 				"below": 10.319999999999993
 			}

@@ -343,6 +343,7 @@ void main() {
 	vec2 rim = vFace.zw - abs(vFace.xy);
 	vec2 thin = fwidth(vFace.xy) * 1.4;
 	bool painted = max(vLook.y, max(vLook.z, vLook.w)) < 0.5;
+	bool golden = material == 7;
 	float matte = 0.0;
 	float gleam = 1.0;
 	if (painted) {
@@ -361,7 +362,7 @@ void main() {
 			base *= 1.0 + 0.4 * uTexture * max(worn.x, worn.y);
 		}
 	}
-	if (uWear > 0.0 && painted) {
+	if (uWear > 0.0 && painted && !golden) {
 		float grime = noise((vObject + uScar) * 5.0) * 0.65 + noise((vObject + uScar) * 13.0) * 0.35;
 		matte = smoothstep(0.6 - 0.4 * uWear, 0.8 - 0.35 * uWear, grime) * (0.5 + 0.5 * uWear);
 		vec3 gray = vec3(dot(base, vec3(0.3, 0.6, 0.1)));
@@ -379,8 +380,8 @@ void main() {
 		matte = max(matte, burnt);
 		base = mix(base, vec3(0.012, 0.011, 0.01), burnt * 0.88);
 	}
-	if (material >= 7) {
-		color = material == 7 ? sail(normal) : pane(normal);
+	if (material >= 8) {
+		color = material == 8 ? sail(normal) : pane(normal);
 		return;
 	}
 	float sun = max(dot(normal, uSun), 0.0) * (1.0 - inside);
@@ -398,14 +399,16 @@ void main() {
 	lit += uStarLight * base * (2.4 * starlit + 0.12);
 	lit += uStarLight * starShine * mix(0.08, 0.7, vLook.z) * uShine * gleam * (1.0 - matte);
 	lit += vec3(1.0, 0.3, 0.06) * ember;
-	vec4 mirror = material == 0 && painted ? mirrorOf(int(uFinish + 0.5)) : vec4(0.0);
+	int finish = golden ? 6 : int(uFinish + 0.5);
+	vec4 mirror = golden || (material == 0 && painted) ? mirrorOf(finish) : vec4(0.0);
+	float polish = golden ? 1.0 : uTexture;
 	if (mirror.a > 0.0) {
 		// Space has nothing to reflect but the dark, a faint glow and the lights, so that's all it shows.
 		vec3 seen = reflect(vec3(0.0, 0.0, -1.0), normal);
 		vec3 around = mix(vec3(0.015, 0.02, 0.03), vec3(0.16, 0.18, 0.24), 0.5 + 0.5 * seen.y);
 		around += uSunColor * pow(max(dot(seen, uSun), 0.0), 48.0) * 3.0;
 		around += uStarLight * pow(max(dot(seen, uStarFrom), 0.0), 24.0) * 2.5;
-		if (int(uFinish + 0.5) == 6) {
+		if (finish == 6) {
 			float sweep = seen.y * 2.6 - seen.x * 1.7 + (vPoint.y * 0.9 - vPoint.x * 0.6);
 			float wave = 0.5 + 0.5 * sin(sweep * 2.4 + 0.6);
 			float streak = pow(wave, 9.0) + 0.45 * pow(0.5 + 0.5 * sin(sweep * 6.1 + 2.0), 14.0);
@@ -417,7 +420,13 @@ void main() {
 			gold *= (0.3 + 0.9 * sun) * mix(vec3(0.7), uSunColor, 0.8);
 			gold += uSunColor * vec3(1.0, 0.85, 0.5) * pow(max(dot(seen, uSun), 0.0), 40.0) * sun * 1.4;
 			gold += uStarLight * vec3(1.0, 0.6, 0.18) * (0.5 * starlit + starShine);
-			lit = mix(lit, gold * surface.tone, mirror.a * uTexture * (1.0 - matte) * (1.0 - inside));
+			if (golden) {
+				float across = seen.x * 5.0 - seen.y * 7.0 + dot(vObject, vec3(5.0, 8.0, 0.0));
+				float band = smoothstep(-0.25, 0.1, sin(across)) * (1.0 - 0.6 * smoothstep(0.55, 0.9, sin(across + 0.5)));
+				gold = gold * 1.6 + uSunColor * vec3(0.85, 0.42, 0.06) * pow(max(dot(seen, uSun), 0.0), 5.0) * (0.12 + 0.45 * sun);
+				gold *= mix(0.6, 1.2, band);
+			}
+			lit = mix(lit, gold * surface.tone, mirror.a * polish * (1.0 - matte) * (1.0 - inside));
 		} else {
 			vec3 hue = base / max(max(base.r, base.g), max(base.b, 0.04));
 			vec3 tint = mirror.rgb * mix(vec3(1.0), hue, 0.4);
@@ -425,7 +434,7 @@ void main() {
 		}
 	}
 
-	if (uDeckShade && (uBellyShade || vObject.z > 0.0) && vObject.y > -0.92 && painted) {
+	if (uDeckShade && (uBellyShade || vObject.z > 0.0) && vObject.y > -0.92 && painted && !golden) {
 		float shaded = smoothstep(0.0, 0.04, abs(vObject.z));
 		if (uFlatShade) shaded *= smoothstep(0.3, 0.8, abs(vObjectNormal.z));
 		lit *= mix(1.0, deckLight(), shaded);
@@ -433,7 +442,7 @@ void main() {
 	// The engines light up whatever is near them and facing back.
 	float near = (1.0 - smoothstep(-1.1, 0.1, vObject.y)) * (0.25 + 0.75 * max(-vObjectNormal.y, 0.0));
 	lit += (base + 0.04) * uFlame * near * uThrottle * 2.2;
-	if (material >= 4) lit = machinery(lit, material);
+	if (material >= 4 && !golden) lit = machinery(lit, material);
 
 	float lamp = vLook.y;
 	if (lamp > 5.5) {

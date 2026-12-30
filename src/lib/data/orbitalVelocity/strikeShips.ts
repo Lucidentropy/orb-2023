@@ -1,4 +1,4 @@
-import { barrel, dressed, drum, form, hose, tailFin } from './hullForms';
+import { barrel, blade, dressed, drum, form, hose, near, nearBoth, tailFin } from './hullForms';
 import { block, engineType, FINS, GLASS, MIRROR, pair, WINGS, type ShipDesign } from './shipParts';
 import { blend } from './solidParts';
 import { prismHull, stationAt, type Station } from './prismHull';
@@ -52,6 +52,65 @@ export function canopy(
 	];
 }
 
+function platedWing(
+	shape: Parameters<typeof blade>[0],
+	flaps: [number, number][],
+	bays: number
+): ModelPart[] {
+	const wing = blade(shape);
+	const step = 0.68 / bays;
+	return [
+		wing.body('hull'),
+		wing.body('faction', [0.8, 0.95], 0.002),
+		wing.body('plating', [0.955, 1], 0.003),
+		wing.body('trim', [0.765, 0.785], 0.0025, near),
+		...wing.swath(
+			'plating',
+			[0.04, 0.755],
+			() => 0,
+			() => 0.07,
+			0.0025
+		),
+		...[1, -1].flatMap((side) => [
+			...Array.from({ length: bays }, (_, i): ModelPart[] => {
+				const [a, b] = [0.06 + i * step, 0.06 + (i + 0.94) * step];
+				return [
+					wing.patch('nozzles', [b, b + step * 0.06], [0.1, 0.69], 0.0015, side, near),
+					...(i % 3 === 1
+						? [
+								wing.patch(
+									'plating',
+									[a + step * 0.06, b - step * 0.06],
+									[0.13, 0.37],
+									0.002,
+									side,
+									near
+								)
+							]
+						: []),
+					wing.patch(
+						'nozzles',
+						[blend(a, b, 0.2), blend(a, b, 0.8)],
+						[0.53, 0.555],
+						0.002,
+						side,
+						near
+					)
+				];
+			}).flat(),
+			wing.patch('nozzles', [0.06, 0.74], [0.4, 0.412], 0.0015, side, near),
+			...flaps.flatMap(([a, b]): ModelPart[] => [
+				wing.patch('nozzles', [a - 0.01, b + 0.01], [0.71, 0.985], 0.0015, side),
+				wing.patch('plating', [a, b], [0.735, 0.975], 0.003, side),
+				...[0.18, 0.82].map((share) => {
+					const at = blend(a, b, share);
+					return wing.plate('trim', [at - 0.012, at + 0.012], [0.66, 0.85], 0.009, side, near);
+				})
+			])
+		])
+	];
+}
+
 export const FIGHTER: ShipDesign = {
 	id: 'fighter',
 	name: 'Fighter',
@@ -75,7 +134,7 @@ export const FIGHTER: ShipDesign = {
 
 			// Forward-swept wings from the engines, each ending in a gun pod.
 			parts.push(
-				...dressed(
+				...platedWing(
 					{
 						front: [
 							[ENGINE_X + 0.07, -0.22, -0.03],
@@ -87,9 +146,13 @@ export const FIGHTER: ShipDesign = {
 							[blend(ENGINE_X, tip, 0.5), -0.42, -0.03],
 							[tip, -0.18, -0.028]
 						],
-						thick: [0.04, 0.016]
+						thick: [0.034, 0.014]
 					},
-					{ marked: 0.22, seed: 8, flap: [0.15, 0.75] }
+					[
+						[0.1, 0.4],
+						[0.44, 0.74]
+					],
+					5
 				)
 			);
 			const gunPod = prismHull(
@@ -102,64 +165,158 @@ export const FIGHTER: ShipDesign = {
 				tip
 			);
 			parts.push(
-				...gunPod.body('plating'),
-				gunPod.band('accent', [-0.12, -0.06], 0.002),
+				...gunPod.body('hull'),
+				gunPod.band('plating', [0.062, 0.084], 0.003),
+				gunPod.band('faction', [-0.13, -0.07], 0.002),
+				gunPod.band('trim', [-0.206, -0.194], 0.003, near),
+				...[0, 2, 4].flatMap((face) => [
+					gunPod.panel('nozzles', [-0.05, 0.045], face, [0.2, 0.8], 0.002, near),
+					...gunPod.ribs('plating', 6, [-0.04, 0.035], face, [0.2, 0.8], 0.007, 0.005, near)
+				]),
+				block('trim', [tip, -0.16, -0.001], [0.012, 0.05, 0.012], nearBoth),
 				...barrel([tip, 0.1, -0.028], 0.34, 0.03)
 			);
 
 			// The fuselage: a sharp nose, plating along the spine and a sensor strip under the chin.
 			parts.push(
 				...body.body('hull'),
-				body.panel('plating', [0.62, 0.9], 4, [0.15, 0.85]),
-				body.panel('nozzles', [0.7, 0.86], 3, [0.2, 0.8], 0.003, MIRROR),
-				body.panel('plating', [-0.7, 0.2], 0, [0.12, 0.88]),
-				body.panel('hull', [-0.6, 0.12], 0, [0.25, 0.75], 0.006),
-				...body.ribs('nozzles', 6, [-0.52, -0.24], 0, [0.3, 0.7], 0.008, 0.008),
-				body.panel('accent', [0.52, 0.6], 1, [0, 1], 0.003, MIRROR),
-				body.panel('accent', [0.52, 0.6], 0, [0, 1], 0.003),
-				body.panel('plating', [-0.6, 0.3], 2, [0.2, 0.8], 0.003, MIRROR),
-				body.band('plating', [0.835, 0.845], 0.002),
-				...canopy(0.52, seat * 1.2, seat * 0.22, deck, seat * 0.22)
+				body.band('plating', [0.93, 0.98], 0.002),
+				body.band('trim', [0.924, 0.93], 0.003, near),
+				body.band('nozzles', [0.828, 0.833], 0.0015, near),
+				body.band('faction', [0.56, 0.6], 0.003),
+				body.band('faction', [0.545, 0.551], 0.003, near),
+				body.band('nozzles', [0.246, 0.25], 0.0015, near),
+				body.band('nozzles', [0.03, 0.034], 0.0015, near),
+				body.panel('hull', [0.64, 0.82], 0, [0.12, 0.88], 0.004, near),
+				body.panel('plating', [0.66, 0.74], 0, [0.3, 0.7], 0.006, near),
+				body.panel('nozzles', [0.765, 0.805], 0, [0.3, 0.7], 0.005, near),
+				body.panel('glass', [0.77, 0.8], 0, [0.36, 0.64], 0.007, { ...near, gloss: 1 }),
+				body.panel('nozzles', [0.68, 0.87], 3, [0.12, 0.88], 0.003, MIRROR),
+				body.panel('glass', [0.8, 0.86], 3, [0.22, 0.78], 0.005, { ...MIRROR, gloss: 1 }),
+				...body.ribs('trim', 5, [0.7, 0.775], 3, [0.2, 0.8], 0.006, 0.006, nearBoth),
+				body.panel('hull', [0.26, 0.53], 2, [0.1, 0.9], 0.004, MIRROR),
+				body.panel('nozzles', [0.44, 0.51], 2, [0.6, 0.8], 0.0055, nearBoth),
+				body.panel('trim', [0.28, 0.33], 2, [0.2, 0.42], 0.007, nearBoth),
+				body.panel('accent', [0.4, 0.42], 2, [0.2, 0.42], 0.006, nearBoth),
+				body.panel('plating', [0.06, 0.235], 2, [0.12, 0.88], 0.004, MIRROR),
+				...body.ribs('nozzles', 6, [0.09, 0.2], 2, [0.25, 0.75], 0.009, 0.006, nearBoth),
+				...[0.26, 0.4].map((y) =>
+					body.panel('hull', [y, y + 0.13], 1, [0.1, 0.9], 0.003, nearBoth)
+				),
+				body.panel('plating', [-0.7, 0.2], 1, [0.1, 0.9], 0.003, MIRROR),
+				body.panel('nozzles', [-0.7, 0.22], 0, [0.04, 0.96], 0.002),
+				...[0.04, 0.7].flatMap((left) =>
+					[0.05, -0.13, -0.31, -0.49, -0.67].map((y, i) =>
+						body.panel('hull', [y, y + 0.168], 0, [left, left + 0.26], i % 2 ? 0.005 : 0.0065, near)
+					)
+				),
+				body.panel('plating', [-0.7, 0.2], 0, [0.34, 0.66], 0.014),
+				body.panel('hull', [-0.05, 0.18], 0, [0.37, 0.63], 0.022),
+				body.panel('faction', [0.02, 0.05], 0, [0.37, 0.63], 0.0235),
+				body.panel('nozzles', [-0.3, -0.08], 0, [0.38, 0.62], 0.0155, near),
+				...body.ribs('trim', 11, [-0.29, -0.09], 0, [0.38, 0.62], 0.008, 0.021, near),
+				body.panel('hull', [-0.68, -0.33], 0, [0.37, 0.63], 0.02),
+				...[-0.64, -0.55, -0.46].map((y) =>
+					body.panel('trim', [y, y + 0.045], 0, [0.42, 0.58], 0.025, near)
+				),
+				body.panel('hull', [-0.68, 0.2], 4, [0.12, 0.88], 0.004),
+				body.panel('nozzles', [0.3, 0.52], 4, [0.24, 0.76], 0.003, near),
+				...body.ribs('trim', 2, [0.33, 0.49], 4, [0.24, 0.76], 0.012, 0.006, near)
 			);
 
-			// The engines, with dark intakes ahead of the wing and armored cowls.
+			parts.push(
+				...canopy(0.52, seat * 1.2, seat * 0.22, deck, seat * 0.22),
+				...prismHull([
+					[0.3, 0.032, deck + 0.036, deck - 0.004, 0.55],
+					[0.25, 0.032, deck + 0.032, deck - 0.004, 0.5],
+					[0.14, 0.016, deck + 0.014, deck - 0.01, 0.4]
+				]).body('hull'),
+				block('nozzles', [0.034, 0.255, deck + 0.012], [0.006, 0.05, 0.014], nearBoth),
+				block('trim', [0.05, 0.4, deck + 0.006], [0.008, 0.2, 0.012], MIRROR),
+				...[0.33, 0.4, 0.47].map((y) =>
+					block('plating', [0.05, y, deck + 0.009], [0.013, 0.014, 0.012], nearBoth)
+				)
+			);
+
+			const mouth = prismHull(
+				[
+					[0.163, 0.042, 0.04, -0.054, 0.42],
+					[0.12, 0.042, 0.04, -0.054, 0.42]
+				],
+				ENGINE_X
+			);
 			parts.push(
 				...pod.body('hull'),
-				pod.panel('nozzles', [0.12, 0.158], 0, [0.1, 0.9], 0.004),
-				pod.panel('nozzles', [0.12, 0.158], 2, [0.1, 0.9], 0.004),
-				pod.panel('nozzles', [0.12, 0.158], 1, [0, 1], 0.004),
-				pod.panel('nozzles', [0.12, 0.158], 7, [0, 1], 0.004),
-				pod.band('plating', [0.02, 0.05], 0.004),
-				pod.band('trim', [-0.72, -0.69], 0.004),
-				pod.panel('plating', [-0.64, -0.04], 0, [0.1, 0.9], 0.003),
-				...pod.ribs('nozzles', 7, [-0.58, -0.3], 0, [0.2, 0.8], 0.01, 0.006),
-				pod.panel('faction', [-0.24, -0.08], 2, [0, 1], 0.004),
-				pod.panel('plating', [-0.66, -0.1], 4, [0.1, 0.9], 0.003),
-				pod.panel('accent', [-0.04, 0.0], 0, [0, 1], 0.005),
-				...prismHull(
-					[
-						[0.163, 0.042, 0.04, -0.054, 0.42],
-						[0.12, 0.042, 0.04, -0.054, 0.42]
-					],
-					ENGINE_X
-				).body('nozzles'),
-				block('plating', [ENGINE_X, 0.15, -0.007], [0.012, 0.03, 0.09], MIRROR)
+				...[0, 1, 2, 3, 4, 5, 6, 7].map((face) =>
+					pod.panel('plating', [0.106, 0.156], face, [0.06, 0.94], 0.004)
+				),
+				...mouth.body('nozzles'),
+				...[-0.032, -0.012, 0.008, 0.028].map((z) =>
+					block('trim', [ENGINE_X, 0.161, z - 0.005], [0.076, 0.012, 0.005], nearBoth)
+				),
+				block('plating', [ENGINE_X, 0.16, -0.007], [0.01, 0.024, 0.09], MIRROR),
+				pod.band('plating', [0.05, 0.075], 0.005),
+				pod.band('nozzles', [0.036, 0.042], 0.0015, near),
+				pod.band('trim', [-0.73, -0.7], 0.005),
+				pod.band('nozzles', [-0.692, -0.686], 0.002, near),
+				pod.band('plating', [-0.785, -0.745], 0.004),
+				pod.panel('faction', [-0.02, 0.02], 0, [0, 1], 0.005),
+				pod.panel('faction', [-0.02, 0.02], 1, [0, 1], 0.005),
+				pod.panel('faction', [-0.02, 0.02], 7, [0, 1], 0.005),
+				pod.panel('hull', [-0.26, -0.04], 0, [0.08, 0.92], 0.006),
+				pod.panel('nozzles', [-0.2, -0.1], 0, [0.26, 0.74], 0.0075, near),
+				...pod.ribs('trim', 6, [-0.19, -0.11], 0, [0.26, 0.74], 0.007, 0.012, near),
+				pod.panel('plating', [-0.66, -0.29], 0, [0.08, 0.92], 0.004),
+				...[1, 7].flatMap((face) => [
+					pod.panel('hull', [-0.26, -0.04], face, [0.08, 0.92], 0.004, near),
+					pod.panel('hull', [-0.46, -0.28], face, [0.08, 0.92], 0.006, near),
+					pod.panel('hull', [-0.67, -0.48], face, [0.08, 0.92], 0.004, near),
+					pod.panel('trim', [-0.4, -0.34], face, [0.3, 0.7], 0.009, near)
+				]),
+				pod.panel('nozzles', [-0.21, 0.01], 2, [0.06, 0.94], 0.002),
+				pod.panel('faction', [-0.2, -0.05], 2, [0.08, 0.92], 0.007),
+				pod.panel('trim', [-0.03, 0.005], 2, [0.12, 0.88], 0.006, near),
+				pod.panel('plating', [-0.66, -0.1], 4, [0.1, 0.9], 0.004),
+				...pod.ribs('nozzles', 7, [-0.58, -0.3], 4, [0.25, 0.75], 0.012, 0.007, near),
+				pod.panel('nozzles', [-0.66, -0.24], 3, [0.3, 0.7], 0.002, near),
+				...pod.ribs('trim', 8, [-0.64, -0.26], 3, [0.24, 0.76], 0.012, 0.007, near)
 			);
-			link([0.09, -0.1, 0.0], [ENGINE_X - 0.07, -0.1, 0.0], 0.03, 'plating');
-			link([0.09, -0.5, 0.0], [ENGINE_X - 0.07, -0.5, 0.0], 0.03, 'plating');
+			for (const y of [-0.1, -0.3, -0.5])
+				link([0.08, y, 0.0], [ENGINE_X - 0.07, y, 0.0], 0.03, y === -0.3 ? 'trim' : 'plating');
 			box('nozzles', ENGINE_X, -0.81, 0, 0.12, 0.02, 0.12, 0.01);
+			box('trim', 0, -0.765, 0, 0.05, 0.02, 0.05, 0.006);
+			box('nozzles', 0, -0.777, 0, 0.034, 0.012, 0.034, 0.004, true);
 
 			// Canted twin fins on the engines, and small ventral strakes.
+			const height = 0.32 * fins;
+			if (height) {
+				const at = (share: number, y: number): [number, number, number] => [
+					ENGINE_X + 0.02 + 0.32 * height * share,
+					y,
+					0.08 + height * share
+				];
+				parts.push(
+					...platedWing(
+						{
+							front: [at(-0.12, -0.44), at(0.25, -0.536), at(0.65, -0.708), at(1, -0.81)],
+							back: [at(-0.12, -0.84), at(0.25, -0.854), at(0.65, -0.883), at(1, -0.912)],
+							thick: [0.014, 0.007]
+						},
+						[[0.2, 0.7]],
+						4
+					),
+					...prismHull(
+						[
+							[-0.38, 0.006, 0.09, 0.07, 0.4],
+							[-0.46, 0.022, 0.106, 0.07, 0.45],
+							[-0.76, 0.024, 0.108, 0.07, 0.45],
+							[-0.84, 0.014, 0.096, 0.07, 0.4]
+						],
+						ENGINE_X + 0.018
+					).body('plating')
+				);
+			}
 			parts.push(
-				...tailFin(0.32 * fins, {
-					x: ENGINE_X + 0.02,
-					z: 0.08,
-					rear: -0.84,
-					front: -0.44,
-					lean: 0.32,
-					seed: 14,
-					thick: 0.016
-				}),
 				...tailFin(-0.1 * fins, {
 					x: ENGINE_X,
 					z: -0.088,
@@ -170,8 +327,11 @@ export const FIGHTER: ShipDesign = {
 				})
 			);
 
-			// Short cannon in the cheeks of the nose.
-			parts.push(...barrel([0.084, 0.36, -0.042], 0.28, 0.024));
+			parts.push(
+				...barrel([0.084, 0.36, -0.042], 0.28, 0.024),
+				block('plating', [0.084, 0.375, -0.042], [0.034, 0.05, 0.036], { ...MIRROR, bevel: 0.006 }),
+				block('trim', [0.084, 0.44, -0.042], [0.028, 0.012, 0.03], nearBoth)
+			);
 			const out = finish(engine, [[ENGINE_X, -0.8, -0.003, 0.07]], [], [tip + 0.03, -0.16, -0.028]);
 			return {
 				...out,

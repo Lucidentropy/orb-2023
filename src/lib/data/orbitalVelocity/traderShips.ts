@@ -31,6 +31,9 @@ export { BLOCKADE_RUNNER } from './fastTraders';
 export { LINER } from './liner';
 export { MINER } from './miner';
 
+const FINE = { closeUp: true };
+const FINE_BOTH = { ...MIRROR, ...FINE };
+
 export const LIGHT_FREIGHTER: ShipDesign = {
 	id: 'light-freighter',
 	name: 'Light freighter',
@@ -74,39 +77,122 @@ export const LIGHT_FREIGHTER: ShipDesign = {
 			return {
 				parts: [
 					...bow.body('hull'),
-					bow.band('accent', [0.62, 0.66], 0.004),
-					bow.band('plating', [0.57, 0.6], 0.006),
-					bow.panel('plating', [0.6, 0.95], 4, [0.1, 0.9], 0.004),
-					bow.panel('crates', [0.92, 0.96], 2, [0.1, 0.9], 0.004),
-					...bow.windows(5, [0.64, 0.86], 2, [0.25, 0.7]),
-					bow.panel('plating', [0.66, 0.74], 2, [0.2, 0.8], 0.006),
-					...bow.ribs('trim', 4, [0.64, 0.86], 0, [0.05, 0.95], 0.008, 0.004),
-					// A strip of bridge windows wrapped around the brow.
-					...[7, 0, 1].map((face) => bow.panel('nozzles', [0.925, 0.962], face, [0, 1], 0.003)),
-					...[7, 0, 1].flatMap((face) =>
-						[0, 1, 2, 3].map((i) =>
-							bow.panel('glass', [0.93, 0.957], face, [0.04 + i * 0.24, 0.22 + i * 0.24], 0.005, {
-								gloss: 0.7
-							})
-						)
+					bow.band('accent', [0.62, 0.66], 0.005),
+					bow.band('accent', [0.669, 0.675], 0.004, FINE),
+					bow.band('plating', [0.565, 0.6], 0.007),
+					bow.band('trim', [0.604, 0.612], 0.005, FINE),
+					bow.band('plating', [0.767, 0.771], 0.002, FINE),
+					bow.panel('plating', [0.6, 0.95], 4, [0.08, 0.92], 0.005),
+					...bow.ribs('trim', 9, [0.64, 0.9], 4, [0.14, 0.86], 0.01, 0.009, FINE),
+					...[0.17, 0.52].flatMap((row) => [
+						bow.panel('trim', [0.682, 0.762], 2, [row - 0.03, row + 0.17], 0.004, MIRROR),
+						bow.panel('trim', [0.776, 0.888], 2, [row - 0.03, row + 0.17], 0.004, MIRROR),
+						...[0.696, 0.722, 0.748, 0.79, 0.816, 0.842, 0.868].flatMap((y, i) => [
+							bow.panel('nozzles', [y - 0.01, y + 0.01], 2, [row, row + 0.14], 0.006, FINE_BOTH),
+							bow.panel(
+								i === 2 && row > 0.5 ? 'glass' : 'windows',
+								[y - 0.0075, y + 0.0075],
+								2,
+								[row + 0.02, row + 0.12],
+								0.0075,
+								i === 2 && row > 0.5 ? { ...MIRROR, gloss: 1 } : { ...MIRROR, light: 'steady' }
+							)
+						])
+					]),
+					bow.panel('nozzles', [0.902, 0.952], 2, [0.18, 0.94], 0.003, MIRROR),
+					bow.panel('crates', [0.907, 0.947], 2, [0.22, 0.9], 0.008, MIRROR),
+					bow.panel('glass', [0.917, 0.937], 2, [0.3, 0.44], 0.0095, { ...MIRROR, gloss: 1 }),
+					bow.panel('trim', [0.91, 0.914], 2, [0.52, 0.66], 0.012, FINE_BOTH),
+					bow.panel('hull', [0.69, 0.885], 2, [0.77, 0.94], 0.006, MIRROR),
+					bow.panel('nozzles', [0.7, 0.76], 2, [0.81, 0.9], 0.0075, FINE_BOTH),
+					...bow.ribs('trim', 6, [0.706, 0.754], 2, [0.81, 0.9], 0.004, 0.01, FINE_BOTH),
+					bow.panel('nozzles', [0.79, 0.87], 2, [0.84, 0.87], 0.0075, FINE_BOTH),
+					...[0.71, 0.8].flatMap((y) => [
+						bow.panel('hull', [y - 0.025, y + 0.05], 1, [0.12, 0.88], 0.005, MIRROR),
+						bow.panel('trim', [y, y + 0.025], 1, [0.35, 0.65], 0.009, FINE_BOTH)
+					]),
+					...[0.12, 0.84].map((u) =>
+						bow.panel('hull', [0.69, 0.9], 0, [u - 0.09, u + 0.09], 0.005)
 					),
-					bow.panel('plating', [0.962, 0.975], 0, [0, 1], 0.009),
-					...[-1, 1].map((side) =>
-						block('windows', [side * 0.16, 0.985, 0.04], [0.03, 0.01, 0.02], {
+					...[0.12, 0.84].flatMap((u) => [
+						bow.panel('nozzles', [0.83, 0.88], 0, [u - 0.05, u + 0.05], 0.0065, FINE),
+						...bow.ribs('trim', 6, [0.836, 0.874], 0, [u - 0.05, u + 0.05], 0.004, 0.01, FINE),
+						bow.panel('trim', [0.72, 0.78], 0, [u - 0.045, u + 0.045], 0.008, FINE),
+						bow.panel('hull', [0.725, 0.775], 0, [u - 0.035, u + 0.035], 0.012, FINE)
+					]),
+					bow.panel('plating', [0.745, 0.9], 0, [0.28, 0.7], 0.004),
+					bow.panel('hull', [0.8, 0.892], 0, [0.32, 0.66], 0.012),
+					bow.panel('nozzles', [0.81, 0.882], 0, [0.35, 0.47], 0.0135, FINE),
+					...bow.ribs('trim', 7, [0.816, 0.876], 0, [0.35, 0.47], 0.004, 0.017, FINE),
+					bow.panel('trim', [0.815, 0.877], 0, [0.52, 0.63], 0.016, FINE),
+					bow.panel('crates', [0.84, 0.852], 0, [0.52, 0.63], 0.018, FINE),
+					...pipes(3, -0.1, [0.745, 0.8], 0.18, 0.012).map((part) => ({ ...part, ...FINE })),
+					// A strip of bridge windows wrapped around the brow.
+					...[7, 0, 1].map((face) => bow.panel('nozzles', [0.915, 0.963], face, [0, 1], 0.004)),
+					...[7, 0, 1].flatMap((face) => {
+						const count = face ? 3 : 8;
+						return Array.from({ length: count }, (_, i) =>
+							bow.panel(
+								'glass',
+								[0.92, 0.957],
+								face,
+								[(i + 0.08) / count, (i + 0.92) / count],
+								0.007,
+								{ gloss: 0.8 }
+							)
+						);
+					}),
+					...[7, 0, 1].flatMap((face) => [
+						bow.panel('hull', [0.902, 0.916], face, [0, 1], 0.013),
+						bow.panel('plating', [0.963, 0.975], face, [0, 1], 0.009)
+					]),
+					block('plating', [0, 0.992, 0.0], [0.26, 0.016, 0.1], { bevel: 0.006 }),
+					...[-0.03, -0.01, 0.01, 0.03].map((z) =>
+						block('trim', [0, 1.001, z], [0.13, 0.005, 0.007], FINE)
+					),
+					...[0.018, -0.018].map((z) =>
+						block('windows', [0.1, 1.001, z], [0.036, 0.004, 0.022], {
+							...MIRROR,
 							light: 'steady'
 						})
 					),
+					mast([0.21, 0.72, 0.16], 0.12, MIRROR),
+					mast([0.19, 0.7, 0.16], 0.07, FINE_BOTH),
 					...keel.body('plating'),
-					...keel.ribs('trim', 12, [-0.56, 0.54], 0, [0, 1], 0.012, 0.006),
+					...keel.ribs('trim', 24, [-0.56, 0.54], 0, [0, 1], 0.01, 0.007),
 					...keel.ribs('trim', 12, [-0.56, 0.54], 4, [0, 1], 0.012, 0.006),
+					...pipes(3, -0.02, [-0.56, 0.55], 0.128, 0.016),
 					...lightPods(rows, layers, pods, seed > 0),
 					...stern.body('hull'),
-					stern.band('accent', [-0.7, -0.67], 0.004),
-					stern.band('trim', [-0.91, -0.89], 0.008),
-					...stern.ribs('plating', 5, [-0.86, -0.72], 0, [0.15, 0.85], 0.012, 0.006),
-					stern.panel('plating', [-0.88, -0.66], 2, [0.15, 0.85], 0.005),
-					...stern.windows(3, [-0.84, -0.72], 2, [0.2, 0.5]),
+					stern.band('accent', [-0.7, -0.67], 0.005),
+					stern.band('accent', [-0.664, -0.659], 0.004, FINE),
+					stern.band('trim', [-0.915, -0.892], 0.01),
+					stern.band('nozzles', [-0.886, -0.88], 0.003, FINE),
+					stern.panel('trim', [-0.87, -0.712], 0, [0.34, 0.66], 0.006),
+					stern.panel('nozzles', [-0.862, -0.72], 0, [0.36, 0.64], 0.008),
+					...stern.ribs('plating', 13, [-0.856, -0.726], 0, [0.36, 0.64], 0.005, 0.02),
+					stern.panel('nozzles', [-0.876, -0.712], 2, [0.06, 0.94], 0.003, MIRROR),
+					stern.panel('hull', [-0.788, -0.716], 2, [0.08, 0.92], 0.008, MIRROR),
+					stern.panel('hull', [-0.872, -0.796], 2, [0.42, 0.92], 0.008, MIRROR),
+					stern.panel('trim', [-0.872, -0.796], 2, [0.08, 0.36], 0.006, MIRROR),
+					...[-0.857, -0.834, -0.811].flatMap((y) => [
+						stern.panel('nozzles', [y - 0.009, y + 0.009], 2, [0.12, 0.32], 0.0075, FINE_BOTH),
+						stern.panel('windows', [y - 0.0065, y + 0.0065], 2, [0.15, 0.29], 0.009, {
+							...MIRROR,
+							light: 'steady'
+						})
+					]),
+					stern.panel('nozzles', [-0.86, -0.808], 2, [0.52, 0.82], 0.0095, FINE_BOTH),
+					...stern.ribs('trim', 7, [-0.854, -0.814], 2, [0.52, 0.82], 0.004, 0.013, FINE_BOTH),
+					stern.panel('trim', [-0.77, -0.734], 2, [0.18, 0.5], 0.011, FINE_BOTH),
+					stern.panel('nozzles', [-0.757, -0.747], 2, [0.3, 0.38], 0.013, FINE_BOTH),
+					stern.panel('crates', [-0.77, -0.734], 2, [0.62, 0.66], 0.0095, FINE_BOTH),
+					...[-0.86, -0.785].flatMap((y) => [
+						stern.panel('hull', [y, y + 0.068], 1, [0.1, 0.9], 0.006, MIRROR),
+						stern.panel('trim', [y + 0.02, y + 0.048], 1, [0.35, 0.65], 0.01, FINE_BOTH)
+					]),
 					stern.panel('plating', [-0.88, -0.66], 4, [0.2, 0.8], 0.004),
+					...pipes(3, 0.165, [-0.87, -0.72], 0.224, 0.013),
 					...powerBay(0.27, 0.215, 0.11),
 					mast([0.16, -0.66, 0.2], 0.16, MIRROR),
 					mast([0, -0.86, 0.22], 0.22),

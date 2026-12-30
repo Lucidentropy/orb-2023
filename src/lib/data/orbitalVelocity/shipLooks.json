@@ -19,7 +19,8 @@
 		"panelLines": 0.3
 	},
 	"fighter": {
-		"panelLines": 0.3
+		"finish": 2,
+		"panelLines": 0.12
 	},
 	"heavy-fighter": {
 		"panelLines": 0.3
@@ -28,7 +29,11 @@
 		"panelLines": 0.3
 	},
 	"miner": {},
-	"light-freighter": {},
+	"light-freighter": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.15
+	},
 	"kestrel": {
 		"panelLines": 0.3,
 		"colors": {
@@ -58,7 +63,8 @@
 		"wear": 0.12
 	},
 	"parallax": {
-		"panelLines": 0.35,
+		"finish": 2,
+		"panelLines": 0.1,
 		"wear": 0.06
 	},
 	"nacre": {
@@ -159,11 +165,13 @@
 		}
 	},
 	"jitney": {
-		"panelLines": 0.4,
+		"finish": 2,
+		"panelLines": 0.12,
 		"wear": 0.05
 	},
 	"handcart": {
-		"panelLines": 0.55,
+		"finish": 2,
+		"panelLines": 0.12,
 		"wear": 0.25
 	},
 	"doorstop": {

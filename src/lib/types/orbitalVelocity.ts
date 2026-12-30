@@ -1350,7 +1350,7 @@ interface PartBase {
 	/** Drawn as folded sheet metal in a frame. Only for boxes. */
 	container?: boolean;
 	/** Fine features repeated across a face, below the scale of the solid parts. */
-	surface?: 'ports' | 'radiator' | 'bell' | 'rough';
+	surface?: 'ports' | 'radiator' | 'bell' | 'rough' | 'gold';
 	/** A window pane that shows what's behind it. */
 	clear?: boolean;
 	/** Omit disconnected fine detail when drawing the simplified hulls. */

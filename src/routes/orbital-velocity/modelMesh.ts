@@ -34,8 +34,9 @@ const MATERIAL = {
 	radiator: 20,
 	bell: 24,
 	rough: 12,
-	sail: 28,
-	clear: 32
+	gold: 28,
+	sail: 32,
+	clear: 36
 };
 /** How many flat pieces a full hoop has, and its tube when that's round. */
 const RING_STEPS = 40;
