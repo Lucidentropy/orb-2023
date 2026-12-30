@@ -1,330 +1,723 @@
 import { CREW_IDS } from './crew';
-import { formatCredits, GOODS, MARKET, TRADE_GOODS } from './goods';
+import { formatCredits, GOODS, MARKET } from './goods';
 import { FLEET } from './hangar';
 import { ESCORTS } from './hiredEscorts';
+import { FIRST_JOB } from './intro';
 import { RATINGS, TRIBUTE_DISCOUNT } from './law';
 import { MISSIONS } from './missions';
 import { JUMP_FUEL } from './outfits';
 import { RARE } from './rareGoods';
-import { REGIONS } from './regions';
 import { SHIPS } from './ships';
 import { STAMP_JUMPS } from './stamps';
-import { SYSTEMS } from './systems';
 import { TRIBUTE } from './tribute';
 
-export interface GuideSection {
-	id: string;
+export type ManualScene =
+	| 'overview'
+	| 'sortie'
+	| 'flight'
+	| 'jump'
+	| 'trade'
+	| 'salvage'
+	| 'combat'
+	| 'survey';
+
+export interface ManualStep {
 	title: string;
-	text: string[];
-	/** Things to know, each with a short name. */
-	points?: [name: string, about: string][];
-	/** Numbers the points, for things done in order. */
-	steps?: boolean;
-	/** Shown after the points. */
-	after?: string;
+	input?: string[];
+	caption?: string;
+	text: string;
 }
 
-const { cargo, passengers } = SHIPS.shuttle.specs;
+export interface ManualChapter {
+	id: string;
+	index: string;
+	title: string;
+	intro: string;
+	lesson?: { scene: ManualScene; title: string; steps: ManualStep[] };
+	topics?: { title: string; items: ManualStep[] }[];
+}
 
-/** The How to Play page under Star guides. */
-export const HOW_TO_PLAY: GuideSection[] = [
+const { cargo, passengers, fuel } = SHIPS.shuttle.specs;
+
+export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 	{
-		id: 'about',
-		title: 'What this is',
-		text: [
-			'You’re the pilot of one small ship, seen from above. You fly between planets and stations, find work, buy a better ship when you can afford one, and decide what kind of pilot you want to be. You can haul freight, hunt pirates, become one, or go and look at strange stars.',
-			'There’s no main quest and no way to win. You pick your own goals, and most of them come down to money, a better ship, or seeing what’s out there. Nothing you do locks you into one kind of work.',
-			'It runs in the browser and other people are flying around in it too. It’s still in alpha, so things change often. Anyone can read these guides, but playing needs an account that has been given access.'
+		title: 'Flight school',
+		chapters: [
+			{
+				id: 'overview',
+				index: 'Introduction',
+				title: 'Life in Orbital Velocity',
+				intro:
+					'Orbital Velocity is an open-ended space trading and combat game you play in your browser. You captain one ship at a time in a shared galaxy. Take jobs, trade cargo, fight or explore, and put what you earn into your ship and crew.',
+				lesson: {
+					scene: 'overview',
+					title: 'Choose what to fly and what to do',
+					steps: [
+						{
+							title: 'Start small',
+							caption: 'Shuttlecraft · Orb Station',
+							text: 'Your Shuttlecraft is unarmed, with room for a few passengers and a small load. Make your first delivery from Orb Station, then decide what you want to save up for.'
+						},
+						{
+							title: 'Trade up',
+							caption: 'Longhaul and Battlecruiser · Size D',
+							text: 'Work up to a heavy freighter, warship or another hull that suits your work. Larger ships carry bigger loads or heavier guns, and turn and stop more slowly.'
+						},
+						{
+							title: 'Deliver cargo',
+							caption: 'Loaded freighter · Approaching port',
+							text: 'Run deliveries from the mission board or buy your own freight where it’s cheap. Compare markets, then plan a run that pays for the space in your hold.'
+						},
+						{
+							title: 'Raid a trader',
+							caption: 'Pirate raid',
+							text: 'Demand cargo over the radio, or disable a trader and board it. Patrols and ports remember who you rob, so piracy changes where you’re welcome.'
+						},
+						{
+							title: 'Take a contract',
+							caption: 'Escort · Damaged Cruiser',
+							text: 'Escort damaged ships, answer distress calls, hunt bounties or follow leads from people in port. Check the assignment before taking your ship into a fight it can’t handle.'
+						},
+						{
+							title: 'Explore',
+							caption: 'Pathfinder · Neutron star',
+							text: 'Chart new routes, survey planets and track faint signals. Out past the trade lanes, strange stars and wormholes can change how you fly.'
+						}
+					]
+				},
+				topics: [
+					{
+						title: 'What to expect',
+						items: [
+							{
+								title: 'A pilot’s career',
+								text: 'Fly and fight in real time, dock to trade and refit, then choose your next destination. Your contracts, faction standing and ships carry over between sessions.'
+							},
+							{
+								title: 'A shared galaxy',
+								text: 'Play solo or meet other pilots along the way. Players share markets and can team up against NPCs. The game is in alpha and currently requires an account with play access.'
+							}
+						]
+					}
+				]
+			},
+			{
+				id: 'start',
+				index: 'First flight',
+				title: 'Your first flight',
+				intro:
+					'You start at Orb Station with a used Shuttlecraft and ' +
+					formatCredits(MARKET.startingCredits) +
+					". Take the dockmaster's coffee delivery to Orb Prime to learn the basics without leaving the Home system.",
+				lesson: {
+					scene: 'sortie',
+					title: FIRST_JOB.title,
+					steps: [
+						{
+							title: 'Leave Orb Station',
+							input: ['L'],
+							text: "Accept the dockmaster's job, then press L from the main port screen to undock."
+						},
+						{
+							title: 'Fly to Orb Prime',
+							input: ['Double-click'],
+							text: 'Double-click the planet. Your nav computer flies there and slows you down. Click the planet to target it if it isn’t already selected.'
+						},
+						{
+							title: 'Land and get paid',
+							input: ['L', 'L'],
+							text: 'Press L for clearance, then press L again when you’re close and moving slowly. The delivery completes when you land.'
+						}
+					]
+				},
+				topics: [
+					{
+						title: 'Starting equipment',
+						items: [
+							{
+								title: 'Know your ship',
+								text:
+									'The Shuttlecraft carries ' +
+									cargo +
+									' tons and ' +
+									passengers +
+									' passengers. It has a nav computer and an area map. It starts unarmed.'
+							}
+						]
+					},
+					{
+						title: 'After your first delivery',
+						items: [
+							{
+								title: 'Find the next job',
+								text: 'Open the Mission center and pick a delivery one jump away. Check its deadline, your free cargo space or seats, and whether the destination has a port.'
+							}
+						]
+					}
+				]
+			},
+			{
+				id: 'flight',
+				index: 'Flight & docking',
+				title: 'Fly on momentum',
+				intro:
+					'Your nose and your direction of travel can point different ways. Plan your approach early, especially in a heavy ship.',
+				lesson: {
+					scene: 'flight',
+					title: 'Approaching a station',
+					steps: [
+						{
+							title: 'Power in',
+							input: ['W'],
+							caption: 'Under thrust',
+							text: 'Build speed in clear space and line up your approach before you reach the port.'
+						},
+						{
+							title: 'Keep your drift',
+							caption: 'Coasting · Thrusters idle',
+							text: 'The Shuttlecraft keeps drifting toward the station while it turns. That same maneuver lets you aim at a pursuer without flying back toward it.'
+						},
+						{
+							title: 'Brake on approach',
+							input: ['S', '↓'],
+							caption: 'Braking thrust',
+							text: 'Hold S or Down to turn against your drift, then thrust to slow down. With retro thrusters or an inertialess drive, S brakes directly.'
+						}
+					]
+				},
+				topics: [
+					{
+						title: 'Flight tools',
+						items: [
+							{
+								title: 'Fly with the nav computer',
+								text: 'Click empty space to fly to that spot and stop. Hold the mouse button to keep flying toward it, then release to coast. Manual steering takes over.'
+							},
+							{
+								title: 'Select a contact',
+								input: ['Tab', 'K'],
+								text: 'Click a ship, port or crate to select it. Tab cycles through nearby targets, and K opens the target list. Click the radar for a local system map.'
+							},
+							{
+								title: 'Land or dock',
+								input: ['L'],
+								text: 'Target a planet or station, ask for clearance, then get close and slow down. Press L again to land. Right-click and choose Land to do it through the context menu. Landing at a port repairs your ship for free. Buy fuel there too, or tick its checkbox to have it done for you.'
+							},
+							{
+								title: 'Change the view',
+								text: 'Use the mouse wheel to zoom. The Chase camera button switches between the isometric view and a view behind your ship.'
+							},
+							{
+								title: 'Use fitted equipment',
+								input: ['Z', 'Q'],
+								text: 'Hold Z for the afterburner if fitted. Q opens the action ring for things like jettisoning cargo, using equipment and giving escort orders.'
+							}
+						]
+					}
+				]
+			},
+			{
+				id: 'jump',
+				index: 'Map & hyperspace',
+				title: 'Plan a hyperspace jump',
+				intro:
+					'The galaxy map is for routes between systems. The radar and local map are for finding your way around the system you’re already in.',
+				lesson: {
+					scene: 'jump',
+					title: 'Your first jump from Home',
+					steps: [
+						{
+							title: 'Plot a course',
+							input: ['M'],
+							text: 'Open the galaxy map, select a destination and choose Set course here. Shift-click systems in order to plot your own route.'
+						},
+						{
+							title: 'Get clear',
+							text: 'Fly away from nearby stars, planets and other sources of mass. Check the Hyperspace instrument for what’s still blocking the jump.'
+						},
+						{
+							title: 'Engage hyperspace',
+							input: ['J'],
+							text: 'Press J once the route is clear and you have fuel. The jump drive slows you down, turns you toward the next system and takes you through.'
+						}
+					]
+				},
+				topics: [
+					{
+						title: 'Navigation notes',
+						items: [
+							{
+								title: 'Fuel and time',
+								text:
+									'A standard jump uses ' +
+									JUMP_FUEL +
+									' fuel and advances the calendar one day. The Shuttlecraft can make ' +
+									fuel +
+									' jumps on a full tank. An empty tank slowly gathers enough fuel for one jump.'
+							},
+							{
+								title: 'Long routes',
+								text: 'A hyperspace computer can make consecutive jumps automatically. Freelancer hulls can cross several links in one jump, spending fuel for each link but only one day. They still stop where you or your mission need to.'
+							},
+							{
+								title: 'Read the map',
+								text: 'Select a system to see its faction, ports and services. Search for a place by name or type a service like shipyard. Open Key to identify routes and symbols.'
+							},
+							{
+								title: 'Gates and wormholes',
+								text: 'Dotted lines show special links. Open hypergates are available to everyone. Restricted gates require a license, and some wormholes have an unpredictable exit.'
+							},
+							{
+								title: 'Reveal more systems',
+								text: 'Visiting systems uncovers their neighbors. An area map shows systems within two jumps, and zone maps cover more ground within their own region.'
+							}
+						]
+					}
+				]
+			}
 		]
 	},
 	{
-		id: 'start',
-		title: 'Your first few minutes',
-		text: [
-			`You start docked at Orb Station with a used Shuttlecraft and ${formatCredits(MARKET.startingCredits)}. The Shuttlecraft holds ${cargo} tons and ${passengers} passengers, and has a nav computer and an area map, but no guns.`
-		],
-		steps: true,
-		points: [
-			[
-				'Take the coffee job',
-				'The dockmaster offers you a delivery to Orb Prime, the planet right outside. It pays, and there’s nothing dangerous about it.'
-			],
-			[
-				'Undock and fly there',
-				'L undocks. Up speeds you up, and left and right turn you. Or click a spot, or double-click a planet or station, and the nav computer flies you there.'
-			],
-			[
-				'Slow down early',
-				'There’s no drag in space, so you keep drifting until you push the other way. Hold Down to turn around, then Up to brake. Black holes also pull on your ship a little when you’re close.'
-			],
-			[
-				'Land',
-				'Press L to ask the planet or station if you can land. It tells you if you’re not welcome, or if there’s something you should know first. Once you’re over it and going slowly, press L again. Or right-click it and pick Land.'
-			],
-			[
-				'Get more work',
-				'Look at Missions and Trade in the port. Take something that goes one jump away.'
-			],
-			[
-				'Make a jump',
-				'Press M, click a system on the map and choose Set course here. Fly well clear of any stars and planets, and press J.'
-			]
-		],
-		after:
-			'Landing at a port repairs your ship and fills its tanks for free. H lists every key, and right-clicking almost anything shows what you can do with it.'
-	},
-	{
-		id: 'combat',
-		title: 'Combat',
-		text: [
-			'Fights happen in real time while you fly. Your ship keeps its speed when it turns, so you can coast one way and shoot another. Ships have a shield that comes back by itself and a hull that mostly doesn’t.'
-		],
-		points: [
-			[
-				'Shooting',
-				'Hold Space for guns and turrets. Guns fire where the ship points, and turrets aim by themselves. The number keys 1 to 4 use missiles, mines and anything else in those slots.'
-			],
-			[
-				'Targeting',
-				'Tab picks the closest ship, and N picks the closest one that’s after you. If you have no target, the first hostile ship to hit you becomes it. What you have targeted shows at the side with its shield and hull.'
-			],
-			[
-				'Power, rounds and heat',
-				'Energy weapons run on power that comes back after a few seconds. Heavy guns and launchers use rounds, which ports sell. Lasers and plasma also heat up the ship they hit, and a hot ship turns and reloads slower.'
-			],
-			[
-				'Flying a fighter',
-				'A fighter’s shield, guns and afterburner share one bar of energy. Everything you shoot comes off your shield, so pull away for a few seconds to fill it back up. Disabling a ship gives you half a bar back, and the afterburner doesn’t use fuel.'
-			],
-			[
-				'Disabling and boarding',
-				'A ship that runs out of hull loses its power before it breaks up. Stop shooting, pull up beside it slowly and press B to take its credits, cargo, fuel or equipment, or to try to capture the ship. Disabling torpedoes stop by themselves: they can’t break up a ship that has no power left.'
-			],
-			[
-				'Getting out of it',
-				'You can run, jump away, or hail an attacker with Y and pay them to stop. Pirates and ships with no faction can be paid off. Navies can’t.'
-			],
-			[
-				'Losing',
-				'If your ship is destroyed, you get it back at the last port you landed at. If that port has turned hostile, you can pick the nearest friendly one instead. Its insides work badly until you land. Getting it back costs a tenth of what a ship like it sells for, or whatever you have if that’s less, and any goods you had bought to trade are gone. You keep your equipment and your missions.'
-			],
-			[
-				'Other people’s wars',
-				'Governments that don’t get along fight each other, and send fleets to raid each other’s systems. They leave you out of it unless you keep hitting them.'
-			]
-		],
-		after:
-			'You can stay out of most fights. Around where you start, pirates only come to Hollow Crown, and the navy patrols there. Farther out they turn up now and then, and they’re all over the Gutter, where nobody is in charge. They stop picking fights with you while Sam the ex-pirate has a seat in your crew, if you can find him.'
-	},
-	{
-		id: 'trading',
-		title: 'Trading',
-		text: [
-			`There are ${TRADE_GOODS.length} goods, from water at around ${formatCredits(GOODS.water.base)} a ton to stimulants at around ${formatCredits(GOODS.stims.base)}. A port sells some cheap and pays well for others, and most ports deal in only part of the list. Buy where the price says low and sell where it says high.`
-		],
-		points: [
-			[
-				'What’s cheap where',
-				'It follows from the place. Mines sell ore and refineries sell metals. The bigger differences are between systems and regions, so longer trips tend to pay more.'
-			],
-			[
-				'Remembering prices',
-				'The map keeps the last prices you saw at each port. Click a system and switch on Market prices to see them. In a bar, the Talk tab often mentions a good trade run nearby.'
-			],
-			[
-				'Prices move',
-				'They’re shared by everyone playing. Buying pushes a price up and selling pushes it down, and it settles back over a few hours. A small ship hardly moves it.'
-			],
-			[
-				'Smuggling',
-				'Small arms and stimulants are worth the most and are illegal in most places. A patrol that scans you takes them, fines you and thinks less of you. Once a faction thinks badly enough of you, its ports look through your hold when you land, and being caught there gets you locked up until you’ve worked it off or paid.'
-			],
-			[
-				'Goods that don’t keep',
-				`Fresh fruit spoils after ${GOODS.fruit.turns!.days} days in the hold. Young wine is ready after ${GOODS.wine.turns!.days} and sells for nearly twice as much, but turns to vinegar ${GOODS.vintage.turns!.days} days after that. A day is a jump. The status window says how long each has left.`
-			],
-			[
-				'Rare goods',
-				`A few ports sell something you can’t get anywhere else. There are only a few tons of it, shared by everyone playing, so it may be sold out when you get there. An empty shelf takes a day of real time to fill up again. It sells for more the farther you take it, up to ${RARE.farthest} jumps from where it’s from.`
-			],
-			[
-				'Mining',
-				'Fit an ore scoop, then break asteroids and fly close. What was in them drops out and gets pulled into your hold. Without a scoop you only get gravel. A mining laser makes it much quicker, and an ore pinger tells you which rocks are worth it. Ports only buy the rarer minerals, they never sell them, and the Shoals Cooperative in the Far Shoals pays best and likes you for it.'
-			]
+		title: 'Making a living',
+		chapters: [
+			{
+				id: 'missions',
+				index: 'Missions',
+				title: 'Find work in port',
+				intro:
+					'The Mission center lists jobs by ship size. You can take up to ' +
+					MISSIONS.most +
+					' at once. Stack jobs that share a route and leave room for everyone and everything you’ve agreed to carry.',
+				topics: [
+					{
+						title: 'Working a job',
+						items: [
+							{
+								title: 'Read the offer',
+								text: 'Check the destination, pay, cargo or seats needed, and deadline before accepting. Bar patrons and hailed ships sometimes offer work of their own.'
+							},
+							{
+								title: 'Track the objective',
+								input: ['I'],
+								text: 'Open Missions to see what each job needs next and set course for it. Standard deadlines count jumps as days. Jobs with a separate countdown show their own clock.'
+							},
+							{
+								title: 'Finish the contract',
+								text: 'Deliver cargo or passengers to the named port. For other jobs, complete the objective and follow the log to any required return port.'
+							}
+						]
+					},
+					{
+						title: 'Common assignments',
+						items: [
+							{
+								title: 'Freight and passengers',
+								text: 'Live cargo can grow, ice can melt, volatile cargo can detonate if your hull is hit, and scientists may pay a bonus for a peaceful trip. Bring sightseers near each stop and return them to port.'
+							},
+							{
+								title: 'Bounties and patrols',
+								text: 'Read the threat rating before taking a bounty. On a contraband patrol, use the loaned ship’s scanner and stay close to each target long enough to finish the scan.'
+							},
+							{
+								title: 'Surveys, searches and rescue',
+								text: 'Launch probes for surveys. Follow port clues on a search. For a rescue tow, match the stranded ship’s speed, get alongside and press B to hook up.'
+							},
+							{
+								title: 'Faction and story jobs',
+								text: 'Faction work builds standing. Some leads in bars or on boarded ships open short chains with rewards you can’t buy.'
+							}
+						]
+					}
+				]
+			},
+			{
+				id: 'trading',
+				index: 'Markets & trade',
+				title: 'Make a trade run',
+				intro:
+					'Every market carries a different mix of goods. Look for a port that sells a commodity at Low and another that buys it at High.',
+				lesson: {
+					scene: 'trade',
+					title: 'Buy low, sell high',
+					steps: [
+						{
+							title: 'Compare prices',
+							input: ['M'],
+							text: 'Select systems on the galaxy map and turn on Market prices to compare the last prices you saw. Bar rumors can point you to a run you haven’t tried.'
+						},
+						{
+							title: 'Buy a load',
+							text: 'Open Market at the cheap port and buy what fits, leaving room for any cargo you still need to pick up.'
+						},
+						{
+							title: 'Sell at the destination',
+							text: 'Land at the buying port and sell through its Market. A large shipment can move the price because markets are shared by all pilots.'
+						}
+					]
+				},
+				topics: [
+					{
+						title: 'Cargo notes',
+						items: [
+							{
+								title: 'Read local supply',
+								text: 'Mines sell ore, refineries sell metals, and new regions often have better price differences. Buying raises prices and selling lowers them. Prices gradually settle back.'
+							},
+							{
+								title: 'Perishable cargo',
+								text:
+									'Fruit spoils after ' +
+									GOODS.fruit.turns!.days +
+									' jumps. Young wine matures after ' +
+									GOODS.wine.turns!.days +
+									' and eventually turns to vinegar. Check remaining time on the Cargo tab.'
+							},
+							{
+								title: 'Rare goods',
+								text:
+									'Some ports sell goods unique to that port, in small shared quantities. Their value rises with distance up to ' +
+									RARE.farthest +
+									' jumps from the source.'
+							},
+							{
+								title: 'Check legality',
+								text: 'Small arms and stimulants are illegal in many ports. Patrol scans can cost you the load, credits and standing. See Factions & law before you risk a run.'
+							}
+						]
+					}
+				]
+			},
+			{
+				id: 'salvage',
+				index: 'Mining & salvage',
+				title: 'Bring something back',
+				intro:
+					'Asteroid fields yield minerals. Destroyed ships and old wrecks can yield scrap, equipment and drifting cargo.',
+				lesson: {
+					scene: 'salvage',
+					title: 'Working rocks and wrecks',
+					steps: [
+						{
+							title: 'Break a rock',
+							input: ['Space'],
+							text: 'Fit an ore scoop and break asteroids. A mining laser does it faster, and an ore pinger can tell you which rocks are worth your time.'
+						},
+						{
+							title: 'Scoop the ore',
+							text: 'Fly close to the fragments to pull them into your hold. Without a scoop you only get gravel. Sell the haul through a port market.'
+						},
+						{
+							title: 'Cut or tow a wreck',
+							input: ['Space', 'Tab', 'B'],
+							text: 'You need a salvage cutter or arm to target a wreck. On a ship without guns, like the Vulture, Space turns the salvage gear on and off. Get close with it on and it takes the wreck apart, targeted or not. You’re slower with it on, so turn it off between wrecks. If you carry guns too, your tools start by themselves. To tow it in whole, match its drift, get alongside and press B if your ship can pull it.'
+						}
+					]
+				},
+				topics: [
+					{
+						title: 'Working in the field',
+						items: [
+							{
+								title: 'Recover crates',
+								text: 'Fly over a drifting crate to pick it up. With a class A tractor beam, target the crate to draw it in. Other pilots can collect the same crates, and abandoned cargo won’t last forever.'
+							},
+							{
+								title: 'Sell the haul',
+								text: 'Ports only buy the rarer minerals. The Shoals Cooperative in the Far Shoals is a good buyer. Land with a wreck in tow at a port that buys scrap to sell it.'
+							},
+							{
+								title: 'Try fishing',
+								input: ['X'],
+								text: 'Fit a fishing rig, cast toward the pointer and click the bobber when it’s pulled. Look for fish buyers in port.'
+							}
+						]
+					}
+				]
+			},
+			{
+				id: 'exploring',
+				index: 'Surveys & signals',
+				title: 'Explore off the trade lanes',
+				intro:
+					'Farther from the settled systems you’ll find strange stars, empty routes and signals worth investigating. Carry extra fuel and bring the tools for the work you want to do.',
+				lesson: {
+					scene: 'survey',
+					title: 'Find a signal or survey a world',
+					steps: [
+						{
+							title: 'Ping for an echo',
+							input: ['R'],
+							text: 'When radar picks up a faint signal, ping to get an echo ring. The signal lies somewhere on the ring.'
+						},
+						{
+							title: 'Triangulate',
+							input: ['R'],
+							text: 'Move to two other spots and ping from each. Fly to the marked intersection to investigate the signal.'
+						},
+						{
+							title: 'Launch survey probes',
+							input: ['P'],
+							text: 'With probes fitted, target or point at a planet and launch. The first survey of a world pays, with Earth-like worlds worth the most.'
+						}
+					]
+				},
+				topics: [
+					{
+						title: 'Exploration notes',
+						items: [
+							{
+								title: 'Watch for hazards',
+								text: 'Black holes pull your ship. Neutron stars, anomalies and other hazards can interfere with instruments. Allow room to turn and keep a route out.'
+							},
+							{
+								title: 'Keep what you find',
+								text: 'Hidden signals can turn up credits, flight recorders and artifacts. The Artifacts tab in Ship status shows your collection and hints at where to look for more.'
+							},
+							{
+								title: 'Record discoveries',
+								text:
+									'Discovering a new kind of star and visiting stations at least ' +
+									STAMP_JUMPS +
+									' jumps from Home can earn stamps. See Stamps and the Captain’s log in Ship status.'
+							}
+						]
+					}
+				]
+			}
 		]
 	},
 	{
-		id: 'exploring',
-		title: 'Exploring',
-		text: [
-			`There are ${SYSTEMS.length} systems in ${REGIONS.length} regions. The map only shows the ones you’ve been to and the ones next to them, so it fills in as you travel. The farther out you go, the more of them are empty, and the stranger the things you find there.`
-		],
-		points: [
-			[
-				'Fuel',
-				`A jump takes ${JUMP_FUEL} fuel, and how many a full ship is good for depends on the ship. Your first one is good for ${SHIPS.shuttle.specs.fuel}, fighters for fewer and explorers for a lot more, and fuel tanks add to that. An empty ship slowly gathers enough for one more, so you can’t get stuck for good.`
-			],
-			[
-				'The regions',
-				'The Inner Run is where you start and has a bit of everything. Hallam Reach builds ships, the Cordon belongs to the navy, the Far Shoals are quiet and full of rocks, Farcall Space is where the scientists are, and Ostrander Farms grows the food. The Independents run themselves. The Gutter is pirates, and its few ports only take people they know, or who pay. Past all of that is the Border, which is mostly empty.'
-			],
-			[
-				'The map',
-				'Click a system to see who runs it, what its ports have and how far away it is. Clicking one that’s a single jump away also sets your course there, unless you have a longer one. For the rest, choose Set course here. To plot your own route, Shift-click the systems in order. The search finds systems and places by name, and typing something like shipyard lists the closest ones you know of. Key says what the colors and lines mean.'
-			],
-			[
-				'Maps you can buy',
-				'An area map fits in a slot and shows you everything within 2 jumps, wherever you are. Zone maps show 3, but only in their own part of space. They’re sold there, and some only to people that place thinks well of.'
-			],
-			[
-				'Surveying planets',
-				'Fit survey probes and press P to launch them at a planet. The first survey of each planet pays, and an Earth-like world pays the most.'
-			],
-			[
-				'Gateways and wormholes',
-				'These take you a long way in one go, and the map draws them as dotted lines. Hypergates are open to everyone. Freight, fleet and survey gates each need a license, which you can get at the Port authority once you’re known well enough. Some wormholes don’t come out in the same place twice.'
-			],
-			[
-				'Looking around',
-				'R sends out a radar ping that shows what’s near you. There are neutron stars, black holes and comets to find, and a few rare things that we’ll leave for you to run into.'
-			],
-			[
-				'Hidden signals',
-				'If your radar picks up a faint signal, ping to get an echo. It draws a ring on your radar, and the signal is somewhere on it. Ping from two more spots to pin it down, then fly over it. You might find credits, a flight recorder or an artifact to keep.'
-			]
+		title: 'Ship & crew',
+		chapters: [
+			{
+				id: 'combat',
+				index: 'Combat & boarding',
+				title: 'Fight, disengage or board',
+				intro:
+					'You can drift one way and shoot another. A shield recharges, but hull damage stays with you. Decide whether you want to destroy a ship before you keep firing at a disabled one.',
+				lesson: {
+					scene: 'combat',
+					title: 'From contact to boarding range',
+					steps: [
+						{
+							title: 'Pick the hostile',
+							input: ['N', 'Tab'],
+							text: 'Press N for the closest hostile, or Tab to cycle targets. The target instrument shows its shield and hull.'
+						},
+						{
+							title: 'Fire your weapons',
+							input: ['Space', '1–4'],
+							text: 'Point fixed guns at the target and hold Space. Turrets aim for you. Use slots 1 through 4 for fitted missiles and other secondary equipment.'
+						},
+						{
+							title: 'Stop firing and board',
+							input: ['B'],
+							text: 'When the ship loses power, cease fire and match its drift. Get alongside and press B to board for fuel, credits, cargo, equipment or a chance to capture it.'
+						}
+					]
+				},
+				topics: [
+					{
+						title: 'Surviving the fight',
+						items: [
+							{
+								title: 'Watch power, ammunition and heat',
+								text: 'Energy weapons draw power. Launchers and some guns need rounds from the Ammo depot. Heat slows turning and reloading. V vents heat with a coolant flush fitted.'
+							},
+							{
+								title: 'Fly fighters differently',
+								text: 'Fighters share energy between weapons, shields and afterburners. Make a pass and pull away to recharge if you’re running low.'
+							},
+							{
+								title: 'Use your equipment',
+								input: ['5', 'F'],
+								text: 'Use 5 to launch or command carrier craft. F activates fitted stealth equipment. A class B tractor beam can pull a hostile or disabled ship within reach.'
+							},
+							{
+								title: 'Break contact',
+								input: ['Y', 'J'],
+								text: 'Put distance between yourself and enemy guns, jump away when clear, or hail a pirate to see if they’ll take a payoff.'
+							},
+							{
+								title: 'Recover from a loss',
+								text: 'If your ship is destroyed, you can recover it at a port for a fee. You keep fitted equipment and active missions, and lose goods bought for trade.'
+							}
+						]
+					}
+				]
+			},
+			{
+				id: 'fleet',
+				index: 'Ships & crew',
+				title: 'Build a ship for the job',
+				intro:
+					'Buy ships at a Shipyard and fit them in an Outfitter. Check capacity, hardpoints, fuel range and license requirements before spending. Ports carry different stock.',
+				topics: [
+					{
+						title: 'Fitting and staffing',
+						items: [
+							{
+								title: 'Fit and store equipment',
+								text: 'Open Fit your ship in the Outfitter to drag equipment between slots or into storage. Select an item to see it in use and compare what it changes before buying.'
+							},
+							{
+								title: 'Keep a fleet',
+								text:
+									'You can own up to ' +
+									FLEET.most +
+									' ships. Store spare outfits, keep different hulls for different work, and check where your ships and stored equipment are before switching.'
+							},
+							{
+								title: 'Hire escorts',
+								input: ['E', 'T'],
+								text:
+									'Hire bar pilots or keep captured ships, up to ' +
+									ESCORTS.most +
+									' escorts. E cycles orders and T sends them after your target. Pick a formation in Ship status. Extras go adrift if you lose a ship whose hold you were using.'
+							},
+							{
+								title: 'Recruit crew',
+								text:
+									'There are ' +
+									CREW_IDS.length +
+									' crew members to meet in bars, on missions and aboard ships. Seat them on the Crew tab to use their bonuses. Experience improves those bonuses over time.'
+							},
+							{
+								title: 'Review your progress',
+								input: ['C'],
+								text: 'Ship status has your loadout, weapon slots, escort orders, standing, skills and licenses. The Shipyard shows a hull’s class and tier, and higher tiers are sold at ports with better tech.'
+							}
+						]
+					}
+				]
+			},
+			{
+				id: 'law',
+				index: 'Factions & law',
+				title: 'Know who controls the port',
+				intro:
+					'Factions remember your work and what you do to their ships. Good standing can earn discounts, ranks, pay or access. Bad standing can get you turned away or attacked.',
+				topics: [
+					{
+						title: 'Lawful and unlawful work',
+						items: [
+							{
+								title: 'Talk first',
+								input: ['Y'],
+								text: 'Hail a selected ship, planet or station to see what it has to say. This can turn up work, a warning or a chance to bribe your way out of trouble.'
+							},
+							{
+								title: 'Read local law',
+								text: 'Patrols can scan and confiscate contraband, fine you and lower your standing, but they can’t scan Freelancer hulls. Landing with forbidden cargo can lead to prison. Port authority handles licenses and pardons where available.'
+							},
+							{
+								title: 'Take up piracy',
+								text: 'Demand cargo over the radio or rob ships you disable. Lawful factions will hold it against you, and allies and enemies may react too.'
+							},
+							{
+								title: 'Demand tribute',
+								text:
+									'At ' +
+									RATINGS[TRIBUTE.ratings[0]].name +
+									' combat rating you can challenge smaller stations. Defeat the defense waves to receive daily tribute and a ' +
+									TRIBUTE_DISCOUNT * 100 +
+									'% ship discount there.'
+							},
+							{
+								title: 'Listen and learn',
+								text: 'You can learn faction languages from conversations. Click dialogue or mail to keep notes, and check Port authority for letters at ports with mail service.'
+							}
+						]
+					}
+				]
+			}
 		]
 	},
 	{
-		id: 'missions',
-		title: 'Missions',
-		text: [
-			`Every port has a mission board, with work for each size of ship. You can have ${MISSIONS.most} missions at once, so it’s worth taking several that go the same way.`
-		],
-		points: [
-			[
-				'On the board',
-				'Deliveries, passengers, sightseeing tours, repairs, planet surveys, bounties, and work for whichever faction runs the place.'
-			],
-			[
-				'Jobs with a catch',
-				'Some live cargo grows on the way and some ice melts, and you’re paid for what arrives. Volatile cargo pays well but blows up if your hull takes damage. Timed deliveries have a clock and pay less than half when it runs out. Scientists going to a survey pay more if nobody fights on the way.'
-			],
-			[
-				'Sightseeing',
-				'Tourists ride in your passenger seats, not your hold. Fly them close to each sight on their list, stay a few seconds, and bring them back. They tip well, but less if there’s a fight, your hull takes damage or the trip drags on.'
-			],
-			[
-				'Patrols',
-				'Some factions rent you a ship with a contraband scanner. Target ships in the system they name and stay close to each for a few seconds, until you find one with something illegal aboard. Navy ships don’t count. Then take the ship back for the pay. Your own ship waits for you.'
-			],
-			[
-				'Towing',
-				'Some missions want you to fetch a ship that has lost its engines. Fly up to it in the system it’s adrift in, slow down and attach a tow line, by right-clicking it or with B while it’s your target. Then bring it to the port. You’re slower and turn less quickly with it behind you, and it can’t defend itself. If you let go of the line, it waits where you left it.'
-			],
-			[
-				'Searches',
-				'Someone or something has gone missing, and nothing marks where. You get a clue about the next port, such as what kind of world it is and which part of the map it’s in. Land there to hear where to go next, usually several jumps away. Your missions keep the newest clue, and people in ports close by may have heard something. The last port pays.'
-			],
-			[
-				'Elsewhere',
-				'People in bars have jobs of their own. So do some ships that hail you, and some that you board.'
-			],
-			[
-				'Deadlines',
-				'These are in days, and one jump is one day. You can take as long as you like inside a system.'
-			],
-			[
-				'Bounties',
-				'You have to find and beat a ship or a group of them. The board warns you when they’re more than your ship can handle.'
-			],
-			[
-				'Stories',
-				'A few jobs in bars lead on to others. These are short, and some end with something you can’t buy, like a pass for certain wormholes.'
-			]
-		],
-		after:
-			'I opens your missions, with what each one wants next and a button to set a course for it. Faction work also makes that faction like you more, and giving up on it does the opposite.'
-	},
-	{
-		id: 'else',
-		title: 'Everything else',
-		text: [
-			'Between jobs, most of what you do is improve your ship and decide who your friends are.'
-		],
-		points: [
-			[
-				'Ships and outfits',
-				`Shipyards sell everything from the Shuttlecraft to capital ships, and you can own ${FLEET.most} at once. Outfitters sell weapons, shields, tanks, scanners and so on, as long as they fit. Not every port sells the same things, and some of the biggest ones need a license.`
-			],
-			[
-				'Escorts',
-				`Hire pilots in bars or keep ships you’ve captured. Up to ${ESCORTS.most} can fly with you, and you can tell them to fight, stay close or wait. Pick the formation they fly in, and how strictly they keep to it, on the Escorts tab of your status. Strict ones hold their places in a fight too, and loose ones chase. Haulers, unarmed ships and anyone badly hurt keep behind you. Their holds are added to yours, but if you lose one, whatever no longer fits goes adrift. Pilots you’ve taken on for good and ships you’ve captured can be brought back for a fee at any port. Those on a contract can’t. Some missions have ships that follow you as well. They don’t take a place in your wing, and the mission fails if you lose one.`
-			],
-			[
-				'Crew',
-				`There are ${CREW_IDS.length} people out there who can join you for good, each with a bonus of their own, like faster reloading or better mission pay. Some drink in a certain bar, some turn up on missions, and some are hiding on ships you board. They need a seat to be of use, and get better the longer they have one. Small craft have one seat and capital ships have five. The Crew tab of your status says where to look.`
-			],
-			[
-				'Mail',
-				'People you’ve met or worked for sometimes write to you. You can read your letters at the Port authority of any port that takes mail, whichever one they were sent to. The map says which ports do.'
-			],
-			[
-				'Notes',
-				'Click a letter, something said in a bar or an answer to a hail in another language to write it down. It goes on the Notes tab of your status.'
-			],
-			[
-				'Factions',
-				'Each one remembers what you do to its ships, and its allies and enemies care too. Friends give you discounts, ranks and pay. If a faction dislikes you enough, its ports turn you away and its warships attack you.'
-			],
-			[
-				'Piracy',
-				'You can demand cargo from traders, or rob ships you’ve disabled. It pays, and lawful factions will hold it against you.'
-			],
-			[
-				'Cargo in space',
-				'Destroyed freighters leave crates behind, and so do you if you jettison cargo. Fly over a crate to pick it up. With a class A tractor beam you can target one and it’s pulled in to you. Class B is for ships instead, if they’re hostile or without power. No outfitter sells class B, but elite captains sometimes leave one behind. Warships and patrols may use theirs to hold you back in a fight, if your ship is smaller. Fly out of its reach, or wait a few seconds for it to let go. Other players see the same crates and can grab them first. After a while, big ships with a class A tractor beam pick up what’s left, and crates are gone after a couple of minutes anyway.'
-			],
-			[
-				'Taking tribute',
-				`Something for late in the game. Once your combat rating reaches ${RATINGS[TRIBUTE.ratings[0]].name}, you can hail a small station and demand money. High tech ones only listen to better ratings. It sends out its defense fleet in waves, and landing or losing power means starting over. Beat all of it and the station pays you every day and takes ${TRIBUTE_DISCOUNT * 100}% off its ships.`
-			],
-			[
-				'Bars',
-				'Rumors, pilots for hire, people with jobs, music, a dice game with a lot of rules, and Arcadian Stars.'
-			],
-			[
-				'Arcadian Stars',
-				'A turn-based card game of actions and reactions, about two ships shooting at each other, played in every bar. You can play the people there, or click another player who’s in the same bar to ask them for a game. The usual guns are always ready, and your cards are special moves on top. You start with a full deck, and cards you find are yours for good. More turn up on missions, in wrecks and with artifacts. A few captains have a card of their own, which you get by hailing them or beating them at a table, and each of those has a rule nobody else’s has. The Cards tab of your status shows what every card does and where to look for the ones you’re missing.'
-			],
-			[
-				'The arena',
-				'Orb Station lends you a ship to fight waves of others in, for points and credits. Yours stays in port, so there’s nothing to lose. Shields, ammunition and half of the hull damage are put right between waves, and clearing one quickly is worth more points.'
-			],
-			[
-				'Your helmet',
-				'It’s how other pilots see you. Some are there from the start and others are earned by things you do.'
-			],
-			[
-				'Achievements and milestones',
-				'Milestones add up as you play, like landing 200 times. Achievements are harder, like surviving 20 days without losing your ship. Each earns you a title to go by, and most earn you a helmet too. The Achievements tab of your status shows how far along you are, and you pick your title on its Pilot page.'
-			],
-			[
-				'Stamps',
-				`You get a stamp the first time you fly into a system with a kind of star you haven’t seen, and for landing at stations at least ${STAMP_JUMPS} jumps from Home. The Stamps tab of your status has the ones you’ve got, and hints for the rest.`
-			],
-			[
-				'Captain’s log',
-				'A diary of your trips, fights and firsts, by date. It writes itself as you play, and you can read it on the Captain’s log tab of your status.'
-			]
-		]
-	},
-	{
-		id: 'people',
-		title: 'Other players',
-		text: [
-			'Everyone is in the same galaxy. Players in your system show up as ships with their names over them, and U lists who’s online and where they are. You share the same markets and mission boards.',
-			'Fights are shared too. You see other players’ fights in your system and can join in, and everyone who hits a ship gets the kill. Players can’t hurt each other or trade with each other.',
-			'Elite ships are too much for one player, and each has an elite captain. The first is Admiral Merrow’s Dreadnought. It roams from system to system, the map shows it when it’s in a system you have on yours, and the captain’s name flashes there while someone is fighting it. Everyone who helps bring it down gets a mission that pays the whole bounty at a port nearby. It also leaves crates of special weapons behind, including a custom one. First to reach a crate gets it, and any outfitter can fit, store or sell what’s in it. You can play the rest of the game alone.'
+		title: 'The wider galaxy',
+		chapters: [
+			{
+				id: 'people',
+				index: 'Other pilots & port life',
+				title: 'Share the galaxy',
+				intro:
+					'Markets, mission boards and NPC encounters are shared. Other players appear as named ships in your system. You can fight NPCs together and play cards against one another.',
+				topics: [
+					{
+						title: 'Flying with other pilots',
+						items: [
+							{
+								title: 'Find other players',
+								input: ['U'],
+								text: 'Open the pilot list to see who is online and where they are. Read message beacons in space or leave one from the right-click menu or the Q ring’s Social menu.'
+							},
+							{
+								title: 'Join a shared fight',
+								text: 'Help another pilot take down an NPC. Elite captains are designed for cooperation. Participants can claim the bounty, and special loot goes to whoever collects it first.'
+							},
+							{
+								title: 'Watch for shared goals',
+								text: 'Some ports and system events offer work the whole community can contribute to. Check what a port or mission is asking for when you arrive.'
+							}
+						]
+					},
+					{
+						title: 'Between jobs',
+						items: [
+							{
+								title: 'Visit the bar',
+								text: 'Talk to the regulars for rumors, work and hires. Listen to the radio, play dice or challenge a patron or another player to Arcadian Stars, the turn-based card game. See Cards in Ship status for your collection.'
+							},
+							{
+								title: 'Train in the arena',
+								text: 'Orb Station lends you a ship for waves of combat. Earn points and credits while your own ship stays in port.'
+							},
+							{
+								title: 'Make your pilot your own',
+								text: 'Achievements and milestones earn titles and helmets. Equip them on the Pilot tab. The Captain’s log records trips, fights and firsts as you play.'
+							}
+						]
+					}
+				]
+			},
+			{
+				id: 'reference',
+				index: 'Quick reference',
+				title: 'Quick reference',
+				intro:
+					'Orbital Velocity is an open-ended space trader. The Star guides menu also has a full Controls reference and illustrated catalogs for ships, equipment, space objects and helmets. Playing during alpha requires an account with access.',
+				topics: [
+					{
+						title: 'Keys to learn first',
+						items: [
+							{
+								title: 'Fly by hand',
+								input: ['W', 'A', 'S', 'D'],
+								text: 'Thrust, turn left, face against drift, or turn right. The arrow keys do the same.'
+							},
+							{
+								title: 'Land or take off',
+								input: ['L'],
+								text: 'Ask for clearance and land when close and slow. On the main port screen, take off.'
+							},
+							{
+								title: 'Travel between systems',
+								input: ['M', 'J'],
+								text: 'Plot a course on the map, then jump when clear.'
+							},
+							{
+								title: 'Open flight references',
+								input: ['H', 'C', 'I'],
+								text: 'Open Controls, Ship status or Missions.'
+							},
+							{
+								title: 'Play with a controller',
+								text: 'Connect one and press a button on it. The left stick points the ship, the left trigger speeds it up and the right one fires. Controls lists the rest.'
+							}
+						]
+					}
+				]
+			}
 		]
 	}
 ];
