@@ -143,6 +143,7 @@ export const emptySandbox = (): SandboxScene => ({
 	players: [],
 	pilot: usualPilot(),
 	status: null,
+	flags: {},
 	saved: {},
 	actions: []
 });

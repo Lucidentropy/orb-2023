@@ -4910,7 +4910,10 @@ export interface SandboxCondition {
 	fire?: number;
 }
 
-export type SavedSandbox = Omit<SandboxScene, 'count' | 'status' | 'actions' | 'saved'>;
+export type SavedSandbox = Omit<
+	SandboxScene,
+	'count' | 'status' | 'actions' | 'saved' | 'flags'
+>;
 
 export type ShownSandbox = Omit<SandboxScene, 'saved'> & { saved: string[] };
 
@@ -4974,6 +4977,8 @@ export interface SandboxScene {
 	/** Who the pilot is at the start and each time a mission starts over. */
 	pilot: SandboxPilot;
 	status: SandboxStatus | null;
+	/** Tests marked in yellow until others are, by ID, each with why or an empty text. */
+	flags: Record<string, string>;
 	saved: Record<string, SavedSandbox>;
 	/** The last few, so that a game can tell which it hasn't done yet. */
 	actions: { id: number; action: SandboxAction }[];

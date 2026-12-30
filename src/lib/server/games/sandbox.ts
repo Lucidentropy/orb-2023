@@ -619,8 +619,8 @@ function remove(scene: SandboxScene, given: unknown): void {
 
 /** Empties the scene and puts its light and sky back. Its numbers go on from where they were. */
 function clear(scene: SandboxScene): void {
-	const { count, actions, status, pilot, saved } = scene;
-	Object.assign(scene, emptySandbox(), { count, actions, status, pilot, saved });
+	const { count, actions, status, pilot, saved, flags } = scene;
+	Object.assign(scene, emptySandbox(), { count, actions, status, pilot, saved, flags });
 	act(scene, { do: 'reset' });
 	lookAt(scene, null);
 }
@@ -1230,7 +1230,7 @@ function save(scene: SandboxScene, { name: given }: Values): void {
 	if (!Object.hasOwn(scene.saved, name) && Object.keys(scene.saved).length >= MOST_SAVED)
 		refuse(`${MOST_SAVED} setups can be saved at most. Forget one first`);
 	const kept: Partial<SandboxScene> = structuredClone(scene);
-	for (const key of ['count', 'status', 'actions', 'saved'] as const) delete kept[key];
+	for (const key of ['count', 'status', 'actions', 'saved', 'flags'] as const) delete kept[key];
 	scene.saved = Object.fromEntries([...Object.entries(scene.saved), [name, kept as SavedSandbox]]);
 }
 
@@ -1256,10 +1256,29 @@ function play(scene: SandboxScene, { command, args = [] }: Values): void {
 	act(scene, { do: 'play', command, args });
 }
 
+const TESTS_BY_ID = Object.fromEntries(SANDBOX_SCENARIOS.map((one) => [one.id, one]));
+const WHY_LENGTH = 200;
+
+/** The IDs in `tests`, which all have to be on the Tests tab. */
+function testsIn(tests: unknown): string[] {
+	if (!Array.isArray(tests)) return refuse('"tests" has to be a list of test IDs');
+	return tests.map((id) => oneOf('test', id, TESTS_BY_ID));
+}
+
+/** Marks tests in yellow, in place of those marked before. */
+function flag(scene: SandboxScene, { tests, why = '' }: Values): void {
+	if (typeof why !== 'string') return refuse('"why" has to be text');
+	scene.flags = Object.fromEntries(testsIn(tests).map((id) => [id, why.slice(0, WHY_LENGTH)]));
+}
+
+function unflag(scene: SandboxScene, { tests }: Values): void {
+	if (tests === undefined) scene.flags = {};
+	else for (const id of testsIn(tests)) delete scene.flags[id];
+}
+
 /** Sets up everything for one of the Tests, with an empty Sandbox and a new pilot to start from. */
 function scenario(scene: SandboxScene, { what }: Values): void {
-	const all = Object.fromEntries(SANDBOX_SCENARIOS.map((one) => [one.id, one]));
-	const { commands } = all[oneOf('test', what, all)];
+	const { commands } = TESTS_BY_ID[oneOf('test', what, TESTS_BY_ID)];
 	const start = [{ do: 'clear' }, { do: 'pilot', reset: true }, { do: 'condition', repair: true }];
 	for (const command of [...start, ...commands, { do: 'speed', speed: 1 }])
 		COMMANDS[command.do](scene, command);
@@ -1292,6 +1311,8 @@ const COMMANDS: Record<string, (scene: SandboxScene, command: Values) => void> =
 	forget,
 	play,
 	scenario,
+	flag,
+	unflag,
 	days: (scene, { count = 1 }) =>
 		act(scene, { do: 'days', count: Math.floor(numberOf('count', count, 1, 100)) }),
 	speed: (scene, { speed = 1 }) =>

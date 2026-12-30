@@ -232,7 +232,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `ScreenHeader` | The title, hint and ✕ of a full-screen viewer |
 | `TunePanel` | A tool's sidebar with a picker, Save, Reset and Randomize |
 | `LikePlanet` | Like for a planet's seed, with a tooltip that says where it goes |
-| `TuneTabs` | Tabs, with a count on each if wanted. Left and right move between them |
+| `TuneTabs` | Tabs, with a count on each if wanted, and those in `alerts` in yellow. Left and right move between them |
 | `PlaceTabs` | The parts of a place in a port, such as the Port authority, as a row of large buttons with an icon and a line about what's there. `icon` draws each picture, and `news` marks one with something for the pilot. More than five are in rows of three on narrow screens, and of two on a phone. For editors and long lists, use `TuneTabs` |
 | `StarsCard` | An Arcadian Stars card. With `missing`, dashed and gray, for one the pilot hasn’t got |
 | `HoverTip` | Shows its `tip` next to it while the pointer is on it, in front of everything. With `reachable` and a button in it, a tap or keyboard focus shows it too |

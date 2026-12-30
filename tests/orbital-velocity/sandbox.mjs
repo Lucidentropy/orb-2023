@@ -201,6 +201,27 @@ describe('sandbox', () => {
 		assert.throws(() => after({ do: 'scenario', what: 'picnic' }), /No test "picnic"/);
 	});
 
+	test('flags tests until others are flagged', () => {
+		const [one, two] = SANDBOX_SCENARIOS.map(({ id }) => id);
+		const flagged = after({ do: 'flag', tests: [one, two], why: 'New' }, { do: 'clear' });
+		assert.deepEqual(flagged.flags, { [one]: 'New', [two]: 'New' });
+		const started = afterCommands(flagged, [{ do: 'scenario', what: one }]);
+		assert.deepEqual(started.flags, flagged.flags);
+		const next = afterCommands(started, [{ do: 'flag', tests: [two] }]);
+		assert.deepEqual(next.flags, { [two]: '' });
+		assert.deepEqual(afterCommands(flagged, [{ do: 'unflag', tests: [two] }]).flags, {
+			[one]: 'New'
+		});
+		assert.deepEqual(afterCommands(flagged, [{ do: 'unflag' }]).flags, {});
+		const loaded = afterCommands(flagged, [
+			{ do: 'save', name: 'job' },
+			{ do: 'unflag' },
+			{ do: 'load', name: 'job' }
+		]);
+		assert.deepEqual(loaded.flags, {});
+		assert.throws(() => after({ do: 'flag', tests: ['picnic'] }), /No test "picnic"/);
+	});
+
 	test('each session has an address and a game of its own', () => {
 		const at = (search) => sessionIn(new URL(`https://example.invalid/test${search}`));
 		assert.deepEqual([at(''), at('?session=flak-2')], [null, 'flak-2']);

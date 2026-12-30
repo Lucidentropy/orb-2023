@@ -25,6 +25,7 @@
 		ShownSandbox,
 		SpawnKill
 	} from '$lib/types/orbitalVelocity';
+	import { SANDBOX_SCENARIOS } from '$lib/data/orbitalVelocity/sandboxScenarios';
 	import SandboxGuests from './SandboxGuests.svelte';
 	import SandboxMission from './SandboxMission.svelte';
 	import SandboxPilotTab from './SandboxPilotTab.svelte';
@@ -141,6 +142,8 @@
 		['you', 'You'],
 		['tests', 'Tests']
 	]);
+	let flags = $derived(scene?.flags ?? {});
+	let alerts = $derived<Tab[]>(SANDBOX_SCENARIOS.some(({ id }) => id in flags) ? ['tests'] : []);
 </script>
 
 <div class="game-frame game-sidebar game-sandbox" role="region" aria-label="Sandbox">
@@ -198,7 +201,7 @@
 			>
 		</div>
 	</div>
-	<TuneTabs {tabs} bind:tab={shown.tab} label="Parts of the Sandbox" sticky={false} />
+	<TuneTabs {tabs} {alerts} bind:tab={shown.tab} label="Parts of the Sandbox" sticky={false} />
 	{#key shown.tab}
 		<div class="flex min-h-0 grow flex-col gap-2 overflow-y-auto pt-2 pr-2" role="tabpanel">
 			{#if shown.tab === 'scene'}
@@ -210,7 +213,7 @@
 			{:else if shown.tab === 'players'}
 				<SandboxGuests {scene} {onsend} {onjoin} />
 			{:else if shown.tab === 'tests'}
-				<SandboxTests {onsend} />
+				<SandboxTests {flags} {onsend} />
 			{:else if now}
 				<SandboxPilotTab
 					{pilot}

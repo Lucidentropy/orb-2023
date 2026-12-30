@@ -4,13 +4,22 @@
 		tabs: readonly (readonly [Tab, string, number?])[];
 		/** Null when none of them is showing, such as during a search. */
 		tab: Tab | null;
+		/** Tabs with something in them to look at, which are yellow. */
+		alerts?: readonly Tab[];
 		label?: string;
 		/** Stays at the top of whatever scrolls. */
 		sticky?: boolean;
 		onpick?: (tab: Tab) => void;
 	}
 
-	let { tabs, tab = $bindable(), label = 'What to edit', sticky = true, onpick }: Props = $props();
+	let {
+		tabs,
+		tab = $bindable(),
+		alerts = [],
+		label = 'What to edit',
+		sticky = true,
+		onpick
+	}: Props = $props();
 
 	/** Left and right move between tabs, as they do in a desktop app. */
 	function onkeydown(event: KeyboardEvent & { currentTarget: HTMLElement }) {
@@ -36,7 +45,7 @@
 >
 	{#each tabs as [id, name, count] (id)}
 		<button
-			class="game-tab"
+			class={['game-tab', alerts.includes(id) && 'text-(--orb-warning)!']}
 			role="tab"
 			aria-selected={tab === id}
 			tabindex={tab === id || (tab === null && id === tabs[0][0]) ? 0 : -1}
@@ -45,6 +54,9 @@
 				onpick?.(id);
 			}}
 		>
+			{#if alerts.includes(id)}
+				<span class="sr-only">Something to look at:</span>
+			{/if}
 			{name}
 			{#if count !== undefined}<span class="game-tab-count">{count}</span>{/if}
 		</button>
