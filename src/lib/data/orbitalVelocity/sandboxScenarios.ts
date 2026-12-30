@@ -157,6 +157,17 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'class-bonuses',
+		group: 'Fighting',
+		label: 'Class bonus icons',
+		about:
+			'You fly a Fighter, which has two class bonuses. Their icons are beside the radar and never run out. Point at one to read what it does. Disable the Shuttlecraft to see Kill recharge fill your energy, and switch to a ship of another class to see its icons.',
+		commands: [
+			{ do: 'player', ship: 'fighter', ...START },
+			{ do: 'spawn', ship: 'shuttle', faction: 'pirates', stance: 'idle', bearing: 0, distance: 400 }
+		]
+	},
+	{
 		id: 'tow-mission',
 		group: 'Missions',
 		label: 'Tow a stranded ship',

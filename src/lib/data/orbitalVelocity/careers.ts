@@ -21,6 +21,18 @@ export interface ClassMission {
 	built?: 'class' | 'anyone';
 }
 
+export type PassiveId =
+	| 'undesired-cargo'
+	| 'on-the-payroll'
+	| 'heavy-lifting'
+	| 'full-complement'
+	| 'on-the-house'
+	| 'wayfinder'
+	| 'no-questions-asked'
+	| 'long-jump'
+	| 'trinity-engine'
+	| 'kill-recharge';
+
 export interface Career {
 	id: CareerId;
 	name: string;
@@ -31,8 +43,11 @@ export interface Career {
 	edge?: string;
 	/** Whether the edge is in the game, so players can read about it. */
 	edgeBuilt?: true;
-	/** Its bonuses by name, for the Ship classes page, which shows these instead of the edge. */
-	passives?: { name: string; about: string }[];
+	/**
+	 * Its bonuses by name, for the Ship classes page, which shows these instead of the edge. In flight
+	 * each has an icon, with its numbers from `classBuffs.ts`.
+	 */
+	passives?: { id: PassiveId; name: string; about: string }[];
 	/** More bonuses it's meant to get, which aren't in the game. Only the Ship classes page shows them. */
 	planned?: string[];
 	/** Its own missions, by the tier of ship that can take them. Nobody has thought of any for tier 6. */
@@ -94,6 +109,7 @@ export const CAREERS: Career[] = [
 		edgeBuilt: true,
 		passives: [
 			{
+				id: 'undesired-cargo',
 				name: 'Undesired Cargo',
 				about:
 					'Because your cargo is rocks and scrap, pirates don’t hunt you or attack you unprovoked.'
@@ -129,6 +145,14 @@ export const CAREERS: Career[] = [
 		plays: 'You plan routes, watch prices and sell where they’re high.',
 		edge: 'Can work for Tally Mercantile, which lets its staff through its freight gates for free.',
 		edgeBuilt: true,
+		passives: [
+			{
+				id: 'on-the-payroll',
+				name: 'On the Payroll',
+				about:
+					'Can work for Tally Mercantile, which lets its staff through its freight gates for free.'
+			}
+		],
 		planned: ['Sees prices several jumps away.'],
 		missions: {
 			open: [{ name: 'Cargo that changes', built: 'anyone' }],
@@ -144,6 +168,13 @@ export const CAREERS: Career[] = [
 		plays: 'You make a few huge hauls instead of many small ones.',
 		edge: 'Takes contracts too big for any other class.',
 		edgeBuilt: true,
+		passives: [
+			{
+				id: 'heavy-lifting',
+				name: 'Heavy Lifting',
+				about: 'Takes contracts too big for any other class.'
+			}
+		],
 		missions: {
 			open: [
 				{ name: 'Planetary resupply', built: 'class' },
@@ -163,10 +194,15 @@ export const CAREERS: Career[] = [
 		edgeBuilt: true,
 		passives: [
 			{
+				id: 'full-complement',
 				name: 'Full Complement',
 				about: `Every ship has ${MOST_SEATS} crew seats, as many as the biggest ships in the game.`
 			},
-			{ name: 'On the House', about: 'Fuel is free at every port that sells it.' }
+			{
+				id: 'on-the-house',
+				name: 'On the House',
+				about: 'Fuel is free at every port that sells it.'
+			}
 		],
 		planned: ['Carries VIPs, who tip for a calm trip.'],
 		missions: {
@@ -189,6 +225,14 @@ export const CAREERS: Career[] = [
 		plays: 'You survey planets and find things far from home.',
 		edge: 'Fills in the map two jumps out wherever it goes, with no map to buy. Maps show it a jump more.',
 		edgeBuilt: true,
+		passives: [
+			{
+				id: 'wayfinder',
+				name: 'Wayfinder',
+				about:
+					'Fills in the map two jumps out wherever it goes, with no map to buy. Maps show it a jump more.'
+			}
+		],
 		planned: ['Picks up fainter signals and sells what it finds.'],
 		missions: {
 			open: [{ name: 'Signal hunts' }],
@@ -210,11 +254,13 @@ export const CAREERS: Career[] = [
 		edgeBuilt: true,
 		passives: [
 			{
+				id: 'no-questions-asked',
 				name: 'No Questions Asked',
 				about:
 					'Patrols and customs can’t scan you, so you can count on getting smuggling jobs through.'
 			},
 			{
+				id: 'long-jump',
 				name: 'Long Jump',
 				about: `Goes ${LEAPS.freelancer} systems in one jump, and the ${SHIPS.azimuth.name} goes ${leapOf(SHIPS.azimuth)}.`
 			}
@@ -238,11 +284,16 @@ export const CAREERS: Career[] = [
 		edgeBuilt: true,
 		passives: [
 			{
+				id: 'trinity-engine',
 				name: 'Trinity Engine',
 				about:
 					'Links shield, weapons, and afterburner to the same energy source for more damage, but higher risk.'
 			},
-			{ name: 'Kill recharge', about: 'Disabling a ship gives some energy back.' }
+			{
+				id: 'kill-recharge',
+				name: 'Kill recharge',
+				about: 'Disabling a ship gives some energy back.'
+			}
 		],
 		missions: {
 			open: [{ name: 'Station defense' }],

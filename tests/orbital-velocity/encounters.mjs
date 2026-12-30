@@ -10,6 +10,7 @@ const { cargoSpaceOf, spaceTaken } = await data('missions');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { hardpointsOf, JUMP_FUEL, OUTFITS, spareMass } = await data('outfits');
 const { FACTIONS } = await data('factions');
+const { CAREERS } = await data('careers');
 const { SHIPS } = await data('ships');
 const { findSystem, pathBetween, SYSTEMS } = await data('systems/index');
 const languages = await data('languages');
@@ -287,7 +288,8 @@ describe('Effects of hits', () => {
 		const active = new ActiveEffects();
 		const own = target();
 		afflict(own, { kind: 'emp', seconds: 4 });
-		const show = () => active.now({ ship: own, sunshine: 0, truces: [['blue', 30]] });
+		const show = () =>
+			active.now({ shipClass: 'shuttle', ship: own, sunshine: 0, truces: [['blue', 30]] });
 		assert.deepEqual(
 			show().map(({ id }) => id),
 			['emp', 'truce:blue']
@@ -297,6 +299,18 @@ describe('Effects of hits', () => {
 		close(emp.left, 3);
 		close(emp.full, 4);
 		assert.ok(AILMENTS.emp.name && emp.name === AILMENTS.emp.name);
+	});
+	test('the bonuses of the ship’s class have icons that never run out', () => {
+		const active = new ActiveEffects();
+		for (const { id, career } of Object.values(SHIPS)) {
+			const { passives = [] } = CAREERS.find((one) => one.id === career) ?? {};
+			const shown = active.now({ shipClass: id, ship: target(), sunshine: 0, truces: [] });
+			assert.deepEqual(
+				shown.map(({ name, left, good }) => [name, left, good]),
+				passives.map(({ name }) => [name, null, true])
+			);
+			for (const { about } of shown) assert.doesNotMatch(about, /undefined|NaN/);
+		}
 	});
 });
 

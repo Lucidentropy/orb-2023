@@ -1,14 +1,16 @@
 import { AILMENTS, OTHER_EFFECTS, type EffectNow } from '$lib/data/orbitalVelocity/ailments';
+import { classBuffs } from '$lib/data/orbitalVelocity/classBuffs';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { scoopRate } from '$lib/data/orbitalVelocity/stars';
 import type { Toughness } from '$lib/orbitalVelocity/combat';
 import { heatEffects, heatShare } from '$lib/orbitalVelocity/heat';
-import type { AilmentKind, FactionId } from '$lib/types/orbitalVelocity';
+import type { AilmentKind, FactionId, ShipClassId } from '$lib/types/orbitalVelocity';
 
 /** Sunshine that's worth an icon. */
 const LEAST_SUNSHINE = 0.03;
 
 interface Circumstances {
+	shipClass: ShipClassId;
 	ship: Pick<Toughness, 'ailments' | 'burning' | 'heat'>;
 	/** How much light reaches a fuel scoop, or 0 without one. */
 	sunshine: number;
@@ -16,12 +18,12 @@ interface Circumstances {
 	truces: [FactionId, number][];
 }
 
-/** Lists what's affecting the own ship, and remembers how long each thing had when it set in. */
+/** Lists what's affecting the own ship, its class's bonuses first, and remembers how long each thing had when it set in. */
 export class ActiveEffects {
 	private full = new Map<string, number>();
 
-	now({ ship, sunshine, truces }: Circumstances): EffectNow[] {
-		const effects: EffectNow[] = [];
+	now({ shipClass, ship, sunshine, truces }: Circumstances): EffectNow[] {
+		const effects: EffectNow[] = classBuffs(shipClass);
 		const timed = (left: number) => (left > 0 ? left : null);
 		for (const kind of Object.keys(ship.ailments) as AilmentKind[]) {
 			const { left, level } = ship.ailments[kind]!;

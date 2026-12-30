@@ -5,6 +5,7 @@
 
 <script lang="ts">
 	import type { EffectNow } from '$lib/data/orbitalVelocity/ailments';
+	import HoverTip from './ui/HoverTip.svelte';
 
 	interface Props {
 		effects: EffectNow[];
@@ -21,24 +22,28 @@
 	aria-label="What’s affecting your ship"
 >
 	{#each effects as { id, name, about, shape, tone, good, left, full, note } (id)}
-		<li
-			class="m-0 flex w-9 cursor-help flex-col items-center"
-			title="{name}. {about}"
-			style:--tone={tone}
-		>
-			<span class={['effect relative size-9', good ? 'effect-good' : 'effect-bad']}>
-				<svg viewBox="0 0 24 24" class="absolute inset-1.5" aria-hidden="true">
-					<path d={shape} fill="currentColor" fill-rule="evenodd" />
-				</svg>
-				{#if left !== null && full}
-					<span class="effect-spent absolute inset-0" style:--spent="{(1 - left / full) * 360}deg"
-					></span>
-				{/if}
-			</span>
-			<span class="effect-time text-sm whitespace-nowrap text-white tabular-nums">
-				<span class="sr-only">{name}: {about}</span>
-				{left === null ? (note ?? '') : time(left)}
-			</span>
+		<li class="m-0 w-9" style:--tone={tone}>
+			<HoverTip class="flex cursor-help flex-col items-center">
+				<span class={['effect relative size-9', good ? 'effect-good' : 'effect-bad']}>
+					<svg viewBox="0 0 24 24" class="absolute inset-1.5" aria-hidden="true">
+						<path d={shape} fill="currentColor" fill-rule="evenodd" />
+					</svg>
+					{#if left !== null && full}
+						<span class="effect-spent absolute inset-0" style:--spent="{(1 - left / full) * 360}deg"
+						></span>
+					{/if}
+				</span>
+				<span class="effect-time text-sm whitespace-nowrap text-white tabular-nums">
+					<span class="sr-only">{name}: {about}</span>
+					{left === null ? (note ?? '') : time(left)}
+				</span>
+				{#snippet tip()}
+					<span class="block border border-border bg-bg-deep px-3 py-1.5 text-orb-highlight">
+						<span class="block text-white">{name}</span>
+						{about}
+					</span>
+				{/snippet}
+			</HoverTip>
 		</li>
 	{/each}
 </ul>

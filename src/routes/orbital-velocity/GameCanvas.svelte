@@ -1270,6 +1270,7 @@
 				truces: [...truces].flatMap(([faction, until]) =>
 					until > at ? [[faction, (until - at) / 1000]] : []
 				)
+				shipClass: ownShip.shipClass,
 			});
 			if (next.length || effectsNow.length) effectsNow = next;
 		};
