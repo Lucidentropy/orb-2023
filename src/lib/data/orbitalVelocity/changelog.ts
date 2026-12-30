@@ -61,7 +61,13 @@ export const CHANGELOG: Release[] = [
 			'The Storage tab at the outfitter shows the ships and equipment you keep at that port, laid out like an inventory. What you have at other ports is grayed out below, under the name of the port it’s at.',
 			'The two buttons in the radar’s corners have icons instead of letters. Point at one to see what it does. You can click the ping button now, as well as pressing R.',
 			'At the shipyard, a ship’s class is in big, faint letters behind its picture, so it doesn’t look like the ship’s name.',
+			'Ships you own have a tag on their cards at the shipyard: Docked for the one you’re in, Stored here for one you left at this yard and Stored for one at another yard.',
+			'The Background tab at the shipyard is in sections you can fold. Who makes the ship starts folded, so click the maker’s name to read about them.',
+			'The shipyard shows the bonuses of a ship’s class with their icons. Point at one to read what it does. The part about a ship’s size only lists what the size is good for now, with bars.',
 			'When something you reported gets fixed, you get a letter from the Terran Federation with 5,000 cr inside, once the fix is in the game. Every report that gets fixed pays, but only once each. If several are fixed at once, one letter pays for all of them. Reports that were fixed before this update pay too. You can pick up the letter at any Port authority that takes mail. You need an account for it, but not Discord.',
+			'Each class has a new page in the Codex, with its bonuses in full and its ships side by side. Click one to see it turn, with its numbers.',
+			'Ships in the Codex’s lists look the way they do at the shipyard now, with their class, tier, size and price.',
+			'Each ship’s page in the Codex has a new layout, with the ship turning at the right, its numbers grouped by what they’re for, and the comments beside them.',
 			'Anyone can read the Codex now, without an account. Comments are still only for people who can play.',
 			'The Codex explains what space fish are now, and why they come to your bobber. It’s under Space fishing.'
 		]

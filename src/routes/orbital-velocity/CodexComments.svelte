@@ -11,9 +11,11 @@
 		page: string;
 		/** Shows the tools for anyone's comments. */
 		admin: boolean;
+		/** Puts the comments beside the box to write in, where there's room. */
+		wide?: boolean;
 	}
 
-	let { page, admin }: Props = $props();
+	let { page, admin, wide = false }: Props = $props();
 
 	const signedIn = $derived(!!site.data.user);
 	let comments = $state.raw<Comment[]>([]);
@@ -66,7 +68,7 @@
 	}
 </script>
 
-<section class="m-0 flex flex-col gap-3">
+<section class={['m-0 flex flex-col gap-3', wide && signedIn && 'wide']}>
 	<h4 class="game-heading m-0">Comments</h4>
 	{#if signedIn}
 		<form
@@ -121,3 +123,31 @@
 		<p class="m-0 text-orb-muted">Nobody has said anything here yet.</p>
 	{/if}
 </section>
+
+<style>
+	@media (min-width: 80rem) {
+		.wide {
+			display: grid;
+			grid-template-columns: 26rem minmax(0, 1fr);
+			align-items: start;
+			column-gap: 2rem;
+		}
+
+		.wide > :global(*) {
+			grid-column: 2;
+		}
+
+		.wide > button {
+			justify-self: start;
+		}
+
+		.wide > h4 {
+			grid-column: 1 / -1;
+		}
+
+		.wide > form {
+			grid-column: 1;
+			grid-row: 2 / span 5;
+		}
+	}
+</style>

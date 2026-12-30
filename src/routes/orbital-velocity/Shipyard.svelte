@@ -14,26 +14,28 @@
 		/** Whether Space fires every weapon in the game in turn, one each time it's held. */
 		cycling: boolean;
 		oncycle: (on: boolean) => void;
-		/** Whether they may show the special ships too. */
+		/** Whether they may switch to the special ships. */
 		specials: boolean;
 	}
 
-	/** Which ships were shown last, kept while the window is closed. */
+	/** Which ships were shown last and which sections about them were folded, kept while the window is closed. */
 	const last = $state<{
 		tests: boolean;
 		kind: CareerId | 'all';
 		letter: string;
 		specials: boolean;
+		folded: Record<string, boolean>;
 	}>({
 		tests: true,
 		kind: 'all',
 		letter: 'all',
-		specials: false
+		specials: false,
+		folded: { maker: true }
 	});
 </script>
 
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { CAREERS } from '$lib/data/orbitalVelocity/careers';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
@@ -50,8 +52,9 @@
 		whereStored
 	} from '$lib/data/orbitalVelocity/hangar';
 	import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
-	import { PICTURES, shipPicture } from '$lib/data/orbitalVelocity/pictures';
+	import { PICTURES } from '$lib/data/orbitalVelocity/pictures';
 	import { shipDiscountAt } from '$lib/data/orbitalVelocity/law';
+	import { apartWith } from '$lib/data/orbitalVelocity/systems';
 	import {
 		cantBuyShip,
 		sellsShip,
@@ -65,7 +68,7 @@
 	} from '$lib/data/orbitalVelocity/prices';
 	import { humanHeight, metersLong } from '$lib/data/orbitalVelocity/humanHeight';
 	import { classLabel, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
-	import { sizeNotes } from '$lib/data/orbitalVelocity/sizeNotes';
+	import { sizePerks } from '$lib/data/orbitalVelocity/sizeNotes';
 	import { systemOf } from '$lib/data/orbitalVelocity/goods';
 	import { TEST_SHIPS, testShipFit } from '$lib/data/orbitalVelocity/testShips';
 	import { toHex } from '$lib/orbitalVelocity/colors';
@@ -83,11 +86,13 @@
 	import { reachOfPicture, type Pose, type Reach } from './shipReach';
 	import SpaceMenu, { type SpaceMenuItem } from './SpaceMenu.svelte';
 	import Blocks from './ui/Blocks.svelte';
+	import ClassBuffs from './ui/ClassBuffs.svelte';
 	import Gauges, { type Gauge } from './ui/Gauges.svelte';
 	import HoverTip from './ui/HoverTip.svelte';
 	import Human from './ui/Human.svelte';
 	import MakerMark from './ui/MakerMark.svelte';
 	import Segmented from './ui/Segmented.svelte';
+	import ShipCard from './ui/ShipCard.svelte';
 	import ShowRail from './ui/ShowRail.svelte';
 	import ShowStage from './ui/ShowStage.svelte';
 	import StatusIcon, { type StatusIconId } from './ui/StatusIcon.svelte';
@@ -148,7 +153,7 @@
 			.filter((ship) =>
 				port
 					? sellsShip(port, ship, holdings.day)
-					: !ship.special || (tests?.specials && last.specials)
+					: !!ship.special === !!(tests?.specials && last.specials)
 			)
 			.toSorted((a, b) => shipPrice(a.id) - shipPrice(b.id))
 	);
@@ -188,10 +193,6 @@
 	let ships = $derived(
 		sold.filter(({ id, maker }) => (from ? maker === from : ofKind(id)) && ofClass(id))
 	);
-
-	/** The first word of a ship's class, which is all that fits on its card. */
-	const classWord = ({ career }: ShipClass): string =>
-		CAREERS.find(({ id }) => id === career)?.name.split(' ')[0] ?? '';
 
 	interface ShipCalling {
 		name: string;
@@ -295,7 +296,20 @@
 
 	/** Whether a ship was left at this yard. */
 	const isHere = (stored: StoredShip) =>
-		!!port && stored.port === port.id && stored.system === systemOf(port)?.id;
+		!!port && stored.port === port.id && stored.system === (systemOf(port) ?? apartWith(port))?.id;
+
+	/** How a card shows one of the pilot's ships: the one they're in, or one `stored` at a yard. */
+	function ownedAs(stored: StoredShip | null) {
+		if (stored) return isHere(stored) ? 'here' : 'away';
+		return port ? 'docked' : 'flying';
+	}
+
+	/** The same for a ship of a class they have one of, the nearest one if there are more. */
+	function ownedClass(id: ShipClassId) {
+		if (id === current) return ownedAs(null);
+		const kept = hangar.filter(({ ship }) => ship.shipClass === id);
+		return kept.length ? ownedAs(kept.find(isHere) ?? kept[0]) : undefined;
+	}
 
 	/** What a ship is fitted with, each thing once with how many there are. */
 	function fittings({ mounts, outfits }: ShipFit): string {
@@ -376,7 +390,7 @@
 		gauge('Cargo', ({ specs }) => specs.cargo, { unit: 't' }),
 		gauge('Passengers', ({ specs }) => specs.passengers),
 		gauge('Crew seats', ({ id }) => seatsOn(id)),
-		gauge('Upgrades', ({ specs }) => specs.upgradeSpace, { unit: 't' })
+		gauge('Upgrade space', ({ specs }) => specs.upgradeSpace, { unit: 't' })
 	]);
 	let pairs = $derived<{ label: string; counts: (Gauge & { icon: StatusIconId })[] }[]>([
 		{
@@ -596,14 +610,19 @@
 	</HoverTip>
 {/snippet}
 
-{#snippet note(sign: '+' | '−', line: string)}
-	<li class="m-0 flex gap-2">
-		<span
-			class={['w-3 shrink-0', sign === '+' ? 'text-(--orb-success)' : 'text-(--orb-danger)']}
-			aria-hidden="true">{sign}</span
+{#snippet section(id: string, title: string, body: Snippet, mark?: Snippet)}
+	<h4 class="game-heading">
+		<button
+			class="fold"
+			aria-expanded={!last.folded[id]}
+			onclick={() => (last.folded[id] = !last.folded[id])}
 		>
-		<span>{line}</span>
-	</li>
+			{@render mark?.()}
+			{title}
+			<span aria-hidden="true">{last.folded[id] ? '+' : '−'}</span>
+		</button>
+	</h4>
+	{#if !last.folded[id]}{@render body()}{/if}
 {/snippet}
 
 {#snippet glance()}
@@ -828,7 +847,7 @@
 								<span class="game-tag">Your ship</span>
 							{:else if kept?.stored}
 								<span class="game-tag">
-									{isHere(kept.stored) ? 'Kept here' : `At ${whereStored(kept.stored).port}`}
+									{isHere(kept.stored) ? 'Stored here' : `At ${whereStored(kept.stored).port}`}
 								</span>
 							{/if}
 						</div>
@@ -868,66 +887,61 @@
 					{/if}
 				</ShowStage>
 				{#if kept}
-					<ShowRail
-						large
-						headings
-						items={owned}
-						picked={kept.id}
-						label="Your ships"
-						tag={({ ship: { name, shipClass } }) => (name ? SHIPS[shipClass].name : '')}
-						corner={({ ship: { shipClass } }) => sizeClassOf(SHIPS[shipClass]).letter}
-						onpick={({ id }) => (keptId = id)}
-						onmenu={(event, option) => openMenu(event, option.name, ownedActions(option))}
-						image={({ ship: { shipClass } }) => shipPicture(shipClass)}
-					>
-						{#snippet note(option)}
-							{#if !option.stored}
-								Flying it
-							{:else if isHere(option.stored)}
-								Kept here
-							{:else}
-								{whereStored(option.stored).port}
-							{/if}
+					<ShowRail large items={owned} picked={kept.id} label="Your ships">
+						{#snippet card(option, picked)}
+							{@const { id, name, ship: mine, stored } = option}
+							<ShipCard
+								ship={SHIPS[mine.shipClass]}
+								{name}
+								owned={ownedAs(stored)}
+								{picked}
+								onpick={() => (keptId = id)}
+								onmenu={(event) => openMenu(event, name, ownedActions(option))}
+							>
+								{#snippet note()}
+									{#if stored && !isHere(stored)}
+										{whereStored(stored).port}
+									{:else if mine.name}
+										{SHIPS[mine.shipClass].name}
+									{:else}
+										{sizeClassOf(SHIPS[mine.shipClass]).name}
+									{/if}
+								{/snippet}
+							</ShipCard>
 						{/snippet}
 					</ShowRail>
 				{:else if tested}
-					<ShowRail
-						large
-						headings
-						items={testShipsShown}
-						picked={tested.id}
-						label="Test ships"
-						corner={({ shipClass }) => sizeClassOf(SHIPS[shipClass]).letter}
-						onpick={({ id }) => (testId = id)}
-						image={({ shipClass }) => shipPicture(shipClass)}
-					>
-						{#snippet note(option)}
-							{flying(option) ? 'Your ship' : SHIPS[option.shipClass].name}
+					<ShowRail large items={testShipsShown} picked={tested.id} label="Test ships">
+						{#snippet card(option, picked)}
+							<ShipCard
+								ship={SHIPS[option.shipClass]}
+								name={option.name}
+								owned={flying(option) ? ownedAs(null) : undefined}
+								{picked}
+								onpick={() => (testId = option.id)}
+							>
+								{#snippet note()}{SHIPS[option.shipClass].name}{/snippet}
+							</ShipCard>
 						{/snippet}
 					</ShowRail>
 				{:else}
-					<ShowRail
-						large
-						headings
-						items={ships}
-						picked={ship.id}
-						label={port ? 'Ships for sale' : 'Ships'}
-						tag={classWord}
-						backdropTag
-						tier={({ careerTier }) => careerTier}
-						corner={(option) => sizeClassOf(option).letter}
-						onpick={({ id }) => (chosen = id)}
-						onmenu={(event, option) => openMenu(event, option.name, saleActions(option))}
-						image={({ id }) => shipPicture(id)}
-					>
-						{#snippet note(option)}
-							{#if option.id === current}
-								Your ship
-							{:else if port}
-								{formatCredits(askingPrice(option.id))}
-							{:else}
-								{sizeClassOf(option).name}
-							{/if}
+					<ShowRail large items={ships} picked={ship.id} label={port ? 'Ships for sale' : 'Ships'}>
+						{#snippet card(option, picked)}
+							<ShipCard
+								ship={option}
+								owned={ownedClass(option.id)}
+								{picked}
+								onpick={() => (chosen = option.id)}
+								onmenu={(event) => openMenu(event, option.name, saleActions(option))}
+							>
+								{#snippet note()}
+									{#if port}
+										{formatCredits(askingPrice(option.id))}
+									{:else}
+										{sizeClassOf(option).name}
+									{/if}
+								{/snippet}
+							</ShipCard>
 						{/snippet}
 					</ShowRail>
 				{/if}
@@ -938,51 +952,67 @@
 				<div class="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-2">
 					{#if page === 'specs'}
 						{#if tested?.fit}
-							<h4 class="game-heading">Fitted with</h4>
-							<p class="m-0 text-orb-muted">{fittings(tested.fit)}</p>
+							{@const { fit } = tested}
+							{#snippet fitted()}
+								<p class="m-0 text-orb-muted">{fittings(fit)}</p>
+							{/snippet}
+							{@render section('fitted', 'Fitted with', fitted)}
 						{/if}
-						<h4 class="game-heading">Flight</h4>
-						<Gauges gauges={flight} />
-						<h4 class="game-heading">Protection</h4>
-						<Gauges gauges={protection} />
-						<h4 class="game-heading">Weapons</h4>
-						<Gauges gauges={weapons} />
-						<p class="m-0 text-orb-muted">Secondaries: {ship.specs.secondaries}</p>
-						<h4 class="game-heading">Room</h4>
-						<div class="grid grid-cols-2 gap-2">
-							{#each room as { label, value, unit, was } (label)}
-								<div class="game-readout">
-									<span class="game-label">{label}</span>
-									<span class="flex items-baseline gap-1.5">
-										<span class="game-text text-2xl leading-none text-white tabular-nums">
-											{value.toLocaleString('en-US')}
-										</span>
-										{#if unit}<span class="text-sm text-orb-subtle">{unit}</span>{/if}
-										{#if was !== undefined && value !== was}
-											<span
-												class={['ml-auto text-xs', value > was ? 'text-white' : 'text-orb-subtle']}
-												title="Your {yours} has {was.toLocaleString('en-US')}{unit
-													? ` ${unit}`
-													: ''}"
-											>
-												{value > was ? '▲' : '▼'}
+						{#snippet handling()}
+							<Gauges gauges={flight} />
+						{/snippet}
+						{@render section('handling', 'Flight', handling)}
+						{#snippet protecting()}
+							<Gauges gauges={protection} />
+						{/snippet}
+						{@render section('protecting', 'Protection', protecting)}
+						{#snippet arming()}
+							<Gauges gauges={weapons} />
+							<p class="m-0 text-orb-muted">Secondaries: {ship.specs.secondaries}</p>
+						{/snippet}
+						{@render section('arming', 'Weapons', arming)}
+						{#snippet holding()}
+							<div class="grid grid-cols-2 gap-2">
+								{#each room as { label, value, unit, was } (label)}
+									<div class="game-readout">
+										<span class="game-label">{label}</span>
+										<span class="flex items-baseline gap-1.5">
+											<span class="game-text text-2xl leading-none text-white tabular-nums">
+												{value.toLocaleString('en-US')}
 											</span>
-										{/if}
-									</span>
-								</div>
-							{/each}
-						</div>
-						<p class="m-0 text-sm text-orb-muted">
-							{ship.specs.mass.toLocaleString('en-US')} t empty.
-							{#if ship.specs.cargo}
-								Built for {CARGO_GROUPS[ship.specs.specialty].name.toLowerCase()}: {ship.specs
-									.specialtyRoom} t takes 1 t of space, so it holds up to {specialtyTons(
-									ship.specs
-								).toLocaleString('en-US')} t.
-							{/if}
-						</p>
-						<h4 class="game-heading">Dimensions</h4>
-						<p class="m-0 text-orb-muted">Length: {metersLong(ship)}</p>
+											{#if unit}<span class="text-sm text-orb-subtle">{unit}</span>{/if}
+											{#if was !== undefined && value !== was}
+												<span
+													class={[
+														'ml-auto text-xs',
+														value > was ? 'text-white' : 'text-orb-subtle'
+													]}
+													title="Your {yours} has {was.toLocaleString('en-US')}{unit
+														? ` ${unit}`
+														: ''}"
+												>
+													{value > was ? '▲' : '▼'}
+												</span>
+											{/if}
+										</span>
+									</div>
+								{/each}
+							</div>
+							<p class="m-0 text-sm text-orb-muted">
+								{ship.specs.mass.toLocaleString('en-US')} t empty.
+								{#if ship.specs.cargo}
+									Specialty cargo is {CARGO_GROUPS[ship.specs.specialty].name.toLowerCase()}: {ship
+										.specs.specialtyRoom} t takes 1 t of space, so it holds up to {specialtyTons(
+										ship.specs
+									).toLocaleString('en-US')} t.
+								{/if}
+							</p>
+						{/snippet}
+						{@render section('holding', 'Room', holding)}
+						{#snippet sizes()}
+							<p class="m-0 text-orb-muted">Length: {metersLong(ship)}</p>
+						{/snippet}
+						{@render section('sizes', 'Dimensions', sizes)}
 						{#if !mine}
 							<p class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-orb-subtle">
 								Next to your {yours}:
@@ -999,31 +1029,54 @@
 						{#each story as paragraph, at (at)}
 							<p class="m-0 text-orb-highlight">{paragraph}</p>
 						{/each}
-						<h4 class="game-heading">
-							<MakerMark maker={ship.maker} />
-							{maker.name}
-						</h4>
-						<p class="m-0 text-orb-highlight">“{maker.slogan}”</p>
-						<p class="m-0 text-orb-muted">{maker.description}</p>
-						<p class="m-0 text-orb-muted">{maker.background}</p>
-						<h4 class="game-heading">{classLabel(size)}</h4>
-						{@const { good, bad } = sizeNotes(ship)}
-						<ul class="m-0 flex list-none flex-col gap-1 p-0 text-orb-muted">
-							{#each good as line (line)}{@render note('+', line)}{/each}
-							{#each bad as line (line)}{@render note('−', line)}{/each}
-						</ul>
-						{#if calling}
-							<h4 class="game-heading">
-								<StatusIcon icon={calling.icon} class="size-5" />
-								{calling.name}
-							</h4>
-							<p class="m-0 text-orb-muted">{calling.about}</p>
-							{#if calling.edge}
-								<p class="m-0 text-orb-muted">
-									<span class="text-white">Only this class:</span>
-									{calling.edge}
-								</p>
+						{#snippet mark()}<MakerMark maker={ship.maker} />{/snippet}
+						{#snippet history()}
+							<p class="m-0 text-orb-highlight">“{maker.slogan}”</p>
+							<p class="m-0 text-orb-muted">{maker.description}</p>
+							<p class="m-0 text-orb-muted">{maker.background}</p>
+						{/snippet}
+						{@render section('maker', maker.name, history, mark)}
+						{#snippet sizing()}
+							{@const { bars, lines } = sizePerks(ship)}
+							<dl class="m-0 grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2">
+								{#each bars as { label, value, lit, about } (label)}
+									<dt>
+										<HoverTip reachable class="inline-flex">
+											<button type="button" class="perk game-label">
+												{label}<span class="sr-only">: {about}</span>
+											</button>
+											{#snippet tip()}
+												<span class="block border border-border bg-bg-deep px-3 py-1.5"
+													>{about}</span
+												>
+											{/snippet}
+										</HoverTip>
+									</dt>
+									<dd class="m-0"><Blocks {lit} /></dd>
+									<dd class="game-text m-0 text-right text-lg leading-none text-white tabular-nums">
+										{value}
+									</dd>
+								{/each}
+							</dl>
+							{#if lines.length}
+								<ul class="m-0 flex list-none flex-col gap-1 p-0 text-orb-muted">
+									{#each lines as line (line)}
+										<li class="m-0 flex gap-2">
+											<span class="w-3 shrink-0 text-(--orb-success)" aria-hidden="true">+</span>
+											<span>{line}</span>
+										</li>
+									{/each}
+								</ul>
 							{/if}
+						{/snippet}
+						{@render section('sizing', classLabel(size), sizing)}
+						{#if calling}
+							{#snippet emblem()}<StatusIcon icon={calling.icon} class="size-5" />{/snippet}
+							{#snippet classed()}
+								<p class="m-0 text-orb-muted">{calling.about}</p>
+								<ClassBuffs ship={ship.id} />
+							{/snippet}
+							{@render section('class', calling.name, classed, emblem)}
 						{/if}
 					{/if}
 				</div>
@@ -1235,6 +1288,33 @@
 		text-decoration: underline;
 		text-decoration-thickness: 2px;
 		text-underline-offset: 0.2em;
+	}
+
+	.fold {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		letter-spacing: inherit;
+		text-align: left;
+		text-transform: inherit;
+		color: inherit;
+		cursor: pointer;
+	}
+
+	.perk {
+		padding: 0;
+		border: 0;
+		background: none;
+		text-align: left;
+		cursor: help;
+	}
+
+	.fold:hover {
+		color: var(--orb-highlight);
 	}
 
 	.class-tag {

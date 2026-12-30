@@ -20,21 +20,19 @@ import type {
 import { AILMENTS } from './ailments';
 import { AMMO, ammoOf, type AmmoId } from './ammo';
 import { BEHAVIOR_CLASSES } from './behaviorClasses';
-import { CAREERS, careerNeeds, careerShips } from './careers';
+import { CAREERS, careerShips } from './careers';
 import { fuelPrice, sellsFuel } from './fuel';
 import {
 	ammoNotes,
 	asteroidNotes,
 	behaviorNotes,
 	cargoNotes,
-	classNotes,
 	crewNotes,
 	damageNotes,
 	effectNotes,
 	factionNotes,
 	goodNotes,
 	regionNotes,
-	shipNotes,
 	stationNotes,
 	systemNotes,
 	weaponNotes,
@@ -519,7 +517,6 @@ export function codexSections({
 						description,
 						note: `Built by ${SHIP_MAKERS[maker].name}. ${SHIP_MAKERS[maker].description}`,
 						group: ship.special ? 'Special ships' : classLabel(size),
-						notes: shipNotes(ship),
 						secret: ship.special,
 						picture: { kind: 'ship', id },
 						captains: pilots.filter((pilot) => pilot.ship === id).map((pilot) => pilot.id),
@@ -552,8 +549,8 @@ export function codexSections({
 							['Cargo', `${specs.cargo.toLocaleString('en-US')} t`],
 							...(specs.cargo
 								? [
-										['Built to carry', CARGO_GROUPS[specs.specialty].name] as [string, string],
-										['Room for that', `${specialtyTons(specs).toLocaleString('en-US')} t`] as [string, string]
+										['Specialty cargo', CARGO_GROUPS[specs.specialty].name] as [string, string],
+										['Most specialty cargo', `${specialtyTons(specs).toLocaleString('en-US')} t`] as [string, string]
 									]
 								: []),
 							['Passengers', String(specs.passengers)],
@@ -580,19 +577,20 @@ export function codexSections({
 			chapter: 'ships',
 			title: 'Classes',
 			noun: 'class',
-			about: 'What a ship is built to do for a living.',
+			about: 'The career each ship is built for, and what it gets for it.',
+			intro: [
+				'A ship’s class is the career it’s built for. It belongs to the ship, not to you, so you change careers by flying something else.',
+				'Miners dig up ore and tow wrecks home. Traders and Freight barons both move goods, in many small loads or a few huge ones. Passenger pilots fly people around, Explorers survey planets far from home, and Freelancers take the jobs that are in a hurry or against the law. Fighter pilots, Patrol captains, Commanders and Fleet captains do the fighting, in anything from a small fighter to a fleet. Nomad ships are for starting out, before you’ve picked one.',
+				'Most work is open to any ship, so a class doesn’t stop you from doing something else. It helps to have the right one, though. Most classes have a bonus that other ships don’t get, and only Freight barons can take bulk contracts. The ships in a class go up in tiers, so once you like a career, there’s a better ship for it to save up for.'
+			],
 			entries: CAREERS.map((career): CodexEntry => {
 				const own = careerShips(career);
 				return {
 					id: career.id,
 					name: career.name,
 					description: `${career.about}. ${career.plays}`,
-					notes: classNotes(career),
 					picture: own.length ? { kind: 'ship', id: own.at(-1)!.id } : undefined,
 					facts: [
-						...(careerNeeds(career)
-							? [['A good one has', careerNeeds(career)] as [string, string]]
-							: []),
 						[
 							'Ships',
 							inWords(own.filter(({ special }) => admin || !special).map(({ name }) => name))

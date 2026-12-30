@@ -21,6 +21,7 @@
 		SHARED_MISSIONS,
 		type ClassMission
 	} from '$lib/data/orbitalVelocity/careers';
+	import { buffsOf } from '$lib/data/orbitalVelocity/classBuffs';
 	import { SHIP_TIERS } from '$lib/data/orbitalVelocity/shipCareers';
 	import { shipPrice } from '$lib/data/orbitalVelocity/prices';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
@@ -1209,7 +1210,8 @@
 	{#snippet details(id: string)}
 		{@const career = CAREERS.find((one) => one.id === id)}
 		{#if career}
-			{@const { edge, edgeBuilt, passives = [], planned = [], missions, access } = career}
+			{@const { edge, edgeBuilt, planned = [], missions, access } = career}
+			{@const buffs = buffsOf(career.id)}
 			{@const best = Math.max(...careerShips(career).map(tierOf))}
 			{@const tiers = MISSION_TIERS.filter(({ from }) => from <= best).map(({ from, to }) => ({
 				from,
@@ -1224,13 +1226,13 @@
 					</span>
 					<dl class="details m-0 grid min-w-0 flex-1 gap-x-8 gap-y-3">
 						{#snippet bonus()}
-							{#each passives as { name, about } (name)}
+							{#each buffs as { id, name, short } (id)}
 								<p class="m-0 not-first:mt-1.5">
 									<span class="font-semibold text-(--orb-success)">{name}:</span>
-									{about}
+									{short}
 								</p>
 							{/each}
-							{#if edgeBuilt && !passives.length}<p class="m-0">{edge}</p>{/if}
+							{#if edgeBuilt && !buffs.length}<p class="m-0">{edge}</p>{/if}
 						{/snippet}
 						{#snippet ideas()}
 							{#each edge && !edgeBuilt ? [edge, ...planned] : planned as idea (idea)}
@@ -1272,7 +1274,7 @@
 							{/each}
 						{/snippet}
 						{#snippet unknown()}<em class="text-orb-muted">Unknown</em>{/snippet}
-						{#if edgeBuilt || passives.length}
+						{#if edgeBuilt || buffs.length}
 							{@render detail('Class bonuses', 'text-(--orb-success)', bonus)}
 						{/if}
 						{#if planned.length || (edge && !edgeBuilt)}

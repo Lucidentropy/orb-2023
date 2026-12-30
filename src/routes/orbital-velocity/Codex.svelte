@@ -13,11 +13,13 @@
 	import CodexBackdrop from './CodexBackdrop.svelte';
 	import CodexBrowser from './CodexBrowser.svelte';
 	import CodexCards from './CodexCards.svelte';
+	import CodexClass from './CodexClass.svelte';
 	import CodexDates from './CodexDates.svelte';
 	import CodexHome from './CodexHome.svelte';
 	import CodexLatest from './CodexLatest.svelte';
 	import CodexMap from './CodexMap.svelte';
 	import CodexRail from './CodexRail.svelte';
+	import CodexShip from './CodexShip.svelte';
 	import type CodexStage from './CodexStage.svelte';
 	import { loadStories } from './saveTuning';
 	import { holdRange } from './sharedRange';
@@ -27,6 +29,8 @@
 	const DATES = 'dates';
 	const LATEST = 'comments';
 	const MAP = 'systems';
+	const CLASSES = 'classes';
+	const SHIPS = 'ships';
 	/** The most that a search shows. */
 	const MOST_FOUND = 120;
 
@@ -76,7 +80,7 @@
 		if (admin) dates = (await import('$lib/data/orbitalVelocity/dates.json')).default as DateBook;
 	});
 	/** Shows the admin what a player would see. */
-	let asPlayer = $state(false);
+	let asPlayer = $state(true);
 	let stories = $state.raw<Record<string, string>>({});
 	const readStories = () =>
 		(stories = Object.fromEntries(Object.entries(STORIES).map(([id, { story }]) => [id, story])));
@@ -317,6 +321,49 @@
 							start={page.id}
 							entries={section.entries}
 							{onrelease}
+						/>
+					{/key}
+				{:else if section?.id === CLASSES && entry}
+					{#key entry.id}
+						<CodexClass
+							{section}
+							{entry}
+							{links}
+							admin={admin && !asPlayer}
+							creator={creator && !asPlayer}
+							{comments}
+							{preview}
+							{previewWeapon}
+							{previewCaptain}
+							onopen={open}
+							onchange={() => {
+								readStories();
+								changed++;
+							}}
+						/>
+					{/key}
+				{:else if section?.id === SHIPS && entry}
+					{#key entry.id}
+						<CodexShip
+							{section}
+							{entry}
+							{links}
+							admin={admin && !asPlayer}
+							creator={creator && !asPlayer}
+							local={local && !asPlayer}
+							{comments}
+							{preview}
+							{previewWeapon}
+							{previewCaptain}
+							onopen={open}
+							onchange={() => {
+								readStories();
+								changed++;
+							}}
+							onrelease={() => {
+								changed++;
+								onrelease();
+							}}
 						/>
 					{/key}
 				{:else if section && entry}

@@ -22,7 +22,6 @@ import type {
 	Outfit,
 	OutfitEffects,
 	PriceLevel,
-	ShipClass,
 	StationClassId,
 	SystemObject,
 	Weapon
@@ -30,7 +29,6 @@ import type {
 import { AILMENTS, HAZARDS } from './ailments';
 import { AMMO, ammoOf } from './ammo';
 import { ROCK_KINDS } from './asteroids';
-import { CAREERS, careerShips, type Career } from './careers';
 import { CARGO_GROUPS } from './cargoGroups';
 import { RARE } from './rareGoods';
 import type { CodexNotes } from './codexTypes';
@@ -57,8 +55,6 @@ import { LICENSES, outfitLicense } from './prices';
 import { REGIONS } from './regions';
 import { POD_INTERNALS, WRECKED_INTERNALS } from './shipLoss';
 import { SHIPS } from './ships';
-import { classLabel, sizeClassOf } from './sizeClasses';
-import { sizeNotes } from './sizeNotes';
 import { richnessOf, scoopRate } from './stars';
 import { STATIONS } from './stations';
 import { canSurvey, PLANET_CLASSES, SURVEY, surveyPay } from './survey';
@@ -66,54 +62,6 @@ import { temperamentIn } from './temperaments';
 import { WEAPONS } from './weapons';
 
 const amount = (value: number) => value.toLocaleString('en-US');
-
-const edgeOf = ({ edge, edgeBuilt }: Career) => (edgeBuilt ? edge : undefined);
-
-/** What a ship's size and class mean for whoever flies it. */
-export function shipNotes(ship: ShipClass): CodexNotes[] {
-	const size = { title: classLabel(sizeClassOf(ship)), ...sizeNotes(ship) };
-	const career = CAREERS.find(({ id }) => id === ship.career);
-	if (!career) return [size];
-	return [
-		size,
-		{
-			title: `${career.name} class`,
-			career: career.id,
-			text: `${career.about}. ${career.plays}`,
-			edge: edgeOf(career)
-		}
-	];
-}
-
-/** What the best ship of a class has the most of, by the label of the stat. */
-const LEADS: Record<string, (name: string, most: string) => string> = {
-	Haul: (name, most) => `The ${name} brings home the most, ${most} t.`,
-	Cargo: (name, most) => `The ${name} holds the most, ${most} t.`,
-	Seats: (name, most) => `The ${name} has the most seats, ${most}.`,
-	Jumps: (name, most) => `The ${name} goes the furthest, ${most} jumps on a full tank.`,
-	Speed: (name, most) => `The ${name} is the fastest, at ${most} m/s.`,
-	Turrets: (name, most) => `The ${name} has the most turrets, ${most}.`
-};
-
-/** What a class of ships has to offer, from the ships in it that are for sale. */
-export function classNotes(career: Career): CodexNotes[] {
-	const ships = careerShips(career).filter(({ special, notSold }) => !special && !notSold);
-	const notes: CodexNotes = { edge: edgeOf(career) };
-	if (ships.length) {
-		const [main] = career.stats;
-		const best = ships.reduce((a, b) => (main.value(b) > main.value(a) ? b : a));
-		const cheapest = ships.reduce((a, b) => (b.specs.price < a.specs.price ? b : a));
-		notes.good = [LEADS[main.label]?.(best.name, amount(main.value(best)))].filter(
-			(line) => !!line
-		);
-		notes.bad = [
-			ships.length > 1
-				? `The cheapest one, the ${cheapest.name}, costs ${formatCredits(cheapest.specs.price)}.`
-				: `The ${cheapest.name} is the only one for sale, and costs ${formatCredits(cheapest.specs.price)}.`
-		];
-	}
-	return notes.edge || notes.good ? [notes] : [];
-}
 
 const percent = (share: number) => `${Math.round(Math.abs(share) * 1000) / 10}%`;
 const tenths = (value: number) => Math.round(value * 10) / 10;

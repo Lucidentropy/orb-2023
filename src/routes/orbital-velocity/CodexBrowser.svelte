@@ -22,7 +22,9 @@
 </script>
 
 <div class="flex flex-col gap-5">
-	<p class="m-0 text-lg text-orb-muted">{section.about}</p>
+	{#each section.intro ?? [section.about] as line, at (at)}
+		<p class="m-0 max-w-4xl text-lg text-orb-muted">{line}</p>
+	{/each}
 	{#each groups as [group, entries] (group)}
 		<section class="m-0 flex flex-col gap-3">
 			{#if group}

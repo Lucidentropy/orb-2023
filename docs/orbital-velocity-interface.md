@@ -267,7 +267,9 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `IssueIcon` | Line pictures for the kinds of issue reports and the parts of the game they’re about |
 | `RatingBadge` | The mark of a combat rating, by its level: chevrons, then stars |
 | `DieFace` | One of the 18 symbols on the dice in bars |
-| `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `image` gives the address of a ready-made picture and `picture` draws one. `tag` puts a few words over each picture, such as an outfit’s size, and `centerTag` puts them in the middle of a `large` card instead of its corner, in capitals. `tier` puts a tier in its top right corner, such as T3, in the tier's color. `large` gives the pictures most of the card, `corner` puts a letter in its bottom right corner, and `onmenu` hears a right-click |
+| `ShowRail` | A row of `ShowCard`s that scrolls sideways, also with the mouse wheel. `image` gives the address of a ready-made picture and `picture` draws one. `card` draws the whole card instead, such as a `ShipCard`, and `onmenu` hears a right-click |
+| `ShowCard` | One card with a picture. `tag` puts a few words over the picture, such as an outfit’s size, and `backdropTag` puts them behind it on a `large` card, in big, faint capitals. `tier` goes in the top right corner in the tier's color, and `corner` puts a letter in the bottom right one. `large` gives the picture most of the card. With `headings`, its words grow with a card wider than a rail's |
+| `ShipCard` | The card for a ship, wherever ships are shown as thumbnails to pick from: a large `ShowCard` with its class, tier and size. Give it the ship and the line under its name. Never build another one. Rows with a small picture beside text, such as escorts, are too small for it |
 
 | Class | For |
 | --- | --- |

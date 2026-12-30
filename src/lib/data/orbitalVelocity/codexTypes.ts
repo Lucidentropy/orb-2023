@@ -1,5 +1,4 @@
 import type {
-	CareerId,
 	Asteroid,
 	HelmetId,
 	LinearColor,
@@ -46,16 +45,10 @@ interface CodexTable {
 	note?: string;
 }
 
-/** What something does for a player and what it costs them, or what it's for in words. */
+/** What something does for a player and what it costs them. */
 export interface CodexNotes {
-	title?: string;
-	/** Shows the icon of this class of ships by the title. */
-	career?: CareerId;
 	good?: string[];
 	bad?: string[];
-	text?: string;
-	/** What only this class of ships can do. */
-	edge?: string;
 }
 
 export interface CodexEntry {
@@ -104,6 +97,8 @@ export interface CodexSection {
 	/** What one of its entries is, such as "ship". */
 	noun: string;
 	about: string;
+	/** What its own page says in place of `about`, a paragraph each. */
+	intro?: string[];
 	entries: CodexEntry[];
 	/** How many more there are that the player hasn't come across. */
 	unseen?: number;

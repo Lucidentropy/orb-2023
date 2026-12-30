@@ -62,19 +62,19 @@ describe('the Codex', () => {
 
 	test('says what helps and what costs a pilot, a plain line each and never twice', () => {
 		const KINDS = [
-			...['ships', 'classes', 'sizes', 'weapons', 'outfitting', 'damage', 'regions'],
+			...['sizes', 'weapons', 'outfitting', 'damage', 'regions'],
 			...['planets', 'stations', 'asteroids', 'factions', 'crew', 'behaviors', 'cargo']
 		];
 		for (const id of KINDS)
 			for (const { name, notes } of entriesOf(all, id)) assert(notes?.length, `${id}: ${name}`);
 		for (const { id, entries } of all)
 			for (const { name, notes = [] } of entries)
-				for (const { title, good = [], bad = [], text, edge } of notes) {
+				for (const { good = [], bad = [] } of notes) {
 					const lines = [...good, ...bad];
-					assert(lines.length || text || edge, `${id}: ${name}`);
+					assert(lines.length, `${id}: ${name}`);
 					assert.equal(new Set(lines).size, lines.length, `${id}: ${name}`);
 					for (const line of lines) assert.match(line, /^\S.*\S\.$/, `${id}: ${name}`);
-					for (const words of [title, text, edge, ...lines])
+					for (const words of lines)
 						assert.doesNotMatch(
 							words ?? '',
 							/undefined|NaN|Infinity|null|\[object| {2}/,

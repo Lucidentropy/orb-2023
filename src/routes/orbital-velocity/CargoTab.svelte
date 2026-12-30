@@ -267,9 +267,8 @@
 
 	<p class="m-0 flex items-center gap-2 text-sm text-orb-muted">
 		<StatusIcon icon={specialty} class="size-5 text-orb-highlight" />
-		Built for {CARGO_GROUPS[specialty].name.toLowerCase()}: {specs.specialtyRoom} t takes 1 t of space{escorted
-			? ' in your own ship. Escorts have ordinary holds'
-			: ''}.
+		Specialty cargo is {CARGO_GROUPS[specialty].name.toLowerCase()}: {specs.specialtyRoom} t takes 1
+		t of space{escorted ? ' in your own ship. Escorts have ordinary holds' : ''}.
 	</p>
 </div>
 

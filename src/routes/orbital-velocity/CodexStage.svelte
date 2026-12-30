@@ -22,6 +22,8 @@
 		section: string;
 		/** Shows the ship this captain flies instead of the captain. */
 		aboard?: boolean;
+		/** Leaves out the box around it. */
+		bare?: boolean;
 		/** Draws a ship in the middle of a square canvas `size` CSS pixels wide. Returns false until it can. */
 		preview: (
 			ctx: CanvasRenderingContext2D,
@@ -49,7 +51,15 @@
 		) => boolean;
 	}
 
-	let { entry, section, aboard = false, preview, previewWeapon, previewCaptain }: Props = $props();
+	let {
+		entry,
+		section,
+		aboard = false,
+		bare = false,
+		preview,
+		previewWeapon,
+		previewCaptain
+	}: Props = $props();
 
 	const flown = $derived(aboard && entry.flies ? SHIPS[entry.flies] : null);
 	const name = $derived(flown?.name ?? entry.name);
@@ -123,7 +133,7 @@
 	});
 </script>
 
-<div class="game-well relative flex items-center justify-center">
+<div class={['relative flex items-center justify-center', !bare && 'game-well']}>
 	{#if live}
 		{#if state !== 'drawn'}
 			<div class="absolute inset-0 flex items-center justify-center">

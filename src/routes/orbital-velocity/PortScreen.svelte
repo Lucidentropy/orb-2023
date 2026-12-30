@@ -372,8 +372,8 @@
 						note: !kept
 							? 'Buy a ship, or trade yours in'
 							: kept > 1
-								? `${kept} of your ships are kept here`
-								: 'One of your ships is kept here'
+								? `${kept} of your ships are stored here`
+								: 'One of your ships is stored here'
 					},
 				own &&
 					port.outfitter && {

@@ -3,10 +3,8 @@
 	import type { CodexEntry, CodexSection } from '$lib/data/orbitalVelocity/codexTypes';
 	import { recordsOn } from '$lib/data/orbitalVelocity/gameEdits';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
-	import { shipBars } from '$lib/data/orbitalVelocity/shipBars';
 	import { ammoOf } from '$lib/data/orbitalVelocity/ammo';
 	import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
-	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 	import type { FactionId } from '$lib/types/orbitalVelocity';
 	import CodexComments from './CodexComments.svelte';
@@ -18,9 +16,6 @@
 	import CodexText from './CodexText.svelte';
 	import LiveryEditor from './LiveryEditor.svelte';
 	import { knownPilot, NAME_TOKENS } from './names';
-	import { TOOLS } from './screens';
-	import Late from './ui/Late.svelte';
-	import StatBars from './ui/StatBars.svelte';
 	import WeaponTuner from './WeaponTuner.svelte';
 	import type { ComponentProps } from 'svelte';
 
@@ -70,23 +65,10 @@
 
 	let editing = $state(false);
 	let tuning = $state(false);
-	let faction = $state<FactionId | null>(null);
-	/** Bumped as the tuner changes a ship in place, so the bars follow. */
-	let version = $state(0);
 
 	const page = $derived({ section: section.id, id: entry.id });
-	const ship = $derived(
-		section.id === 'ships' && entry.picture?.kind === 'ship' ? SHIPS[entry.picture.id] : null
-	);
-	const bars = $derived.by(() => {
-		void version;
-		return ship && shipBars(ship);
-	});
-	const barred = $derived(new Set(bars?.map(({ label }) => label)));
 	const facts = $derived(
-		entry.facts
-			.filter(([label]) => !barred.has(label))
-			.map(([label, value]) => ({ label, value, list: links.listOf(value) }))
+		entry.facts.map(([label, value]) => ({ label, value, list: links.listOf(value) }))
 	);
 	const brief = $derived(facts.filter(({ list }) => !list));
 	const paragraphs = $derived(
@@ -109,14 +91,9 @@
 			.filter((one) => one.entry.id !== entry.id || one.section !== section.id);
 	});
 	const flown = $derived(entry.flies && links.find('ships', entry.flies));
-	const captains = $derived(
-		(entry.captains ?? []).map((id) => links.find('pilots', id)).filter((one) => !!one)
-	);
-	const mentions = $derived(
-		links.mentionsOf(page, entry).filter((found) => !captains.includes(found))
-	);
+	const mentions = $derived(links.mentionsOf(page, entry));
 	const tunable = $derived(
-		!!ship || !!entry.weapon || (section.id === 'factions' && Object.hasOwn(FACTIONS, entry.id))
+		!!entry.weapon || (section.id === 'factions' && Object.hasOwn(FACTIONS, entry.id))
 	);
 </script>
 
@@ -235,25 +212,8 @@
 				</section>
 			{/if}
 			{#if local && tuning}
-				<div class="game-tone-admin game-rule min-w-0" oninputcapture={() => version++}>
-					{#if ship}
-						<Late load={TOOLS.tuner}>
-							{#snippet children(ShipTuner)}
-								<ShipTuner
-									inline
-									shipClass={ship.id}
-									onswap={(id) => onopen({ section: 'ships', id })}
-									onrelease={() => {
-										version++;
-										onrelease();
-									}}
-									onburn={() => {}}
-									{faction}
-									onfaction={(id) => (faction = id)}
-								/>
-							{/snippet}
-						</Late>
-					{:else if entry.weapon}
+				<div class="game-tone-admin game-rule min-w-0">
+					{#if entry.weapon}
 						<WeaponTuner weapon={WEAPONS[entry.weapon]} name={entry.name} {onrelease} />
 					{:else}
 						<LiveryEditor faction={entry.id as FactionId} />
@@ -291,15 +251,6 @@
 			{#if note}<p class="m-0 text-orb-muted">{note}</p>{/if}
 		</section>
 	{/each}
-	{#if bars}
-		<section class="m-0 flex flex-col gap-3">
-			<h4 class="game-heading m-0">Next to every other ship</h4>
-			<StatBars stats={bars} />
-		</section>
-	{/if}
-	{#if captains.length}
-		<CodexList title="Captains who fly it" found={captains} {onopen} />
-	{/if}
 	{#if mentions.length}
 		<CodexList title="Mentioned in" found={mentions} {onopen} />
 	{/if}

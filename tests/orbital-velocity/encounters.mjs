@@ -10,7 +10,7 @@ const { cargoSpaceOf, spaceTaken } = await data('missions');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { hardpointsOf, JUMP_FUEL, OUTFITS, spareMass } = await data('outfits');
 const { FACTIONS } = await data('factions');
-const { CAREERS } = await data('careers');
+const { buffsOf } = await data('classBuffs');
 const { SHIPS } = await data('ships');
 const { findSystem, pathBetween, SYSTEMS } = await data('systems/index');
 const languages = await data('languages');
@@ -303,11 +303,10 @@ describe('Effects of hits', () => {
 	test('the bonuses of the ship’s class have icons that never run out', () => {
 		const active = new ActiveEffects();
 		for (const { id, career } of Object.values(SHIPS)) {
-			const { passives = [] } = CAREERS.find((one) => one.id === career) ?? {};
 			const shown = active.now({ shipClass: id, ship: target(), sunshine: 0, truces: [] });
 			assert.deepEqual(
 				shown.map(({ name, left, good }) => [name, left, good]),
-				passives.map(({ name }) => [name, null, true])
+				buffsOf(career).map(({ name }) => [name, null, true])
 			);
 			for (const { about } of shown) assert.doesNotMatch(about, /undefined|NaN/);
 		}
