@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterEach, describe, test } from 'node:test';
+import { afterEach, beforeEach, describe, test } from 'node:test';
 import { api, data, database } from './game.mjs';
 
 const { COMMENTS, readCommentText } = await data('comments');
@@ -52,6 +52,8 @@ const row = (changes = {}) => ({
 });
 
 describe('Comments in the Codex', () => {
+	// Pieces of queries that server files make as they load are in there too.
+	beforeEach(() => database.reset());
 	afterEach(() => database.reset());
 
 	test('are written down with whoever is signed in, whatever the request says', async () => {
