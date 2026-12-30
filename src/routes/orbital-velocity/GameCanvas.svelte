@@ -8540,7 +8540,9 @@
 			]
 		},
 		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
-		...(!started && rights.admin ? [{ label: 'Ship Creator', href: SHIP_CREATOR_PATH }] : []),
+		...(!started && rights.admin
+			? [{ label: 'Ship Creator', tone: 'admin' as const, href: SHIP_CREATOR_PATH }]
+			: []),
 		...(adminMenu.length ? [{ label: 'Admin', tone: 'admin' as const, items: adminMenu }] : []),
 		...(started
 			? [
