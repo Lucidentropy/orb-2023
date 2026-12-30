@@ -72,7 +72,7 @@
 	} from '$lib/data/orbitalVelocity/crew';
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
-	import { hasUndesiredCargo } from '$lib/data/orbitalVelocity/shipCareers';
+	import { hasUndesiredCargo, isUnscannable } from '$lib/data/orbitalVelocity/shipCareers';
 	import { canTow, drawIn, GEAR_PACE, hulkMass, hulkName, salvageLeft, SALVAGE } from '$lib/data/orbitalVelocity/salvage';
 	import { crewOf, SHIP_ACCENTS, SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 	import { matchingPreset, PRESETS, RADAR_RANGE_ORDER } from '$lib/data/orbitalVelocity/options';
@@ -6808,12 +6808,16 @@
 			me,
 			going.scans ? 1 : LAW.scans * (1 - bonus('scans'))
 		);
-		if (started && carrying(started.faction))
-			notify(
-				`${nameOf(started.id)} is scanning your hold. Get clear of it, or pay the fine`,
-				'alert'
-			);
-		if (finished && carrying(finished.faction))
+		const unscannable = isUnscannable(ownShip.shipClass);
+		if (started && carrying(started.faction)) {
+			if (unscannable) notify(`${nameOf(started.id)} tried to scan your hold and got nothing`);
+			else
+				notify(
+					`${nameOf(started.id)} is scanning your hold. Get clear of it, or pay the fine`,
+					'alert'
+				);
+		}
+		if (finished && !unscannable && carrying(finished.faction))
 			sendToServer({ type: 'scanned', faction: finished.faction });
 		const rules = factionOf(system);
 		if (!pursuit && !pursued && rules && rules !== 'pirates' && !atTruce(rules)) {

@@ -92,6 +92,10 @@ export const LEAPS: { freelancer: number; ships: Partial<Record<ShipClassId, num
 export const hasUndesiredCargo = (shipClass: ShipClassId): boolean =>
 	SHIP_CAREERS[shipClass] === 'miner';
 
+/** Whether patrols and customs can't tell what's in a ship's hold. */
+export const isUnscannable = (shipClass: ShipClassId): boolean =>
+	SHIP_CAREERS[shipClass] === 'freelancer';
+
 /** Ships of a career up to this tier are for anyone with the money, with no license. */
 export const OPEN_TIERS = 3;
 

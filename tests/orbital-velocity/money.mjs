@@ -740,6 +740,25 @@ describe('Fines, bribes and hires', () => {
 		poor.say('scanned', { faction: 'white' });
 		assert.equal(poor.saved().credits, 0);
 	});
+	test('a patrol takes what a pilot is smuggling, and finds nothing on a Freelancer ship', async () => {
+		const job = {
+			...taken(FIRST_JOB, 1),
+			id: 'smuggled',
+			kind: 'smuggling',
+			cargo: { kind: 'goods', name: 'stimulants', good: 'stims', tons: 4, pickup: 'start' },
+			loaded: true
+		};
+		const start = { missions: [job], credits: 1e6, landed: null };
+		const hauler = await join({ ...start, ship: newShip('light-freighter') });
+		hauler.say('scanned', { faction: 'white' });
+		const fined = hauler.saved();
+		assert.deepEqual([fined.missions, fined.record.missionsFailed], [[], 1]);
+		assert.ok(fined.credits < 1e6);
+		const courier = await join({ ...start, ship: newShip('courier') });
+		courier.say('scanned', { faction: 'white' });
+		const clear = courier.saved();
+		assert.deepEqual([clear.missions.length, clear.credits], [1, 1e6]);
+	});
 	test('an honest hold isn’t fined', async () => {
 		const { say, saved } = await join({ cargo: { water: 2 }, landed: null });
 		say('scanned', { faction: 'white' });

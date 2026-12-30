@@ -198,11 +198,24 @@ export const CAREERS: Career[] = [
 		name: 'Freelancer',
 		about: 'Special missions for special people',
 		plays: 'You race the clock and dodge patrols.',
-		edge: `Goes ${LEAPS.freelancer} systems in one jump, and the ${SHIPS.azimuth.name} goes ${leapOf(SHIPS.azimuth)}.`,
+		edge: `Can’t be scanned, and goes ${LEAPS.freelancer} systems in one jump. The ${SHIPS.azimuth.name} goes ${leapOf(SHIPS.azimuth)}.`,
 		edgeBuilt: true,
-		planned: ['Much harder to scan, and patrols try it far less often.'],
+		passives: [
+			{
+				name: 'No Questions Asked',
+				about:
+					'Patrols and customs can’t scan you, so you can count on getting smuggling jobs through.'
+			},
+			{
+				name: 'Long Jump',
+				about: `Goes ${LEAPS.freelancer} systems in one jump, and the ${SHIPS.azimuth.name} goes ${leapOf(SHIPS.azimuth)}.`
+			}
+		],
 		missions: {
-			open: [{ name: 'Timed deliveries', built: 'anyone' }, { name: 'Smuggling' }],
+			open: [
+				{ name: 'Timed deliveries', built: 'anyone' },
+				{ name: 'Smuggling', built: 'anyone' }
+			],
 			high: [{ name: 'Blockade runs' }]
 		},
 		access: 'Reputation with smugglers. Get a wanted pilot past a blockade',
@@ -213,15 +226,14 @@ export const CAREERS: Career[] = [
 		name: 'Fighter pilot',
 		about: 'Kill often, die often',
 		plays: 'They can’t go far, so you fight close to help.',
-		edge: 'Burns no fuel in its afterburner, and gets energy back for each ship it disables.',
+		edge: 'Gets energy back for each ship it disables.',
 		edgeBuilt: true,
 		passives: [
 			{
 				name: 'Trinity Engine',
 				about:
-					'Ships with this engine type share shield, afterburner, and weapon power. More damage for higher risk.'
+					'Links shield, weapons, and afterburner to the same energy source for more damage, but higher risk.'
 			},
-			{ name: 'Fuel-free afterburner', about: 'The afterburner never uses any fuel.' },
 			{ name: 'Kill recharge', about: 'Disabling a ship gives some energy back.' }
 		],
 		missions: {

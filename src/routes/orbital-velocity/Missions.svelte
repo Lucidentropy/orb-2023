@@ -42,6 +42,7 @@
 
 	const ICONS: Record<MissionKind, StatusIconId> = {
 		bulk: 'freight',
+		smuggling: 'contraband',
 		delivery: 'freight',
 		passengers: 'passengers',
 		repair: 'equipmentSpare',
@@ -96,7 +97,10 @@
 	const madeFor = (sizeClass: MissionOffer['sizeClass']) =>
 		sorted(
 			(offers ?? []).filter(
-				(offer) => offer.sizeClass === sizeClass && !offer.career && offer.kind !== 'project'
+				(offer) =>
+					offer.sizeClass === sizeClass &&
+					!offer.career &&
+					!['project', 'smuggling'].includes(offer.kind)
 			)
 		);
 	const madeForCareers = (mine: boolean): Group[] =>
@@ -108,6 +112,8 @@
 		);
 	let community = $derived(sorted((offers ?? []).filter(({ kind }) => kind === 'project')));
 
+	let smuggling = $derived(sorted((offers ?? []).filter(({ kind }) => kind === 'smuggling')));
+
 	interface Group {
 		name: string;
 		list: (MissionOffer | Mission)[];
@@ -117,6 +123,7 @@
 		[
 			{ name: community.length > 1 ? 'Community goals' : 'Community goal', list: community },
 			...madeForCareers(true),
+			{ name: 'Smuggling', list: smuggling },
 			{ name: `For size ${own.letter} ships`, list: madeFor(own.id) },
 			{ name: 'For any ship', list: madeFor(null) }
 		].filter(({ list }) => list.length)

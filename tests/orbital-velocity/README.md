@@ -65,6 +65,7 @@ The Sandbox's Tests tab (`/orbital-velocity/test`) sets up a scene for each mech
 | `mining.mjs`      | Rock setups, layers, styles and mixed rocks, what rocks hold, what a scoop pulls in, and who buys minerals          |
 | `cargo.mjs`       | Goods that spoil or age, cargo that grows, melts or blows up, timed deliveries, and pay for a trip without fighting |
 | `bulk.mjs`        | Freight barons: holds, prices and pay per trip, and the contracts only they can take                              |
+| `smuggling.mjs`   | Smuggling jobs: where they go, pay, deadlines and warnings, and ships that patrols and customs can’t scan         |
 | `debris.mjs`      | Crates adrift: what ships leave, sharing them between players, tractor beams, breakups others see, escape pods      |
 | `gamepad.mjs`     | The controller: what each button does in each mode, what's held when a window opens, and which control is next |
 | `radial.mjs`      | The radial menu: which place is pointed at, and what goes under More when a ring is full                             |

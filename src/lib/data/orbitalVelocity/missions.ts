@@ -1,3 +1,4 @@
+import { leapOf } from '$lib/orbitalVelocity/leaps';
 import { hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import type {
 	CareerId,
@@ -39,6 +40,7 @@ import { bannedBy, PATROL_WORK } from './patrols';
 import { LICENSES } from './prices';
 import { deliveriesTo, isDerelict, PROJECTS } from './projects';
 import { factionOf, regionOf } from './regions';
+import { isUnscannable } from './shipCareers';
 import { SHIPS, strengthOf } from './ships';
 import { bigEnough, classTag, SIZE_CLASSES, sizeClassById, sizeClassOf } from './sizeClasses';
 import { canSurvey, PLANET_CLASSES, planetClassOf, SURVEY, surveyPay } from './survey';
@@ -85,6 +87,7 @@ export const MISSIONS = {
 export const MISSION_KINDS: Record<MissionKind, string> = {
 	delivery: 'Delivery',
 	bulk: 'Bulk contract',
+	smuggling: 'Smuggling',
 	passengers: 'Passengers',
 	bounty: 'Bounty',
 	strike: 'Strike',
@@ -1187,6 +1190,11 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 		facts.push(['Time', left ? `${clockText(left)}${'loaded' in mission ? ' left' : ''}` : 'Up']);
 		facts.push(['Pays when late', formatCredits(mission.pay * LATE_PAY)]);
 	}
+	if (mission.kind === 'smuggling')
+		facts.push([
+			'Patrols',
+			'Take it and fine you if they scan you. They can’t scan Freelancer ships'
+		]);
 	if (favor) facts.push(['Standing', `+${favor.amount} with ${FACTIONS[favor.faction].name}`]);
 	if (mission.license) facts.push(['Earns you', LICENSES[mission.license].name]);
 	if (hunter && !('hunterDone' in mission && mission.hunterDone))
@@ -1207,6 +1215,12 @@ export const distanceOf = ({ jumps, search }: MissionOffer, near = 'In system'):
 	return jumps ? `${jumps} ${jumps === 1 ? 'jump' : 'jumps'}` : near;
 };
 
+/** Whether a ship can't get to where an offer goes before its deadline, going by jumps along the lanes. */
+const isTooFar = (mission: MissionOffer | Mission, own: ShipClassId): boolean =>
+	!('deadline' in mission) &&
+	mission.days !== null &&
+	Math.ceil(mission.jumps / leapOf(SHIPS[own])) > mission.days;
+
 /** The labels to show on a mission: its kind, and what to watch out for in the pilot's `own` ship. */
 export function tagsOf(
 	mission: MissionOffer,
@@ -1220,6 +1234,12 @@ export function tagsOf(
 		...(mission.seconds ? [{ label: 'Timed', warning: true }] : []),
 		...(mission.cargo?.kind === 'goods' && mission.cargo.trait
 			? [CARGO_TRAITS[mission.cargo.trait]].map(({ label, warning }) => ({ label, warning }))
+			: []),
+		...(mission.kind === 'smuggling' && own && !isUnscannable(own)
+			? [{ label: 'Patrols can scan your ship', warning: true }]
+			: []),
+		...(own && isTooFar(mission, own)
+			? [{ label: 'Your ship needs more days than this', warning: true }]
 			: []),
 		...(mission.hunter || mission.ships ? [{ label: fight, warning: true }] : []),
 		{ label: distanceOf(mission) }

@@ -179,6 +179,19 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'smuggling',
+		group: 'Missions',
+		label: 'Smuggle past a blockade',
+		about:
+			'You fly a Blockade runner, and every patrol here scans whoever comes close. Land, take the smuggling job at the Mission center and fly right past the Corvettes on the way to the other port. They get nothing. To compare, start this test over, switch to a Heavy freighter and do the same: once one has been next to you for a few seconds you’re fined and the job is lost.',
+		commands: [
+			{ do: 'mission', what: 'smuggling' },
+			{ do: 'setting', law: true, events: ['blockade'] },
+			{ do: 'player', ship: 'blockade-runner' },
+			{ do: 'spawn', ship: 'corvette', count: 3, faction: 'white', stance: 'idle', bearing: 90, distance: 1100 }
+		]
+	},
+	{
 		id: 'fuel',
 		group: 'Landing',
 		label: 'Pay for fuel',

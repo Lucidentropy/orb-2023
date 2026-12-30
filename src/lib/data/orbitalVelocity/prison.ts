@@ -17,6 +17,7 @@ import { FACTIONS } from './factions';
 import { formatCredits } from './goods';
 import { isObject } from './lookTuning';
 import { contrabandFor, isHostileTo, portFaction } from './law';
+import { isUnscannable } from './shipCareers';
 import { placePlanet, PLANET_LOOKS } from './planets';
 import { PRISON_PLACES } from './prisonPlaces';
 import { counted, shiftStanding } from './record';
@@ -361,12 +362,16 @@ export const isHeld = ({ sentence, events }: Pick<PilotSave, 'sentence' | 'event
  * have paid to land, and that includes nobody looking.
  */
 export function caughtWith(
-	save: Pick<PilotSave, 'cargo' | 'ship' | 'spares' | 'quest' | 'dominated' | 'standing'>,
+	save: Pick<
+		PilotSave,
+		'cargo' | 'ship' | 'spares' | 'missions' | 'quest' | 'dominated' | 'standing'
+	>,
 	port: SystemObject
 ): GoodId[] {
 	const faction = portFaction(port);
 	if (!faction || faction === 'pirates' || save.quest || save.dominated.includes(port.id))
 		return [];
+	if (isUnscannable(save.ship.shipClass)) return [];
 	const { standing } = save;
 	if ((standing[faction] ?? 0) > PRISON.wanted || isHostileTo(standing, faction)) return [];
 	return contrabandFor(save, faction).goods.map(([good]) => good);

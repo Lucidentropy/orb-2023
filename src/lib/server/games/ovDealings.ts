@@ -19,7 +19,8 @@ import {
 	ratingOf,
 	repairsCost,
 	salaryOf,
-	shipBribe
+	shipBribe,
+	smuggledPast
 } from '$lib/data/orbitalVelocity/law';
 import {
 	afterLesson,
@@ -57,6 +58,7 @@ import { isLetter } from '$lib/data/orbitalVelocity/mail';
 import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { effectsOf, OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
 import { counted, feltBy } from '$lib/data/orbitalVelocity/record';
+import { isUnscannable } from '$lib/data/orbitalVelocity/shipCareers';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { canWear, COSMETICS, isCosmetic, withWorn } from '$lib/data/orbitalVelocity/cosmetics';
 import { cantDemand, TRIBUTE, tributeDue, wavesOf } from '$lib/data/orbitalVelocity/tribute';
@@ -65,6 +67,7 @@ import type {
 	BarNote,
 	FactionId,
 	GoodId,
+	Mission,
 	OrbitalVelocityServerMessage,
 	PilotSave,
 	SavedShip,
@@ -133,6 +136,8 @@ export interface DealingRoom {
 	/** Sets cargo from a pilot's hold adrift behind their ship. */
 	jettison(id: string, good: GoodId, loads: number[]): void;
 	empty(ship: string): void;
+	/** Fails missions whose cargo was taken off a pilot. */
+	seize(id: string, missions: Mission[]): void;
 	/** A crate adrift where the pilot is. */
 	crate(id: string, crate: unknown): AdriftCrate | null;
 	/** Takes a crate away for everyone, or shows it again to a pilot who couldn't take it. */
@@ -341,6 +346,7 @@ export class Dealings {
 	/** A patrol looked through the hold: contraband is taken and fined for, and they think less of the pilot. */
 	private scanned(id: string, save: PilotSave, faction: FactionId | null): void {
 		if (!faction || faction === 'pirates' || !this.room.due(id, 'scan', GAP.scan)) return;
+		if (isUnscannable(save.ship.shipClass)) return;
 		const found = contrabandFor(save, faction);
 		const tons = found.goods.reduce((sum, [, held]) => sum + held, 0);
 		if (!tons && !found.outfits.length)
@@ -356,6 +362,7 @@ export class Dealings {
 			standing: feltBy(save.standing, faction, FACTIONS[faction].law.penalties.caught),
 			record: counted(save.record, { timesFined: 1, finesPaid: fine })
 		});
+		this.room.seize(id, smuggledPast(save.missions, faction));
 		this.room.send(id, { type: 'fined', faction, fine, tons });
 	}
 

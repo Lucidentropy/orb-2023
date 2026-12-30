@@ -1,6 +1,7 @@
 import type {
 	FactionId,
 	GoodId,
+	Mission,
 	PilotRecord,
 	PilotSave,
 	ShipClassId,
@@ -157,12 +158,30 @@ export function repairsCost(shipClass: ShipClassId): number {
 	return Math.round(Math.max(LAW.leastRepairs, asked) / 100) * 100;
 }
 
-/** The contraband a faction's patrol would find on a pilot: goods and spares in the hold, and outfits on the ship. */
+/** The smuggling jobs whose load is aboard and that a faction minds. */
+export const smuggledPast = (missions: Mission[], faction: FactionId): Mission[] =>
+	missions.filter(
+		({ kind, loaded, cargo }) =>
+			kind === 'smuggling' &&
+			loaded &&
+			cargo?.kind === 'goods' &&
+			!!cargo.good &&
+			isContraband(cargo.good, faction)
+	);
+
+/**
+ * The contraband a faction's patrol would find on a pilot: goods and spares in the hold, what
+ * they're smuggling for someone, and outfits on the ship.
+ */
 export function contrabandFor(
-	{ cargo, ship, spares }: Pick<PilotSave, 'cargo' | 'ship' | 'spares'>,
+	{ cargo, ship, spares, missions }: Pick<PilotSave, 'cargo' | 'ship' | 'spares' | 'missions'>,
 	faction: FactionId
 ): { goods: [GoodId, number][]; outfits: string[]; worth: number } {
-	const goods = (Object.entries(cargo) as [GoodId, number][]).filter(
+	const aboard = { ...cargo };
+	for (const { cargo: load } of smuggledPast(missions, faction))
+		if (load?.kind === 'goods' && load.good)
+			aboard[load.good] = (aboard[load.good] ?? 0) + load.tons;
+	const goods = (Object.entries(aboard) as [GoodId, number][]).filter(
 		([good, tons]) => tons > 0 && isContraband(good, faction)
 	);
 	const outfits = [...ship.mounts, ...ship.outfits, ...spares.map(({ id }) => id)].flatMap((id) =>
@@ -174,7 +193,7 @@ export function contrabandFor(
 
 /** Whether a pilot is carrying anything some lawful faction would fine them for. */
 export const carriesContraband = (
-	pilot: Pick<PilotSave, 'cargo' | 'ship' | 'spares'>,
+	pilot: Pick<PilotSave, 'cargo' | 'ship' | 'spares' | 'missions'>,
 	faction: FactionId
 ) => {
 	const { goods, outfits } = contrabandFor(pilot, faction);

@@ -10,6 +10,7 @@ import { TEST_SHIPS, testShipFit } from './testShips';
 export const RANDOM_MISSIONS = {
 	delivery: 'Delivery',
 	bulk: 'Freight baron contract',
+	smuggling: 'Smuggling',
 	passengers: 'Passengers',
 	repair: 'Repair',
 	service: 'Faction work',

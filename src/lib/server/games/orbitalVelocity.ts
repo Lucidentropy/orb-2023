@@ -62,7 +62,9 @@ import { FIRST_JOB } from '$lib/data/orbitalVelocity/intro';
 import {
 	isFriendlyPort,
 	landingRefused,
+	contrabandFor,
 	portFaction,
+	smuggledPast,
 	shipDiscountAt
 } from '$lib/data/orbitalVelocity/law';
 import {
@@ -101,6 +103,7 @@ import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { bulkOffersAt } from '$lib/data/orbitalVelocity/bulkMissions';
 import { projectOffersAt } from '$lib/data/orbitalVelocity/projectMissions';
 import { searchOffersAt } from '$lib/data/orbitalVelocity/searches';
+import { smugglingOffersAt } from '$lib/data/orbitalVelocity/smuggling';
 import { specialOffersAt } from '$lib/data/orbitalVelocity/specialMissions';
 import { dayAboard } from '$lib/data/orbitalVelocity/cargoAging';
 import { mixedAge } from '$lib/data/orbitalVelocity/cargoTraits';
@@ -1125,6 +1128,7 @@ export const orbitalVelocity = {
 			return [
 				...projectOffersAt(system, port),
 				...bulkOffersAt(system, port, Date.now()),
+				...smugglingOffersAt(system, port, Date.now()),
 				...specialOffersAt(system, port, Date.now()),
 				...searchOffersAt(system, port, Date.now()),
 				...boardAt(system, port, Date.now(), save.standing)
@@ -1314,6 +1318,10 @@ export const orbitalVelocity = {
 			},
 			jettison: putOverboard,
 			empty,
+			seize(id, missions) {
+				const account = accounts.get(id);
+				if (account) fail(id, account, missions);
+			},
 			crate(id, which) {
 				const crate = adrift.find(pilots.get(id)?.system?.id ?? '', which);
 				return crate?.finder && crate.finder !== id ? null : crate;
@@ -1665,16 +1673,22 @@ export const orbitalVelocity = {
 		}
 
 		/** A pilot's save once customs has been through their hold, which gets some arrested. */
-		function throughCustoms(save: PilotSave, pilot: Pilot): PilotSave {
+		function throughCustoms(save: PilotSave, pilot: Pilot, news: MissionNews): PilotSave {
 			const port = portOf(pilot);
 			const found = port ? caughtWith(save, port) : [];
-			if (!port || !found.length || isHeld(save)) return save;
+			const faction = port && portFaction(port);
+			if (!port || !faction || !found.length || isHeld(save)) return save;
+			const seized = smuggledPast(save.missions, faction);
+			const tons = new Map(contrabandFor(save, faction).goods);
 			const cargo = { ...save.cargo };
 			for (const good of found) delete cargo[good];
 			const goods = new Intl.ListFormat('en-GB').format(
-				found.map((good) => `${save.cargo[good]} t of ${GOODS[good].name.toLowerCase()}`)
+				found.map((good) => `${tons.get(good)} t of ${GOODS[good].name.toLowerCase()}`)
 			);
-			return withEvent({ ...save, cargo }, 'arrested-contraband', { port: port.name, goods });
+			news.failed.push(...seized);
+			const missions = save.missions.filter((mission) => !seized.includes(mission));
+			const left = settle({ ...save, cargo, missions }, { done: [], failed: seized, notes: [] });
+			return withEvent(left, 'arrested-contraband', { port: port.name, goods });
 		}
 
 		/** Moves on the missions that go to the port a pilot has landed at, and pays for the ones that end there. */
@@ -1703,7 +1717,7 @@ export const orbitalVelocity = {
 			}
 			const there = withMissionEvents({ ...save, missions }, reached, 'arrived');
 			const settled = settle(there, news, true);
-			keep(id, account, flewIn ? throughCustoms(settled, pilot) : settled);
+			keep(id, account, flewIn ? throughCustoms(settled, pilot, news) : settled);
 			for (const { project } of news.done)
 				if (project) news.notes.push(contribute(id, account, project));
 			news.notes = [...new Set(news.notes)];

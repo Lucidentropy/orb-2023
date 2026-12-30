@@ -13,6 +13,7 @@ import {
 import { boardAt, MISSIONS, portsOf } from '$lib/data/orbitalVelocity/missions';
 import { STORY_STEPS } from '$lib/data/orbitalVelocity/missionStories';
 import { searchOffersAt } from '$lib/data/orbitalVelocity/searches';
+import { smugglingOffersAt } from '$lib/data/orbitalVelocity/smuggling';
 import { specialOffersAt } from '$lib/data/orbitalVelocity/specialMissions';
 import { objectProps } from '$lib/data/orbitalVelocity/objectTuning';
 import { phenomenonLook } from '$lib/data/orbitalVelocity/phenomena';
@@ -129,6 +130,8 @@ function offersFrom(
 			.filter(SPECIAL_KINDS[what]!)
 			.map((offer) => ({ offer }));
 	if (what === 'bulk') return bulkOffersAt(system, port, time).map((offer) => ({ offer }));
+	if (what === 'smuggling')
+		return smugglingOffersAt(system, port, time).map((offer) => ({ offer }));
 	if (what === 'search') return searchOffersAt(system, port, time).map((offer) => ({ offer }));
 	return boardAt(system, port, time)
 		.filter(({ kind }) => kind === what)

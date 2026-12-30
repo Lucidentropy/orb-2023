@@ -26,6 +26,7 @@ import { MISSION_KINDS, MISSIONS } from './missions';
 import { MISSION_SQUADS, squadStrength } from './missionShips';
 import { AFTERBURNER, OUTFITS } from './outfits';
 import { PATROL_WORK } from './patrols';
+import { SMUGGLING } from './smuggling';
 import { PING } from './ping';
 import { PLUNDER } from './plunder';
 import { SALVAGE, salvageIn } from './salvage';
@@ -329,6 +330,7 @@ const law = (): CodexEntry => ({
 			'Patrols that scan you',
 			`${percent(LAW.scans)}, or ${percent(LAW.blockadeScans)} in a blockade`
 		],
+		['Ships they can’t scan', 'Freelancer class'],
 		[
 			'A port’s bribe',
 			`From ${percent(LAW.portBribe)} of your ship’s price, ${formatCredits(LAW.leastPortBribe)} at least`
@@ -772,6 +774,21 @@ const JOBS: Record<MissionKind, () => Job> = {
 					];
 				})
 			}
+		]
+	}),
+	smuggling: () => ({
+		description: 'Bring contraband to a port where it’s illegal.',
+		text: [
+			'Any ship can take these. If a patrol scans you, though, it takes the load and fines you, and you lose the job. Patrols can’t scan Freelancer ships.',
+			'Some have to be there a day sooner than a ship that goes one system at a time can manage. Those pay the most.'
+		],
+		facts: [
+			['Pays', `${SMUGGLING.pay}× what an honest delivery of the same load does`],
+			['Reach', `${span(SMUGGLING.reach)} jumps`],
+			[
+				'In a hurry',
+				`${percent(SMUGGLING.rushShare)} of those ${SMUGGLING.rushFrom} jumps away or further, for ${SMUGGLING.rushPay}× the pay`
+			]
 		]
 	}),
 	passengers: () => ({

@@ -3354,6 +3354,7 @@ export interface MissionPlace {
 export type MissionKind =
 	| 'delivery'
 	| 'bulk'
+	| 'smuggling'
 	| 'passengers'
 	| 'bounty'
 	| 'strike'
