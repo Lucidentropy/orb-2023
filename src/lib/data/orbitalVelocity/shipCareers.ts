@@ -72,8 +72,8 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 	caliper: 'commander',
 	bellwether: 'commander',
 	mantle: 'commander',
+	nutcracker: 'commander',
 
-	nutcracker: 'fleet-captain',
 	crucible: 'fleet-captain',
 	dreadnought: 'fleet-captain',
 	anvil: 'fleet-captain',
@@ -144,8 +144,8 @@ export const SHIP_RATINGS: Partial<Record<ShipClassId, number>> = {
 	caliper: 3,
 	bellwether: 3,
 	mantle: 5,
+	nutcracker: 6,
 
-	nutcracker: 1,
 	crucible: 2,
 	anvil: 3,
 	dreadnought: 4,
