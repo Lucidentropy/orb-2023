@@ -1203,7 +1203,7 @@
 						>
 							{entry.name}
 							{#if tier}
-								<span class="block text-center text-sm text-orb-highlight"
+								<span class="block text-center text-sm" style:color="var(--game-tier-{tier})"
 									>{'★'.repeat(tier)}<span class="opacity-25">{'★'.repeat(6 - tier)}</span></span
 								>
 							{/if}

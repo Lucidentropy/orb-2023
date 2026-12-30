@@ -189,6 +189,10 @@
 		sold.filter(({ id, maker }) => (from ? maker === from : ofKind(id)) && ofClass(id))
 	);
 
+	/** The first word of a ship's class, which is all that fits on its card. */
+	const classWord = ({ career }: ShipClass): string =>
+		CAREERS.find(({ id }) => id === career)?.name.split(' ')[0] ?? '';
+
 	interface ShipCalling {
 		name: string;
 		icon: StatusIconId;
@@ -274,6 +278,7 @@
 					ships.find(({ id }) => id !== current) ??
 					ships[0])
 	);
+	let tierTone = $derived(ship.careerTier ? `var(--game-tier-${ship.careerTier})` : undefined);
 
 	/** The pilot's own ship that's shown, which can be renamed. */
 	let yoursShown = $derived(kept ?? (port && ship?.id === current ? owned[0] : null));
@@ -814,8 +819,10 @@
 							{#if calling}{@render classTag(calling)}{/if}
 							<span class="game-tag">{size.name}</span>
 							<HoverTip class="game-tag pointer-events-auto gap-2">
-								Tier {shipTech(ship)}
-								<span class="block w-14"><Blocks lit={shipTech(ship)} of={tiers} /></span>
+								<span style:color={tierTone}>Tier {shipTech(ship)}</span>
+								<span class="block w-14">
+									<Blocks lit={shipTech(ship)} of={tiers} tone={tierTone} />
+								</span>
 								{#snippet tip()}
 									<span
 										class="block border border-border bg-bg-deep px-3 py-1.5 text-base tracking-normal whitespace-normal normal-case"
@@ -908,6 +915,9 @@
 						items={ships}
 						picked={ship.id}
 						label={port ? 'Ships for sale' : 'Ships'}
+						tag={classWord}
+						centerTag
+						tier={({ careerTier }) => careerTier}
 						corner={(option) => sizeClassOf(option).letter}
 						onpick={({ id }) => (chosen = id)}
 						onmenu={(event, option) => openMenu(event, option.name, saleActions(option))}

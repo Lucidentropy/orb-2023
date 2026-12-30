@@ -175,7 +175,10 @@
 					aria-current={tier === reached}
 				>
 					<div class="flex items-center justify-between gap-2">
-						<span class={['game-text text-xl', open ? 'text-white' : 'text-orb-muted']}>
+						<span
+							class={['game-text text-xl', !open && 'opacity-60']}
+							style:color="var(--game-tier-{tier})"
+						>
 							Tier {tier}
 						</span>
 						{#if !open}<StatusIcon icon="lock" class="size-4 text-orb-subtle" />{/if}

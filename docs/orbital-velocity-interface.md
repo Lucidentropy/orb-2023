@@ -64,6 +64,7 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 | Another player on the map | `--game-pilot` | `--game-radar-player` | `text-(--game-pilot)` |
 | A special captain's name, everywhere | `--game-captain` | `#9d9bff` | `text-(--game-captain)` |
 | An elite captain's name, everywhere | `--game-elite` | `#ff86cf` | `text-(--game-elite)` |
+| A ship's tier, 1 to 6: gray, white, green, blue, purple, orange | `--game-tier-1` to `--game-tier-6` | `#9d9d9d`, `#fff`, `#1eff00`, `#3d95ff`, `#b968ff`, `#ff8000` | `var(--game-tier-{tier})` |
 | Systems with a station that pays the pilot, on the map | `--game-tribute` | `#b36bff` | `text-(--game-tribute)` |
 | Tools only testers have | `--game-tester` | `#c77dff` | `game-tone-tester` |
 | Tools only admins have, or only the dev machine | `--game-admin` | `#ff9a4d` | `game-tone-admin` |
@@ -265,7 +266,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `IssueIcon` | Line pictures for the kinds of issue reports and the parts of the game they’re about |
 | `RatingBadge` | The mark of a combat rating, by its level: chevrons, then stars |
 | `DieFace` | One of the 18 symbols on the dice in bars |
-| `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `image` gives the address of a ready-made picture and `picture` draws one. `tag` puts a few words over each picture, such as an outfit’s size. `large` gives the pictures most of the card, `corner` puts a letter in its bottom right corner, and `onmenu` hears a right-click |
+| `ShowRail` | A row of cards with pictures that scrolls sideways, also with the mouse wheel. `image` gives the address of a ready-made picture and `picture` draws one. `tag` puts a few words over each picture, such as an outfit’s size, and `centerTag` puts them in the middle of a `large` card instead of its corner, in capitals. `tier` puts a tier in its top right corner, such as T3, in the tier's color. `large` gives the pictures most of the card, `corner` puts a letter in its bottom right corner, and `onmenu` hears a right-click |
 
 | Class | For |
 | --- | --- |

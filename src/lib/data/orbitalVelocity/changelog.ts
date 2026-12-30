@@ -25,7 +25,8 @@ export const CHANGELOG: Release[] = [
 			'Every ship in a class has a tier now, from 1 to 6, and the best one is always tier 6. It takes the place of a ship’s tech level, so a tier 3 ship is for sale at ports of tech 3 and up.',
 			'The higher a ship’s tier, the less often you’ll see one flying around, most of all where the ports’ tech is lower than its tier.',
 			'Ships of tier 1 to 3 don’t need a license anymore, whatever their size. Any yard that can build the Caravan sells it now, so its license is gone.',
-			'The Career tab of the Status window is called Stats now, and your ranks are on the Skills page.'
+			'The Career tab of the Status window is called Stats now, and your ranks are on the Skills page.',
+			'The ships at a shipyard show their class and tier over their pictures. Each tier has its own color: gray, white, green, blue, purple and orange, from 1 to 6.'
 		]
 	},
 	{

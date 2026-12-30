@@ -19,6 +19,10 @@
 		note: Snippet<[Item]>;
 		/** A few words over an item's picture, such as its class. */
 		tag?: (item: Item) => string;
+		/** Puts those words in the middle of a large card instead of its corner, in capitals. */
+		centerTag?: boolean;
+		/** An item's tier, for a large card's top right corner. */
+		tier?: (item: Item) => number | undefined;
 		/** One or two letters in the card's bottom right corner, such as a size class. Nothing for an empty one. */
 		corner?: (item: Item) => string;
 		/** Gives the pictures most of the card, and lets the name overlap them a little. */
@@ -36,6 +40,8 @@
 		image,
 		note,
 		tag,
+		centerTag = false,
+		tier,
 		corner,
 		large = false,
 		onmenu
@@ -87,6 +93,7 @@
 		{@const src = image?.(item)}
 		{@const words = tag?.(item)}
 		{@const letter = corner?.(item)}
+		{@const level = tier?.(item)}
 		{@const shape = large ? '-mt-2 -mb-10 aspect-square w-full' : 'size-16'}
 		<li class={['m-0 shrink-0', large ? 'large w-40' : 'w-36']}>
 			<button
@@ -98,9 +105,22 @@
 				{@attach centered(item.id === picked)}
 			>
 				{#if words}
-					<span class={['block text-xs text-orb-muted', large && 'absolute top-1.5 left-2 z-10']}
-						>{words}</span
+					<span
+						class={[
+							'block text-orb-muted',
+							centerTag ? 'text-sm uppercase' : 'text-xs',
+							large && 'absolute top-1.5 z-10',
+							large && (centerTag ? 'over inset-x-0 text-center' : 'left-2')
+						]}>{words}</span
 					>
+				{/if}
+				{#if large && level}
+					<span class="over absolute top-1.5 right-2 z-10 text-sm">
+						<span class="tier" style:color="var(--game-tier-{level})" aria-hidden="true"
+							>T{level}</span
+						>
+						<span class="sr-only">Tier {level}</span>
+					</span>
 				{/if}
 				{#if src}
 					<img class={['mx-auto block', shape]} {src} alt="" loading="lazy" draggable="false" />
@@ -133,6 +153,12 @@
 		text-shadow:
 			0 0 0.25rem var(--game-solid),
 			0 0 0.5rem var(--game-solid);
+	}
+
+	[aria-pressed='true'] .tier {
+		background: var(--game-solid-ink);
+		box-shadow: 0 0 0 0.125rem var(--game-solid-ink);
+		text-shadow: none;
 	}
 
 	.corner {
