@@ -17,7 +17,8 @@ export const CHANGELOG: Release[] = [
 			'The radar looks farther the faster you fly. Click the button in its bottom left corner to keep it close or wide instead. Hostile ships just past its edge show as an arrow.',
 			'Mass and faction scanners work all the time now, without a ping. Pings still find cloaked ships, hidden signals and, with an ore pinger, ore.',
 			'Right-click the Hyperspace panel to open the map, jump or cancel a jump.',
-			'The Battlecruiser is the top Patrol captain ship now, above the Cruiser. It has the same stripes, light bar and bridge glass as the rest of them.'
+			'The Battlecruiser is the top Patrol captain ship now, above the Cruiser. It has the same stripes, light bar and bridge glass as the rest of them.',
+			'The Zenith has a new look. Its drive lies flat in the middle like a sun, with cooling rays around the back and two long horns that reach forward to its guns. It flies and costs the same.'
 		]
 	},
 	{

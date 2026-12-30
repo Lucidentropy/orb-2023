@@ -104,7 +104,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	azimuth:
 		'A hyper fast, expensive courier: smooth pale shells with gold edges over a dark teardrop cabin, closed but for one tiny window over the nose, with a round parcel door like a safe’s and an open waist where gold coils show inside a cage of spars. Arched struts hold it between two engine nacelles, each with a gold-tipped cone in its intake, a lit grille on both flanks, gold coils in the open and a stack of cooling rings. No wings and no fins.',
 	zenith:
-		'A Burch interceptor that is mostly intake and drive: a big gaping air scoop, a slim cockpit and the catalog’s swept wings and outward-leaning fins.',
+		'A Burch interceptor built like the sun it’s named after: a round drive lying flat in the middle, glowing rose and gold under two rows of swept blades, in a housing of separate armor plates with cooling rays fanned around the stern. Two long horns in lengths of armor curve forward to a gun on each tip, and a small capsule with a wraparound visor of dark panes hangs between them with two more guns under it. One big engine and two small ones. No wings and no fins.',
 	picket:
 		'A small carrier fighter from the same family as the Kestrel: a dark steel pod with a red slit down each side, a ribbed collar, two folding wings that reach forward to a long gun on each tip, and a pair of short fins leaning back over one big engine.',
 	sledge:
