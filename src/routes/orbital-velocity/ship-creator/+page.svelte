@@ -57,8 +57,9 @@
 	let editing: keyof ShipOverrides | null = null;
 	const ship = $derived(generateShip(settings));
 	const plan = $derived(ship.plan);
-	const newParts = $derived(plan.version === GENERATOR_VERSION);
-	const yardDetails = $derived(plan.version === '3' || newParts);
+	const newParts = $derived(Number(plan.version) >= 4);
+	const yardDetails = $derived(Number(plan.version) >= 3);
+	const formed = $derived(plan.version === GENERATOR_VERSION);
 	const query = $derived(shipQuery(settings).toString());
 
 	function remember() {
@@ -147,6 +148,9 @@
 			drives,
 			mount,
 			nozzle,
+			cockpit,
+			engine,
+			intakes,
 			kit,
 			detail,
 			turrets,
@@ -168,6 +172,7 @@
 				drives,
 				mount,
 				nozzle,
+				...(newParts ? { cockpit, engine, intakes } : {}),
 				kit,
 				detail,
 				turrets,
@@ -461,7 +466,7 @@
 						<input type="checkbox" class="game-check-box" bind:checked={keepOverrides} />
 						<span>Keep overrides on new seeds</span>
 					</label>
-					{#if !newParts && !unsupported}
+					{#if !formed && !unsupported}
 						<button class="game-btn-secondary game-btn-small self-start" onclick={refit}
 							>Refit with new parts</button
 						>
@@ -493,6 +498,11 @@
 						{/if}
 						{@render count('beam', 'Hull width', FORM_RANGES.beam, '%')}
 						{@render count('depth', 'Hull depth', FORM_RANGES.depth, '%')}
+						{#if formed}
+							{@render count('rounding', 'Shell rounding', FORM_RANGES.rounding, '%')}
+							{@render count('rake', 'Prow taper', FORM_RANGES.rake, '%')}
+							{@render count('waist', 'Waist taper', FORM_RANGES.waist, '%')}
+						{/if}
 						{@render choice('wings', 'Wings', false, 5)}
 						{@render count('span', 'Wingspan', FORM_RANGES.span, '%', plan.wings === 'none')}
 					{:else if tab === 'drives'}
@@ -511,6 +521,19 @@
 						{@render count('turrets', 'Turrets', [0, plan.turretLimit])}
 					{:else}
 						{@render choice('livery', 'Livery')}
+						{#if formed}
+							{@render choice('finish', 'Surface finish')}
+							{@render choice('cladding', 'Skin layout')}
+							{@render count('grain', 'Texture strength', DETAIL_RANGES.grain, '%')}
+							{@render count('sheen', 'Surface sheen', DETAIL_RANGES.sheen, '%')}
+							{@render count(
+								'seams',
+								'Texture seams',
+								DETAIL_RANGES.seams,
+								'%',
+								plan.finish !== 'legacy' && plan.finish !== 'blankets'
+							)}
+						{/if}
 						{@render count('wear', 'Weathering', DETAIL_RANGES.wear, '%')}
 					{/if}
 				</div>

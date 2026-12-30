@@ -1,19 +1,19 @@
 import type { ModelPart, ShipShape } from '$lib/types/orbitalVelocity';
 import { between } from '$lib/orbitalVelocity/random';
-import { prismHull } from '../prismHull';
 import { block, drive, engineType, MIRROR, pair, retroDrive, ROUND, wing } from '../shipParts';
 import type { Hull } from './hull';
 import { CHOICES, shipRandom, type ShipPlan } from './settings';
 import { freightBays, upperworks } from './yard';
 import { thrusters } from './thrusters';
 import { intakes } from './intakes';
+import { shellFor } from './shell';
 
 export function propulsion(plan: ShipPlan, body: Hull) {
 	const { at } = body;
 	const random = shipRandom(plan.seeds.drives, 'drive layout');
 	const [stern, width, top, bottom] = at(-1);
 	const z = (top + bottom) / 2;
-	const newParts = plan.version === '4';
+	const newParts = Number(plan.version) >= 4;
 	const outboard = plan.mount === 'pylons' || plan.mount === 'shoulders';
 	const stacked = newParts && plan.mount === 'stacked';
 	const bank = plan.drives - (outboard ? 2 : 0);
@@ -26,12 +26,13 @@ export function propulsion(plan: ShipPlan, body: Hull) {
 	const scale = between(random, [0.82, 1]);
 	const parts: ModelPart[] = [];
 	const spots: Parameters<typeof drive>[1] = [];
+	const bankFace = stern + (newParts ? -0.021 : 0.02);
 
 	function bankRow(count: number, height: number) {
-		if (count % 2) spots.push([0, stern + 0.02, height, radius * scale]);
+		if (count % 2) spots.push([0, bankFace, height, radius * scale]);
 		for (let i = 0; i < Math.floor(count / 2); i++) {
 			const offset = i + (count % 2 ? 1 : 0.5);
-			spots.push([(offset * width * 1.8) / count, stern + 0.02, height, radius * scale]);
+			spots.push([(offset * width * 1.8) / count, bankFace, height, radius * scale]);
 		}
 	}
 	if (stacked) {
@@ -56,14 +57,16 @@ export function propulsion(plan: ShipPlan, body: Hull) {
 		const y = stern + between(random, [0, 0.07]);
 		const up = plan.mount === 'pylons' ? z + 0.045 : z - 0.022;
 		const length = between(random, plan.version === '1' ? [0.36, 0.54] : [0.48, 0.65]);
-		const pod = prismHull(
+		const pod = shellFor(
+			plan,
 			[
 				[y + length, r * 0.65, up + r * 0.42, up - r * 0.44, 0.7],
 				[y + length - 0.12, r * 1.75, up + r * 1.21, up - r, 0.62],
 				[y + 0.1, r * 1.72, up + r * 1.29, up - r * 1.22, 0.65],
 				[y, r * 1.48, up + r, up - r * 0.96, 0.76]
 			],
-			x
+			x,
+			0.87
 		);
 		parts.push(
 			...wing({
@@ -113,7 +116,9 @@ export function propulsion(plan: ShipPlan, body: Hull) {
 	for (let i = 0; i < maneuvering; i++) {
 		const y = 0.225 - (i * 0.73) / Math.max(1, maneuvering - 1);
 		const [, w, roof, keel] = at(y);
-		retroSpots.push([w, y, keel + (roof - keel) * 0.31, Math.min(0.021, w * 0.08), true]);
+		const where =
+			plan.version === '5' ? body.hull.spot(y, 2, 0.73, 0) : [w, y, keel + (roof - keel) * 0.31];
+		retroSpots.push([where[0], y, where[2], Math.min(0.021, w * 0.08), true]);
 	}
 	if (plan.meters >= 70) {
 		const [, w, , keel] = at(0.46);

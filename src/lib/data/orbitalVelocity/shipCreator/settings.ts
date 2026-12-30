@@ -3,20 +3,34 @@ import { SHIP_METERS } from '../shipMeters';
 import specs from '../shipSpecs.json';
 import { SIZE_CLASSES, sizeClassOf } from '../sizeClasses';
 
-export const GENERATOR_VERSION = '4';
+export const GENERATOR_VERSION = '5';
+const VERSIONS = ['1', '2', '3', '4', GENERATOR_VERSION] as const;
 export const DEFAULT_SEED = 'wayfarer';
 export const SEED_LENGTH = 64;
 export const MIN_LENGTH = SHIP_METERS.shuttle;
 export const MAX_LENGTH = SHIP_METERS.spearhead;
 export const MAX_TURRETS = specs.spearhead.turrets;
 export const MAX_DRIVES = 6;
-export const FORM_RANGES = { beam: [75, 130], depth: [75, 130], span: [65, 125] } as const;
-export const DETAIL_RANGES = { detail: [0, 100], wear: [0, 45] } as const;
+export const FORM_RANGES = {
+	beam: [75, 130],
+	depth: [75, 130],
+	span: [65, 125],
+	rounding: [0, 100],
+	rake: [0, 65],
+	waist: [0, 42]
+} as const;
+export const DETAIL_RANGES = {
+	detail: [0, 100],
+	wear: [0, 45],
+	grain: [0, 100],
+	sheen: [0, 100],
+	seams: [0, 100]
+} as const;
 export const SHIP_SECTIONS = {
-	hull: ['hull', 'beam', 'depth', 'wings', 'span', 'deck', 'cockpit'],
+	hull: ['hull', 'beam', 'depth', 'rounding', 'rake', 'waist', 'wings', 'span', 'deck', 'cockpit'],
 	drives: ['drives', 'mount', 'nozzle', 'engine', 'intakes'],
 	detail: ['kit', 'detail', 'turrets'],
-	color: ['livery', 'wear']
+	color: ['livery', 'wear', 'finish', 'cladding', 'grain', 'sheen', 'seams']
 } as const;
 export type ShipSection = keyof typeof SHIP_SECTIONS;
 
@@ -90,6 +104,20 @@ export const CHOICES = {
 		sensor: 'Sensor arrays',
 		armor: 'Armor belts'
 	},
+	finish: {
+		lacquer: 'Painted alloy',
+		satin: 'Satin anodized',
+		ceramic: 'Ceramic shell',
+		forged: 'Heat-darkened alloy',
+		blankets: 'Insulated blankets',
+		legacy: 'Plated metal'
+	},
+	cladding: {
+		skin: 'Continuous shell',
+		swept: 'Swept body panels',
+		belts: 'Armor strakes',
+		service: 'Service bands'
+	},
 	livery: {
 		survey: 'Survey blue',
 		rescue: 'Rescue red',
@@ -111,7 +139,7 @@ type Measurements = { meters: number; drives: number; turrets: number } & Record
 	number
 >;
 export type ShipOverrides = Partial<Choices & Measurements>;
-type GeneratorVersion = '1' | '2' | '3' | typeof GENERATOR_VERSION;
+type GeneratorVersion = (typeof VERSIONS)[number];
 type SectionSeeds = Partial<Record<ShipSection, string>>;
 export type ShipSettings = {
 	seed: string;
@@ -207,15 +235,9 @@ function readChoice<K extends Choice>(overrides: ShipOverrides, key: K, input: s
 }
 
 export function readShipSettings(query: URLSearchParams): ShipSettings | null {
-	const version = query.get('v');
-	if (
-		version !== null &&
-		version !== '1' &&
-		version !== '2' &&
-		version !== '3' &&
-		version !== GENERATOR_VERSION
-	)
-		return null;
+	const code = query.get('v');
+	const version = VERSIONS.find((known) => known === code);
+	if (code !== null && version === undefined) return null;
 	const overrides: ShipOverrides = {};
 	for (const key of choiceKeys) readChoice(overrides, key, query.get(key));
 	for (const key of countKeys) {
@@ -233,7 +255,7 @@ export function readShipSettings(query: URLSearchParams): ShipSettings | null {
 	return {
 		seed: cleanSeed(query.get('seed') ?? ''),
 		overrides,
-		...(version === '1' || version === '2' || version === '3' ? { version } : {}),
+		...(version !== undefined && version !== GENERATOR_VERSION ? { version } : {}),
 		...(Object.keys(rolls).length ? { rolls } : {})
 	};
 }
@@ -291,8 +313,8 @@ export function planShip({
 	const size = sizeClassOf({ meters });
 	const sizeIndex = SIZE_CLASSES.indexOf(size);
 	const role = overrides.role ?? pick('role', ROLES);
-	const detailed = version === '3' || version === '4';
-	const newParts = version === '4';
+	const detailed = Number(version) >= 3;
+	const newParts = Number(version) >= 4;
 	const hulls: readonly ShipPlan['hull'][] = detailed ? YARD_HULLS[role] : HULLS[role];
 	const hull =
 		overrides.hull ??
@@ -327,6 +349,20 @@ export function planShip({
 			FORM_RANGES[key][0],
 			FORM_RANGES[key][1]
 		);
+	const finish =
+		overrides.finish ??
+		pick(
+			'finish',
+			{
+				transport: ['lacquer', 'lacquer', 'satin', 'ceramic'],
+				freight: ['satin', 'lacquer', 'forged', 'blankets'],
+				survey: ['ceramic', 'satin', 'blankets', 'lacquer'],
+				combat: ['forged', 'ceramic', 'forged', 'satin']
+			}[role] as readonly ShipPlan['finish'][],
+			'color'
+		);
+	const amount = (key: 'grain' | 'sheen' | 'seams', from: number, to: number) =>
+		clamp(overrides[key] ?? from + (to - from) * roll(key, 'color'), 0, 100);
 	return {
 		seed,
 		version,
@@ -336,6 +372,9 @@ export function planShip({
 		beam: form('beam', [90, 112]),
 		depth: form('depth', [91, 111]),
 		span: form('span', [87, 113]),
+		rounding: form('rounding', role === 'combat' || role === 'freight' ? [25, 77] : [48, 93]),
+		rake: form('rake', role === 'combat' ? [23, 52] : [7, 38]),
+		waist: form('waist', role === 'freight' ? [0, 14] : [5, 26]),
 		role,
 		hull,
 		wings: overrides.wings ?? pick('wings', wingChoices, 'hull'),
@@ -354,6 +393,22 @@ export function planShip({
 				'hull'
 			),
 		kit: overrides.kit ?? pick('kit', KITS[role], 'detail'),
+		finish,
+		cladding:
+			overrides.cladding ??
+			pick(
+				'cladding',
+				{
+					transport: ['skin', 'skin', 'swept'],
+					freight: ['service', 'skin', 'service', 'belts'],
+					survey: ['skin', 'swept', 'service'],
+					combat: ['swept', 'belts', 'belts', 'skin']
+				}[role] as readonly ShipPlan['cladding'][],
+				'color'
+			),
+		grain: amount('grain', 49, 74),
+		sheen: amount('sheen', finish === 'lacquer' ? 53 : 24, finish === 'lacquer' ? 78 : 63),
+		seams: amount('seams', finish === 'legacy' ? 13 : 8, finish === 'legacy' ? 38 : 28),
 		detail: clamp(overrides.detail ?? 52 + roll('density', 'detail') * 37, 0, 100),
 		wear: clamp(
 			overrides.wear ?? 5 + roll('weathering', 'color') * (role === 'freight' ? 25 : 14),

@@ -1,10 +1,11 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { between } from '$lib/orbitalVelocity/random';
 import { LIT } from '../hullForms';
-import { prismHull, type Station } from '../prismHull';
+import type { Station } from '../prismHull';
 import { block, GLASS, MIRROR } from '../shipParts';
 import type { Hull } from './hull';
 import { shipRandom, type ShipPlan } from './settings';
+import { shellFor } from './shell';
 
 type Span = [number, number];
 type Frame = [position: number, width: number, rise: number];
@@ -120,7 +121,7 @@ export function cockpit(plan: ShipPlan, body: Hull): ModelPart[] {
 			design.cut
 		];
 	});
-	const cabin = prismHull(rows);
+	const cabin = shellFor(plan, rows, 0, 0.84);
 	const parts: ModelPart[] = [...cabin.body('hull')];
 	for (let i = 1; i < rows.length; i++) {
 		const [rear, fore] = [rows[i][0], rows[i - 1][0]];

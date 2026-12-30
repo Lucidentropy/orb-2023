@@ -160,7 +160,7 @@ export function hullHardware(plan: ShipPlan, body: Hull): ModelPart[] {
 		}
 	}
 	if (plan.meters >= 30) parts.push(...keelBay(plan, body));
-	if (plan.version === '4') parts.push(...boardingHatches(plan, body));
+	if (Number(plan.version) >= 4) parts.push(...boardingHatches(plan, body));
 	return parts;
 }
 

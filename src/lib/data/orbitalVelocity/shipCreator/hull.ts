@@ -1,10 +1,12 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { between } from '$lib/orbitalVelocity/random';
-import { prismHull, stationAt, type Station } from '../prismHull';
+import type { Station } from '../prismHull';
 import { block, canopy, fin, GLASS, MIRROR, wing } from '../shipParts';
 import { shipRandom, type ShipPlan } from './settings';
 import { cockpit } from './cockpit';
 import { airfoils } from './wings';
+import { shellFor } from './shell';
+import { cladding } from './cladding';
 
 // Bow to stern in OV coordinates. Heights and widths are multiplied by the seed's proportions.
 const PROFILES: Record<ShipPlan['hull'], Station[]> = {
@@ -100,29 +102,41 @@ export function hullFor(plan: ShipPlan) {
 	const cut = between(random, [0.28, 0.88]);
 	const shoulders = between(random, [0.87, 1.13]);
 	const waist = between(random, [0.89, 1.11]);
-	const rows: Station[] = PROFILES[plan.hull].map(([y, w, top, bottom]) => [
+	const profile = PROFILES[plan.hull];
+	const rows: Station[] = profile.map(([y, w, top, bottom]) => [
 		y,
 		w * breadth * (1 + (shoulders - 1) * (1 - y * y) + (waist - 1) * y),
 		top * depth,
 		bottom * depth,
 		cut
 	]);
-	return { rows, hull: prismHull(rows), at: (y: number) => stationAt(rows, y), breadth, depth };
+	if (plan.version === '5') {
+		for (const row of rows) {
+			const nose = Math.max(0, (row[0] - 0.17) / (rows[0][0] - 0.17));
+			const middle = Math.max(0, 1 - Math.abs(row[0] + 0.12) / 0.58) ** 2;
+			row[1] *= 1 - (plan.rake * nose ** 2 * 0.65 + plan.waist * middle) / 100;
+			row[2] -= (plan.rake / 100) * 0.062 * depth * nose ** 2;
+		}
+	}
+	const hull = shellFor(plan, rows);
+	return { rows, hull, at: hull.at, breadth, depth };
 }
 
 export type Hull = ReturnType<typeof hullFor>;
 
-function splitBow({ at, breadth, depth }: Hull): ModelPart[] {
+function splitBow(plan: ShipPlan, { at, breadth, depth }: Hull): ModelPart[] {
 	const x = 0.27 * breadth;
 	const root = at(0.12);
-	const prong = prismHull(
+	const prong = shellFor(
+		plan,
 		[
 			[0.99, 0.045 * breadth, -0.03, -0.064 * depth, 0.7],
 			[0.83, 0.088 * breadth, 0.025 * depth, -0.11 * depth, 0.62],
 			[0.48, 0.146 * breadth, 0.075 * depth, -0.136 * depth],
 			[root[0], 0.17 * breadth, root[2] * 0.63, root[3] * 0.89]
 		],
-		x
+		x,
+		0.82
 	);
 	return [
 		...prong.body('hull'),
@@ -224,45 +238,19 @@ function bridge(plan: ShipPlan, { at, hull }: Hull): ModelPart[] {
 }
 
 export function bodyParts(plan: ShipPlan, body: Hull): ModelPart[] {
-	const { rows, hull, at, depth } = body;
+	const { hull, at, depth } = body;
 	const random = shipRandom(plan.seeds.hull, 'deck');
-	const newParts = plan.version === '4';
+	const newParts = Number(plan.version) >= 4;
 	const parts: ModelPart[] = [
 		...hull.body('hull'),
 		...(newParts ? cockpit(plan, body) : bridge(plan, body)),
 		...(newParts ? airfoils(plan, body) : wingParts(plan, body))
 	];
-	if (plan.hull === 'fork') parts.push(...splitBow(body));
-	if (plan.hull === 'booms') parts.push(...twinBooms(body));
-	if (plan.hull === 'catamaran') parts.push(...twinHulls(body));
-	const armor = plan.role === 'combat' || plan.hull === 'bastion';
+	if (plan.hull === 'fork') parts.push(...splitBow(plan, body));
+	if (plan.hull === 'booms') parts.push(...twinBooms(plan, body));
+	if (plan.hull === 'catamaran') parts.push(...twinHulls(plan, body));
 	const trimSide = random() > 0.55;
-	for (let i = 1; i < rows.length; i++) {
-		const [rear, fore] = [rows[i][0], rows[i - 1][0]];
-		const range: [number, number] = [rear + 0.008, fore - 0.008];
-		for (const face of [1, 7, 3, 5]) {
-			const upper = face === 1 || face === 7;
-			parts.push(
-				hull.panel(
-					upper && armor ? 'trim' : 'plating',
-					range,
-					face,
-					[0.08, 0.92],
-					upper ? 0.01 : 0.006
-				)
-			);
-		}
-		parts.push(hull.panel('plating', range, 4, [0.27, 0.73], 0.012));
-		if (armor && i > 1) {
-			const outer = facePlates(hull, range, i === rows.length - 1 ? 'faction' : 'plating');
-			parts.push(...outer);
-		}
-		if (i > 1) parts.push(hull.band('trim', [fore - 0.015, fore - 0.004], 0.004));
-		if (i === 2 || (i === rows.length - 1 && trimSide)) {
-			const end = fore - (fore - rear) * 0.26;
-			parts.push(hull.band('faction', [end - (trimSide ? 0.067 : 0.038), end], 0.013));
-		}
-	}
+	parts.push(...(plan.version === '5' ? cladding(plan, body) : platedSkin(plan, body, trimSide)));
 	const [, , top] = at(-0.48);
 	if (plan.meters < 70 && (random() > 0.35 || plan.role === 'combat')) {
 		parts.push(
@@ -288,9 +276,41 @@ export function bodyParts(plan: ShipPlan, body: Hull): ModelPart[] {
 	return parts;
 }
 
-function twinHulls({ breadth, depth }: Hull): ModelPart[] {
+function platedSkin(plan: ShipPlan, { rows, hull }: Hull, trimSide: boolean): ModelPart[] {
+	const armor = plan.role === 'combat' || plan.hull === 'bastion';
+	const parts: ModelPart[] = [];
+	for (let i = 1; i < rows.length; i++) {
+		const [rear, fore] = [rows[i][0], rows[i - 1][0]];
+		const range: [number, number] = [rear + 0.008, fore - 0.008];
+		for (const face of [1, 7, 3, 5]) {
+			const upper = face === 1 || face === 7;
+			parts.push(
+				hull.panel(
+					upper && armor ? 'trim' : 'plating',
+					range,
+					face,
+					[0.08, 0.92],
+					upper ? 0.01 : 0.006
+				)
+			);
+		}
+		parts.push(hull.panel('plating', range, 4, [0.27, 0.73], 0.012));
+		if (armor && i > 1) {
+			parts.push(...facePlates(hull, range, i === rows.length - 1 ? 'faction' : 'plating'));
+		}
+		if (i > 1) parts.push(hull.band('trim', [fore - 0.015, fore - 0.004], 0.004));
+		if (i === 2 || (i === rows.length - 1 && trimSide)) {
+			const end = fore - (fore - rear) * 0.26;
+			parts.push(hull.band('faction', [end - (trimSide ? 0.067 : 0.038), end], 0.013));
+		}
+	}
+	return parts;
+}
+
+function twinHulls(plan: ShipPlan, { breadth, depth }: Hull): ModelPart[] {
 	const x = 0.343 * breadth;
-	const float = prismHull(
+	const float = shellFor(
+		plan,
 		[
 			[0.99, 0.048 * breadth, 0.02 * depth, -0.093 * depth, 0.62],
 			[0.76, 0.122 * breadth, 0.072 * depth, -0.169 * depth, 0.68],
@@ -310,9 +330,10 @@ function twinHulls({ breadth, depth }: Hull): ModelPart[] {
 	];
 }
 
-function twinBooms({ at, breadth, depth }: Hull): ModelPart[] {
+function twinBooms(plan: ShipPlan, { at, breadth, depth }: Hull): ModelPart[] {
 	const x = 0.273 * breadth;
-	const boom = prismHull(
+	const boom = shellFor(
+		plan,
 		[
 			[0.39, 0.062 * breadth, 0.068 * depth, -0.091 * depth, 0.64],
 			[0.17, 0.127 * breadth, 0.106 * depth, -0.132 * depth, 0.5],

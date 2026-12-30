@@ -27,8 +27,47 @@ float streaks(vec2 p, float soft) {
 	return (broad + fine * (1.0 - smoothstep(0.02, 0.05, soft))) * 0.5;
 }
 
+/** Continuous shell coatings and blankets used by Ship Creator. */
+Surface shellMaterial(vec2 p, int finish) {
+	vec2 soft = fwidth(p);
+	float grain = (noise(vec3(p * 7.4, 27.0)) - 0.5) *
+		(1.0 - smoothstep(0.075, 0.21, max(soft.x, soft.y)));
+	float cloud = noise(vec3(p * vec2(0.58, 0.29), 8.0)) - 0.5;
+	float roll = streaks(p * 0.8, soft.x * 0.8);
+	Surface s = Surface(0.0, 1.0, 1.0, vec2(0.0));
+	if (finish == 8) {
+		s.tone = 1.0 + cloud * 0.12 + grain * 0.065;
+		s.slope = vec2(grain, cloud) * 0.026;
+		s.shine = 1.65;
+	} else if (finish == 9) {
+		s.tone = 0.94 + roll * 0.48 + grain * 0.09;
+		s.slope = vec2(roll * 0.13, grain * 0.024);
+		s.shine = 1.19 + roll * 0.44;
+	} else if (finish == 10) {
+		s.tone = 0.97 + cloud * 0.2 + grain * 0.21;
+		s.slope = vec2(grain * 0.075, cloud * 0.026);
+		s.shine = 0.25;
+	} else if (finish == 11) {
+		float oxide = noise(vec3(p * vec2(0.76, 0.19), 43.0));
+		s.tone = 0.74 + 0.32 * smoothstep(0.28, 0.69, oxide) + roll * 0.22 + grain * 0.11;
+		s.slope = vec2(roll * 0.072, cloud * 0.06);
+		s.shine = 0.42 + oxide * 0.63;
+	} else {
+		vec2 padding = vec2(p.x * 0.37, p.y * 0.62);
+		float fold = fract(padding.y + 0.13 * sin(padding.x * 1.46));
+		float sharpness = 1.0 - smoothstep(0.1, 0.42, fwidth(padding.y));
+		float stitch = 1.0 - smoothstep(0.01, 0.04 + fwidth(fold), min(fold, 1.0 - fold));
+		s.seam = stitch * sharpness * 0.65;
+		s.tone = 0.89 + (sin(fold * 3.14159) * 0.125 + grain * 0.17) * sharpness + cloud * 0.17;
+		s.slope = vec2(roll * 0.034, (fold - 0.5) * sharpness * 0.24);
+		s.shine = 0.36;
+	}
+	return s;
+}
+
 /** Finishes that aren't plating: chrome, carbon fiber, gold foil and ceramic tiles. */
 Surface material(vec2 p, int finish) {
+	if (finish >= 8) return shellMaterial(p, finish);
 	vec2 soft = fwidth(p);
 	float clear = 1.0 - smoothstep(0.2, 0.6, max(soft.x, soft.y));
 	Surface s = Surface(0.0, 1.0, 1.0, vec2(0.0));

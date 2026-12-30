@@ -1142,9 +1142,10 @@ A pilot who's arrested on landing reads why, clicks OK, and wakes up at a penal 
 Ship Creator opens from the title screen for OV admins. It previews procedural models with the
 usual ship renderer. The preview owns its ship class and fitting data for the duration of the page.
 New ship rolls a new seed. Keep overrides carries the current slider edits to the next ship. Copy
-copies the seed text. Press Enter to apply a typed seed. The controls use the same tabs, sliders and shuffle buttons as Planet
-Creator. The Randomize footer rolls the entire ship or one group at a time. Undo covers slider
-gestures and rolls. Dragging the preview changes its azimuth and elevation, and scrolling zooms.
+copies the seed text. Press Enter to apply a typed seed. The controls use the same tabs, sliders
+and shuffle buttons as Planet Creator. The Randomize footer rolls the entire ship or one group
+at a time. Undo covers slider gestures and rolls. Dragging the preview changes its azimuth and
+elevation, and scrolling zooms.
 
 - `shipCreator/settings.ts` resolves the seed and overrides into a ship plan. It uses OV's size classes,
   Shuttlecraft and Spearhead lengths, and catalog turret limits. The address bar records the
@@ -1159,6 +1160,12 @@ gestures and rolls. Dragging the preview changes its azimuth and elevation, and 
 - Version 4 builds airfoils from spar sections in `shipCreator/wings.ts` and glazed flight decks
   in `shipCreator/cockpit.ts`. `shipCreator/thrusters.ts` fits housings and actual exhaust positions to
   the drive sockets. `shipCreator/intakes.ts` samples the upper hull faces to fit inlet mouths and ducts.
+- Version 5 adds shell rounding, prow taper, and waist taper in the Hull tab. `shipCreator/shell.ts`
+  builds rounded forms and locates equipment mounts on the resulting surface. The Paint tab controls
+  the surface finish, cladding layout, texture strength, sheen, and texture seams. `shipCreator/cladding.ts`
+  fits the larger panels and service bands to the hull. The finish presets in `surface.ts` cover painted
+  alloy, satin anodized metal, ceramic, heat-darkened alloy, and insulation blankets, alongside the
+  original plated metal.
 - `shipCreator/index.ts` assembles native `ShipModel`, `ShipShape` and `ShipLook` data. The page supplies
   preview-only stats in its private renderer registry. The preview discards its cached hull when a
   design changes so the renderer rebuilds the geometry the sliders control.

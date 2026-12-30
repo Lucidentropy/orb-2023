@@ -16,6 +16,6 @@ export function orbitBy(pose: Orbit, dx: number, dy: number, viewport: number): 
 	const turn = (2 * Math.PI) / Math.min(560, Math.max(300, viewport * 0.82));
 	return {
 		azimuth: (pose.azimuth - dx * turn) % (2 * Math.PI),
-		elevation: Math.max(-VERTICAL, Math.min(VERTICAL, pose.elevation - dy * turn * 0.64))
+		elevation: Math.max(-VERTICAL, Math.min(VERTICAL, pose.elevation + dy * turn * 0.64))
 	};
 }

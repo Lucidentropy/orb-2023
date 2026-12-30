@@ -24,6 +24,16 @@ const PAINT: Record<ShipPlan['livery'], Paint> = {
 	clay: { hull: [0.41, 0.23, 0.175], armor: [0.079, 0.08, 0.09], markings: [0.53, 0.59, 0.56] }
 };
 
+// These shader finishes are reserved for generated ships and sit after OV's eight tuned finishes.
+const FINISH: Record<ShipPlan['finish'], number> = {
+	lacquer: 8,
+	satin: 9,
+	ceramic: 10,
+	forged: 11,
+	blankets: 12,
+	legacy: 0
+};
+
 export interface GeneratedShip {
 	plan: ShipPlan;
 	model: ShipModel;
@@ -41,7 +51,8 @@ export function generateShip(settings: ShipSettings): GeneratedShip {
 	const paint = PAINT[plan.livery];
 	const wear = shipRandom(plan.seeds.color, 'paint');
 	const tint = between(wear, [0.86, 1.13]);
-	const detailed = plan.version === '3' || plan.version === '4';
+	const detailed = Number(plan.version) >= 3;
+	const formed = plan.version === '5';
 	const shape: ShipShape = {
 		parts: [
 			...bodyParts(plan, hull),
@@ -53,7 +64,7 @@ export function generateShip(settings: ShipSettings): GeneratedShip {
 		retros: drive.retros,
 		hardpoints: gear.hardpoints,
 		bellyShade: plan.meters >= 70,
-		panels: plan.meters < 30 ? 0.48 : plan.meters < 250 ? 0.72 : 1.05
+		panels: (plan.meters < 30 ? 0.48 : plan.meters < 250 ? 0.72 : 1.05) * (formed ? 0.67 : 1)
 	};
 	const modulate = (color: LinearColor, scale: number): LinearColor => [
 		color[0] * scale,
@@ -62,7 +73,7 @@ export function generateShip(settings: ShipSettings): GeneratedShip {
 	];
 	const model: ShipModel = {
 		details: {},
-		finish: plan.role === 'combat' ? 1 : plan.meters < 70 ? 2 : 0,
+		finish: formed ? FINISH[plan.finish] : plan.role === 'combat' ? 1 : plan.meters < 70 ? 2 : 0,
 		colors: {
 			hull: modulate(paint.hull, tint),
 			trim: modulate(paint.hull, tint * 1.27),
@@ -76,8 +87,9 @@ export function generateShip(settings: ShipSettings): GeneratedShip {
 	const look = {
 		...startingShipLook(model),
 		seed: Math.floor(wear() * 0xffffffff),
-		texture: between(wear, [0.52, 0.72]),
-		panelLines: between(wear, [0.29, 0.44]),
+		texture: formed ? plan.grain / 100 : between(wear, [0.52, 0.72]),
+		panelLines: formed ? plan.seams / 100 : between(wear, [0.29, 0.44]),
+		...(formed ? { shine: 0.2 + (plan.sheen / 100) * 1.6 } : {}),
 		wear:
 			detailed || settings.overrides.wear !== undefined
 				? plan.wear / 100

@@ -5,6 +5,7 @@ import { prismHull, type Station } from '../prismHull';
 import { block, MIRROR } from '../shipParts';
 import type { Hull } from './hull';
 import { shipRandom, type ShipPlan } from './settings';
+import { shellFor } from './shell';
 
 // Stations for raised decks. Beam is a share of the hull beneath, height is above its roof.
 const UPPERWORKS: Record<ShipPlan['role'], [number, number, number][]> = {
@@ -41,8 +42,8 @@ const UPPERWORKS: Record<ShipPlan['role'], [number, number, number][]> = {
 
 export function upperworks(plan: ShipPlan, { at, depth }: Hull): ModelPart[] {
 	const random = shipRandom(plan.seeds.hull, 'yard upperworks');
-	const newParts = plan.version === '4';
-	const detailed = plan.version === '3' || newParts;
+	const newParts = Number(plan.version) >= 4;
+	const detailed = Number(plan.version) >= 3;
 	const cut = detailed ? between(shipRandom(plan.seeds.hull, 'deck bevel'), [0.39, 0.75]) : 0.56;
 	const height = between(random, [0.84, 1.24]) * depth * (plan.meters < 70 ? 0.63 : 1);
 	const profile = detailed ? { flush: 0.46, stepped: 0.83, tall: 1.4 }[plan.deck] : 1;
@@ -50,17 +51,18 @@ export function upperworks(plan: ShipPlan, { at, depth }: Hull): ModelPart[] {
 		const [, beam, roof] = at(y);
 		return [y, beam * width, roof + rise * height * profile, roof - 0.028, cut];
 	});
-	const deck = prismHull(rows);
+	const deck = shellFor(plan, rows, 0, 0.73);
 	const parts: ModelPart[] = deck.body('hull');
 	for (let i = 1; i < rows.length; i++) {
 		const [rear, fore] = [rows[i][0], rows[i - 1][0]];
 		const span = fore - rear;
 		const patch: [number, number] = [rear + span * 0.08, fore - span * 0.08];
-		parts.push(
-			deck.panel(plan.role === 'combat' ? 'plating' : 'trim', patch, 0, [0.14, 0.86], 0.007),
-			deck.panel('plating', patch, 1, [0.09, 0.91], 0.005),
-			deck.panel('plating', patch, 7, [0.09, 0.91], 0.005)
-		);
+		if (plan.version !== '5' || i % 2 === 0)
+			parts.push(
+				deck.panel(plan.role === 'combat' ? 'plating' : 'trim', patch, 0, [0.14, 0.86], 0.007),
+				deck.panel('plating', patch, 1, [0.09, 0.91], 0.005),
+				deck.panel('plating', patch, 7, [0.09, 0.91], 0.005)
+			);
 		if (plan.role === 'transport' || (plan.role === 'survey' && span > 0.23)) {
 			const count = Math.max(2, Math.round(span * (plan.meters < 100 ? 12 : 24)));
 			const inset: [number, number] = [rear + span * 0.21, fore - span * 0.21];
@@ -198,7 +200,7 @@ export function freightBays(plan: ShipPlan, { at }: Hull): ModelPart[] {
 				MIRROR
 			)
 		);
-		if (plan.version === '3' || plan.version === '4') {
+		if (Number(plan.version) >= 3) {
 			const edge = center + w * 0.48;
 			parts.push(
 				block('plating', [edge, y + pitch * 0.36, z], [w * 0.18, pitch * 0.14, height * 0.81], {
