@@ -5,7 +5,6 @@ import type { CareerId, ShipClassId } from '$lib/types/orbitalVelocity';
  * nobody would make a living in. Special ships aren't in it yet.
  */
 export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
-	shuttle: null,
 	onesie: null,
 	dinghy: null,
 	lighter: null,
@@ -13,8 +12,10 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 	sextant: null,
 	lancet: null,
 
+	shuttle: 'nomad',
+	puffin: 'nomad',
+
 	miner: 'miner',
-	puffin: 'miner',
 	magpie: 'miner',
 	grizzly: 'miner',
 	overburden: 'miner',
@@ -92,13 +93,13 @@ export const OPEN_TIERS = 3;
 
 /**
  * Each ship's tier, from 1 to 6: how far up its career it is, whatever it costs. The best one always
- * gets 6. They're set by hand, so check them when a ship's stats change.
+ * gets 6, except among nomads, which are for starting out. They're set by hand, so check them when a ship's stats change.
  */
 export const SHIP_TIERS: Partial<Record<ShipClassId, number>> = {
 	shuttle: 1,
+	puffin: 2,
 
 	miner: 1,
-	puffin: 1,
 	magpie: 2,
 	grizzly: 3,
 	overburden: 6,

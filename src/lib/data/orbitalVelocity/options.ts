@@ -78,6 +78,8 @@ export const DEFAULT_OPTIONS: GameOptions = {
 	crowd: 50,
 	formation: 'vee',
 	discipline: 0.85,
+	autoFuel: true,
+	autoAmmo: false,
 	comms: true
 };
 
@@ -166,6 +168,8 @@ const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
 	reducedMotion: (value) => value === null || flag(value),
 	formation: isFormation,
 	discipline: isDiscipline,
+	autoFuel: flag,
+	autoAmmo: flag,
 	comms: flag
 };
 

@@ -56,7 +56,7 @@ import { growthOf } from './planets';
 import { LICENSES, outfitLicense } from './prices';
 import { REGIONS } from './regions';
 import { POD_INTERNALS, WRECKED_INTERNALS } from './shipLoss';
-import { SHIPS, STARTING_SHIP } from './ships';
+import { SHIPS } from './ships';
 import { classLabel, sizeClassOf } from './sizeClasses';
 import { sizeNotes } from './sizeNotes';
 import { richnessOf, scoopRate } from './stars';
@@ -72,14 +72,6 @@ const edgeOf = ({ edge, edgeBuilt }: Career) => (edgeBuilt ? edge : undefined);
 /** What a ship's size and class mean for whoever flies it. */
 export function shipNotes(ship: ShipClass): CodexNotes[] {
 	const size = { title: classLabel(sizeClassOf(ship)), ...sizeNotes(ship) };
-	if (ship.id === STARTING_SHIP)
-		return [
-			size,
-			{
-				title: 'Starting ship',
-				text: 'Every pilot begins in one of these, before picking a class.'
-			}
-		];
 	const career = CAREERS.find(({ id }) => id === ship.career);
 	if (!career) return [size];
 	return [
@@ -179,6 +171,11 @@ function shotLines(weapon: Weapon): Lines {
 			`${name}: ${does[0].toLowerCase()}${does.slice(1)}${by}${effect.seconds ? `, for ${effect.seconds} s` : ', more with every hit'}.`
 		);
 	}
+	if (weapon.salvage)
+		good.push(
+			`Lets you target wrecks, and cuts ${Math.round((weapon.salvage.tons / weapon.reload) * 10) / 10} t a second off one.`,
+			`Equipment inside a wreck has a ${percent(weapon.salvage.care)} chance to come out in one piece.`
+		);
 	if (weapon.pullsShips) good.push('Pulls in ships that are hostile or without power.');
 	else if (weapon.tractor) good.push('Pulls in the crate you’ve targeted.');
 	if (weapon.heat) good.push('Heats up the ship it hits.');

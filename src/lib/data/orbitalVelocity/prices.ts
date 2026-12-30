@@ -18,6 +18,7 @@ import type {
 	SystemClasses,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
+import { CAREERS } from './careers';
 import { FACTIONS } from './factions';
 import { systemOf } from './goods';
 import { OUTFITS, stockFit } from './outfits';
@@ -156,6 +157,15 @@ export const LICENSES: Record<LicenseId, License> = {
 		from: { faction: 'gold', standing: 30 },
 		opens: { gates: endsOf('freight') }
 	},
+	'tally-staff': {
+		name: 'Tally staff pass',
+		price: 0,
+		about:
+			'For traders who work for Tally Mercantile. Its freight gates let you through without the license, as long as you’re in a Trader class ship.',
+		from: { faction: 'gold', standing: 30 },
+		career: 'trader',
+		opens: { gates: endsOf('freight') }
+	},
 	'navy-commission': {
 		name: 'Navy commission',
 		price: 100_000,
@@ -183,14 +193,20 @@ const licensesFor = (what: 'ships' | 'ports' | 'gates', id: string): LicenseId[]
 		(LICENSES[license].opens?.[what] as string[] | undefined)?.includes(id)
 	);
 
+/** Whether a license is any good in a ship, as some are only for one class. */
+const worksIn = ({ career }: License, ship?: ShipClassId): boolean =>
+	!career || (!!ship && SHIPS[ship].career === career);
+
 /** The license a pilot is missing for a port or gateway, or null if nothing stops them. */
 export function licenseMissing(
 	what: 'ports' | 'gates',
 	id: string,
-	held: LicenseId[]
+	held: LicenseId[],
+	ship?: ShipClassId
 ): License | null {
 	const needed = licensesFor(what, id);
-	return needed.length && !needed.some((license) => held.includes(license))
+	return needed.length &&
+		!needed.some((license) => held.includes(license) && worksIn(LICENSES[license], ship))
 		? LICENSES[needed[0]]
 		: null;
 }
@@ -208,11 +224,18 @@ export const LICENSE_STANDING = 10;
 export const LICENSE_TECH = 4;
 
 /** Why a faction's offices won't sell a license to a pilot with this standing, or null if they will. */
-export function licenseRefused(id: LicenseId, faction: FactionId, level: number): string | null {
-	const { from } = LICENSES[id];
+export function licenseRefused(
+	id: LicenseId,
+	faction: FactionId,
+	level: number,
+	ship?: ShipClassId
+): string | null {
+	const { from, career } = LICENSES[id];
 	if (from && from.faction !== faction) return `Only ${FACTIONS[from.faction].name} sells this one`;
 	const least = from?.standing ?? LICENSE_STANDING;
-	return level < least ? `Takes a standing of +${least} with ${FACTIONS[faction].name}` : null;
+	if (level < least) return `Takes a standing of +${least} with ${FACTIONS[faction].name}`;
+	if (worksIn(LICENSES[id], ship)) return null;
+	return `Takes a ${CAREERS.find((one) => one.id === career)!.name} class ship`;
 }
 
 const ORDNANCE_FROM = 60_000;

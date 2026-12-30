@@ -81,6 +81,7 @@ export const RECORD_GROUPS: { heading: string; counts: [RecordId, string][] }[] 
 			['outfitSpend', 'Spent on outfits'],
 			['roundsBought', 'Rounds bought'],
 			['ammoSpent', 'Spent on ammunition'],
+			['fuelSpent', 'Spent on fuel'],
 			['escortsHired', 'Escorts hired'],
 			['escortPay', 'Spent on escorts']
 		]
@@ -109,6 +110,7 @@ export const CREDIT_COUNTS = new Set<RecordId>([
 	'tradeSpent',
 	'tradeEarned',
 	'ammoSpent',
+	'fuelSpent',
 	'escortPay',
 	'plunderTaken',
 	'tributePaid',
@@ -127,6 +129,7 @@ export const SPENT_COUNTS = new Set<RecordId>([
 	'shipSpend',
 	'outfitSpend',
 	'ammoSpent',
+	'fuelSpent',
 	'escortPay',
 	'finesPaid',
 	'bribesPaid',

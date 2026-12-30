@@ -97,7 +97,7 @@ test('Catalog ships are on sale, with drives, weapon seats and three detail leve
 	checkMeshes([
 		'dinghy', 'onesie', 'jitney', 'handcart', 'doorstop', 'azimuth', 'zenith', 'picket', 'sledge',
 		'transit', 'sextant', 'chandler', 'warden', 'drover', 'mortar', 'caravan', 'crucible', 'nutcracker',
-		'truncheon', 'bellwether', 'anvil', 'grizzly', 'overburden', 'excursion', 'belvedere', 'perennial', 'hinterland', 'vise'
+		'truncheon', 'bellwether', 'anvil', 'magpie', 'grizzly', 'overburden', 'excursion', 'belvedere', 'perennial', 'hinterland', 'vise'
 	], ({ special, id }) => assert.notEqual(special, true, id));
 });
 
@@ -161,10 +161,11 @@ test('Jawbone escorts are special, a third of its length or less, and fly in its
 		if (escortOf) assert.ok(special && SHIPS[escortOf], id);
 });
 
-test('every ship with a career has a tier, and the best one in each is tier 6', () => {
+test('every ship with a career has a tier, and the best one in each is tier 6, except for nomads', () => {
 	for (const { career, careerTier, launchedBy, id } of Object.values(SHIPS))
 		if (career && !launchedBy) assert.ok(careerTier >= 1 && careerTier <= 6, id);
-	for (const career of CAREERS) assert.equal(careerShips(career).at(-1).careerTier, 6, career.id);
+	for (const { id, ...career } of CAREERS)
+		assert.equal(careerShips({ id, ...career }).at(-1).careerTier, id === 'nomad' ? 2 : 6, id);
 });
 
 test('higher tiers are rarer in traffic, more so where the ports have less tech', () => {

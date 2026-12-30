@@ -133,8 +133,8 @@ export class Condition implements Toughness {
 	}
 
 	/** Burns a jump's fuel. */
-	burnJump(): void {
-		this.fuel = Math.max(0, this.fuel - JUMP_FUEL * (1 - this.crew.fuel));
+	burnJump(systems = 1): void {
+		this.fuel = Math.max(0, this.fuel - systems * JUMP_FUEL * (1 - this.crew.fuel));
 	}
 
 	get canBoost(): boolean {

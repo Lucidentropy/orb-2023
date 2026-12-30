@@ -135,6 +135,7 @@ import {
 } from '$lib/data/orbitalVelocity/outfits';
 import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
 import { NEW_PILOT, newShip, readPilot, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+import { refuelOf, sellsFuel } from '$lib/data/orbitalVelocity/fuel';
 import {
 	backInGame,
 	boardQuestShip,
@@ -516,7 +517,7 @@ function canMove(
 	if (tests) return true;
 	const gates = from?.objects.some(
 		(object) =>
-			!licenseMissing('gates', object.id, licenses) &&
+			!licenseMissing('gates', object.id, licenses, ship.shipClass) &&
 			exitsOf(object).some((exit) => exit.system === to?.id)
 	);
 	if (!to || !from || to === from || gates || lanesOf(from).includes(to.id)) return true;
@@ -1777,21 +1778,38 @@ export const orbitalVelocity = {
 		}
 
 		/** Fills up one kind of ammunition, or every kind, for credits. */
-		function rearm(id: string, account: Account, ammo: unknown): void {
+		function rearm(id: string, account: Account, ammo: unknown, auto = false): void {
 			const pilot = pilots.get(id);
 			const save = account.save!;
 			if (!pilot || !portOf(pilot)) return refuse(id, 'You need to be landed to rearm');
 			if (ammo !== undefined && ammo !== null && !isAmmo(ammo)) return;
 			const { cost, rounds, ship } = rearmOf(save.ship, ammo);
+			if (!rounds && auto) return;
 			if (!rounds) return refuse(id, `${ammo ? AMMO[ammo].name : 'Everything'} is already full`);
 			if (cost > save.credits)
 				return refuse(
 					id,
-					`Costs ${formatCredits(cost)}, and you have ${formatCredits(save.credits)}`
+					`${auto ? 'Filling up on ammunition costs' : 'Costs'} ${formatCredits(cost)}, and you have ${formatCredits(save.credits)}`
 				);
 			const record = counted(save.record, { roundsBought: rounds, ammoSpent: cost });
 			keep(id, account, { ...save, ship, credits: save.credits - cost, record });
-			room.send(id, { type: 'rounds', rounds: ship.rounds });
+			room.send(id, { type: 'rounds', rounds: ship.rounds, ...(auto ? { auto: cost } : {}) });
+		}
+
+		/** Fills a landed pilot's tanks, for credits. Whoever lent them a ship pays for that one. */
+		function refuel(id: string, account: Account): void {
+			const save = account.save!;
+			const gratis = !!save.quest || rules().freeShops;
+			const { fuel, cost, full } = refuelOf(save.ship, save.credits, gratis);
+			if (fuel !== save.ship.fuel) {
+				keep(id, account, {
+					...save,
+					ship: { ...save.ship, fuel },
+					credits: save.credits - cost,
+					record: counted(save.record, { fuelSpent: cost })
+				});
+			}
+			room.send(id, { type: 'fuel', fuel, cost, full });
 		}
 
 		/**
@@ -3029,6 +3047,13 @@ export const orbitalVelocity = {
 				}
 				if (update.type === 'trade') return trade(player.id, account, update.good, update.tons);
 				if (update.type === 'rearm') return rearm(player.id, account, update.ammo);
+				if (update.type === 'refuel') {
+					const pilot = pilots.get(player.id);
+					const port = pilot && portOf(pilot);
+					if (!port) return refuse(player.id, 'You need to be landed to buy fuel');
+					if (!sellsFuel(port)) return refuse(player.id, 'There’s no fuel for sale here');
+					return refuel(player.id, account);
+				}
 				if (update.type === 'escort') return escort(player.id, account, update);
 				if (update.type === 'crew') return crews.handle(player.id, update);
 				if (update.type === 'cards') return tables.handle(player.id, update);
@@ -3186,6 +3211,14 @@ export const orbitalVelocity = {
 				}
 				if (ship.landed && (ship.landed !== previous?.ship.landed || system !== previous.system))
 					arrive(player.id, account, pilot, !!previous && !previous.ship.landed);
+				if (update.autoFuel === true && previous && !previous.ship.landed !== !ship.landed) {
+					const port = portOf(ship.landed ? pilot : previous);
+					if (port && system?.objects.includes(port) && sellsFuel(port)) refuel(player.id, account);
+				}
+				if (update.autoAmmo === true && previous && !previous.ship.landed) {
+					const port = portOf(pilot);
+					if (port && !isDerelict(port)) rearm(player.id, account, null, true);
+				}
 			},
 			tick() {
 				moveTraffic();

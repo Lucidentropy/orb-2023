@@ -291,6 +291,8 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'mission'; sight: string }
 	/** Buys rounds in port to fill up one kind of ammunition, or every kind. */
 	| { type: 'rearm'; ammo?: string }
+	/** Fills the tanks in port. */
+	| { type: 'refuel' }
 	/** Hires a pilot from the bar of the port the pilot is landed at, for a contract or for good. */
 	| { type: 'escort'; hire: string; keep: boolean }
 	/** A boarded ship was taken over. Fights run in the pilots' browsers, so it's taken on trust. */
@@ -544,6 +546,10 @@ export type OvShipMessage = {
 	fit?: ShipFit;
 	/** Fuel left in the tanks. */
 	fuel?: number;
+	/** The pilot wants fuel bought for them on landing and on leaving. */
+	autoFuel?: boolean;
+	/** The pilot wants their magazines filled up on landing. */
+	autoAmmo?: boolean;
 	/** Rounds fired from each hardpoint since the last update, by its index. */
 	spent?: number[];
 	/** A tester's change of ship that isn't a purchase. */
@@ -740,8 +746,10 @@ export type OrbitalVelocityServerMessage =
 	| { type: 'refused'; text: string }
 	/** The ship can't have got to where the game says it is, so its updates are ignored until it reconnects. */
 	| { type: 'astray' }
-	/** Rounds left on each hardpoint, after buying more. */
-	| { type: 'rounds'; rounds: SavedShip['rounds'] }
+	/** The ship's rounds after buying some. `auto` is what it cost when the pilot didn't have to ask. */
+	| { type: 'rounds'; rounds: SavedShip['rounds']; auto?: number }
+	/** The port filled the tanks up to this for the cost, or as far as the pilot could pay for. */
+	| { type: 'fuel'; fuel: number; cost: number; full: boolean }
 	/** A planet's survey was taken, and what it paid: nothing if the pilot had surveyed it before. */
 	| { type: 'surveyed'; object: string; pay: number }
 	/**
@@ -1522,6 +1530,28 @@ export interface ShipLamp {
 	turns?: number;
 }
 
+/** What moves together on a robot arm, from the turntable to what's in its claw. */
+export type ArmGroup =
+	| 'base'
+	| 'upper'
+	| 'upperRam'
+	| 'fore'
+	| 'foreRam'
+	| 'hand'
+	| 'claw'
+	| 'load';
+
+export interface ShipArm {
+	/** Its shoulder, elbow, wrist and the end of its claw while it's at rest. */
+	joints: [number, number, number][];
+	/** Ends in a cutting laser instead of a claw. */
+	torch?: boolean;
+	/** Where it lets go of what it took. */
+	drop: [number, number, number];
+	/** One list for each of `ARM_GROUPS`. */
+	parts: ModelPart[][];
+}
+
 export interface ShipShape {
 	/** Drawn 2 units long, from -1 at the tail to 1 at the nose. */
 	parts: ModelPart[];
@@ -1530,6 +1560,8 @@ export interface ShipShape {
 	spinning?: { parts: ModelPart[]; speed: number };
 	/** Parts that turn flat on the deck, like a radar: around a line straight up through `at`, in radians per second. */
 	turning?: { parts: ModelPart[]; at: [number, number]; speed: number }[];
+	/** Arms that reach for the wreck its salvage arms work on. */
+	arms?: ShipArm[];
 	/** Places that throw off a few sparks now and then, like a welder at work. */
 	sparks?: Hardpoint['at'][];
 	engines: ShipEngine[];
@@ -2356,6 +2388,7 @@ export type LicenseId =
 	| 'mail-corps'
 	| 'gutter-pass'
 	| 'freight-license'
+	| 'tally-staff'
 	| 'navy-commission'
 	| 'research-pass';
 
@@ -2366,6 +2399,8 @@ export interface License {
 	price: number | null;
 	/** The one faction whose Port offices sell it, and the standing it takes. Any will do if left out. */
 	from?: { faction: FactionId; standing: number };
+	/** The class of ship it takes to get it, and to use it. */
+	career?: CareerId;
 	/** Things that take this license, by ID. Whatever no license lists is open to everyone. */
 	opens?: {
 		/** Ships that shipyards only sell to holders. */
@@ -3166,6 +3201,7 @@ export type RecordId =
 	| 'tradeEarned'
 	| 'roundsBought'
 	| 'ammoSpent'
+	| 'fuelSpent'
 	| 'planetsSurveyed'
 	| 'surveyPay'
 	| 'minutesPlayed'
@@ -3766,6 +3802,10 @@ export interface GameOptions {
 	/** How the pilot's escorts fly with them, and how strictly, 0 to 1. */
 	formation: FormationId;
 	discipline: number;
+	/** Buys fuel on landing and on leaving. */
+	autoFuel: boolean;
+	/** Buys ammunition on landing. */
+	autoAmmo: boolean;
 	/** Whether ships that nobody is playing may hail the pilot or say hello. */
 	comms: boolean;
 }
@@ -3778,6 +3818,8 @@ export type GraphicsQuality = Omit<
 	GameOptions,
 	| 'formation'
 	| 'discipline'
+	| 'autoFuel'
+	| 'autoAmmo'
 	| 'pixelated'
 	| 'frameLimit'
 	| 'pauseUnfocused'
@@ -4201,6 +4243,8 @@ export interface ObjectOrbit {
 }
 
 export type MarketSize = 'big' | 'small' | 'none';
+/** `auto` is wherever someone is around to sell it. */
+export type FuelSale = 'auto' | 'yes' | 'no';
 
 /** What every object in a system has, whatever its kind. */
 interface SystemObjectBase {
@@ -4220,6 +4264,8 @@ interface SystemObjectBase {
 	quiet?: boolean;
 	/** Someone lives here and sees to fuel and repairs, though there's nothing else. */
 	waystation?: boolean;
+	/** Whether it sells fuel. The same as `auto` if left out. */
+	fuel?: FuelSale;
 	/** How much it trades: many goods, a few that suit the kind of place it is, or none. Many if left out. */
 	market?: MarketSize;
 	/** Contraband this port has for sale on top of what its kind of place sells. */

@@ -21,6 +21,12 @@ const FIELDS: Record<keyof ObjectProps, ObjectField> = {
 	outfitter: { kind: 'flag', label: 'Outfitter' },
 	postOffice: { kind: 'flag', label: 'Mail' },
 	quiet: { kind: 'flag', label: 'No bar or mission board', optional: true },
+	fuel: {
+		kind: 'choice',
+		label: 'Sells fuel',
+		options: { auto: 'If there’s a port', yes: 'Yes', no: 'No' },
+		usual: 'auto'
+	},
 	market: {
 		kind: 'choice',
 		label: 'Market',

@@ -103,4 +103,12 @@ describe('The galaxy map', () => {
 		assert.equal(mapReach(zone, inner.id), ZONE_MAP_REACH);
 		assert.equal(mapReach(zone, gutter.id), 0);
 	});
+
+	test('explorers fill in two jumps without a map, and a jump more than others with one', () => {
+		const inner = findSystem('home');
+		const wearing = (...outfits) => ({ ...newShip('scout'), outfits });
+		assert.equal(mapReach(wearing(), inner.id), 2);
+		assert.equal(mapReach(wearing('area-map'), inner.id), 3);
+		assert.equal(mapReach(wearing('map-inner'), inner.id), ZONE_MAP_REACH + 1);
+	});
 });

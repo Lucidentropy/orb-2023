@@ -264,7 +264,12 @@ export class Dealings {
 		if (!faction || techOf(port) < LICENSE_TECH)
 			return this.room.refuse(id, 'There’s no licensing office here');
 		// Rounded as the Port office shows it.
-		const refused = licenseRefused(license, faction, Math.round(save.standing[faction] ?? 0));
+		const refused = licenseRefused(
+			license,
+			faction,
+			Math.round(save.standing[faction] ?? 0),
+			save.ship.shipClass
+		);
 		if (refused) return this.room.refuse(id, refused);
 		const cost = Math.round(price * (1 - discountAt(port, save.standing)));
 		if (!this.room.canPay(save.credits, cost))

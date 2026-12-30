@@ -14,6 +14,10 @@ export const CHANGELOG: Release[] = [
 			'When you go through a gate with several ways out, the message at the bottom names the place you picked. It used to name the first one on the list.',
 			'The Runner class is called Freelancer now, and its ships go two systems in one jump. The Azimuth goes three. It takes one day, and a jump of fuel for each system. They don’t go past a stop you added or a system your mission is in.',
 			'The Shuttlecraft you start in has a class now, called Nomad. The Puffin is in it too, at tier 2, instead of being a Miner ship.',
+			'Explorer class ships fill in the map two jumps out wherever they go, with no Area map aboard. With a map, they see a jump further than other ships do.',
+			'Fuel costs credits now. Buy it at a port with the Buy fuel button, or leave its checkbox ticked to fill up whenever you land and leave. The Ammo depot has a checkbox too, which fills your magazines whenever you land. It’s 50 cr a jump in the Shuttlecraft and a few thousand in the biggest ships. If you can’t pay, you still get enough for one jump. Passenger pilot class ships get it for free.',
+			'Not everywhere has fuel. Ports do, but empty planets and stations waiting to be rebuilt don’t, so take enough with you when you go far out. The map shows who sells it, and you can search for fuel there.',
+			'If you fly a Trader class ship and have a standing of +30 with Tally Mercantile, its Port authorities can hire you. Its freight gates let you through for free then, without the license, as long as you’re in a Trader ship.',
 			'The Bailiff, the old patrol cutter, is gone, and the Chandler is called the Bailiff now. It’s a military transport, with room for 40 passengers instead of 16 and 260 t of cargo instead of 320. It’s a little faster, costs 1,042,000 cr instead of 962,000 and is tier 2. If you have an old Bailiff, it’s one of these now, with your equipment aboard.',
 			'The Truncheon is the first Patrol captain ship now, at tier 1. It costs 680,000 cr instead of 1,072,000. It’s still the fastest of them, but it’s a bit slower than it was, with less shield and hull, less room for equipment, three secondaries instead of four and 6 jumps instead of 7.',
 			'Patrol missions rent you a Truncheon now.',
@@ -29,7 +33,7 @@ export const CHANGELOG: Release[] = [
 			'There are three salvage tools at the outfitter: a cutter, a cutter turret and an arm. The arm has to get closer, but it’s faster and gentler, so more equipment comes out whole.',
 			'You can tow a wreck too, even one much bigger than your ship. Target it, get alongside and press B, then land somewhere that buys scrap.',
 			'Old wrecks drift in some of the far systems. The map says which ones once you’ve been there or have a chart, and bartenders know about the closest.',
-			'The Magpie is a new tier 2 Miner ship for salvage work, with robot arms, cutters and a hold for scrap. It costs 480,000 cr.',
+			'The Magpie is a new tier 2 Miner ship for salvage work, with robot arms that reach out and pull wrecks apart, cutters and a hold for scrap. It costs 480,000 cr.',
 			'When a lot of ships get destroyed in one place, salvage ships show up to cut up the wrecks or tow them away.'
 		]
 	},

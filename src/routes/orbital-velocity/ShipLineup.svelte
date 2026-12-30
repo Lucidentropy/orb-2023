@@ -4,7 +4,7 @@
 	import HumanHeight from './HumanHeight.svelte';
 	import { reachOfPicture, type Reach } from './shipReach';
 	import ScreenHeader from './ui/ScreenHeader.svelte';
-	import { onMount, tick, untrack } from 'svelte';
+	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fade, fly } from 'svelte/transition';
 	import { codexSections } from '$lib/data/orbitalVelocity/codex';
@@ -15,16 +15,17 @@
 	import { PICTURES, SHEET_SCALES, shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import {
 		CAREERS,
-		careerNeeds,
 		careerShips,
 		fallsShort,
-		SHARED_MISSIONS
+		MISSION_TIERS,
+		SHARED_MISSIONS,
+		type ClassMission
 	} from '$lib/data/orbitalVelocity/careers';
 	import { SHIP_TIERS } from '$lib/data/orbitalVelocity/shipCareers';
 	import { shipPrice } from '$lib/data/orbitalVelocity/prices';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { hangarBay, shipBars } from '$lib/data/orbitalVelocity/shipBars';
-	import { SHIP_ACCENTS, SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
+	import { SHIP_ACCENTS, SHIPS, tierOf } from '$lib/data/orbitalVelocity/ships';
 	import { classLabel, classRange, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type {
 		Capacity,
@@ -77,11 +78,6 @@
 	 */
 	const CAREERS_ZOOM = 1;
 	const CAREERS_TEXT = 0.56;
-	/** Pixels across for the box about the careers: at least, at most, and with two columns. Then pixels around it. */
-	const GUIDE_WIDTH = [345, 460, 760];
-	const GUIDE_SPACE = 28;
-	/** About how tall that box is with one column and with two. */
-	const GUIDE_TALL = [2080, 1250];
 	/** Pixels a heading needs to fit beside the sheet. */
 	const HEADING_WIDTH = 410;
 	/** How much further than it opened the sheet is enlarged by the time its edges can reach the middle. */
@@ -269,16 +265,10 @@
 				members: alone.filter((i) => sizeClassOf(slots[i].ship).id === sizeClass.id)
 			}));
 		return [
-			{
-				id: 'start',
-				name: 'Starting ship',
-				about: 'Where every pilot begins, before picking a class',
-				members: alone.filter((i) => slots[i].ship.id === STARTING_SHIP)
-			},
 			...CAREERS.map((career) => ({
 				id: career.id as string,
 				name: career.name,
-				about: `${career.about} · ${careerNeeds(career)}`,
+				lengths: career.about,
 				members: careerShips(career).flatMap((ship) =>
 					alone.filter((i) => slots[i].ship === ship)
 				)
@@ -286,28 +276,19 @@
 			{
 				id: 'npc',
 				name: 'NPC only',
-				about: 'Not for sale, and in no class',
+				lengths: '',
 				members: alone.filter((i) => isNpcs(slots[i].ship))
 			},
 			{
 				id: 'none',
 				name: 'Other craft',
-				about: 'In no class',
+				lengths: '',
 				members: alone.filter(
 					(i) =>
-						slots[i].ship.id !== STARTING_SHIP &&
-						!careerStats[slots[i].ship.id] &&
-						!isNpcs(slots[i].ship)
+						!careerStats[slots[i].ship.id] && !isNpcs(slots[i].ship)
 				)
 			}
-		].map(({ id, name, about, members }) => ({
-			id,
-			name,
-			members,
-			lengths: [`${members.length} ${members.length === 1 ? 'ship' : 'ships'}`, about]
-				.filter(Boolean)
-				.join(' · ')
-		}));
+		];
 	}
 
 	/**
@@ -409,7 +390,8 @@
 		sections.forEach(({ id, name, lengths, members }) => {
 			if (!members.length) return;
 			groups.push({ id, name, lengths, x: GAP, y, width: most });
-			y = fill(members, GAP, most, y + HEADING * text) + BETWEEN;
+			const details = wraps ? (detailHeights[id] ?? 0) : 0;
+			y = fill(members, GAP, most, y + HEADING * text + details) + BETWEEN;
 		});
 		return { width: most + GAP * 2, height: y - BETWEEN, places, groups, order };
 	}
@@ -480,41 +462,14 @@
 		height / 2 + view.rise - view.y * view.zoom
 	]);
 
-	/** The height of the box about the careers. */
-	let guideHeight = $state(0);
-	/** Where that box goes: on the right if the ships beside it leave room, or else under all of them. */
-	const guide = $derived.by(() => {
-		if (!byCareer || !sheet) return null;
-		const { places } = sheet;
-		const [least, most, double] = GUIDE_WIDTH;
-		const end = width - GUIDE_SPACE;
-		const freeBeside = (tall: number) =>
-			end -
-			GUIDE_SPACE -
-			CAREERS_ZOOM *
-				Math.max(
-					...places
-						.filter(({ y, top }) => (y - top) * CAREERS_ZOOM < tall)
-						.map(({ x, left, right, room }) => x + (right - left + room) / 2)
-				);
-		const [one, two] = GUIDE_TALL.map(freeBeside);
-		if (two >= double) return { x: end - double, y: GUIDE_SPACE, width: double, columns: 2 };
-		if (one >= least) {
-			const across = Math.min(most, one);
-			return { x: end - across, y: GUIDE_SPACE, width: across, columns: 1 };
-		}
-		const across = Math.min(GUIDE_WIDTH[2] * 2, end - GUIDE_SPACE);
-		return {
-			x: GUIDE_SPACE,
-			y: sheet.height * CAREERS_ZOOM + GUIDE_SPACE,
-			width: across,
-			columns: Math.max(1, Math.floor(across / least))
-		};
+	/** How tall the details under each career's heading are, by its ID, which the ships have to clear. */
+	const detailHeights = $state<Record<string, number>>({});
+	$effect(() => {
+		void Object.values(detailHeights);
+		untrack(() => {
+			if (byCareer && sheet) sheet = layOut(slots.map(reachOf));
+		});
 	});
-	/** How much further down the sheet goes with the box under it. */
-	const extra = $derived(
-		guide && guide.y > GUIDE_SPACE ? (guideHeight + GUIDE_SPACE * 2) / CAREERS_ZOOM : 0
-	);
 
 	/** Whether the sheet is too small for text among the ships, and whether headings fit beside it then. */
 	const tiny = $derived(view.zoom < NAMED - 0.001);
@@ -537,7 +492,7 @@
 					: (least + most) / 2
 				: Math.max(least, Math.min(most, value));
 		const [across, down] = [width / 2 / zoom, height / 2 / zoom];
-		const [side, end] = [sheet?.width ?? SHEET, (sheet?.height ?? 0) + extra];
+		const [side, end] = [sheet?.width ?? SHEET, sheet?.height ?? 0];
 		const loose = snug ? 0 : Math.max(0, Math.min(1, (zoom / opening(side) - 1) / LOOSENS));
 		return {
 			x: keep(x, across * (1 - loose), side - across * (1 - loose)),
@@ -1157,6 +1112,9 @@
 								<span class="group-range text-sm tracking-wider text-orb-muted">{lengths}</span>
 							{/if}
 						</h3>
+						{#if byCareer}
+							{@render details(id)}
+						{/if}
 					</div>
 				{/each}
 				{#each slots as { ship, entry }, i (ship.id)}
@@ -1233,57 +1191,6 @@
 					</button>
 				{/each}
 			</div>
-			{#if guide && picked === null}
-				<div
-					bind:offsetHeight={guideHeight}
-					class="game-frame pointer-events-none absolute! p-4"
-					style:left="{corner[0] + guide.x}px"
-					style:top="{corner[1] + guide.y}px"
-					style:width="{guide.width}px"
-				>
-					<h3 class="m-0 text-lg font-semibold text-white">How each class plays</h3>
-					<p class="m-0 text-sm text-orb-muted">
-						A draft. Most of the edges aren’t in the game yet, and missions in
-						<em class="text-(--game-mission)">yellow</em> are ideas.
-					</p>
-					<p class="m-0 mt-2 text-sm text-white">
-						<span class="font-semibold text-(--game-mission)">Missions for every ship:</span>
-						{SHARED_MISSIONS.join(', ')}. A class’s own missions come on top and pay more.
-					</p>
-					<ul
-						class="m-0 mt-3 grid list-none gap-x-6 p-0 text-sm leading-snug"
-						style:grid-template-columns="repeat({guide.columns}, minmax(0, 1fr))"
-					>
-						{#each CAREERS as { id, name, plays, edge, missions, earn, spend } (id)}
-							<li class="flex gap-3 border-t border-(--orb-border-faint) py-2.5">
-								<span
-									class="flex size-10 shrink-0 items-center justify-center border border-(--orb-border-faint) text-orb-highlight"
-								>
-									<StatusIcon icon={CAREER_ICONS[id]} class="size-6" />
-								</span>
-								<div class="min-w-0">
-									<p class="m-0 text-base font-semibold text-white">{name}</p>
-									<p class="m-0 text-orb-muted">{plays}</p>
-									<p class="m-0 text-white">
-										<span class="font-semibold text-orb-highlight">Edge:</span>
-										{edge}
-									</p>
-									<p class="m-0 text-white">
-										<span class="font-semibold text-(--game-mission)">Missions:</span>
-										{missions.now.join(', ')}{missions.now.length ? ', ' : ''}<em
-											class="text-(--game-mission)">{missions.ideas.join(', ')}</em
-										>
-									</p>
-									<p class="m-0 flex flex-wrap gap-x-4 text-orb-muted">
-										<span><span class="text-(--orb-success)">Earns:</span> {earn}</span>
-										<span><span class="text-(--orb-danger)">Spends:</span> {spend}</span>
-									</p>
-								</div>
-							</li>
-						{/each}
-					</ul>
-				</div>
-			{/if}
 		{/if}
 		<canvas
 			bind:this={screen}
@@ -1292,15 +1199,105 @@
 		></canvas>
 	</div>
 
-	{#snippet careerNames()}
-		<ul class="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0" aria-label="All classes">
-			{#each CAREERS as career (career.id)}
-				<li class="whitespace-nowrap text-white">
-					{career.name}
-					<span class="text-orb-muted tabular-nums">{careerShips(career).length}</span>
-				</li>
-			{/each}
-		</ul>
+	{#snippet detail(label: string, tone: string, body: Snippet)}
+		<div class="min-w-0">
+			<dt class={['font-semibold', tone]}>{label}</dt>
+			<dd class="m-0 text-white">{@render body()}</dd>
+		</div>
+	{/snippet}
+
+	{#snippet details(id: string)}
+		{@const career = CAREERS.find((one) => one.id === id)}
+		{#if career}
+			{@const { edge, edgeBuilt, passives = [], planned = [], missions, access } = career}
+			{@const best = Math.max(...careerShips(career).map(tierOf))}
+			{@const tiers = MISSION_TIERS.filter(({ from }) => from <= best).map(({ from, to }) => ({
+				from,
+				label: from === to ? `Tier ${from}` : `Tier ${from}-${Math.min(to, best)}`
+			}))}
+			<div class="max-w-7xl pt-3 text-sm leading-snug" bind:offsetHeight={detailHeights[id]}>
+				<div class="flex gap-4">
+					<span
+						class="flex size-10 shrink-0 items-center justify-center border border-(--orb-border-faint) text-orb-highlight"
+					>
+						<StatusIcon icon={CAREER_ICONS[career.id]} class="size-6" />
+					</span>
+					<dl class="details m-0 grid min-w-0 flex-1 gap-x-8 gap-y-3">
+						{#snippet bonus()}
+							{#each passives as { name, about } (name)}
+								<p class="m-0 not-first:mt-1.5">
+									<span class="font-semibold text-(--orb-success)">{name}:</span>
+									{about}
+								</p>
+							{/each}
+							{#if edgeBuilt && !passives.length}<p class="m-0">{edge}</p>{/if}
+						{/snippet}
+						{#snippet ideas()}
+							{#each edge && !edgeBuilt ? [edge, ...planned] : planned as idea (idea)}
+								<p class="m-0">{idea}</p>
+							{/each}
+						{/snippet}
+						{#snippet kinds(list: ClassMission[])}
+							{#each list as { name, about, built }, i (name)}
+								{i ? ', ' : ''}<span
+									class={built === 'class'
+										? 'text-(--orb-success)'
+										: built
+											? ''
+											: 'text-(--game-mission) italic'}>{name}</span
+								>{#if about}{' '}({about}){/if}
+							{/each}
+						{/snippet}
+						{#snippet exclusive()}
+							{#each tiers as { from, label } (from)}
+								{@const list = from === 1 ? missions.open : from === 4 ? missions.high : undefined}
+								<p class="m-0">
+									{label}:
+									{#if list}{@render kinds(list)}{:else}{@render unknown()}{/if}
+								</p>
+							{/each}
+						{/snippet}
+						{#snippet unlocks()}
+							{#each tiers as { from, label } (from)}
+								<p class="m-0">
+									{label}:
+									{#if from === 1}
+										Always available
+									{:else if from === 4 && access}
+										<em class="text-(--game-mission)">{access}</em>
+									{:else}
+										{@render unknown()}
+									{/if}
+								</p>
+							{/each}
+						{/snippet}
+						{#snippet unknown()}<em class="text-orb-muted">Unknown</em>{/snippet}
+						{#if edgeBuilt || passives.length}
+							{@render detail('Class bonuses', 'text-(--orb-success)', bonus)}
+						{/if}
+						{#if planned.length || (edge && !edgeBuilt)}
+							{@render detail('Planned bonuses', 'text-orb-highlight', ideas)}
+						{/if}
+						{@render detail('Missions', 'text-(--game-mission)', exclusive)}
+						{@render detail('Access', 'text-(--game-mission)', unlocks)}
+					</dl>
+				</div>
+				{#if career.id === 'nomad'}
+					<div class="max-w-4xl pt-3">
+						<p class="m-0 text-white">
+							<span class="font-semibold text-(--game-mission)">Missions for every ship:</span>
+							{SHARED_MISSIONS.join(', ')}. A class’s own missions come on top and pay more.
+						</p>
+						<p class="m-0 text-orb-muted">
+							The classes are a draft. Bonuses and missions in
+							<span class="text-(--orb-success)">green</span> are in the game now. Planned bonuses aren’t
+							yet, missions in white can be taken by any ship for now, and anything in
+							<em class="text-(--game-mission)">yellow</em> is an idea.
+						</p>
+					</div>
+				{/if}
+			</div>
+		{/if}
 	{/snippet}
 
 	<ScreenHeader
@@ -1314,11 +1311,10 @@
 						? 'Loading…'
 						: `Drag to turn the ship, ${touch.current ? 'pinch' : 'scroll'} to zoom.`
 					: byCareer
-						? 'Ships by class, best last, with what each one gains over the one before. Yellow numbers are less than the class needs. Stars are how good a ship is next to the others in its class.'
+						? ''
 						: `Every ship at the size it flies at, where big ones are shrunk the most. Drag to move, ${touch.current ? 'pinch' : 'scroll'} to zoom.`)}
 		alert={!!trouble}
 		{onclose}
-		children={byCareer && picked === null ? careerNames : undefined}
 	>
 		{#snippet tools()}
 			{#if onview}
@@ -1543,6 +1539,10 @@
 		padding-right: 1rem;
 		transform: translateX(-100%) scale(var(--text-scale));
 		transform-origin: top right;
+	}
+
+	.details {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
 	}
 
 	.group-mark {

@@ -36,7 +36,7 @@
 	import { tick } from 'svelte';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { CAREERS } from '$lib/data/orbitalVelocity/careers';
-	import { SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
+	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { CARGO_GROUPS, specialtyTons } from '$lib/data/orbitalVelocity/cargoGroups';
 	import { seatsOn } from '$lib/data/orbitalVelocity/crew';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
@@ -201,20 +201,14 @@
 	}
 
 	/** What to tell about a ship's class, or null for one without. */
-	function callingOf({ id, career }: ShipClass): ShipCalling | null {
-		if (id === STARTING_SHIP)
-			return {
-				name: 'Starting ship',
-				icon: 'steering',
-				about: 'Every pilot begins in one of these, before picking a class.'
-			};
+	function callingOf({ career }: ShipClass): ShipCalling | null {
 		const found = CAREERS.find((one) => one.id === career);
 		if (!found) return null;
 		return {
 			name: `${found.name} class`,
 			icon: CAREER_ICONS[found.id],
 			about: `${found.about}. ${found.plays}`,
-			edge: found.edgeBuilt && found.edge
+			edge: found.edgeBuilt ? found.edge : undefined
 		};
 	}
 

@@ -251,6 +251,7 @@
 		ammoOf,
 		keptRounds,
 		magazinesOf,
+		rearmOf,
 		type AmmoId
 	} from '$lib/data/orbitalVelocity/ammo';
 	import { placeAdded } from '$lib/data/orbitalVelocity/addedObjects';
@@ -356,6 +357,7 @@
 	import { GAME_RULES, SANDBOX_RULES } from '$lib/data/orbitalVelocity/gameRules';
 	import { ShipPlayback } from './shipPlayback';
 	import { ShipRenderer, weaponSize, type ShipPaint, type ShownWeapon } from './shipRenderer';
+	import { drawTorch } from './shotDrawing';
 	import { Shots, type ShotHit } from './shots';
 	import { Fishing } from './fishing';
 	import { BACK_ENTRY, onBackEntry } from './backEntry';
@@ -3904,8 +3906,9 @@
 			if (hit.ship) time.hit(weapon.id);
 			if (hit.hauls && weapon.salvage) {
 				const hulk = hulks.withId(targetHulk);
-				const bites = weapon.shot === 'grab' ? ships.bites(myId) : null;
-				const bite = bites?.[Math.floor(Math.random() * bites.length)];
+				const bites =
+					weapon.shot === 'grab' ? ships.burns(myId, me).filter(({ biting }) => biting) : null;
+				const bite = bites?.[Math.floor(Math.random() * bites.length)]?.at;
 				const at = bite ? { x: me.x + bite[0], y: me.y + bite[1] } : bites ? null : hit;
 				if (own && hulk) hulks.cut(hulk, weapon.salvage.tons, at, effects);
 				continue;
@@ -6005,7 +6008,7 @@
 				);
 		} else if (data.type === 'offer') {
 			if (panel === 'hail' && hail?.id === data.ship) hail = { ...hail, offer: data.offer };
-		} else if (data.type === 'rounds') rearmed(data.rounds);
+		} else if (data.type === 'rounds') rearmed(data.rounds, data.auto);
 		else if (data.type === 'fuel') refueled(data);
 		else if (data.type === 'surveyed') {
 			if (data.pay) notify(`Survey data sold for ${formatCredits(data.pay)}`);
@@ -7086,7 +7089,8 @@
 	}
 
 	/** Loads the rounds the server says the ship has, after buying more. */
-	function rearmed(rounds: SavedShip['rounds']) {
+	function rearmed(rounds: SavedShip['rounds'], auto = 0) {
+		if (auto) notify(`Bought ammunition for ${formatCredits(auto)}`);
 		spentRounds = [];
 		ownShip = { ...ownShip, rounds };
 		if (!rounds) delete ownShip.rounds;
@@ -10300,6 +10304,7 @@
 					fit,
 					fuel: condition.fuel,
 					autoFuel: options.current.autoFuel,
+					autoAmmo: options.current.autoAmmo,
 					spent,
 					...(gratis ? { gratis } : {}),
 					...(cameBack ? { returned: true } : {}),
@@ -10932,6 +10937,9 @@
 				otherShots.addShots(stage, cx, cy);
 				flares.draw(stage.lights, cx, cy);
 				wrecks.addLights(stage, cx, cy);
+				for (const [id, ship] of [[myId, me] as const, ...shown])
+					for (const { at } of ships.burns(id, ship))
+						drawTorch(stage.lights, cx + ship.x + at[0], cy + ship.y + at[1], 1.3);
 				for (const [id, ship] of shown) {
 					const theirs = traders.has(id) ? combat.shotsOf(id) : otherShots.shotsOf(id);
 					if (!theirs?.busy && !combat.isHostile(id)) continue;
@@ -12037,6 +12045,11 @@
 								{tank}
 								autoFuel={options.current.autoFuel}
 								onrefuel={() => ask({ type: 'refuel' })}
+								autoAmmo={options.current.autoAmmo}
+								onautoammo={(autoAmmo) => {
+									options.change({ autoAmmo }, false);
+									if (autoAmmo && rearmOf(ownShip).rounds) rearm(null);
+								}}
 								onautofuel={(autoFuel) => {
 									options.change({ autoFuel }, false);
 									if (autoFuel) ask({ type: 'refuel' });

@@ -17,7 +17,7 @@ const { landingRefused, portFaction } = await data('law');
 const { barOffersAt } = await data('missionEncounters');
 const { offerOf, portsOf } = await data('missions');
 const { STORY_STEPS } = await data('missionStories');
-const { NEW_PILOT, readPilotSave } = await data('pilotSave');
+const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { SHIPS } = await data('ships');
 const { sizeClassOf } = await data('sizeClasses');
 const { exitsOf, findSystem, SYSTEMS } = await data('systems/index');
@@ -154,6 +154,34 @@ describe('Licenses', () => {
 			room.message(pilot, { type: 'license', license: 'freight-license' });
 			assert.equal(saved().licenses.includes('freight-license'), sold);
 		}
+	});
+
+	test('Tally hires traders from +30, and its gates only know them in a trader ship', async () => {
+		const at = SYSTEMS.flatMap((system) =>
+			system.objects
+				.filter((o) => o.landable && !o.gateway && techOf(o) >= LICENSE_TECH)
+				.map((o) => ({ system: system.id, port: o.id, faction: portFaction(o) }))
+		).find(({ faction }) => faction === 'gold');
+		for (const [shipClass, level, hired] of [
+			['handcart', 30, true],
+			['handcart', 29, false],
+			['courier', 30, false]
+		]) {
+			const { room, update, saved } = await join({
+				system: at.system,
+				landed: at.port,
+				credits: 0,
+				standing: { gold: level },
+				ship: newShip(shipClass)
+			});
+			update(at.system, { landed: at.port, shipClass });
+			room.message(pilot, { type: 'license', license: 'tally-staff' });
+			assert.equal(saved().licenses.includes('tally-staff'), hired, `${shipClass} ${level}`);
+		}
+		const gate = LICENSES['tally-staff'].opens.gates[0];
+		assert.equal(licenseMissing('gates', gate, ['tally-staff'], 'handcart'), null);
+		assert.match(licenseMissing('gates', gate, ['tally-staff'], 'courier').name, /Freight/);
+		assert.equal(licenseMissing('gates', gate, ['freight-license'], 'courier'), null);
 	});
 
 	test('finishing a mission gives its license once, and a saved mission keeps it', async () => {

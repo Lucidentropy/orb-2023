@@ -21,6 +21,7 @@
 	import { formatCredits, marketOf, systemOf } from '$lib/data/orbitalVelocity/goods';
 	import { unreadIn } from '$lib/data/orbitalVelocity/mail';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+	import { refuelOf, sellsFuel } from '$lib/data/orbitalVelocity/fuel';
 	import { pardonCost, portFaction } from '$lib/data/orbitalVelocity/law';
 	import { roomFor } from '$lib/data/orbitalVelocity/missions';
 	import { sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
@@ -167,6 +168,15 @@
 		onrefuse: (id: string) => void;
 		onabandon: (id: string) => void;
 		onrearm: (ammo: AmmoId | null) => void;
+		/** What's in the ship's tanks. */
+		tank: number;
+		/** Fuel is bought on landing and on leaving, without asking. */
+		autoFuel: boolean;
+		onrefuel: () => void;
+		onautofuel: (on: boolean) => void;
+		/** Magazines are filled up on landing, without asking. */
+		autoAmmo: boolean;
+		onautoammo: (on: boolean) => void;
 		/** Everyone else who's playing, as far as the server has said. */
 		others: OnlinePilot[];
 		/** The pilots for hire in this port's bar, or null until the server has sent them. */
@@ -233,6 +243,12 @@
 		onrefuse,
 		onabandon,
 		onrearm,
+		tank,
+		autoFuel,
+		onrefuel,
+		onautofuel,
+		autoAmmo,
+		onautoammo,
 		others,
 		hires,
 		escorts,
@@ -307,8 +323,24 @@
 		else onspot(view === 'port' ? null : view);
 	});
 
+	/** What filling the tanks takes. */
+	let refill = $derived.by(() => {
+		const gratis = freeShops || !!holdings.quest;
+		const { fuel, cost } = refuelOf({ ...ship, fuel: tank }, Infinity, gratis);
+		const full = tank >= fuel;
+		return {
+			full,
+			note: full
+				? 'Your tanks are full'
+				: cost
+					? `Fill up for ${formatCredits(cost)}`
+					: 'Fill up for free'
+		};
+	});
+
 	/** Mail comes first at the Port authority only when there's some to read. */
 	function visit(stop: Place) {
+		if (stop === 'fuel') return refill.full || onrefuel();
 		if (stop === 'office') desk = unread ? 'mail' : 'licenses';
 		onview(stop);
 	}
@@ -357,6 +389,12 @@
 					label: TITLES.ammo,
 					note: rearming ? `Fill up for ${formatCredits(rearming)}` : 'Every magazine is full',
 					news: !!rearming
+				},
+				sellsFuel(port) && {
+					place: 'fuel',
+					label: 'Buy fuel',
+					note: refill.note,
+					news: !refill.full
 				}
 			]
 		]);
@@ -517,6 +555,53 @@
 	{/if}
 {/snippet}
 
+{#snippet stopTile({ place, label, note, news: waiting }: Stop, key: number)}
+	<button
+		class="game-tile place"
+		aria-disabled={place === 'fuel' && refill.full}
+		onclick={() => visit(place)}
+	>
+		<PlaceIcon {place} class="size-8" />
+		<span class={['min-w-0 flex-1', (place === 'fuel' || place === 'ammo') && 'mr-8']}>
+			<span class="game-text block text-xl leading-tight text-white">{label}</span>
+			<span class={['block truncate', waiting ? 'text-white' : 'text-orb-muted']}>
+				{#if waiting}<span class="news" aria-hidden="true"></span>{/if}{note}
+			</span>
+		</span>
+		<kbd class="game-key max-md:hidden">{key}</kbd>
+	</button>
+{/snippet}
+
+{#snippet autoTile(
+	stop: Stop,
+	key: number,
+	label: string,
+	about: string,
+	on: boolean,
+	onchange: (on: boolean) => void
+)}
+	<div class="relative">
+		{@render stopTile(stop, key)}
+		<HoverTip reachable class="absolute inset-y-0 right-10 flex max-md:right-1">
+			<label class="flex cursor-pointer items-center px-2">
+				<input
+					type="checkbox"
+					class="game-check-box"
+					aria-label={label}
+					checked={on}
+					onchange={({ currentTarget }) => onchange(currentTarget.checked)}
+				/>
+			</label>
+			{#snippet tip()}
+				<span class="block border border-border bg-bg-deep px-3 py-1.5 text-orb-highlight">
+					<span class="game-label block">Auto</span>
+					{about}
+				</span>
+			{/snippet}
+		</HoverTip>
+	</div>
+{/snippet}
+
 {#snippet status()}
 	{#if refused}
 		<p class="m-0 mb-2 text-(--orb-warning)">{refused}</p>
@@ -576,7 +661,14 @@
 			{#if deskOpen === 'mail'}
 				<PostOffice mail={holdings.mail} notes={holdings.notes} {onread} onkeep={oncopy} />
 			{:else}
-				<PortOffice {port} {holdings} {onlicense} {onpardon} {freeShops} />
+				<PortOffice
+					{port}
+					{holdings}
+					shipClass={ship.shipClass}
+					{onlicense}
+					{onpardon}
+					{freeShops}
+				/>
 			{/if}
 		</div>
 	{:else if view === 'ammo'}
@@ -644,11 +736,12 @@
 			<p class="about m-0 max-w-md text-lg text-white">{port.description}</p>
 			{#if bare}
 				<p class="about m-0 max-w-md text-orb-muted">
-					There’s no port here, only somewhere flat enough to set down.
+					There’s no port here, only somewhere flat enough to set down.{#if !sellsFuel(port)}
+						Nobody sells fuel.{/if}
 				</p>
 			{:else if port.waystation}
 				<p class="about m-0 max-w-md text-orb-muted">
-					Your tank is full and your ship is repaired. There’s nothing for sale.
+					Your ship is repaired. There’s fuel, and nothing else for sale.
 				</p>
 			{/if}
 			<div class="relative min-h-28 flex-1">
@@ -703,8 +796,8 @@
 					<p class="m-0 text-white tabular-nums">{count} of {needs} deliveries</p>
 					<Meter value={count} most={needs} />
 					<p class="m-0 text-orb-highlight">
-						Nothing is open here until the repair crew has its supplies. Mission boards {range}
-						jumps away have them, and every pilot’s deliveries count.
+						Nothing is open here until the repair crew has its supplies, not even the fuel pumps.
+						Mission boards {range} jumps away have them, and every pilot’s deliveries count.
 					</p>
 				</section>
 			{:else}
@@ -712,17 +805,28 @@
 					{#each districts as { name, stops } (name)}
 						<section class="flex flex-col gap-1.5">
 							<h3 class="game-heading mb-1">{name}</h3>
-							{#each stops as { place, label, note, news: waiting, key } (place)}
-								<button class="game-tile place" onclick={() => visit(place)}>
-									<PlaceIcon {place} class="size-8" />
-									<span class="min-w-0 flex-1">
-										<span class="game-text block text-xl leading-tight text-white">{label}</span>
-										<span class={['block truncate', waiting ? 'text-white' : 'text-orb-muted']}>
-											{#if waiting}<span class="news" aria-hidden="true"></span>{/if}{note}
-										</span>
-									</span>
-									<kbd class="game-key max-md:hidden">{key}</kbd>
-								</button>
+							{#each stops as { key, ...stop } (stop.place)}
+								{#if stop.place === 'fuel'}
+									{@render autoTile(
+										stop,
+										key,
+										'Buy fuel automatically',
+										'Fills your tanks whenever you land and leave.',
+										autoFuel,
+										onautofuel
+									)}
+								{:else if stop.place === 'ammo'}
+									{@render autoTile(
+										stop,
+										key,
+										'Buy ammunition automatically',
+										'Fills your magazines whenever you land.',
+										autoAmmo,
+										onautoammo
+									)}
+								{:else}
+									{@render stopTile(stop, key)}
+								{/if}
 							{/each}
 						</section>
 					{/each}

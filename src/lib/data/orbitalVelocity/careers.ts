@@ -14,6 +14,8 @@ export interface CareerStat {
 
 export interface ClassMission {
 	name: string;
+	/** How it goes, for those whose name doesn't say it. */
+	about?: string;
 	/** Who can take it, for missions that are in the game. The rest are ideas. */
 	built?: 'class' | 'anyone';
 }
@@ -28,10 +30,14 @@ export interface Career {
 	edge?: string;
 	/** Whether the edge is in the game, so players can read about it. */
 	edgeBuilt?: true;
-	/** How its ships are built differently, for the Ship classes page. */
+	/** Its bonuses by name, for the Ship classes page, which shows these instead of the edge. */
 	passives?: { name: string; about: string }[];
-	/** Its own missions, in two tiers. */
-	missions: { tier1: ClassMission[]; tier2: ClassMission[] };
+	/** More bonuses it's meant to get, which aren't in the game. Only the Ship classes page shows them. */
+	planned?: string[];
+	/** Its own missions, by the tier of ship that can take them. Nobody has thought of any for tier 6. */
+	missions: { open: ClassMission[]; high?: ClassMission[] };
+	/** What a pilot would have to do to get the missions of tiers 4 and 5. A draft, not in the game. */
+	access?: string;
 	/** What its ships are compared by, the most important first. */
 	stats: CareerStat[];
 }
@@ -59,29 +65,39 @@ export const SHARED_MISSIONS = [
 	'Stories'
 ];
 
+/** The tiers of ship that share missions, and that a pilot gets access to together. */
+export const MISSION_TIERS = [
+	{ from: 1, to: 3 },
+	{ from: 4, to: 5 },
+	{ from: 6, to: 6 }
+];
+
 /** The ways to make a living, and what each asks of a ship. Every ship's own is in `shipCareers.ts`. */
 export const CAREERS: Career[] = [
 	{
 		id: 'nomad',
 		name: 'Nomad',
-		about: 'Small, simple ships that do a bit of everything',
+		about: 'Starter ships, and ships for pilots who only fly by their own rules',
 		plays: 'You begin here, and try things out until you find a class you like.',
 		missions: {
-			tier1: [{ name: 'Fishing orders' }],
-			tier2: [{ name: 'Big fish orders' }]
+			open: [{ name: 'Fishing orders' }, { name: 'Big fish orders' }]
 		},
 		stats: [cargo, seats, jumps, speed]
 	},
 	{
 		id: 'miner',
 		name: 'Miner',
-		about: 'Breaks up asteroids and old wrecks, and fills the hold with what’s in them',
+		about: 'Ore mining and salvage',
 		plays: 'You find a good spot and work it, or tow a wreck home.',
 		edge: 'Cracks the richest asteroids.',
+		planned: [
+			'Ore speculation: leave a load of rocks with a dealer, and much later there’s a chance they find something valuable in it.'
+		],
 		missions: {
-			tier1: [{ name: 'Ore orders' }],
-			tier2: [{ name: 'Clearing rocks' }]
+			open: [{ name: 'Ore orders' }],
+			high: [{ name: 'Clearing rocks' }]
 		},
+		access: 'Reputation with miners. Complete the miner colony liberation quest',
 		stats: [
 			{
 				label: 'Haul',
@@ -99,53 +115,69 @@ export const CAREERS: Career[] = [
 	{
 		id: 'trader',
 		name: 'Trader',
-		about: 'Carries a lot of cargo at once',
+		about: 'Cargo and goods',
 		plays: 'You plan routes, watch prices and sell where they’re high.',
-		edge: 'Sees prices several jumps away.',
+		edge: 'Can work for Tally Mercantile, which lets its staff through its freight gates for free.',
+		edgeBuilt: true,
+		planned: ['Sees prices several jumps away.'],
 		missions: {
-			tier1: [{ name: 'Cargo that changes', built: 'anyone' }],
-			tier2: [{ name: 'Supply routes' }]
+			open: [{ name: 'Cargo that changes', built: 'anyone' }],
+			high: [{ name: 'Supply routes' }]
 		},
+		access: 'Reputation with merchants. Reopen a closed trade route',
 		stats: [{ ...cargo, atLeast: 60 }, jumps, speed]
 	},
 	{
 		id: 'freight-baron',
 		name: 'Freight baron',
-		about: 'Moves enough for a whole station in one trip',
+		about: 'Bulk freight and massive cargo',
 		plays: 'You make a few huge hauls instead of many small ones.',
 		edge: 'Takes contracts too big for any other class.',
 		edgeBuilt: true,
 		missions: {
-			tier1: [
+			open: [
 				{ name: 'Planetary resupply', built: 'class' },
 				{ name: 'Station repairs', built: 'class' }
 			],
-			tier2: [{ name: 'New colonies', built: 'class' }]
+			high: [{ name: 'New colonies', built: 'class' }]
 		},
+		access: 'Reputation with dockworkers. Save a starving colony',
 		stats: [{ ...cargo, atLeast: 4000 }, jumps, speed, shield]
 	},
 	{
 		id: 'passengers',
 		name: 'Passenger pilot',
-		about: 'Takes groups of people places',
+		about: 'Tourists and passenger travel',
 		plays: 'You fly from port to port and stay out of fights.',
-		edge: 'Carries VIPs, who tip for a calm trip.',
+		edge: 'Gets free fuel at every port.',
+		edgeBuilt: true,
+		planned: ['Carries VIPs, who tip for a calm trip.'],
 		missions: {
-			tier1: [{ name: 'VIP trips' }, { name: 'Sightseeing', built: 'anyone' }],
-			tier2: [{ name: 'Galaxy tours' }]
+			open: [{ name: 'VIP trips' }, { name: 'Sightseeing', built: 'anyone' }],
+			high: [
+				{
+					name: 'Galaxy tours',
+					about:
+						'Take a large group to many planets, get tourism revenue at each one, then return home and try to make a profit over expenses'
+				}
+			]
 		},
+		access: 'Reputation with travelers. Get a famous guest home safely',
 		stats: [{ ...seats, atLeast: 30 }, jumps, speed]
 	},
 	{
 		id: 'explorer',
 		name: 'Explorer',
-		about: 'Goes a long way between ports',
+		about: 'Science and deep space exploration',
 		plays: 'You survey planets and find things far from home.',
-		edge: 'Picks up fainter signals and sells what it finds.',
+		edge: 'Fills in the map two jumps out wherever it goes, with no map to buy. Maps show it a jump more.',
+		edgeBuilt: true,
+		planned: ['Picks up fainter signals and sells what it finds.'],
 		missions: {
-			tier1: [{ name: 'Signal hunts' }],
-			tier2: [{ name: 'Deep space expeditions' }]
+			open: [{ name: 'Signal hunts' }],
+			high: [{ name: 'Deep space expeditions' }]
 		},
+		access: 'Reputation with surveyors. Follow a lost expedition’s trail',
 		stats: [
 			{ ...jumps, atLeast: 10 },
 			speed,
@@ -155,20 +187,22 @@ export const CAREERS: Career[] = [
 	{
 		id: 'freelancer',
 		name: 'Freelancer',
-		about: 'Carries small loads in a hurry, legal or not',
+		about: 'Special missions for special people',
 		plays: 'You race the clock and dodge patrols.',
 		edge: `Goes ${LEAPS.freelancer} systems in one jump, and the ${SHIPS.azimuth.name} goes ${leapOf(SHIPS.azimuth)}.`,
 		edgeBuilt: true,
+		planned: ['Much harder to scan, and patrols try it far less often.'],
 		missions: {
-			tier1: [{ name: 'Timed deliveries', built: 'anyone' }, { name: 'Smuggling' }],
-			tier2: [{ name: 'Blockade runs' }]
+			open: [{ name: 'Timed deliveries', built: 'anyone' }, { name: 'Smuggling' }],
+			high: [{ name: 'Blockade runs' }]
 		},
+		access: 'Reputation with smugglers. Get a wanted pilot past a blockade',
 		stats: [{ ...speed, atLeast: 600 }, cargo, jumps, { label: 'Systems a jump', value: leapOf }]
 	},
 	{
 		id: 'fighter-pilot',
 		name: 'Fighter pilot',
-		about: 'Small, quick ships made for dogfights',
+		about: 'Kill often, die often',
 		plays: 'They can’t go far, so you fight close to help.',
 		edge: 'Burns no fuel in its afterburner, and gets energy back for each ship it disables.',
 		edgeBuilt: true,
@@ -177,48 +211,55 @@ export const CAREERS: Career[] = [
 				name: 'Trinity Engine',
 				about:
 					'Ships with this engine type share shield, afterburner, and weapon power. More damage for higher risk.'
-			}
+			},
+			{ name: 'Fuel-free afterburner', about: 'The afterburner never uses any fuel.' },
+			{ name: 'Kill recharge', about: 'Disabling a ship gives some energy back.' }
 		],
 		missions: {
-			tier1: [{ name: 'Station defense' }],
-			tier2: [{ name: 'Carrier sorties' }]
+			open: [{ name: 'Station defense' }],
+			high: [{ name: 'Carrier sorties' }]
 		},
+		access: 'Reputation with fighter wings. Beat a rival ace',
 		stats: [{ ...speed, atLeast: 460 }, { ...guns, atLeast: 2 }, shield, hull]
 	},
 	{
 		id: 'patrol-captain',
 		name: 'Patrol captain',
-		about: 'Keeps a system safe',
+		about: 'Police and military enforcement',
 		plays: 'You fly patrols and fight pirates for the faction that pays.',
 		edge: 'Stops and searches ships, and keeps a share of what it seizes.',
 		missions: {
-			tier1: [{ name: 'Patrols', built: 'anyone' }, { name: 'Convoy guard' }],
-			tier2: [{ name: 'Moving seized cargo' }]
+			open: [{ name: 'Patrols', built: 'anyone' }, { name: 'Convoy guard' }],
+			high: [{ name: 'Moving seized cargo' }]
 		},
+		access: 'Reputation with the patrols. Break up a pirate ring',
 		stats: [{ ...speed, atLeast: 300 }, { ...jumps, atLeast: 5 }, turrets, shield, hull, cargo]
 	},
 	{
 		id: 'commander',
 		name: 'Commander',
-		about: 'Big warships that can take a beating',
+		about: 'Large warships and heavy firepower',
 		plays: 'You hold the line in large battles.',
 		edge: 'Draws fire away from allies.',
 		missions: {
-			tier1: [{ name: 'Strikes', built: 'anyone' }],
-			tier2: [{ name: 'Fleet battles' }]
+			open: [{ name: 'Strikes', built: 'anyone' }],
+			high: [{ name: 'Fleet battles' }]
 		},
+		access: 'Reputation with the navy. Hold a station through a siege',
 		stats: [{ ...turrets, atLeast: 4 }, { ...shield, atLeast: 700 }, hull, guns, speed]
 	},
 	{
 		id: 'fleet-captain',
 		name: 'Fleet captain',
-		about: 'The ship a whole fleet gathers around',
+		about: 'Fleet support and command',
 		plays: 'You give the orders and your escorts do a lot of the shooting.',
 		edge: 'Leads far more escorts, and takes stations with them.',
+		planned: ['All its fighters and drones are better, and friendly ships nearby get a boost.'],
 		missions: {
-			tier1: [{ name: 'Blockades' }],
-			tier2: [{ name: 'Station sieges' }, { name: 'Campaigns' }]
+			open: [{ name: 'Blockades' }],
+			high: [{ name: 'Station sieges' }, { name: 'Campaigns' }]
 		},
+		access: 'Reputation with the admirals. Win back a lost system',
 		stats: [{ ...turrets, atLeast: 6 }, { ...shield, atLeast: 2200 }, hull, cargo, speed]
 	}
 ];

@@ -139,13 +139,26 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		group: 'Landing',
 		label: 'Pay for fuel',
 		about:
-			'Your Light freighter is nearly out of fuel and you have 20,000 cr. Land at the station. With Auto ticked on the Buy fuel button it fills up by itself, and without it you click to buy. The price comes off your credits either way.',
+			'Your Light freighter is nearly out of fuel and you have 20,000 cr. Land at the station. With the checkbox on the Buy fuel button ticked it fills up by itself, and without it you click to buy. The price comes off your credits either way.',
 		commands: [
 			{ do: 'setting', rules: { freeShops: false } },
 			{ do: 'pilot', credits: 20000 },
 			stationAt('spaceport', 'Fuel stop', 700),
 			{ do: 'player', ship: 'light-freighter', ...START, angle: 90 },
 			{ do: 'condition', fuel: 0.1 }
+		]
+	},
+	{
+		id: 'ammo',
+		group: 'Landing',
+		label: 'Pay for ammunition',
+		about:
+			'Fire a few of your Corvette’s missiles with 1 and 2, then land. Tick the checkbox on the Ammo depot to fill up, and from then on it’s done whenever you land.',
+		commands: [
+			{ do: 'setting', rules: { freeShops: false } },
+			{ do: 'pilot', credits: 20000 },
+			stationAt('spaceport', 'Ammo stop', 700),
+			{ do: 'player', ship: 'corvette', ...START, angle: 90 }
 		]
 	},
 	{

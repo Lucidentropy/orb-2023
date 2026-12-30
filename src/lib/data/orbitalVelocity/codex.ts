@@ -21,6 +21,7 @@ import { AILMENTS } from './ailments';
 import { AMMO, ammoOf, type AmmoId } from './ammo';
 import { BEHAVIOR_CLASSES } from './behaviorClasses';
 import { CAREERS, careerNeeds, careerShips } from './careers';
+import { fuelPrice, sellsFuel } from './fuel';
 import {
 	ammoNotes,
 	asteroidNotes,
@@ -547,6 +548,7 @@ export function codexSections({
 							['Top speed', `${stats.maxSpeed} m/s`],
 							['Turning', degrees(stats.turnRate)],
 							['Jumps', String(specs.fuel)],
+							['Fuel for a jump', fuelPrice(id) ? formatCredits(fuelPrice(id)) : 'Free'],
 							['Cargo', `${specs.cargo.toLocaleString('en-US')} t`],
 							...(specs.cargo
 								? [
@@ -798,6 +800,9 @@ export function codexSections({
 							'Landing',
 							object.landable ? (object.shipyard ? 'Yes, with a shipyard' : 'Yes') : 'No'
 						],
+						...(object.landable && !object.gateway
+							? [['Fuel', sellsFuel(object) ? 'For sale' : 'None'] as [string, string]]
+							: []),
 						...(object.kind === 'station' && object.defenses?.length
 							? [['Defenses', `${object.defenses.length} gun platforms`] as [string, string]]
 							: []),

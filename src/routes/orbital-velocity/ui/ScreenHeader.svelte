@@ -3,7 +3,7 @@
 
 	interface Props {
 		title: string;
-		/** What can be done here, or what went wrong. */
+		/** What can be done here, or what went wrong. Empty shows nothing. */
 		hint: string;
 		/** The hint is an error. */
 		alert?: boolean;
@@ -35,12 +35,14 @@
 		<div class="w-fit min-w-0 max-sm:contents">
 			<h2 class="game-title max-sm:flex-1">{title}</h2>
 			<div class="game-streak max-sm:order-2 max-sm:mt-0! max-sm:w-full" aria-hidden="true"></div>
-			<p
-				class="hint m-0 mt-2 text-orb-highlight max-sm:order-3 max-sm:mt-0 max-sm:w-full"
-				role={alert ? 'alert' : undefined}
-			>
-				{hint}
-			</p>
+			{#if hint}
+				<p
+					class="hint m-0 mt-2 text-orb-highlight max-sm:order-3 max-sm:mt-0 max-sm:w-full"
+					role={alert ? 'alert' : undefined}
+				>
+					{hint}
+				</p>
+			{/if}
 			{#if children}
 				<div class="pointer-events-auto mt-3 flex w-fit flex-wrap gap-2 max-sm:order-4 max-sm:mt-0">
 					{@render children()}

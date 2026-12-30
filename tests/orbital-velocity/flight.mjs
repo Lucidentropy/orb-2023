@@ -7,6 +7,7 @@ const { fly, brake, coast, driftWith, keepInSystem, approach, shortestTurn, dist
 const { Autopilot, lead } = await logic('autopilot');
 const { Jump, clearPlace, distanceToJumpRange } = await logic('jump');
 const { Follow, wayOutOf } = await logic('follow');
+const { inLeap, leapOf, legsOf } = await logic('leaps');
 const { MatchSpeed } = await logic('matchSpeed');
 const { moveObjects, motionOf } = await data('orbits');
 const { occluderOf, wayOut } = await logic('occlusion');
@@ -20,6 +21,7 @@ const { sizeClassOf } = await data('sizeClasses');
 const {
 	bearingTo,
 	findSystem,
+	pathBetween,
 	STARTING_SYSTEM: HOME_SYSTEM,
 	SYSTEMS
 } = await data('systems/index');
@@ -760,5 +762,53 @@ describe('Following another ship', () => {
 		follow.arrived();
 		assert.equal(follow.lose(5), false);
 		assert.equal(follow.lose(10), true);
+	});
+});
+
+describe('Jumps across several systems', () => {
+	const route = SYSTEMS.map((to) => pathBetween(HOME_SYSTEM, to)).find(
+		(path) => path?.length === 5
+	);
+	const ends = (leap, stopsIn, path = route) =>
+		legsOf(HOME_SYSTEM, path, leap, stopsIn).map((end) => path.indexOf(end));
+
+	test('freelancers go two systems at a time, the Azimuth three and other ships one', () => {
+		for (const ship of Object.values(SHIPS))
+			assert.equal(
+				leapOf(ship),
+				ship.id === 'azimuth' ? 3 : ship.career === 'freelancer' ? 2 : 1,
+				ship.id
+			);
+	});
+
+	test('a course splits into jumps, and the last one may be shorter', () => {
+		assert.deepEqual(ends(1), [0, 1, 2, 3, 4]);
+		assert.deepEqual(ends(2), [1, 3, 4]);
+		assert.deepEqual(ends(3), [2, 4]);
+		assert.deepEqual(legsOf(HOME_SYSTEM, [], 3), []);
+	});
+
+	test('no jump goes past a system the ship has to stop in', () => {
+		assert.deepEqual(
+			ends(3, (system) => system === route[0]),
+			[0, 3, 4]
+		);
+		assert.deepEqual(
+			ends(2, (system) => system === route[2]),
+			[1, 2, 4]
+		);
+	});
+
+	test('a course that goes there and back never ends a jump where it started', () => {
+		const back = [route[0], HOME_SYSTEM];
+		assert.deepEqual(legsOf(HOME_SYSTEM, back, 2), back);
+		assert.deepEqual(legsOf(HOME_SYSTEM, back, 3), back);
+	});
+
+	test('only systems close enough along the lanes are in reach', () => {
+		assert.ok(inLeap(HOME_SYSTEM, route[1], 2));
+		assert.ok(!inLeap(HOME_SYSTEM, route[1], 1));
+		assert.ok(!inLeap(HOME_SYSTEM, route[2], 2));
+		assert.ok(inLeap(HOME_SYSTEM, route[2], 3));
 	});
 });

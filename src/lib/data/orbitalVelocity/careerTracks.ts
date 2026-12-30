@@ -64,13 +64,22 @@ function track({ titles, pay, missions, tasks, needs }: Draft): CareerTrack {
 
 /** What each career would reward, a draft that only the admin Careers page uses. */
 export const CAREER_TRACKS: Record<CareerId, CareerTrack> = {
+	nomad: track({
+		titles: ['Newcomer', 'Nomad'],
+		pay: 'fish and small deliveries',
+		missions: ['fishing orders', 'big fish orders', 'the biggest fish orders'],
+		tasks: [
+			{ name: 'Sell 100 t of fish', points: 10 },
+			{ name: 'Finish a delivery', points: 15 }
+		],
+		needs: [null, null, null]
+	}),
 	miner: track({
 		titles: ['Rock hound', 'Master miner'],
-		pay: 'ore and fish',
-		missions: ['ore orders', 'big ore and fish orders', 'clearing whole rock fields'],
+		pay: 'ore',
+		missions: ['ore orders', 'big ore orders', 'clearing whole rock fields'],
 		tasks: [
 			{ name: 'Sell 100 t of ore', points: 10 },
-			{ name: 'Sell 100 t of fish', points: 10 },
 			{ name: 'Break up 10 rocks', points: 5 }
 		],
 		needs: [null, null, standing('teal', 50)]
@@ -118,7 +127,7 @@ export const CAREER_TRACKS: Record<CareerId, CareerTrack> = {
 		],
 		needs: [null, standing('rose', 50), mission('a long expedition')]
 	}),
-	runner: track({
+	freelancer: track({
 		titles: ['Errand runner', 'Ghost'],
 		pay: 'rush jobs',
 		missions: ['smuggling jobs', 'blockade runs', 'jobs nobody else can make in time'],

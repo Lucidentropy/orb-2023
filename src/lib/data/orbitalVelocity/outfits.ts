@@ -56,11 +56,15 @@ function zoneMap(
 /** How many jumps out a map of a region shows while its ship is there. */
 export const ZONE_MAP_REACH = 3;
 
-/** How many jumps out a ship's maps show from a system. */
+/** How many jumps out an explorer fills in the map without one. */
+export const EXPLORER_REACH = 2;
+
+/** How many jumps out a ship's maps show from a system. Explorers see a jump further. */
 export function mapReach(ship: SavedShip, systemId: string): number {
 	const { charts, zoneMaps } = effectsOf(ship);
 	const region = regionOf(systemId)?.id;
-	return region && zoneMaps.includes(region) ? Math.max(ZONE_MAP_REACH, charts) : charts;
+	const reach = region && zoneMaps.includes(region) ? Math.max(ZONE_MAP_REACH, charts) : charts;
+	return SHIPS[ship.shipClass].career === 'explorer' ? Math.max(EXPLORER_REACH, reach + 1) : reach;
 }
 
 /** Everything a ship can be fitted with, in the order the outfitter lists it. */
@@ -830,6 +834,41 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		price: 160000,
 		mount: 'turret',
 		weapon: 'heavy-mining-turret',
+		effects: {}
+	},
+	'salvage-cutter': {
+		id: 'salvage-cutter',
+		group: 'tools',
+		name: 'Salvage cutter',
+		description:
+			'Lets you target wrecks and cut them up for scrap from a distance. It does nothing to rocks, or to ships that are still in one piece.',
+		mass: 4,
+		price: 30000,
+		mount: 'gun',
+		weapon: 'salvage-cutter',
+		effects: {}
+	},
+	'salvage-turret': {
+		id: 'salvage-turret',
+		group: 'tools',
+		name: 'Salvage turret',
+		description: 'A salvage cutter on a turntable. It stays on the wreck you’ve targeted by itself.',
+		mass: 7,
+		price: 70000,
+		mount: 'turret',
+		weapon: 'salvage-turret',
+		effects: {}
+	},
+	'salvage-arm': {
+		id: 'salvage-arm',
+		group: 'tools',
+		name: 'Salvage arm',
+		description:
+			'A robot arm with a claw on the end. Get it right up to a wreck and it pulls the thing apart fast, and more of the equipment inside comes out working.',
+		mass: 14,
+		price: 180000,
+		mount: 'turret',
+		weapon: 'salvage-arm',
 		effects: {}
 	},
 	'breaching-charges': {

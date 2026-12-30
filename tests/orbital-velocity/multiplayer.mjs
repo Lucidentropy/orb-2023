@@ -11,7 +11,7 @@ const { SHIPS } = await data('ships');
 const { SPECIAL_PILOTS } = await data('specialPilots');
 const { SYSTEM_RADIUS } = await data('space');
 const { systemRadius } = await data('systemEdge');
-const { bearingTo, findSystem, SYSTEMS } = await data('systems/index');
+const { bearingTo, findSystem, pathBetween, SYSTEMS } = await data('systems/index');
 const { isFriendlyPort } = await data('law');
 const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
 const { factionOf } = await data('regions');
@@ -952,6 +952,36 @@ describe('Orbital Velocity room', () => {
 		now += 5000;
 		update(pilot, { system: 'sol' });
 		assert.equal(told(), 1);
+	});
+	test('ships can only jump as many systems at once as their class goes, which takes one day', async () => {
+		const path = SYSTEMS.map((to) => pathBetween(findSystem('home'), to)).find(
+			(systems) => systems?.length === 4
+		);
+		for (const [shipClass, most] of [
+			['shuttle', 1],
+			['courier', 2],
+			['azimuth', 3]
+		])
+			for (const [i, to] of path.entries()) {
+				const { room, update, deliveries } = createRoom();
+				storage.pilots.set(pilot.id, {
+					...structuredClone(NEW_PILOT),
+					ship: newShip(shipClass),
+					landed: null
+				});
+				room.join(pilot);
+				await setImmediate();
+				const out = { shipClass, y: -SYSTEM_RADIUS };
+				update(pilot, out);
+				update(pilot, { ...out, jumping: true });
+				update(pilot, { shipClass, system: null, jumping: true });
+				update(pilot, { shipClass, system: to.id });
+				const astray = deliveries.some(({ message }) => message.type === 'astray');
+				assert.equal(astray, i + 1 > most, `${shipClass}, ${i + 1} systems`);
+				room.leave(pilot);
+				await setImmediate();
+				if (!astray) assert.equal(storage.pilots.get(pilot.id).day, NEW_PILOT.day + 1);
+			}
 	});
 	test('throttled saves keep the last system in hyperspace and flush the latest fuel on leave', async (t) => {
 		let now = 10000;

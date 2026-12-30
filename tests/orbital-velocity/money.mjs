@@ -14,6 +14,8 @@ const { cantTake, offerOf, taken } = await data('missions');
 const { canCarry, OUTFITS, readFit } = await data('outfits');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { cantBuyOutfit, cantBuyShip, LICENSES, techOf } = await data('prices');
+const { fuelPrice, refuelOf, sellsFuel } = await data('fuel');
+const { projectPort, PROJECTS, setDeliveries } = await data('projects');
 const { SHIPS } = await data('ships');
 const { storedAt } = await data('spares');
 const { TEST_SHIPS, testShipFit } = await data('testShips');
@@ -449,6 +451,18 @@ describe('Buying equipment', () => {
 		poor.say('rearm');
 		const left = poor.saved();
 		assert.deepEqual([left.credits, left.ship.rounds[index]], [cost - 1, most - 2]);
+		for (const [autoAmmo, credits, after] of [
+			[true, cost + 5, 5],
+			[true, cost - 1, cost - 1],
+			[false, cost + 5, cost + 5]
+		]) {
+			const flown = await join({ ship: spent, credits, landed: null });
+			flown.update('home', { landed: null, autoAmmo });
+			flown.update('home', { landed: 'orb-prime', autoAmmo });
+			const own = flown.saved();
+			const full = after < credits;
+			assert.deepEqual([own.credits, own.ship.rounds === undefined], [after, full]);
+		}
 	});
 });
 
@@ -782,5 +796,85 @@ describe('Fines, bribes and hires', () => {
 		full.say('escort', { hire });
 		const crew = full.saved();
 		assert.deepEqual([crew.credits, crew.escorts.length], [fee * 9, 6]);
+	});
+});
+
+describe('Fuel', () => {
+	const flying = (shipClass, fuel) => ({ ...newShip(shipClass), fuel });
+
+	test('costs more in a heavier ship, and nothing for passenger pilots', () => {
+		assert.equal(fuelPrice('shuttle'), 50);
+		assert.ok(fuelPrice('courier') < fuelPrice('tanker'));
+		assert.ok(fuelPrice('tanker') < fuelPrice('spearhead'));
+		assert.ok(fuelPrice('spearhead') < 5000);
+		assert.equal(fuelPrice('liner'), 0);
+	});
+
+	test('fills as much as the pilot can pay for, and never less than a jump', () => {
+		assert.deepEqual(refuelOf(flying('shuttle', 200), 1000), { fuel: 400, cost: 100, full: true });
+		assert.deepEqual(refuelOf(flying('shuttle', 200), 50), { fuel: 300, cost: 50, full: false });
+		assert.deepEqual(refuelOf(flying('shuttle', 0), 0), { fuel: 100, cost: 0, full: false });
+		assert.deepEqual(refuelOf(flying('shuttle', 0), 0, true), { fuel: 400, cost: 0, full: true });
+	});
+
+	const landing = async (autoFuel) => {
+		const joined = await join({
+			credits: 120,
+			landed: null,
+			ship: flying('shuttle', 100)
+		});
+		joined.update('home', { landed: null, fuel: 100, autoFuel });
+		joined.update('home', { landed: 'orb-prime', fuel: 100, autoFuel });
+		return joined;
+	};
+	const left = ({ credits, ship: { fuel } }) => [credits, fuel];
+
+	test('is sold at ports, but not on empty planets or at stations being rebuilt', () => {
+		const place = { landable: true, quiet: false };
+		assert.ok(sellsFuel(place));
+		assert.ok(!sellsFuel({ ...place, quiet: true }));
+		assert.ok(sellsFuel({ ...place, quiet: true, waystation: true }));
+		assert.ok(sellsFuel({ ...place, quiet: true, fuel: 'yes' }));
+		assert.ok(!sellsFuel({ ...place, fuel: 'no' }));
+		assert.ok(!sellsFuel({ ...place, landable: false, fuel: 'yes' }));
+		const [id, { needs }] = Object.entries(PROJECTS).find(([, { closes }]) => closes);
+		const { port } = projectPort(id);
+		setDeliveries(id, 0);
+		assert.ok(!sellsFuel(port));
+		setDeliveries(id, needs);
+		assert.ok(sellsFuel(port));
+		setDeliveries(id, 0);
+	});
+
+	test('is not sold on an empty planet, asked for or not', async () => {
+		const bare = SYSTEMS.flatMap((system) =>
+			system.objects.map((object) => ({ system: system.id, object }))
+		).find(({ object }) => object.landable && !object.gateway && object.quiet);
+		const joined = await join({
+			credits: 120,
+			system: bare.system,
+			landed: null,
+			ship: flying('shuttle', 100)
+		});
+		joined.update(bare.system, { landed: null, fuel: 100, autoFuel: true });
+		joined.update(bare.system, { landed: bare.object.id, fuel: 100, autoFuel: true });
+		joined.say('refuel');
+		assert.match(joined.refused().at(-1), /no fuel/);
+		assert.deepEqual(left(joined.saved()), [120, 100]);
+	});
+
+	test('is bought on landing with auto on', async () => {
+		assert.deepEqual(left((await landing(true)).saved()), [0, 340]);
+	});
+
+	test('is only bought when asked for with auto off, and only in port', async () => {
+		assert.deepEqual(left((await landing(false)).saved()), [120, 100]);
+		const asked = await landing(false);
+		asked.say('refuel');
+		assert.deepEqual(left(asked.saved()), [0, 340]);
+		const away = await landing(false);
+		away.update('home', { landed: null, fuel: 100, autoFuel: false });
+		away.say('refuel');
+		assert.deepEqual(left(away.saved()), [120, 100]);
 	});
 });

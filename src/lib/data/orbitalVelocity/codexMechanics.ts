@@ -245,6 +245,10 @@ const jumping = (): CodexEntry => ({
 	facts: [
 		['A jump takes', 'One day and one jump of fuel'],
 		[
+			'Fuel',
+			'Sold at ports, but not on empty planets or at wrecked stations. The heavier your ship, the more it costs, and Passenger pilot ships pay nothing'
+		],
+		[
 			'Freelancers',
 			`Go up to ${LEAPS.freelancer} systems in one jump, or ${leapOf(SHIPS.azimuth)} in the ${SHIPS.azimuth.name}. It takes one day, and a jump of fuel for each system`
 		],

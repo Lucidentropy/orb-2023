@@ -19,6 +19,7 @@
 	import { factionOf, MAP_NEBULAE, regionOf, REGIONS } from '$lib/data/orbitalVelocity/regions';
 	import { COLONIES } from '$lib/data/orbitalVelocity/prison';
 	import { prisonIn } from '$lib/data/orbitalVelocity/prisonPlaces';
+	import { wreckageOf } from '$lib/data/orbitalVelocity/salvage';
 	import { relicOf } from '$lib/data/orbitalVelocity/relics';
 	import { EVENT_KINDS, eventsAt } from '$lib/data/orbitalVelocity/systemEvents';
 	import { eliteOf, travellersAt, type ElitesAway } from '$lib/data/orbitalVelocity/elites';
@@ -47,12 +48,14 @@
 	import { hasBlackHole, isCloud, isSun } from '$lib/data/orbitalVelocity/phenomena';
 	import { placesIn, textOf } from '$lib/data/orbitalVelocity/notes';
 	import { licenseMissing } from '$lib/data/orbitalVelocity/prices';
+	import { sellsFuel } from '$lib/data/orbitalVelocity/fuel';
 	import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 	import { tributeOf } from '$lib/data/orbitalVelocity/tribute';
 	import type {
 		BarNote,
 		FactionId,
 		LicenseId,
+		ShipClassId,
 		MapRegion,
 		Mission,
 		OnlinePilot,
@@ -84,6 +87,10 @@
 		current: StarSystem;
 		/** The systems it's set to jump to, one after another. */
 		route: StarSystem[];
+		/** Those on it that the pilot added as stops. */
+		stops?: StarSystem[];
+		/** Where each jump on it ends, as some ships go past systems. */
+		legs?: StarSystem[];
 		/** IDs of the systems the player has been to. */
 		explored: string[];
 		/** IDs of the systems an area map has filled in. */
@@ -103,13 +110,15 @@
 		languages?: PilotHoldings['languages'];
 		/** The licenses the pilot has, which open some of the gates. */
 		licenses?: LicenseId[];
+		/** The ship they fly, as some licenses are only for one class. */
+		shipClass?: ShipClassId;
 		/** IDs of the stations that pay the pilot tribute, whose systems get a color of their own. */
 		dominated?: string[];
 		/** The date, which their deadlines count from. */
 		day?: number;
 		/** The other players online, who are marked where they are. */
 		pilots?: OnlinePilot[];
-		onroute: (route: StarSystem[]) => void;
+		onroute: (route: StarSystem[], stops?: StarSystem[]) => void;
 		onjump: () => void;
 		/** Jumps straight to the end of the course, from anywhere. Only given to testers. */
 		onskip?: () => void;
@@ -125,6 +134,8 @@
 	let {
 		current,
 		route,
+		stops = [],
+		legs = route,
 		explored,
 		charted,
 		entrances = [],
@@ -135,6 +146,7 @@
 		notes = [],
 		languages = {},
 		licenses = [],
+		shipClass,
 		dominated = [],
 		day = 1,
 		pilots = [],
@@ -181,7 +193,7 @@
 	/** Shows every system, explored or not. Admins only. */
 	let showWhole = $state(false);
 	/** What each mission wants done next, which is where it's marked. */
-	let stops = $derived(missions.map((mission) => ({ mission, step: nextStep(mission) })));
+	let steps = $derived(missions.map((mission) => ({ mission, step: nextStep(mission) })));
 	let noted = $derived(
 		notes.map((note) => ({
 			id: note.id,
@@ -190,7 +202,7 @@
 		}))
 	);
 	const notesOn = (system: StarSystem) => noted.filter(({ places }) => places.includes(system));
-	const missionsAt = (system: StarSystem) => stops.filter(({ step }) => step.system === system.id);
+	const missionsAt = (system: StarSystem) => steps.filter(({ step }) => step.system === system.id);
 	/** The system that was clicked last, whose details are shown. */
 	let selected = $state.raw<StarSystem | null>(null);
 	let detailsOpen = $state(matchMedia('(min-width: 640px)').matches);
@@ -268,7 +280,7 @@
 		})
 	);
 	const passFor = (object: SystemObject) => licenseMissing('gates', object.id, []);
-	const opens = (object: SystemObject) => !licenseMissing('gates', object.id, licenses);
+	const opens = (object: SystemObject) => !licenseMissing('gates', object.id, licenses, shipClass);
 
 	/** Where a gateway comes out, in words. */
 	function leadsTo(object: SystemObject): string {
@@ -577,7 +589,7 @@
 			.join()
 	);
 	let busy = $derived(new Set(busyIds.split(',')));
-	let wantedIds = $derived(stops.map(({ step }) => step.system ?? '').join());
+	let wantedIds = $derived(steps.map(({ step }) => step.system ?? '').join());
 	let wantedSet = $derived(new Set(wantedIds.split(',')));
 	function rankOf(system: StarSystem): number {
 		if (system === shown) return 0;
@@ -777,9 +789,11 @@
 	/** The course, unless it goes where nobody can plot one any further. */
 	const plotted = () => (isDissonant(route.at(-1)?.id) ? [] : route);
 
-	function addToCourse(system: StarSystem) {
-		const path = pathBetween(plotted().at(-1) ?? current, system);
-		if (path) onroute([...plotted(), ...path]);
+	/** Goes on to a system from the end of the course, which the ship then halts at if that's a stop. */
+	function addToCourse(system: StarSystem, stop: boolean) {
+		const end = plotted().at(-1);
+		const path = pathBetween(end ?? current, system);
+		if (path) onroute([...plotted(), ...path], stop && end ? [...stops, end] : stops);
 	}
 
 	function pick(system: StarSystem) {
@@ -791,8 +805,8 @@
 	function plot(system: StarSystem) {
 		const at = route.lastIndexOf(system);
 		if (system === current) onroute([]);
-		else if (at >= 0) onroute(route.slice(0, at === route.length - 1 ? at : at + 1));
-		else if (pathBetween(plotted().at(-1) ?? current, system)) addToCourse(system);
+		else if (at >= 0) onroute(route.slice(0, at === route.length - 1 ? at : at + 1), stops);
+		else if (pathBetween(plotted().at(-1) ?? current, system)) addToCourse(system, false);
 		else return showDetails(system);
 		selected = null;
 	}
@@ -857,6 +871,7 @@
 	const SERVICES: { place: Place; label: string; at: (port: SystemObject) => boolean }[] = [
 		{ place: 'shipyard', label: 'Shipyard', at: ({ shipyard }) => !!shipyard },
 		{ place: 'outfitter', label: 'Outfitter', at: ({ outfitter }) => !!outfitter },
+		{ place: 'fuel', label: 'Fuel', at: sellsFuel },
 		{ place: 'trade', label: 'Market', at: (port) => !!Object.keys(marketOf(port)).length },
 		{ place: 'missions', label: 'Missions', at: ({ quiet }) => !quiet },
 		{ place: 'bar', label: 'Bar', at: ({ quiet }) => !quiet },
@@ -943,7 +958,7 @@
 	$effect(() => {
 		if (!width || !height || (detailsOpen && !detailsWidth)) return;
 		const before = missionsPointedOut();
-		const fresh = stops.filter(({ mission }) => !before.includes(mission.id));
+		const fresh = steps.filter(({ mission }) => !before.includes(mission.id));
 		if (!fresh.length) return;
 		rememberPointedOut(missions.map(({ id }) => id));
 		const systems = new Set(fresh.flatMap(({ step }) => byId.get(step.system ?? '') ?? []));
@@ -964,13 +979,13 @@
 				? [{ label: 'Set course here', action: () => courseTo(system) }]
 				: []),
 			...(reachable && !onRoute && route.length
-				? [{ label: 'Add to course', action: () => addToCourse(system) }]
+				? [{ label: 'Add to course', action: () => addToCourse(system, true) }]
 				: []),
 			...(onRoute
 				? [
 						{
 							label: 'Take off course',
-							action: () => onroute(route.slice(0, route.indexOf(system)))
+							action: () => onroute(route.slice(0, route.indexOf(system)), stops)
 						}
 					]
 				: []),
@@ -1278,7 +1293,7 @@
 							<button
 								class="game-btn-secondary"
 								title="Go here after {route.at(-1)?.name}"
-								onclick={() => addToCourse(system)}>Add stop</button
+								onclick={() => addToCourse(system, true)}>Add stop</button
 							>
 						{/if}
 					{/if}
@@ -1303,6 +1318,9 @@
 				<p class="m-0 text-(--orb-warning)">
 					Prison system · {COLONIES[prison.faction]?.name}, run by {FACTIONS[prison.faction].name}
 				</p>
+			{/if}
+			{#if seen(system) && wreckageOf(system)}
+				<p class="m-0">Old wrecks drift here, for anyone with salvage tools.</p>
 			{/if}
 			{#if hasBlackHole(system) && seen(system)}
 				<p class="m-0 text-(--orb-warning)">
@@ -1772,12 +1790,12 @@
 							aria-hidden="true"
 						></span>
 					{/if}
-					{#if route.length > 1 && onRoute}
+					{#if route.length > 1 && legs.includes(system)}
 						<span
 							class="absolute -right-1 -bottom-1.5 text-sm text-(--game-course) tabular-nums"
 							aria-hidden="true"
 						>
-							{route.indexOf(system) + 1}
+							{legs.indexOf(system) + 1}
 						</span>
 					{/if}
 					{#if fought || hasNote || (close && (prison || happening.length || visiting.length || playing.length || wanted.length))}
@@ -2073,7 +2091,7 @@
 			{#if route.length}
 				Course to <CourseName system={route.at(-1)!} from={current.id} now={clockNow} />
 				<span class="text-orb-muted">
-					· {locked ? inJumps(route.length) : 'No lock on destination'}
+					· {locked ? inJumps(legs.length) : 'No lock on destination'}
 				</span>
 			{:else}
 				<span class="text-orb-muted">No course set</span>

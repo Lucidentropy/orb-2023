@@ -22,7 +22,12 @@
 	import { STANDING_LIMIT, standingName } from '$lib/data/orbitalVelocity/record';
 	import { tributeDue } from '$lib/data/orbitalVelocity/tribute';
 	import { toHex } from '$lib/orbitalVelocity/colors';
-	import type { LicenseId, PilotHoldings, SystemObject } from '$lib/types/orbitalVelocity';
+	import type {
+		LicenseId,
+		PilotHoldings,
+		ShipClassId,
+		SystemObject
+	} from '$lib/types/orbitalVelocity';
 	import PlaceIcon from './ui/PlaceIcon.svelte';
 	import RatingBadge from './ui/RatingBadge.svelte';
 	import StatusIcon, { type StatusIconId } from './ui/StatusIcon.svelte';
@@ -30,13 +35,15 @@
 	interface Props {
 		port: SystemObject;
 		holdings: PilotHoldings;
+		/** The ship they fly, as some licenses are only for one class. */
+		shipClass: ShipClassId;
 		/** The pilot can buy what they can’t afford. */
 		freeShops: boolean;
 		onlicense: (license: LicenseId) => void;
 		onpardon: () => void;
 	}
 
-	let { port, holdings, freeShops, onlicense, onpardon }: Props = $props();
+	let { port, holdings, shipClass, freeShops, onlicense, onpardon }: Props = $props();
 
 	let faction = $derived(portFaction(port));
 	let level = $derived(Math.round((faction && holdings.standing[faction]) || 0));
@@ -182,7 +189,7 @@
 				<ul class="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
 					{#each SOLD_LICENSES.filter(({ from }) => !from || from.faction === faction) as { id, name: title, about, price, from } (id)}
 						{@const held = holdings.licenses.includes(id)}
-						{@const refused = licenseRefused(id, faction, level)}
+						{@const refused = licenseRefused(id, faction, level, shipClass)}
 						{@const cost = Math.round(price * (1 - discount))}
 						{@const icon = ICONS[id]}
 						<li class={['game-item m-0 flex flex-col gap-3 p-4!', held && 'game-item-on']}>
@@ -203,18 +210,20 @@
 									<span class="stamp">Held</span>
 								{:else}
 									<span class="flex flex-wrap items-baseline gap-x-2 tabular-nums">
-										<span class="game-text text-lg text-white">{formatCredits(cost)}</span>
+										<span class="game-text text-lg text-white"
+											>{price ? formatCredits(cost) : 'Free'}</span
+										>
 										{#if cost < price}
 											<s class="text-sm text-orb-subtle">{formatCredits(price)}</s>
 										{/if}
 									</span>
 									<button
 										class="game-btn-secondary"
-										aria-label="Buy the {title}"
+										aria-label="{price ? 'Buy' : 'Get'} the {title}"
 										disabled={!!refused || (!freeShops && cost > holdings.credits)}
 										onclick={() => onlicense(id)}
 									>
-										Buy
+										{price ? 'Buy' : 'Get hired'}
 									</button>
 								{/if}
 							</div>
