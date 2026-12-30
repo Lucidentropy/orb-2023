@@ -13,8 +13,10 @@ const {
 	sandboxSystem,
 	sessionIn,
 	sessionOf,
-	shownSandbox
+	shownSandbox,
+	usualPilot
 } = await data('sandbox');
+const { SANDBOX_SCENARIOS } = await data('sandboxScenarios');
 const { SandboxRoom } = await server('sandboxRoom');
 const { holdEvents, eventsIn } = await data('systemEvents');
 const { effectsIn, priceShift } = await data('conditions');
@@ -182,6 +184,20 @@ describe('sandbox', () => {
 		const loaded = afterCommands(saved, [{ do: 'clear' }, { do: 'load', name: 'job' }]);
 		assert.equal(loaded.mission.offer.id, saved.mission.offer.id);
 		assert.ok(loaded.mission.run > saved.mission.run);
+	});
+
+	test('every test on the Tests tab sets up, whatever was there before', () => {
+		const messy = after({ do: 'pilot', credits: 7 }, { do: 'setting', law: true });
+		for (const { id, commands } of SANDBOX_SCENARIOS) {
+			const scene = afterCommands(messy, [{ do: 'scenario', what: id }]);
+			assert.ok(
+				commands.some((one) => one.do === 'player' && one.ship),
+				`${id} picks a ship`
+			);
+			const { credits = usualPilot().credits } = commands.find((one) => one.do === 'pilot') ?? {};
+			assert.deepEqual([scene.law, scene.pilot.credits], [false, credits], id);
+		}
+		assert.throws(() => after({ do: 'scenario', what: 'picnic' }), /No test "picnic"/);
 	});
 
 	test('each session has an address and a game of its own', () => {

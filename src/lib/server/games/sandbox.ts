@@ -70,6 +70,7 @@ import {
 	SET_MISSIONS,
 	type RandomMission
 } from '$lib/data/orbitalVelocity/sandboxMissions';
+import { SANDBOX_SCENARIOS } from '$lib/data/orbitalVelocity/sandboxScenarios';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { readShipLook } from '$lib/data/orbitalVelocity/shipTuning';
 import { SIZE_CLASSES } from '$lib/data/orbitalVelocity/sizeClasses';
@@ -1255,6 +1256,15 @@ function play(scene: SandboxScene, { command, args = [] }: Values): void {
 	act(scene, { do: 'play', command, args });
 }
 
+/** Sets up everything for one of the Tests, with an empty Sandbox and a new pilot to start from. */
+function scenario(scene: SandboxScene, { what }: Values): void {
+	const all = Object.fromEntries(SANDBOX_SCENARIOS.map((one) => [one.id, one]));
+	const { commands } = all[oneOf('test', what, all)];
+	const start = [{ do: 'clear' }, { do: 'pilot', reset: true }, { do: 'condition', repair: true }];
+	for (const command of [...start, ...commands, { do: 'speed', speed: 1 }])
+		COMMANDS[command.do](scene, command);
+}
+
 const UNTIL: Record<SandboxUntil, true> = { fight: true, down: true, news: true };
 
 const COMMANDS: Record<string, (scene: SandboxScene, command: Values) => void> = {
@@ -1281,6 +1291,7 @@ const COMMANDS: Record<string, (scene: SandboxScene, command: Values) => void> =
 	load,
 	forget,
 	play,
+	scenario,
 	days: (scene, { count = 1 }) =>
 		act(scene, { do: 'days', count: Math.floor(numberOf('count', count, 1, 100)) }),
 	speed: (scene, { speed = 1 }) =>

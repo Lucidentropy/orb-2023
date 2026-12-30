@@ -24,6 +24,10 @@ node --test tests/orbital-velocity.test.mjs && npm run build
 
 For consistent automatic enforcement, put the test command in CI before the build. This directory adds no build hooks or CI jobs. An assistant can run the suite during a coding task. A future session may need the command pointed out to it.
 
+## Scenarios to play through
+
+The Sandbox's Tests tab (`/orbital-velocity/test`) sets up a scene for each mechanic in one click. The list is `SANDBOX_SCENARIOS` in `src/lib/data/orbitalVelocity/sandboxScenarios.ts`. `sandbox.mjs` checks that every scenario still sets up, but not that the mechanic plays right. Add one for each new or reworked mechanic. Playing through the whole list is a regression test to do when asked.
+
 ## What the suites protect
 
 | File              | Coverage                                                                                                          |

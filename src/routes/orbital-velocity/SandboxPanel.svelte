@@ -11,7 +11,7 @@
 			ship: Record<'shield' | 'hull' | 'fuel' | 'heat', number>;
 		};
 
-	type Tab = 'scene' | 'ships' | 'mission' | 'players' | 'you';
+	type Tab = 'scene' | 'ships' | 'mission' | 'players' | 'you' | 'tests';
 
 	const shown = $state<{ tab: Tab; numbers: boolean }>({ tab: 'scene', numbers: false });
 </script>
@@ -29,6 +29,7 @@
 	import SandboxMission from './SandboxMission.svelte';
 	import SandboxPilotTab from './SandboxPilotTab.svelte';
 	import SandboxSpawner from './SandboxSpawner.svelte';
+	import SandboxTests from './SandboxTests.svelte';
 	import SandboxWorld from './SandboxWorld.svelte';
 	import type { RunOrder, TimeControl } from './timeControl.svelte';
 	import Segmented from './ui/Segmented.svelte';
@@ -137,7 +138,8 @@
 		['ships', 'Ships'],
 		['mission', 'Mission'],
 		['players', 'Players', ...(others > 0 ? [others] : [])] as [Tab, string, number?],
-		['you', 'You']
+		['you', 'You'],
+		['tests', 'Tests']
 	]);
 </script>
 
@@ -207,6 +209,8 @@
 				<SandboxMission {scene} {onsend} />
 			{:else if shown.tab === 'players'}
 				<SandboxGuests {scene} {onsend} {onjoin} />
+			{:else if shown.tab === 'tests'}
+				<SandboxTests {onsend} />
 			{:else if now}
 				<SandboxPilotTab
 					{pilot}

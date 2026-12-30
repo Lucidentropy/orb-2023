@@ -72,6 +72,7 @@
 	} from '$lib/data/orbitalVelocity/crew';
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
+	import { canTow, hulkMass, hulkName, salvageLeft } from '$lib/data/orbitalVelocity/salvage';
 	import { crewOf, SHIP_ACCENTS, SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 	import { matchingPreset, PRESETS, RADAR_RANGE_ORDER } from '$lib/data/orbitalVelocity/options';
 	import {
@@ -159,6 +160,7 @@
 		shortestTurn
 	} from '$lib/orbitalVelocity/flight';
 	import { Follow, type WayOut } from '$lib/orbitalVelocity/follow';
+	import { leapOf, legsOf } from '$lib/orbitalVelocity/leaps';
 	import { distortionNear, distortionOf } from '$lib/orbitalVelocity/distortion';
 	import { SCOOP_REACH } from '$lib/orbitalVelocity/drift';
 	import { pullShip } from '$lib/orbitalVelocity/gravity';
@@ -207,6 +209,7 @@
 		ObjectOrbit,
 		OnlinePilot,
 		LostShip,
+		Hulk,
 		OrbitalVelocityClientMessage,
 		OrbitalVelocityServerMessage,
 		MountKind,
@@ -416,6 +419,7 @@
 	} from '$lib/data/orbitalVelocity/missions';
 	import { VOLATILE_BLAST } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { minds, sightsLeft, TOURS } from '$lib/data/orbitalVelocity/tours';
+	import { sellsFuel } from '$lib/data/orbitalVelocity/fuel';
 	import { checkedPrices, formatCredits, GOOD_IDS, GOODS } from '$lib/data/orbitalVelocity/goods';
 	import { renamed, shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { holdEvents, setEvents } from '$lib/data/orbitalVelocity/systemEvents';
@@ -543,6 +547,7 @@
 	import { CRATE_WIRE, Wireframes } from './wireframe';
 	import { AnomalyRenderer } from './anomalyRenderer';
 	import { WhaleRenderer } from './whaleRenderer';
+	import { Hulks, type DriftingHulk } from './hulks';
 	import { Wrecks } from './wrecks';
 	import { wheelFactor, Zoom } from './zoom';
 	import {
@@ -742,7 +747,10 @@
 	/** The systems to jump to, one after another. */
 	let route = $state.raw<StarSystem[]>([]);
 	let editTab = $state<'system' | 'objects' | 'add'>('system');
-	let course = $derived<StarSystem | null>(route[0] ?? null);
+	/** Those on it that the pilot added as stops, which no jump goes past. */
+	let stops = $state.raw<StarSystem[]>([]);
+	/** How many systems the ship can go in its next jump, with the fuel it has. */
+	let leap = $state(1);
 	let explored = $state<string[]>([
 		...new Set([STARTING_SYSTEM.id, isDissonant(home.id) ? STARTING_SYSTEM.id : home.id])
 	]);
@@ -1032,11 +1040,16 @@
 	let targetShip: string | null = null;
 	/** The crate that's targeted, while neither a ship nor an object is. */
 	let targetCrate: Crate | null = null;
+	/** The ID of a targeted wreck, while nothing else is targeted. */
+	let targetHulk: string | null = null;
 	/** Counts changes to the system's objects, to redraw the editor and the port card. */
 	let edits = $state(0);
 	let ships: ShipRenderer;
 	let effects: Effects;
 	let wrecks: Wrecks;
+	let hulks: Hulks;
+	/** Whether the ship has a tool that finds wrecks and takes them apart. */
+	let salvages = $derived(weaponsOn(ownShip).some(({ weapon }) => weapon.salvage));
 	/** Seconds a derelict own ship drifts without being hit before its power comes back. */
 	const DERELICT_FOR = 30;
 	/** Seconds that nobody goes for a ship that has just come back, unless it fires first. */
@@ -1246,6 +1259,15 @@
 		if (port) {
 			if (untrack(() => panel) === 'sandbox') panel = null;
 		} else if (!panel && !sandboxOff && loading === null && !menuOpen) panel = 'sandbox';
+	});
+	/** What's in the ship's tanks while it's in port, where fuel is for sale. */
+	let tank = $state(0);
+	$effect(() => {
+		if (!port) return;
+		const take = () => (tank = Math.round(condition.fuel));
+		take();
+		const timer = setInterval(take, 250);
+		return () => clearInterval(timer);
 	});
 	let frameStats = $state.raw<FrameStats | null>(null);
 	let sessionLog: SessionLog | null = null;
@@ -1669,13 +1691,38 @@
 	}
 
 	function clearTarget() {
-		target = targetShip = targetCrate = null;
+		target = targetShip = targetCrate = targetHulk = null;
 	}
 
 	function aimAtCrate(crate: Crate) {
-		target = targetShip = null;
+		target = targetShip = targetHulk = null;
 		targetCrate = crate;
 	}
+
+	function aimAtHulk(id: string) {
+		target = targetShip = targetCrate = null;
+		targetHulk = id;
+	}
+
+	/** The wrecks the pilot can target, which takes a salvage tool. */
+	const hulksInReach = () => (salvages && !inHyperspace ? hulks.all : []);
+
+	const hulkAt = (x: number, y: number): DriftingHulk | null => {
+		if (port || !hulksInReach().length) return null;
+		if (!chaseFrame) return hulks.nearest(toSystem(x, y), 0);
+		const places = hulks.all.map((hulk) => ({ hulk, x: hulk.ship.x, y: hulk.ship.y }));
+		const found = chaseFrame.nearest(places, x, y, (scale) => Math.max(CRATE_CLICK, 40 * scale));
+		return found?.hulk ?? null;
+	};
+
+	/** What to call a wreck where it stands on its own. */
+	function hulkTitle({ info }: DriftingHulk): string {
+		return info.name ? `Wreck of ${info.name}` : `Wrecked ${SHIPS[info.shipClass].name}`;
+	}
+
+	const hulkDetail = ({ info }: DriftingHulk) =>
+		`${salvageLeft(info)} t left to salvage · ${SHIPS[info.shipClass].name}`;
+
 
 	/** How close to a crate a click counts, in pixels of the view. */
 	const CRATE_CLICK = 16;
@@ -1698,7 +1745,7 @@
 	/** Goes through the ships from the closest on, then the closest crate, the system's objects, then no target. */
 	function selectNext() {
 		if (port || inHyperspace) return;
-		if (!target && !targetCrate) {
+		if (!target && !targetCrate && !targetHulk) {
 			if (targetShip) tabbed.add(targetShip);
 			else tabbed.clear();
 			const away = ([, { x, y }]: [string, ShipState]) => Math.hypot(x - me.x, y - me.y);
@@ -1709,7 +1756,11 @@
 			const crate = crates.nearest(me);
 			if (crate) return aimAtCrate(crate);
 		}
-		targetCrate = null;
+		if (!target && !targetHulk) {
+			const wreck = hulksInReach().length ? hulks.nearest(me) : null;
+			if (wreck) return aimAtHulk(wreck.id);
+		}
+		targetCrate = targetHulk = null;
 		const objects = noticed().filter(({ untargetable }) => !untargetable);
 		aimAt(objects[target ? objects.indexOf(target) + 1 : 0] ?? null);
 	}
@@ -2087,11 +2138,13 @@
 		const ship = shipUnder(event.offsetX, event.offsetY);
 		const beacon = panel === 'system' ? null : beaconAt(event.offsetX, event.offsetY);
 		const crate = panel === 'system' ? null : crateAt(event.offsetX, event.offsetY);
+		const wreck = panel === 'system' ? null : hulkAt(event.offsetX, event.offsetY);
 		const object = objectUnder(event);
 		if (ship && !(object && panel !== 'system' && passesShip(ship, object))) aimAtShip(ship);
 		else if (beacon) openBeacon(beacon);
 		else if (crate) aimAtCrate(crate);
 		else if (object) aimAt(object);
+		else if (wreck) aimAtHulk(wreck.id);
 		else if (panel !== 'system' && fliesByClick()) flyTo(toSystem(event.offsetX, event.offsetY));
 	}
 
@@ -2596,6 +2649,11 @@
 		shots.locked = targetShip;
 		shots.pulls = shipPulled(around, away || condition.derelict);
 		shots.haul = cloak.on ? null : targetCrate;
+		const worked =
+			cloak.on || condition.derelict || (targetHulk && towsHulk(targetHulk))
+				? undefined
+				: hulks.withId(targetHulk);
+		shots.wreck = worked ? hulks.workedAt(worked, me) : null;
 		shots.owner = myId;
 		shots.threats = combat.threats();
 		shots.finder = (x, y) =>
@@ -2634,6 +2692,7 @@
 		showHits(shots.step(dt, scene.asteroids), true);
 		stepProbes(dt);
 		stepCrates(dt);
+		tellCuts();
 		stepPings(dt);
 		stepSignals(dt);
 		const others = around.filter(([id]) => !traders.has(id));
@@ -2860,7 +2919,7 @@
 			port = place;
 			portView = 'arena';
 			hires = crowd;
-			setRoute(planned);
+			setRoute(planned, stops);
 			sendToServer({ type: 'market' });
 			waiting = null;
 		} finally {
@@ -3444,6 +3503,17 @@
 				away: howFar(crate),
 				targeted: crate === targetCrate
 			})),
+			wrecks: hulks.all.map(({ id, info, ship }) => ({
+				id,
+				ship: info.shipClass,
+				left: salvageLeft(info),
+				old: !!info.old,
+				tow: info.tow ?? null,
+				x: Math.round(ship.x),
+				y: Math.round(ship.y),
+				away: howFar(ship),
+				targeted: id === targetHulk
+			})),
 			objects: system.objects.map(({ id, name, kind, landable, gateway, ...at }) => ({
 				id,
 				name,
@@ -3526,7 +3596,7 @@
 					if (!findSystem(id)) throw new Error(`No system "${id}"`);
 					if (id === system.id) return [];
 					courseTo(id);
-					return route.map((next) => next.id);
+					return legs.map((next) => next.id);
 				},
 				jumpPlace(room) {
 					const range = jumpDistanceOf(ownShip);
@@ -3817,7 +3887,7 @@
 
 	/** Targets a ship that hit the own ship, if nothing is targeted yet. */
 	function aimBack(id: string) {
-		if (target || targetShip || targetCrate) return;
+		if (target || targetShip || targetCrate || targetHulk) return;
 		if (!combat.isHostile(id) || combat.downOf(id) || unseen(id)) return;
 		const ship = shown.find(([other]) => other === id)?.[1];
 		if (ship && canTarget(ship)) aimAtShip(id);
@@ -3832,6 +3902,14 @@
 				continue;
 			}
 			if (hit.ship) time.hit(weapon.id);
+			if (hit.hauls && weapon.salvage) {
+				const hulk = hulks.withId(targetHulk);
+				const bites = weapon.shot === 'grab' ? ships.bites(myId) : null;
+				const bite = bites?.[Math.floor(Math.random() * bites.length)];
+				const at = bite ? { x: me.x + bite[0], y: me.y + bite[1] } : bites ? null : hit;
+				if (own && hulk) hulks.cut(hulk, weapon.salvage.tons, at, effects);
+				continue;
+			}
 			if (hit.hauls) {
 				if (targetCrate) crates.haul(targetCrate, weapon.tractor ?? 0);
 				continue;
@@ -3920,7 +3998,8 @@
 		return ownMounted().map((mounted) => ({
 			...mounted,
 			aim: shots.aimOf(mounted.index),
-			recoil: shots.recoilOf(mounted.index)
+			recoil: shots.recoilOf(mounted.index),
+			grip: shots.gripOf(mounted.index, me)
 		}));
 	}
 
@@ -4236,6 +4315,7 @@
 
 	/** Boards the targeted ship or hooks it up when it's alongside, and otherwise pulls it in. */
 	function boardOrPull() {
+		if (targetHulk) return towHulk(targetHulk);
 		const id = targetShip;
 		const ship = shown.find(([other]) => other === id)?.[1];
 		if (!id || !ship || port || inHyperspace || !mayPull(id)) return board();
@@ -4275,6 +4355,84 @@
 		);
 	}
 
+	const towsHulk = (id: string) => hulks.withId(id)?.info.tow === myId;
+
+	/** Attaches the tow line to a wreck alongside, or lets go of it. */
+	function towHulk(id: string) {
+		const hulk = hulks.withId(id);
+		if (!hulk || port || jump || inHyperspace) return;
+		if (condition.derelict) return reply(NO_POWER);
+		const { x, y, vx, vy, angle } = hulk.ship;
+		const name = hulkName(hulk.info);
+		const lets = hulk.info.tow === myId;
+		if (!lets) {
+			if (hulk.info.tow) return reply('Someone else has that one on their tow line');
+			if (hauled || hulks.towedBy(myId)) return reply('You already have something in tow');
+			if (!canTow(condition.mass, hulk.info))
+				return reply(`${name[0].toUpperCase()}${name.slice(1)} is too heavy for your ship to tow`);
+			const gap = Math.hypot(x - me.x, y - me.y) - (lengthOf(hulk.ship) + lengthOf(me)) * 0.45;
+			if (gap > TOW.reach) return reply('Get closer to the wreck to attach a tow line');
+			if (Math.hypot(vx - me.vx, vy - me.vy) > TOW.speed)
+				return reply('Slow down to attach a tow line');
+		}
+		if (!sendToServer({ type: 'salvage', hulk: id, hook: !lets, angle, x, y, vx, vy }))
+			return reply('Not connected to the server');
+		notify(
+			lets
+				? `You let go of ${name}`
+				: `${name[0].toUpperCase()}${name.slice(1)} is on your tow line. Land somewhere that buys scrap to sell it`
+		);
+	}
+
+	/** What the menus have for a wreck. */
+	function hulkActions(hulk: DriftingHulk): SpaceMenuItem[] {
+		const { id, ship } = hulk;
+		const items: SpaceMenuItem[] = [
+			{ label: 'Target', action: () => aimAtHulk(id) },
+			{ label: towLabel(towsHulk(id)), action: () => towHulk(id) }
+		];
+		if (fliesByClick() && !towsHulk(id))
+			items.push({ label: 'Fly there', action: () => flyTo({ x: ship.x, y: ship.y }) });
+		return items;
+	}
+
+	/** The least time between two reports of what was cut off a wreck, in ms. */
+	const CUT_GAP_MS = 500;
+	let cutToldAt = 0;
+
+	/** Tells the server what the salvage tools have cut. */
+	function tellCuts() {
+		const now = time.now();
+		if (now - cutToldAt < CUT_GAP_MS) return;
+		for (const hulk of hulks.all) {
+			if (!hulk.cut) continue;
+			cutToldAt = now;
+			sendToServer({ type: 'salvage', hulk: hulk.id, cut: hulk.cut });
+			hulk.cut = 0;
+		}
+	}
+
+	/** Takes in wrecks the server tells of, and paints the new ones like the ships they were. */
+	function receiveHulks({ hulks: list, gone, all }: { hulks: Hulk[]; gone?: string[]; all?: boolean }) {
+		for (const { id, info } of hulks.receive(list, gone, all)) {
+			const { from, shipClass, faction } = info;
+			const known = from && (from === myId || shown.some(([other]) => other === from));
+			const { look, marking } = npcLook(SHIPS[shipClass], from ?? id, faction ?? undefined, false);
+			ships.dress(id, known ? ships.lookOf(from, shipClass) : look);
+			const paint = paintFor(SHIP_ACCENTS.trader, faction);
+			const mark = (from && markings.get(from)) || marking;
+			hulkPaints.set(id, from === myId ? ownPaint() : mark ? { ...paint, faction: mark } : paint);
+		}
+		for (const { id, by } of list) {
+			const hulk = by && hulks.withId(id);
+			if (hulk) combat.salvage(by, { ...hulk.ship, size: lengthOf(hulk.ship) });
+		}
+		const ids = new Set(hulks.ids());
+		for (const id of hulkPaints.keys()) if (!ids.has(id)) hulkPaints.delete(id);
+	}
+
+	const hulkPaints = new Map<string, ShipPaint>();
+
 	/** Somewhere open for a stranded ship to drift, a short flight from the own ship. */
 	function strandedSpot(length: number): { x: number; y: number } {
 		const inward = Math.atan2(-me.y, -me.x);
@@ -4297,15 +4455,34 @@
 		onScreen: (place: { x: number; y: number }) => [number, number],
 		palette: { outline: string; highlight: string }
 	) {
+		for (const { info, ship } of hulks.all) {
+			if (!info.tow) continue;
+			const leader = leaderOf(info.tow);
+			if (leader) drawLine(ctx, onScreen, palette, leader, ship);
+		}
 		const shipId = hauled && escortShipId(hauled);
 		const ship = shown.find(([id]) => id === shipId)?.[1];
 		if (!shipId || !ship || combat.towOf(shipId) !== 'hooked' || combat.scaleOf(shipId) < 1) return;
-		const stern = endOfShip(me, lengthOf(me), -1);
+		drawLine(ctx, onScreen, palette, me, ship);
+	}
+
+	/** The ship that has a wreck on its tow line. */
+	const leaderOf = (id: string) =>
+		id === myId ? me : shown.find(([other]) => other === id)?.[1];
+
+	function drawLine(
+		ctx: CanvasRenderingContext2D,
+		onScreen: (place: { x: number; y: number }) => [number, number],
+		palette: { outline: string; highlight: string },
+		leader: ShipState,
+		ship: ShipState
+	) {
+		const stern = endOfShip(leader, lengthOf(leader), -1);
 		const bow = endOfShip(ship, lengthOf(ship), 1);
 		const slack = Math.max(0, TOW.line - Math.hypot(bow.x - stern.x, bow.y - stern.y)) * 0.6;
 		const middle = {
-			x: (stern.x + bow.x) / 2 + Math.cos(me.angle) * slack,
-			y: (stern.y + bow.y) / 2 + Math.sin(me.angle) * slack
+			x: (stern.x + bow.x) / 2 + Math.cos(leader.angle) * slack,
+			y: (stern.y + bow.y) / 2 + Math.sin(leader.angle) * slack
 		};
 		const [from, bend, to] = [stern, middle, bow].map(onScreen);
 		ctx.save();
@@ -4658,6 +4835,7 @@
 			!port && Math.hypot(place.x - me.x, place.y - me.y) < statsOf(ownShip).length / 2;
 		const objects = objectsUnder(event);
 		const crate = crateAt(x, y);
+		const wreck = hulkAt(x, y);
 		const beacon = beaconAt(x, y);
 		const rock = port
 			? null
@@ -4675,6 +4853,7 @@
 				items.push({ label: 'Fly there', action: () => flyTo({ x: crate.x, y: crate.y }) });
 			sections.push({ title: crateText(crate), items });
 		}
+		if (wreck) sections.push({ title: hulkTitle(wreck), items: hulkActions(wreck) });
 		if (beacon)
 			sections.push({
 				title: 'Message',
@@ -4782,7 +4961,20 @@
 				pick: () => aimAtCrate(crate)
 			})
 		);
-		return [...others, ...places, ...adrift];
+		const wrecked = hulksInReach().map(
+			(hulk): TargetEntry => ({
+				key: `hulk:${hulk.id}`,
+				group: 'Wrecks',
+				name: hulkTitle(hulk),
+				detail: hulkDetail(hulk),
+				...away(hulk.ship),
+				tone: 'disabled',
+				on: hulk.id === targetHulk,
+				picture: () => wires.shape(hulk.ship.shipClass, ships.lookOf(hulk.id, hulk.ship.shipClass)),
+				pick: () => aimAtHulk(hulk.id)
+			})
+		);
+		return [...others, ...wrecked, ...places, ...adrift];
 	}
 
 	function openTargets() {
@@ -4802,8 +4994,10 @@
 	) {
 		const object = system.objects.find((one) => one === key);
 		const crate = crates.crates.find((one) => one === key);
-		const items =
-			typeof key === 'string'
+		const wreck = hulks.all.find(({ id }) => key === `hulk:${id}`);
+		const items = wreck
+			? hulkActions(wreck)
+			: typeof key === 'string'
 				? shipActions(key)
 				: object
 					? objectActions(object)
@@ -4918,7 +5112,10 @@
 	function offerTargeted({ clientX, clientY }: MouseEvent) {
 		if (jump) return;
 		const crate = targetCrate;
-		const items = targetShip
+		const wreck = hulks.withId(targetHulk);
+		const items = wreck
+			? hulkActions(wreck)
+			: targetShip
 			? shipActions(targetShip)
 			: target
 				? objectActions(target)
@@ -5116,10 +5313,12 @@
 
 	const toned = (tone: Tone, items: RadialItem[]) => items.map((item) => ({ ...item, tone }));
 
-	const targetName = () =>
-		targetShip
-			? nameOf(targetShip)
-			: (target?.name ?? (targetCrate ? crateText(targetCrate) : null));
+	const targetName = () => {
+		if (targetShip) return nameOf(targetShip);
+		const wreck = hulks.withId(targetHulk);
+		if (wreck) return hulkTitle(wreck);
+		return target?.name ?? (targetCrate ? crateText(targetCrate) : null);
+	};
 
 	/** What's under Target in the radial menu: picking one, and what can be done with the one there is. */
 	function targetItems(): RadialItem[] {
@@ -5147,6 +5346,13 @@
 					action: () => pickLanding(object)
 				});
 		}
+		const wreck = targetHulk;
+		if (wreck)
+			items.push({
+				label: towLabel(towsHulk(wreck)),
+				icon: RADIAL_ICONS.escorts,
+				action: () => towHulk(wreck)
+			});
 		const ship = targetShip;
 		const tow = ship && towFor(ship);
 		if (ship && tow)
@@ -5167,7 +5373,8 @@
 					? { label: 'Stop following', icon: RADIAL_ICONS.escorts, action: () => stopFollowing() }
 					: { label: 'Follow', icon: RADIAL_ICONS.escorts, action: () => followShip(ship) }
 			);
-		const place = object ?? (crate && { x: crate.x, y: crate.y });
+		const drifting = crate ?? hulks.withId(wreck)?.ship;
+		const place = object ?? (drifting && { x: drifting.x, y: drifting.y });
 		if (!targetShip && place && fliesByClick())
 			items.push({ label: 'Fly there', icon: RADIAL_ICONS.fly, action: () => flyTo(place) });
 		if (!targetShip && object && canMatch(object))
@@ -5349,7 +5556,6 @@
 		if (!shuttle || time.now() - shuttle.at < SHUTTLE_SECONDS * 1000) return;
 		if (!shuttle.up) {
 			port = shuttle.place;
-			condition.refuel(ownShip);
 		}
 		shuttle = null;
 	}
@@ -5505,10 +5711,7 @@
 			clearance = null;
 			cloak.drop();
 			if (sendsShuttle(SHIPS[shipClass])) shuttle = { place: target, up: false, at: time.now() };
-			else {
-				port = target;
-				condition.refuel(ownShip);
-			}
+			else port = target;
 			releaseKeys();
 			boosting = false;
 			repair();
@@ -5563,7 +5766,7 @@
 
 	/** Flies into a gateway, once the system on its other side has loaded. */
 	function enterGate(gate: SystemObject) {
-		const missing = licenseMissing('gates', gate.id, holdings.licenses);
+		const missing = licenseMissing('gates', gate.id, holdings.licenses, shipClass);
 		if (missing) return notify(`${gate.name} only lets through pilots with the ${missing.name}`);
 		const exits = exitsOf(gate);
 		if (gate.adrift) return goThrough(gate, exits[Math.floor(Math.random() * exits.length)]);
@@ -5754,6 +5957,8 @@
 			if (crate) combat.collect(data.by!, crate);
 			if (data.to) crates.move(data.id, data.to);
 			else crates.remove(data.id);
+		} else if (data.type === 'hulks') {
+			if (data.system === system.id && !inHyperspace) receiveHulks(data);
 		} else if (data.type === 'breakup') {
 			if (!inHyperspace) breakUpHere(data.lost);
 		} else if (data.type === 'fallen') {
@@ -5801,6 +6006,7 @@
 		} else if (data.type === 'offer') {
 			if (panel === 'hail' && hail?.id === data.ship) hail = { ...hail, offer: data.offer };
 		} else if (data.type === 'rounds') rearmed(data.rounds);
+		else if (data.type === 'fuel') refueled(data);
 		else if (data.type === 'surveyed') {
 			if (data.pay) notify(`Survey data sold for ${formatCredits(data.pay)}`);
 		} else if (data.type === 'hires') hires = data;
@@ -6556,7 +6762,7 @@
 	}
 
 	function lostShip(id: string): LostShip | null {
-		const ship = shown.find(([other]) => other === id)?.[1];
+		const ship = shown.find(([other]) => other === id)?.[1] ?? combat.stateOf(id);
 		if (!ship) return null;
 		const { shipClass, x, y, vx, vy, angle } = ship;
 		const faction = factions.get(id) ?? null;
@@ -6862,6 +7068,23 @@
 	/** Buys rounds for one kind of ammunition, or for every kind. */
 	const rearm = (ammo: AmmoId | null) => ask({ type: 'rearm', ...(ammo ? { ammo } : {}) });
 
+	/** The port has filled the tanks, or as much of them as the pilot could pay for. */
+	function refueled({ fuel, cost, full }: { fuel: number; cost: number; full: boolean }) {
+		const more = fuel > condition.fuel;
+		condition.fuel = tank = fuel;
+		const paid = formatCredits(cost);
+		if (!full)
+			notify(
+				cost
+					? `You could only pay for ${paid} of fuel, so your tanks aren’t full`
+					: more
+						? 'You can’t pay for fuel, so the port gave you enough for one jump'
+						: 'You can’t pay for any more fuel',
+				'alert'
+			);
+		else if (cost) notify(`Refueled for ${paid}`);
+	}
+
 	/** Loads the rounds the server says the ship has, after buying more. */
 	function rearmed(rounds: SavedShip['rounds']) {
 		spentRounds = [];
@@ -6922,7 +7145,7 @@
 		const path = pathBetween(system, to);
 		if (!path) return reply(`There’s no way to ${to.name} from here`);
 		setRoute(path);
-		reply(`Course set for ${to.name}, ${path.length} ${path.length === 1 ? 'jump' : 'jumps'}`);
+		reply(`Course set for ${to.name}, ${legs.length} ${legs.length === 1 ? 'jump' : 'jumps'}`);
 	}
 
 	/** Answers the mission a hailed or boarded ship has on offer. */
@@ -7045,14 +7268,26 @@
 	}
 
 	/** Loads the next system ahead of time, so that the jump doesn't have to wait for it. */
-	function setRoute(next: StarSystem[]) {
-		if (jump && next[0] !== jump.to && jump.cancel()) {
+	function setRoute(next: StarSystem[], along: StarSystem[] = []) {
+		route = next;
+		stops = along;
+		if (jump && course !== jump.to && jump.cancel()) {
 			jump = null;
 			onward = false;
 			reply('Jump called off');
 		}
-		route = next;
-		if (next.length && !gateAhead && !jump) prepare(next[0]);
+		plannedFor = null;
+		watchCourse();
+	}
+
+	/** Loads the end of the next jump, which changes with the ship, its fuel and the pilot's missions too. */
+	function watchCourse() {
+		if (jump || gateAhead) return;
+		const fueled = Math.max(1, Math.floor(condition.fuel / JUMP_FUEL));
+		leap = Math.min(leapOf(SHIPS[ownShip.shipClass]), fueled);
+		if (course === plannedFor) return;
+		plannedFor = course;
+		if (course) prepare(course);
 	}
 
 	const NO_JUMP_FUEL =
@@ -7227,6 +7462,8 @@
 		otherShots.clear();
 		outOfFights.clear();
 		wrecks.clear();
+		hulks.clear();
+		targetHulk = null;
 		crates.clear();
 		lostElsewhere.clear();
 		fallen.clear();
@@ -7266,7 +7503,8 @@
 		system = next;
 		moveObjects(system.objects, time.date());
 		// A gateway can come out somewhere that the course has nothing to do with.
-		route = route[0] === system ? route.slice(1) : [];
+		const passed = route.indexOf(system) + 1;
+		route = passed ? route.slice(passed) : [];
 		inHyperspace = false;
 		clearance = null;
 		follow?.arrived();
@@ -7284,7 +7522,8 @@
 		if (jump.phase === before) return;
 		if (jump.phase === 'launch') {
 			onward = false;
-			if (!jump.returns) condition.burnJump();
+			if (!jump.returns)
+				condition.burnJump(follow?.wayOut ? 1 : Math.max(1, route.indexOf(jump.to) + 1));
 			if (!cloak.on) jumpRipples.left(myId, me);
 		}
 		if (jump.returns) {
@@ -7312,8 +7551,8 @@
 				notify(
 					'Captain, a stellar anomaly is bending the light in this system. Don’t trust your eyes here. You may need your sensors to navigate.'
 				);
-			jump = null;
-			if (course) prepare(course);
+			jump = plannedFor = null;
+			watchCourse();
 			clearing = null;
 			onward = !!course && !lost && !follow && effectsOf(ownShip).autoJump;
 		}
@@ -7417,6 +7656,23 @@
 			})
 		)
 	);
+	/** The systems that a mission wants the pilot in next, which no jump goes past. */
+	let jobSystems = $derived(
+		new Set(
+			holdings.missions.flatMap((mission) => [
+				nextStep(mission).system,
+				...(mission.scan && !mission.scanDone ? [mission.scan.system] : []),
+				...sightsLeft(mission).map((stop) => stop.system)
+			])
+		)
+	);
+	/** Where each jump on the course ends. */
+	let legs = $derived(
+		legsOf(system, route, leap, (next) => stops.includes(next) || jobSystems.has(next.id))
+	);
+	let course = $derived<StarSystem | null>(legs[0] ?? null);
+	/** The end of the next jump that was last loaded. */
+	let plannedFor: StarSystem | null = null;
 	let gameRules = $derived(sandbox ? (sandboxNow?.rules ?? SANDBOX_RULES) : GAME_RULES);
 	let hidePlayer = false;
 	const TIDY_MS = 2000;
@@ -7597,6 +7853,7 @@
 	function clearSandboxShips() {
 		combat.clear();
 		wrecks.clear();
+		hulks.clear();
 		shots.clear();
 		crates.clear();
 		sendToServer({ type: 'sweep' });
@@ -7622,7 +7879,13 @@
 		const here = new Set([...trafficHere, ...combat.locals().map(([id]) => id)]);
 		const guards = defenses.placed(system).map(({ id }) => id);
 		ships.keep(
-			new Set([...here, ...guards, ...wrecks.ids(), myId, 'pod', 'preview', 'fitting', 'diagram'])
+			new Set([
+				...here,
+				...guards,
+				...wrecks.ids(),
+				...hulks.ids(),
+				...[myId, 'pod', 'preview', 'fitting', 'diagram']
+			])
 		);
 		for (const ids of [docking, markings, factions])
 			for (const id of ids.keys()) if (!here.has(id) && !wrecks.ids().includes(id)) ids.delete(id);
@@ -8095,7 +8358,8 @@
 			putBeside(me, place.port);
 			aimAt(place.port);
 		}
-		if (course) prepare(course);
+		plannedFor = null;
+		watchCourse();
 		notify(
 			place
 				? `Your ship is back, at ${place.port.name}. Land there to mend its internals`
@@ -8958,6 +9222,7 @@
 
 	function step(dt: number) {
 		moveShuttle();
+		watchCourse();
 		stepFishing(dt);
 		if (shuttle && !shuttle.up) releaseKeys();
 		const shrink = dt / LANDING_SECONDS;
@@ -9044,7 +9309,11 @@
 		const turn = parts.turn * heatEffects(condition.heat).turn;
 		const drive = parts.drive * ailing(condition).drive;
 		const whole = ownStats();
-		const load = hauled && burdenOf(condition.mass, SHIPS[hauled.shipClass].specs.mass);
+		const towed = hulks.towedBy(myId);
+		const behind = towed
+			? hulkMass(towed.info)
+			: hauled && SHIPS[hauled.shipClass].specs.mass;
+		const load = behind ? burdenOf(condition.mass, behind) : undefined;
 		const flown = {
 			...whole,
 			maxSpeed: whole.maxSpeed * drive * (load?.maxSpeed ?? 1),
@@ -9356,7 +9625,7 @@
 			garbling,
 			mood: waiting ? (condition.canJump && !garbling ? 'ready' : 'stuck') : undefined,
 			destination: end.name,
-			jumps: route.length,
+			jumps: legs.length,
 			next: end === course ? null : course.name,
 			status: jump
 				? 'Jumping'
@@ -9424,6 +9693,7 @@
 			landingBlock(place)
 				? { label: 'Port', value: 'Closed to you', mood: 'bad' }
 				: { label: 'Port', value: isClear(place) ? 'Clear to land' : 'Open' },
+			...(sellsFuel(place) ? [] : [{ label: 'Fuel', value: 'None', mood: 'bad' as const }]),
 			...(shops.length ? [{ label: 'Sells', value: shops.join(', ') }] : [])
 		];
 	}
@@ -9484,6 +9754,23 @@
 						: null),
 				hostile: combat.isHostile(targetShip),
 				disabled: down ? DOWN_LABELS[down] : undefined
+			};
+		}
+		const wreck = hulks.withId(targetHulk);
+		if (wreck) {
+			const { info, ship } = wreck;
+			return {
+				name: hulkTitle(wreck),
+				owner: info.old ? 'Been here a while' : 'Adrift',
+				detail: hulkDetail(wreck),
+				scans: [
+					towsHulk(wreck.id) ? 'On your tow line' : info.tow ? 'On someone else’s tow line' : '',
+					canTow(condition.mass, info) ? '' : 'Too heavy to tow'
+				].filter(Boolean),
+				distance: Math.hypot(ship.x - me.x, ship.y - me.y),
+				wire: null,
+				shape: wires.shape(ship.shipClass, ships.lookOf(wreck.id, ship.shipClass)),
+				disabled: 'Wreck'
 			};
 		}
 		if (targetCrate) {
@@ -9590,6 +9877,8 @@
 			lodes,
 			crates: crates.crates,
 			crate: targetCrate,
+			wrecks: hulksInReach().map(({ ship }) => ship),
+			wreck: hulks.withId(targetHulk)?.ship,
 			beacons: beacons.all,
 			echoes: signals.rings,
 			signals: signals.found,
@@ -9660,6 +9949,8 @@
 			const mark = markOf(target, target.radius, true, color);
 			places.push({ ...mark, distance: distanceTo(target, me) });
 		} else if (targetCrate) places.push(markOf(targetCrate, 0, true, palette.highlight));
+		const wreck = hulks.withId(targetHulk);
+		if (wreck) places.push(markOf(wreck.ship, lengthOf(wreck.ship) / 2, true, palette.disabled));
 		for (const signal of signals.found) places.push(markOf(signal, 0, false, palette.highlight));
 		const targetsMiddle = target && Math.hypot(target.x, target.y) < target.radius;
 		if (Math.hypot(me.x, me.y) > CENTER_ARROW_FROM && !targetsMiddle)
@@ -9716,7 +10007,7 @@
 				const done = Math.floor((spare?.scene.progress ?? 0) * 100);
 				lines.push(`Opening the way to ${beyond.name} · ${done}%`);
 			} else if (course && !brief) {
-				const later = route.length > 1 ? ` · ${route.length - 1} more after that` : '';
+				const later = legs.length > 1 ? ` · ${legs.length - 1} more after that` : '';
 				const garbling = garblingNow();
 				if (garbling) lines.push((lost = `No lock on ${garbleText(course.name, garbling)}${later}`));
 				else
@@ -9806,6 +10097,7 @@
 		});
 
 		wrecks = new Wrecks(ships);
+		hulks = new Hulks(ships);
 		effects = new Effects(stage);
 		effects.start().catch((err) => console.error('[orbital-velocity] effects failed:', err));
 		Promise.all([stage.blasts.start(), stage.shotModels.start()]).catch((err) =>
@@ -9932,6 +10224,7 @@
 							...here,
 							...guards,
 							...wrecks.ids(),
+							...hulks.ids(),
 							...[myId, 'pod', 'preview', 'fitting', 'diagram', shownCaptain]
 						])
 					);
@@ -10006,6 +10299,7 @@
 					unshielded: condition.shield <= 0,
 					fit,
 					fuel: condition.fuel,
+					autoFuel: options.current.autoFuel,
 					spent,
 					...(gratis ? { gratis } : {}),
 					...(cameBack ? { returned: true } : {}),
@@ -10321,6 +10615,15 @@
 				const flare = targetFlare.of(targetCrate, palette.highlight, now);
 				drawMark(marks, crate, palette.highlight, palette, view, flare);
 			}
+			const wreck = !inPort && !inHyperspace && hulks.withId(targetHulk);
+			if (wreck) {
+				const place = hulks.placeOf(wreck);
+				const [x, y] = onScreen(place);
+				const half = (lengthOf(place) / 2) * scaleAt(place) + 10;
+				const flare = targetFlare.of(wreck.id, palette.disabled, now);
+				const mark = { name: heard(hulkTitle(wreck)), x, y, half };
+				drawMark(marks, mark, palette.disabled, palette, view, flare);
+			}
 
 			const late = connection?.overdue ? Math.min(connection.latest, now - heardAt) / 1000 : 0;
 			outOfTouch.step(real, status === 'open' ? late : null, flownHere);
@@ -10328,9 +10631,12 @@
 			if (targetShip && (unseen(targetShip) || !shown.some(([id]) => id === targetShip)))
 				targetShip = null;
 			if (target || targetShip) targetCrate = null;
+			if (target || targetShip || targetCrate || !salvages || !hulks.withId(targetHulk))
+				targetHulk = null;
 			effects.begin(viewX, viewY, wide, tall);
 			jumpOuts.step(dt);
 			showDamage(dt);
+			hulks.step(dt, wrecks, effects, leaderOf);
 			ships.wear(myId, me.shipClass, holdings.cosmetics.worn);
 			if (fullness !== undefined) ships.fill(myId, fullness, mixFor(myId));
 			if (!inPort && !inHyperspace) drawTowLine(marks, onScreen, palette);
@@ -10427,6 +10733,23 @@
 					draw(camera.shipView(ship, size / depth));
 				});
 			}
+			for (const hulk of inPort || inHyperspace ? [] : hulks.all) {
+				const ship = hulks.placeOf(hulk);
+				const [sx, sy] = onScreen(ship);
+				const margin = (lengthOf(ship) + 60) * scaleAt(ship);
+				if (!margin || sx < -margin || sx > w + margin || sy < -margin || sy > h + margin) continue;
+				const light = {
+					...shipLightAt(system, ship.x, ship.y),
+					haze: hazeOver(system, ship.shipClass)
+				};
+				const paint = hulkPaints.get(hulk.id) ?? paintFor(SHIP_ACCENTS.trader);
+				placeShip(
+					ship,
+					1,
+					(view) => ships.draw(hulk.id, ship, 0, 0, paint, light, [], undefined, view),
+					true
+				);
+			}
 			const hovered = pointer && shipUnder(pointer.x, pointer.y);
 			const guards = inPort ? [] : defenses.placed(system);
 			for (const guard of guards) {
@@ -10492,7 +10815,7 @@
 				const paint = paintOf(id);
 				const scale = sizeOf(id);
 				const weapons = traders.has(id)
-					? combat.shown(id, ship.shipClass, factions.get(id))
+					? combat.shown(id, ship.shipClass, factions.get(id), ship)
 					: otherShots.shown(id);
 				const covered = cloak.on && combat.wingmateOf(id) && effectsOf(ownShip).cloakEscorts;
 				const ghost =
@@ -10745,7 +11068,7 @@
 						{
 							jump,
 							course: port || death ? null : course,
-							later: jump && jump.to !== course ? 0 : route.length - 1,
+							later: jump && jump.to !== course ? 0 : legs.length - 1,
 							plotted,
 							away: () => distanceToJumpRange(system, me, jumpDistanceOf(ownShip), heavyAround()),
 							garbling: garblingNow()
@@ -11563,6 +11886,8 @@
 							<SystemMap
 								current={system}
 								{route}
+								{stops}
+								{legs}
 								{explored}
 								{charted}
 								entrances={holdings.dissonant.found}
@@ -11575,6 +11900,7 @@
 								notes={holdings.notes}
 								languages={holdings.languages}
 								licenses={holdings.licenses}
+								{shipClass}
 								dominated={holdings.dominated}
 								day={holdings.day}
 								pilots={online?.filter(({ id }) => id !== myId)}
@@ -11708,6 +12034,13 @@
 								onrearm={rearm}
 								others={online?.filter(({ id }) => id !== myId) ?? []}
 								hires={hires?.port === here.id ? hires.pilots : []}
+								{tank}
+								autoFuel={options.current.autoFuel}
+								onrefuel={() => ask({ type: 'refuel' })}
+								onautofuel={(autoFuel) => {
+									options.change({ autoFuel }, false);
+									if (autoFuel) ask({ type: 'refuel' });
+								}}
 								{escorts}
 								onhire={(id, keep) => ask({ type: 'escort', hire: id, keep })}
 								onjoin={(id) => ask({ type: 'crew', join: id })}

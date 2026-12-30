@@ -791,12 +791,18 @@ export class NpcCombat {
 	}
 
 	/** The weapons to draw on a ship, turned as they are. */
-	shown(id: string, shipClass: ShipClassId, faction?: FactionId): ShownWeapon[] {
+	shown(
+		id: string,
+		shipClass: ShipClassId,
+		faction?: FactionId,
+		at?: { x: number; y: number }
+	): ShownWeapon[] {
 		const { weapons, shots } = this.fighter(id, shipClass, faction);
 		return weapons.map((mounted) => ({
 			...mounted,
 			aim: shots.aimOf(mounted.index),
-			recoil: shots.recoilOf(mounted.index)
+			recoil: shots.recoilOf(mounted.index),
+			grip: at && shots.gripOf(mounted.index, at)
 		}));
 	}
 
@@ -1389,6 +1395,11 @@ export class NpcCombat {
 	downOf(id: string): 'derelict' | 'wrecked' | null {
 		const mood = this.fighters.get(id)?.mood;
 		return mood === 'derelict' || mood === 'wrecked' ? mood : null;
+	}
+
+	/** A ship that's flown here as it is now, even if it hasn't been drawn yet. */
+	stateOf(id: string): ShipState | null {
+		return this.fighters.get(id)?.flown ?? null;
 	}
 
 	/** Whether a ship is flown here, or was until it left or was lost, so the server can't say when it goes. */
