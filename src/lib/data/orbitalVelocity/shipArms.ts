@@ -104,12 +104,12 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	belvedere: { turret: ['point-defense'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
 	liner: { turret: ['point-defense'], secondary: ['interceptor-launcher', 'repair-bot-bay'] },
 	tanker: {
-		turret: ['point-defense', 'laser-turret'],
+		turret: ['point-defense', 'tractor-turret'],
 		secondary: ['mine-layer', 'repair-bot-bay'],
 		clearing: { outfit: 'mining-turret', turret: 2 }
 	},
 	'heavy-freighter': {
-		turret: ['autocannon-turret', 'point-defense'],
+		turret: ['tractor-turret', 'point-defense'],
 		secondary: ['mine-layer', 'interceptor-launcher', 'repair-bot-bay'],
 		clearing: { outfit: 'mining-turret', turret: 2 }
 	},
@@ -277,7 +277,7 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		secondary: ['cruise-launcher', 'heavy-torpedo-tube', 'mine-layer', 'repair-bot-bay']
 	},
 	caravan: {
-		turret: ['autocannon-turret', 'point-defense', 'flak-turret'],
+		turret: ['autocannon-turret', 'point-defense', 'tractor-turret'],
 		secondary: ['interceptor-launcher', 'mine-layer', 'repair-bot-bay'],
 		clearing: { outfit: 'heavy-mining-turret', turret: 5 }
 	},

@@ -180,6 +180,30 @@ export function conveyor(
 		);
 }
 
+/** What lies on a conveyor that runs: a slat and some of its load for each of `count` stretches, from the front. */
+export function beltStretches(
+	seed: number,
+	[aft, fore]: Span,
+	z: number,
+	half: number,
+	size: number,
+	count: number,
+	loaded: boolean
+): { parts: ModelPart[] }[] {
+	const long = (fore - aft) / count;
+	return Array.from({ length: count }, (_, i) => {
+		const front = fore - i * long;
+		const slat = block('trim', [0, front - long / 2, z + half * 0.18], [half * 1.6, long * 0.16, half * 0.16]);
+		const across: Span = [-half * 0.8, half * 0.8];
+		const lumps = Math.max(1, Math.round((half * long) / size ** 2 / 1.6));
+		return {
+			parts: loaded
+				? [slat, ...heap(seed + i, across, [front - long, front], z + half * 0.25, 0, size, lumps)]
+				: [slat]
+		};
+	});
+}
+
 export function lookout(
 	[x, y, z]: Point,
 	[w, l, h]: Point,

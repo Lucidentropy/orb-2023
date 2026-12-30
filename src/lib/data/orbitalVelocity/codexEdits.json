@@ -140,6 +140,9 @@
 		"heavy-freighter": {
 			"purpose": "Heavy hauler"
 		},
+		"magpie": {
+			"purpose": "Medium salvage ship"
+		},
 		"grizzly": {
 			"purpose": "Medium asteroid miner"
 		},

@@ -4,7 +4,7 @@
 
 	export interface TargetEntry {
 		key: string | object;
-		group: 'Ships' | 'Places' | 'Cargo';
+		group: 'Ships' | 'Wrecks' | 'Places' | 'Cargo';
 		name: string;
 		detail: string;
 		/** A mission wants the pilot there. */
@@ -46,7 +46,7 @@
 
 	let { list, right, top, onmenu, onclose }: Props = $props();
 
-	const GROUPS = ['Ships', 'Places', 'Cargo'] as const;
+	const GROUPS = ['Ships', 'Wrecks', 'Places', 'Cargo'] as const;
 	const TONES = {
 		hostile: 'var(--orb-danger)',
 		disabled: 'var(--game-disabled)'

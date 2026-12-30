@@ -9,6 +9,8 @@ import type { Stage } from './stage';
 type ShotStage = Pick<Stage, 'lights' | 'blasts' | 'shotModels'>;
 
 const WHITE: LinearColor = [1, 1, 1];
+const AMBER: LinearColor = [1, 0.5, 0.08];
+const TORCH: LinearColor = [0.3, 0.75, 1];
 const STEEL: LinearColor = [0.55, 0.55, 0.6];
 const FIRE: LinearColor = [1, 0.62, 0.25];
 const BLACK: LinearColor = [0.01, 0.01, 0.014];
@@ -326,6 +328,31 @@ function drawBody(stage: ShotStage, cx: number, cy: number, shot: DrawnShot): vo
 }
 
 /** Adds one beam, where the middle of the system is at (`cx`, `cy`). `seconds` only keeps things moving. */
+/** An amber light going around on a ship that's at work. */
+export function drawBeacon(lights: Lights, x: number, y: number, way: number): void {
+	const toward = Math.max(0, Math.sin(way)) ** 4;
+	lights.glow(x, y, 6 + toward * 12, AMBER, 0.35 + toward * 0.5);
+	lights.glow(x, y, 2.2, WHITE, 0.4 + toward * 0.6);
+	for (const side of [0, Math.PI]) {
+		const [dx, dy] = [Math.cos(way + side) * 20, -Math.sin(way + side) * 20];
+		lights.add('soft', x, y, x + dx, y + dy, 5, AMBER, 0.3);
+	}
+}
+
+/** The flame in a claw that's cutting something loose: a white-hot point that spits. */
+export function drawTorch(lights: Lights, x: number, y: number, size: number): void {
+	const flare = 0.7 + Math.random() * 0.5;
+	lights.glow(x, y, size * 7 * flare, TORCH, 0.45);
+	lights.glow(x, y, size * 3 * flare, TORCH, 0.9);
+	lights.glow(x, y, size * 1.4, WHITE, 1);
+	for (let spit = 0; spit < 4; spit++) {
+		const way = Math.random() * Math.PI * 2;
+		const long = size * (1.5 + Math.random() * 4);
+		const [dx, dy] = [Math.cos(way) * long, Math.sin(way) * long];
+		lights.add('soft', x, y, x + dx, y + dy, size * 0.45, spit % 2 ? WHITE : TORCH, 0.9);
+	}
+}
+
 export function drawBeam(
 	lights: Lights,
 	cx: number,
@@ -335,6 +362,8 @@ export function drawBeam(
 ): void {
 	const { weapon, left, struck } = beam;
 	const { width, shot: look } = weapon;
+	// The ship's own arm does this one.
+	if (look === 'grab') return;
 	const fade = Math.min(1, left / BEAM_FADE);
 	const tint = shownAs(weapon.color);
 	const [ax, ay, bx, by] = [cx + beam.x0, cy + beam.y0, cx + beam.x1, cy + beam.y1];

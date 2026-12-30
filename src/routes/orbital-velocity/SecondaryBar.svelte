@@ -23,11 +23,14 @@
 		slots: SlotNow[];
 		/** The ship's own fighters or drones, or null where it has none. */
 		craft: CraftNow | null;
+		/** Whether the ship's salvage gear is on, or null where Space fires guns instead. */
+		gear?: boolean | null;
+		ongear?: () => void;
 		/** A tile is pressed or let go. The craft come after the last of the four slots. */
 		onpress: (slot: number, down: boolean) => void;
 	}
 
-	let { slots, craft, onpress }: Props = $props();
+	let { slots, craft, gear = null, ongear, onpress }: Props = $props();
 
 	const CRAFT = 4;
 	/** Where each slot is on a controller's D-pad. */
@@ -76,6 +79,20 @@
 	role="group"
 	aria-label="Secondaries"
 >
+	{#if gear !== null}
+		<SlotTile
+			key="Space"
+			shape="claw"
+			tone={gear ? 'var(--orb-warning)' : undefined}
+			label="Salvage gear"
+			note={gear ? 'On' : 'Off'}
+			spent={!gear}
+			title="Salvage gear: {gear ? 'on' : 'off'} (Space)"
+			aria-pressed={gear}
+			onmousedown={keepsFocus}
+			onclick={ongear}
+		/>
+	{/if}
 	{#each slots as { label, shape, tone, left, ready, auto }, slot (slot)}
 		<SlotTile
 			key={pad.active ? withRb + ON_PAD[slot] : slot + 1}

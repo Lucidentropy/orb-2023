@@ -5,7 +5,8 @@ import { CREW, CREW_IDS } from './crew';
 import { fishBuyerAt } from './fishBuyers';
 import { formatCredits } from './goods';
 import { portsWithin, type Reach } from './missions';
-import { findSystem } from './systems';
+import { wreckageOf } from './salvage';
+import { findSystem, pathBetween, SYSTEMS } from './systems';
 
 /** How far away the places are that it hears about, in jumps. */
 const REACH = 6;
@@ -39,5 +40,14 @@ export function tipsNear(star: StarSystem, port: SystemObject, aboard: CrewId[])
 		tips.push(`${CREW[id].name} drinks ${where(place)}. Might want a ship to work on. Be nice.`);
 		break;
 	}
+	const from = findSystem(star.id);
+	const [wrecks] = SYSTEMS.filter((system) => system !== from && wreckageOf(system))
+		.map((system) => ({ system, jumps: (from && pathBetween(from, system)?.length) || Infinity }))
+		.filter(({ jumps }) => jumps <= REACH)
+		.sort((a, b) => a.jumps - b.jumps);
+	if (wrecks)
+		tips.push(
+			`There are old wrecks drifting around ${wrecks.system.name}, ${wrecks.jumps === 1 ? 'one jump' : `${wrecks.jumps} jumps`} from here. Somebody ought to cut them up.`
+		);
 	return tips;
 }

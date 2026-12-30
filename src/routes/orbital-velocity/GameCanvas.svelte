@@ -73,7 +73,7 @@
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
 	import { hasUndesiredCargo } from '$lib/data/orbitalVelocity/shipCareers';
-	import { canTow, drawIn, GEAR_PACE, hulkMass, hulkName, salvageLeft } from '$lib/data/orbitalVelocity/salvage';
+	import { canTow, drawIn, GEAR_PACE, hulkMass, hulkName, salvageLeft, SALVAGE } from '$lib/data/orbitalVelocity/salvage';
 	import { crewOf, SHIP_ACCENTS, SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 	import { matchingPreset, PRESETS, RADAR_RANGE_ORDER } from '$lib/data/orbitalVelocity/options';
 	import {
@@ -6923,7 +6923,7 @@
 				? 0
 				: roomFor({ ship: ownShip, ...holdings }, spare ? null : good);
 
-	/** The crate the salvage gear pulls in by itself: the one it's on, or the closest that a tractor beam reaches and there's room for. */
+	/** The crate the salvage gear pulls in by itself: the one it's on, or the closest that a tractor beam reaches and there's room for. Fresh pieces of a wreck drift over without it. */
 	function crateToHaul(): Crate | null {
 		const reach = Math.max(
 			0,
@@ -6931,7 +6931,9 @@
 				weapon.tractor && !weapon.pullsShips ? rangeOf(weapon) : 0
 			)
 		);
-		const fits = (crate: Crate) => crate.tons <= roomForCrate(crate) - scooping;
+		const fits = (crate: Crate) =>
+			!(crate.salvaged && crate.age < SALVAGE.drifts) &&
+			crate.tons <= roomForCrate(crate) - scooping;
 		const kept = hauledCrate && crates.has(hauledCrate) && fits(hauledCrate) ? hauledCrate : null;
 		if (kept && Math.hypot(kept.x - me.x, kept.y - me.y) < reach) return kept;
 		return reach ? crates.nearest(me, reach, fits) : null;

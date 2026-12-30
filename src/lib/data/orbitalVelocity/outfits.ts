@@ -841,7 +841,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		group: 'tools',
 		name: 'Salvage cutter',
 		description:
-			'Lets you target wrecks and cut them up for scrap from a distance. It does nothing to rocks, or to ships that are still in one piece.',
+			'Lets you target wrecks and cut them up for scrap from a distance. It slowly draws them in too, harder the further off they are. It does nothing to rocks, or to ships that are still in one piece.',
 		mass: 4,
 		price: 30000,
 		mount: 'gun',
@@ -1976,7 +1976,7 @@ const SPARES_A_TURRET = 8;
 /**
  * What a ship of a class comes with: its main battery, and as much as its tier and role give it
  * (`tierArms`), as far as there's room. One with weapons of its own (`SHIP_ARMS`) carries those,
- * each of them at least once, and the secondaries it lists. One that turns slowly gets a tractor
+ * each of them at least once, and the secondaries it lists. One that turns slowly or lists one gets a tractor
  * turret if it has a place and room left for it, or in place of its cheapest one if it has many.
  */
 export function stockFit(id: ShipClassId): ShipFit {
@@ -2021,7 +2021,8 @@ export function stockFit(id: ShipClassId): ShipFit {
 	const clearing = clearingTurret(id);
 	if (clearing) mounts[clearing.index] = clearing.outfit;
 	const hauls = mounts.some((outfit) => outfit && WEAPONS[OUTFITS[outfit].weapon!].tractor);
-	if (ship.stats.turnRate < SLOW_TURN_RATE && !hauls) {
+	const wants = ship.stats.turnRate < SLOW_TURN_RATE || known?.turret?.includes('tractor-turret');
+	if (wants && !hauls) {
 		const turrets = hardpoints.flatMap(({ mount, outfit }, i) =>
 			mount === 'turret' && !outfit && i !== clearing?.index ? [i] : []
 		);

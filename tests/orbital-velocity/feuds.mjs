@@ -12,6 +12,7 @@ const { atOdds, RELATIONS } = await data('law');
 const { SHIPS } = await data('ships');
 const { temperamentOf } = await data('temperaments');
 const { WEAPONS } = await data('weapons');
+const { hasUndesiredCargo } = await data('shipCareers');
 
 const covers = (_, x, y) => Math.hypot(x, y) < 40;
 const renderer = { covers, muzzle: () => [0, 0] };
@@ -134,6 +135,28 @@ describe('Factions that are at odds', () => {
 		for (let i = 0; i < 60 && !turned; i++) turned = strike('raider', 1).provoked;
 		assert.ok(turned && combat.isHostile('raider'));
 		assert.ok(!combat.isHostile('navy'));
+	});
+	test('pirates only count as provoked once the player has turned one on them', () => {
+		const { combat, run, strike } = scene([navy, raider]);
+		run(60, () => combat.active);
+		assert.equal(combat.hasProvoked('pirates'), false);
+		const squad = {
+			id: 'test',
+			callsign: 'Test',
+			leader: { ship: 'fighter', name: 'Leader' },
+			wings: []
+		};
+		combat.hunt(squad, ship(), 900);
+		assert.equal(combat.hasProvoked('pirates'), false);
+		for (let i = 0; i < 60 && !combat.isHostile('raider'); i++) strike('raider', 1);
+		assert.equal(combat.hasProvoked('pirates'), true);
+		assert.equal(combat.hasProvoked('blue'), false);
+		combat.callOff();
+		assert.equal(combat.hasProvoked('pirates'), false);
+	});
+	test('pirates have no use for the cargo of Miner class ships', () => {
+		for (const { id, career } of Object.values(SHIPS))
+			assert.equal(hasUndesiredCargo(id), career === 'miner', id);
 	});
 	test('somebody else goes on with one when the browser that runs it goes quiet', (t) => {
 		let now = 1000;

@@ -37,7 +37,7 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		group: 'Salvage',
 		label: 'Cut up wrecks',
 		about:
-			'Three ships blow up around your Magpie. Click a wreck to target it and get close. The cutters start by themselves, and what comes off drifts to you.',
+			'Three ships blow up around your Vulture. Get close to a wreck and press Space to turn the salvage gear on. What comes off drifts to you. Space again stows the arms.',
 		commands: [
 			{ do: 'player', ship: 'magpie', ...START },
 			...wrecksOf(['light-freighter', 20, 150], ['fighter', 90, 60], ['corvette', 160, 150])
@@ -48,7 +48,7 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		group: 'Salvage',
 		label: 'Tow a wreck to port',
 		about:
-			'A Corvette blows up beside your Magpie. Target the wreck, get alongside and press B to hook it on. Then land at the shipyard, which buys scrap.',
+			'A Corvette blows up beside your Vulture. Target the wreck, get alongside and press B to hook it on. Then land at the shipyard, which buys scrap.',
 		commands: [
 			stationAt('shipyard', 'Scrapyard', 1400),
 			{ do: 'player', ship: 'magpie', ...START },
@@ -60,7 +60,7 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		group: 'Salvage',
 		label: 'Salvage ships show up',
 		about:
-			'Five wrecks that nobody is working on. Leave them alone, and salvage ships jump in after one to three minutes to cut them up or tow them to the shipyard.',
+			'Five wrecks that nobody is working on. Salvage ships jump in within a minute or so, nine times out of ten, and wait nearby. Once the wrecks have been left alone for a while they cut them up or tow them to the shipyard.',
 		commands: [
 			stationAt('shipyard', 'Scrapyard', 1400),
 			{ do: 'player', ship: 'shuttle', ...START },
@@ -110,6 +110,50 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 				]
 			},
 			{ do: 'spawn', ship: 'fighter', faction: 'pirates', bearing: 0, distance: 900 }
+		]
+	},
+	{
+		id: 'salvagers-fight',
+		group: 'Salvage',
+		label: 'Salvage ships around a fight',
+		about:
+			'Four wrecks, and a fight right next to them. The salvage ships that turn up circle around it, back off when it gets close, and move in once it’s over.',
+		commands: [
+			{ do: 'player', ship: 'battlecruiser', ...START },
+			...wrecksOf(
+				['light-freighter', 0, 500],
+				['corvette', 90, 600],
+				['light-freighter', 180, 500],
+				['corvette', 270, 600]
+			),
+			{ do: 'spawn', ship: 'corvette', count: 3, faction: null, stance: 'ally', bearing: 180, distance: 300 },
+			{ do: 'spawn', ship: 'corvette', count: 4, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1200 }
+		]
+	},
+	{
+		id: 'salvagers-yours',
+		group: 'Salvage',
+		label: 'Lose your ship to salvagers',
+		about:
+			'Three salvage ships are on their way in, and a pirate destroyer is after your Shuttlecraft. Once it gets you, they all go for your wreck while you’re looking at the window about it.',
+		commands: [
+			{ do: 'player', ship: 'shuttle', ...START },
+			{ do: 'class', what: 'salvager' },
+			{ do: 'class', what: 'salvager' },
+			{ do: 'class', what: 'salvager' },
+			{ do: 'spawn', ship: 'destroyer', faction: 'pirates', stance: 'attack', bearing: 0, distance: 2500 }
+		]
+	},
+	{
+		id: 'undesired-cargo',
+		group: 'Fighting',
+		label: 'Pirates leave Miners alone',
+		about:
+			'There’s a pirate raid on and four pirate Fighters around your Miner, and none of them come for you. Keep shooting one and they fight back. To compare, start this test over and switch to a Light freighter: they attack within half a minute or so.',
+		commands: [
+			{ do: 'setting', law: true, events: ['pirate-raid'] },
+			{ do: 'player', ship: 'miner', ...START },
+			{ do: 'spawn', ship: 'fighter', count: 4, faction: 'pirates', stance: 'idle', distance: 700 }
 		]
 	},
 	{

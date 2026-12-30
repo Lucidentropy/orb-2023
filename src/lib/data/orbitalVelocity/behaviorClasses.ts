@@ -88,6 +88,16 @@ export const BEHAVIOR_CLASSES: Record<BehaviorClassId, BehaviorClass> = {
 		helps: ['supply'],
 		show: { ship: 'miner', faction: 'gold' }
 	},
+	salvager: {
+		id: 'salvager',
+		name: 'Salvager',
+		description:
+			'Turns up once a lot of ships have been blown apart and circles the edge of the fight, too shy to get into it. When it’s quiet, it cuts up some of the wrecks and tows others back to port. Once there’s nothing left for it, it wanders off and jumps out. It leaves alone what a pilot is working on.',
+		temperament: 'trader',
+		routine: [{ go: 'around', stops: [2, 4], within: [900, 3200], stay: [14, 28] }, DOCK],
+		helps: ['supply'],
+		show: { ship: 'magpie', faction: 'gold' }
+	},
 	survey: {
 		id: 'survey',
 		name: 'Survey ship',

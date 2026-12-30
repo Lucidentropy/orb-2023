@@ -27,6 +27,7 @@ export const SHIP_KINDS: Record<ShipClassId, readonly ShipPathId[]> = {
 	liner: ['passengers'],
 	tanker: ['trader'],
 	'heavy-freighter': ['trader'],
+	magpie: ['miner'],
 	grizzly: ['miner'],
 	pathfinder: ['explorer'],
 	destroyer: ['bounty-hunter'],

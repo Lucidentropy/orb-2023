@@ -27,7 +27,8 @@ const { nearestFriendly, OwnDeath, placeToReturnTo, portToReturnTo, putBeside } 
 const { isFriendlyPort, isHostileAt } = await data('law');
 const { factionOf, regionOf } = await data('regions');
 const { POD_INTERNALS, WRECKED_INTERNALS } = await data('shipLoss');
-const { breakupSeconds, Wrecks } = await page('wrecks.ts');
+const { Wrecks } = await page('wrecks.ts');
+const { breakupSeconds } = await data('salvage');
 const { effectsOf } = await data('outfits');
 const { orbitalVelocity } = await server('orbitalVelocity');
 

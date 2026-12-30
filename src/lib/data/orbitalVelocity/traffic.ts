@@ -95,7 +95,7 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	miners: {
 		name: 'Miners',
 		description: 'Mining ships working the rocks, and freighters hauling the ore away.',
-		ships: { miner: 4, grizzly: 2, overburden: 0.5, 'light-freighter': 1 },
+		ships: { miner: 4, magpie: 1, grizzly: 2, overburden: 0.5, 'light-freighter': 1 },
 		fleets: ['light-freighter', 'grizzly', 'overburden']
 	},
 	explorers: {

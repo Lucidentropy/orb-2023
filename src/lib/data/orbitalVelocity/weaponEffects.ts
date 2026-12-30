@@ -145,6 +145,7 @@ export const MUZZLES: Record<ShotLook, MuzzleStyle> = {
 	beam: { tongue: 1.4, sides: 0, ring: false, heat: 0.7, smoke: 0, sparks: 0 },
 	lance: { tongue: 2.6, sides: 0, ring: true, heat: 1, smoke: 0, sparks: 6 },
 	mining: { tongue: 1, sides: 0, ring: false, heat: 0.6, smoke: 0, sparks: 0 },
+	grab: { tongue: 0, sides: 0, ring: false, heat: 0, smoke: 0, sparks: 0 },
 	repulsor: { tongue: 0, sides: 0, ring: true, heat: 0.2, smoke: 0, sparks: 0 },
 	phase: { tongue: 0.8, sides: 0, ring: true, heat: 0.4, smoke: 0, sparks: 3 },
 	flechette: { tongue: 1.4, sides: 0.5, ring: false, heat: 0.8, smoke: 0, sparks: 1 },

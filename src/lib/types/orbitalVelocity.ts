@@ -560,8 +560,10 @@ export type OvShipMessage = {
 	swap?: number;
 	/** What's going on in the pilot's fights, while there's anyone else to see them. */
 	fight?: FightReport;
-	/** The ships nobody is playing that are in a fight here, while there are crates adrift. */
+	/** The ships nobody is playing that are in a fight here, while there are crates or wrecks adrift. */
 	busy?: string[];
+	/** Where the ships are that are fighting in this browser. */
+	brawl?: [x: number, y: number][];
 } & ShipState;
 
 /** A ship nobody is playing that's in a fight, as the browser that runs it tells the others. */
@@ -829,6 +831,8 @@ export interface AdriftCrate extends CrateMotion {
 	age: number;
 	/** The ID of the pilot who put it out of their hold. */
 	by?: string;
+	/** Whether it was cut off a wreck, and drifts to the ship that did that by itself. */
+	salvaged?: boolean;
 	/** Something rare that was in a rock, in place of any goods. */
 	find?: RockFind;
 	/** The ID of the only pilot who sees it and can pick it up. */
@@ -854,8 +858,8 @@ export interface Hulk extends CrateMotion {
 	old?: boolean;
 	/** The ID of the ship or pilot towing it. */
 	tow?: string;
-	/** The ID of the computer-flown ship that's cutting it up. */
-	by?: string;
+	/** The IDs of the computer-flown ships that are cutting it up. */
+	by?: string[];
 }
 
 /** What a rock has in it once in a long while. */
@@ -1546,6 +1550,8 @@ export interface ShipArm {
 	joints: [number, number, number][];
 	/** Ends in a cutting laser instead of a claw. */
 	torch?: boolean;
+	/** Where the end of it waits while the gear is on and there's nothing to work on. */
+	ready: [number, number, number];
 	/** Where it lets go of what it took. */
 	drop: [number, number, number];
 	/** One list for each of `ARM_GROUPS`. */
@@ -1562,6 +1568,15 @@ export interface ShipShape {
 	turning?: { parts: ModelPart[]; at: [number, number]; speed: number }[];
 	/** Arms that reach for the wreck its salvage arms work on. */
 	arms?: ShipArm[];
+	/** Rollers that turn while its gear is on, around a line across the ship through `at` (y, z), in radians per second. */
+	rolling?: { parts: ModelPart[]; at: [number, number]; speed: number }[];
+	/**
+	 * A belt that runs aft while its gear is on, in equal stretches from its front to its back end at
+	 * height `z`. `speed` is in half ship lengths per second.
+	 */
+	belt?: { stretches: { parts: ModelPart[] }[]; span: [aft: number, fore: number]; z: number; speed: number };
+	/** Lights that go around while its gear is on. */
+	beacons?: Hardpoint['at'][];
 	/** Places that throw off a few sparks now and then, like a welder at work. */
 	sparks?: Hardpoint['at'][];
 	engines: ShipEngine[];
@@ -2036,8 +2051,8 @@ export interface Weapon {
 	tractor?: number;
 	/** For tractor beams that pull in ships. The others only pull in crates. */
 	pullsShips?: boolean;
-	/** For tools that take wrecks apart: tons each hit cuts off, and the chance that a piece of equipment comes out in one piece. */
-	salvage?: { tons: number; care: number };
+	/** For tools that take wrecks apart: tons each hit cuts off, the chance that a piece of equipment comes out in one piece, and whether it draws the wreck in. */
+	salvage?: { tons: number; care: number; draws?: boolean };
 	/** Mends the ship it's pointed at instead of harming it, this much for each hit. */
 	mends?: { shield: number; hull: number };
 	/** For drones: the share of its own ship's hull that one mends before it's spent. Less on long ships. */
@@ -3294,6 +3309,7 @@ export type CargoGroupId =
 	| 'equipment'
 	| 'valuables'
 	| 'contraband'
+	| 'salvage'
 	| 'fish';
 
 export interface Good {

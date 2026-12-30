@@ -577,6 +577,7 @@ describe('Big cargo ships', () => {
 			const has = (fit) => fit.mounts.flatMap((o, i) => (o === 'tractor-turret' ? [i] : []));
 			const stock = has(stockFit(id));
 			if (stats.turnRate < 0.7 && turrets >= 8) assert.ok(stock.length, id);
+			if (['caravan', 'heavy-freighter', 'tanker'].includes(id)) assert.equal(stock.length, 1, id);
 			const flown = faction === 'pirates' ? [] : stock;
 			assert.deepEqual(has(npcFit(id, () => 0.5)), flown, id);
 			assert.deepEqual(has(npcFit(id, () => 0.5, undefined, 'tethers')), [], id);

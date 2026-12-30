@@ -2667,6 +2667,17 @@ export class NpcCombat {
 		);
 	}
 
+	/** Where the ships are that are fighting here, which salvage ships keep their distance from. */
+	brawl(): [number, number][] {
+		return [...this.fighters.values()]
+			.flatMap(({ flown, mood, behaviorClass }): [number, number][] =>
+				flown && mood !== 'calm' && mood !== 'visiting' && behaviorClass !== 'salvager'
+					? [[Math.round(flown.x), Math.round(flown.y)]]
+					: []
+			)
+			.slice(0, 24);
+	}
+
 	private collects(fighter: Fighter): boolean {
 		const { collecting, mood, shots } = fighter;
 		if (collecting && (mood !== 'calm' || this.time > collecting.until)) fighter.collecting = null;
@@ -2929,6 +2940,18 @@ export class NpcCombat {
 			isEnemy(one) && one.mood === 'fighting' && !one.carrier
 				? [{ faction: this.infoOf(one)?.faction ?? null, provoked: one.credited }]
 				: []
+		);
+	}
+
+	/** Whether the player has a fight with ships of a faction that didn't come looking for one, as hunters do. */
+	hasProvoked(faction: FactionId): boolean {
+		return [...this.fighters.values()].some(
+			(one) =>
+				isEnemy(one) &&
+				!one.remote &&
+				!one.squad &&
+				!one.carrier &&
+				this.infoOf(one)?.faction === faction
 		);
 	}
 

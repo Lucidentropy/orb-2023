@@ -45,6 +45,7 @@ export function lodeOf(rock: Rock): { good: GoodId; tons: number } | null {
 export const LODE_COLORS: Partial<Record<GoodId, string>> = {
 	ore: '#b08a63',
 	metals: '#c3cad2',
+	scrap: '#b7ada0',
 	copper: '#e0824a',
 	titanium: '#8fb4d6',
 	helium: '#a8f0ff',

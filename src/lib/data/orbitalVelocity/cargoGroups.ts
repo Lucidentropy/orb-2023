@@ -1,8 +1,8 @@
 import type { CargoGroupId, GoodId, ShipSpecs } from '$lib/types/orbitalVelocity';
 
 /**
- * Goods that need the same kind of hold. Every ship is built for one group, its specialty. Space
- * fish aren't a market good, so theirs lists none.
+ * Goods that need the same kind of hold. Every ship is built for one group, its specialty. Scrap
+ * is in two, and space fish aren't a market good, so theirs lists none.
  */
 export const CARGO_GROUPS: Record<CargoGroupId, { name: string; goods: GoodId[] }> = {
 	minerals: {
@@ -10,6 +10,7 @@ export const CARGO_GROUPS: Record<CargoGroupId, { name: string; goods: GoodId[] 
 		goods: [
 			'ore',
 			'metals',
+			'scrap',
 			'copper',
 			'helium',
 			'titanium',
@@ -41,6 +42,7 @@ export const CARGO_GROUPS: Record<CargoGroupId, { name: string; goods: GoodId[] 
 		]
 	},
 	contraband: { name: 'Small arms and stimulants', goods: ['arms', 'stims'] },
+	salvage: { name: 'Scrap', goods: ['scrap'] },
 	fish: { name: 'Space fish', goods: [] }
 };
 

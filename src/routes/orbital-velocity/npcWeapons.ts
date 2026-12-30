@@ -27,6 +27,7 @@ export type WeaponUse =
 
 export function useOf(weapon: Weapon): WeaponUse {
 	if (weapon.auto || weapon.turret?.intercepts) return 'defense';
+	if (weapon.salvage) return 'mining';
 	if ((weapon.rocks ?? 1) > 2 || weapon.turret?.targets === 'rocks') return 'mining';
 	if (weapon.repairs) return 'bots';
 	if (weapon.mends) return 'repair';

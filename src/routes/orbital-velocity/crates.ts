@@ -60,6 +60,8 @@ export interface Crate {
 	spare?: Spare;
 	/** Something special out of a rock, in place of any goods. */
 	find?: RockFind;
+	/** Whether it was cut off a wreck. */
+	salvaged?: boolean;
 	age: number;
 	turn: number;
 	loose?: boolean;
@@ -135,11 +137,13 @@ export class Crates {
 	/** Adds crates the server says are adrift, in place of the ones known so far if it's `all` of them. */
 	receive(crates: AdriftCrate[], all: boolean, me: string): void {
 		if (all) this.drifting = this.drifting.filter(({ loose }) => loose);
-		for (const { id, by, age, good, tons, spare, find, x, y, vx, vy } of crates) {
+		for (const { id, by, age, x, y, vx, vy, ...load } of crates) {
 			this.remove(id);
 			const turn = ((hashText(id) % 1000) / 1000) * Math.PI;
 			const waited = by === me ? age - OWN_WAIT : age;
-			this.drifting.push({ id, good, tons, spare, find, x, y, vx, vy, age: waited, turn });
+			const { good, tons, spare, find, salvaged } = load;
+			const motion = { x, y, vx, vy };
+			this.drifting.push({ id, good, tons, spare, find, salvaged, ...motion, age: waited, turn });
 		}
 		if (this.drifting.length > MOST_ADRIFT)
 			this.drifting.splice(0, this.drifting.length - MOST_ADRIFT);

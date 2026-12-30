@@ -1,5 +1,6 @@
 import { BLAST_EMBERS, BLAST_SMOKE, SHOT_SPARKS } from '$lib/data/orbitalVelocity/weaponEffects';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
+import { breakupSeconds, leavesHulk, missingPieces } from '$lib/data/orbitalVelocity/salvage';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { bigEnough } from '$lib/data/orbitalVelocity/sizeClasses';
 import type { LinearColor, ShipState, Weapon } from '$lib/types/orbitalVelocity';
@@ -48,9 +49,6 @@ const FAILING: Weapon = { ...BLAST, type: 'energy', color: [1, 0.06, 0.03] };
 /** Seconds before the last blast that the red flash comes. */
 const FAIL_WARNING = 0.45;
 
-/** Seconds a ship takes to break up, the bigger the longer. */
-export const breakupSeconds = (length: number) => 2.6 + Math.min(3, length / 180);
-
 /** How a blast of this size fades, as the weapons' blasts do. */
 const boomSeconds = (blast: number) => 0.6 + blast / 220;
 
@@ -61,6 +59,8 @@ interface Spot {
 }
 
 interface Piece {
+	/** Its place in the renderer's list. */
+	index: number;
 	x: number;
 	y: number;
 	vx: number;
@@ -101,6 +101,8 @@ interface Wreck {
 	pieces: Piece[];
 	/** Whether what's left of it after the last blast is still there. */
 	leaves: boolean;
+	/** Whether its hull stays behind as a wreck, which is drawn elsewhere, and only the rest flies off. */
+	hulk: boolean;
 	seen: boolean;
 	/** Whether it has flashed red ahead of its last blast. */
 	warned: boolean;
@@ -140,7 +142,8 @@ export class Wrecks {
 				seconds: 0,
 				spots: [],
 				pieces: [],
-				leaves: Math.random() < LEAVES_PIECES,
+				leaves: leavesHulk(ship.shipClass) || Math.random() < LEAVES_PIECES,
+				hulk: leavesHulk(ship.shipClass),
 				seen: true,
 				warned: false,
 				pods: 0
@@ -176,6 +179,16 @@ export class Wrecks {
 	/** Every ship it's keeping up with, so the renderer keeps their looks. */
 	ids(): string[] {
 		return [...this.wrecks.keys()];
+	}
+
+	isBreaking(id: string): boolean {
+		return this.wrecks.get(id)?.phase === 'breaking';
+	}
+
+	/** Where a ship that went up is by now, while its pieces are still around. */
+	lastPlace(id: string): ShipState | null {
+		const wreck = this.wrecks.get(id);
+		return wreck?.phase === 'remains' ? wreck.ship : null;
 	}
 
 	/** What's left of ships that are gone, to draw where they are. */
@@ -260,11 +273,13 @@ export class Wrecks {
 		const centers = this.renderer.piecesOf(id, wreck.ship);
 		const { x, y, vx, vy, angle } = wreck.ship;
 		const [s, c] = [Math.sin(angle), Math.cos(angle)];
-		wreck.pieces = centers.map(({ x: dx, y: dy, radius }) => {
+		const off = wreck.hulk ? missingPieces(id, centers.length, 1) : null;
+		const pieces = centers.map(({ x: dx, y: dy, radius }, index) => {
 			const z = random(-1, 1);
 			const around = random(0, Math.PI * 2);
 			const flat = Math.sqrt(1 - z * z);
 			return {
+				index,
 				x: x + dx,
 				y: y + dy,
 				vx,
@@ -278,6 +293,7 @@ export class Wrecks {
 				radius
 			};
 		});
+		wreck.pieces = off ? pieces.filter(({ index }) => off.has(index)) : pieces;
 	}
 
 	/** Sends out the escape pods that should have left a capital ship by now, off to both sides of it. */
@@ -460,9 +476,9 @@ export class Wrecks {
 	/** Where the loose pieces are for the renderer, from the middle of the ship. */
 	private loose(wreck: Wreck): Map<number, LoosePiece> {
 		const loose = new Map<number, LoosePiece>();
-		wreck.pieces.forEach((piece, i) => {
+		wreck.pieces.forEach((piece) => {
 			if (piece.at !== null) return;
-			loose.set(i, {
+			loose.set(piece.index, {
 				dx: piece.x - wreck.ship.x,
 				dy: piece.y - wreck.ship.y,
 				tumble: rotation(piece.axis, piece.angle)

@@ -17,7 +17,8 @@ const { orbitalVelocity } = await server('orbitalVelocity');
 const { NEW_PILOT } = await data('pilotSave');
 const { Crates } = await page('crates.ts');
 const { Shots } = await page('shots.ts');
-const { breakupSeconds, Wrecks } = await page('wrecks.ts');
+const { Wrecks } = await page('wrecks.ts');
+const { breakupSeconds } = await data('salvage');
 
 const sum = (loads) => loads.reduce((all, tons) => all + tons, 0);
 const me = { x: 0, y: 0, vx: 0, vy: 0, reach: 40, pull: 0 };

@@ -53,6 +53,8 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 		'A long central pipe threaded through rings of round pressure tanks, with a faceted stern, three shrouded engines and radiator fins: hazardous and careful.',
 	'heavy-freighter':
 		'A huge, slow hauler: a long open ribcage of frames packed with stacks of real-sized containers, a loading crane on top and a small cab at the front.',
+	magpie:
+		'A car factory’s robot bay turned loose on dead ships: an open deck between two heavy beams, big orange arms with claws standing along both sides and reaching over the bow, half a hull held up in the middle, rollers behind it, and bins of neatly pressed scrap down to a boxy stern with a tow hook.',
 	grizzly:
 		'A quarry machine that happens to fly: a toothed bucket under a gantry of cutting lasers, sloping bars that sort the rock, spiked rollers, and six open bins of ore down the sides of a belt, with the cab stuck on one corner and a crane on the other.',
 	pathfinder:

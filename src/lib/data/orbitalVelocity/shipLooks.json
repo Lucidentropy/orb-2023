@@ -89,6 +89,10 @@
 	},
 	"tanker": {},
 	"heavy-freighter": {},
+	"magpie": {
+		"panelLines": 0.35,
+		"wear": 0.4
+	},
 	"grizzly": {
 		"panelLines": 0.55,
 		"wear": 0.4

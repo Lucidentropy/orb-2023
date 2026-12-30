@@ -41,6 +41,7 @@ type FineTurret =
 	| 'missile-turret'
 	| 'rail-turret'
 	| 'drill-turret'
+	| 'grabber'
 	| 'battery'
 	| 'rail-battery'
 	| 'lance-battery'
@@ -546,6 +547,37 @@ export const FINE_TURRETS: Record<FineTurret, FineWeaponModel> = {
 				front: [1.25, 1.25]
 			}),
 			lens([0, 0.38], 1.0, 0.17)
+		]
+	},
+	// A robot arm on a turntable, like the ones that build cars: two lengths, three joints and a claw.
+	grabber: {
+		base: [
+			...plinth(1.3),
+			disc('nozzles', [0, -0.05], 0.98, [0.18, 0.28]),
+			...boltCircle('trim', [0, -0.05], 0.42, 10, 0.29, 0.045),
+			box('crates', [0, -0.12, 0.42], [0.62, 0.66, 0.3], { bevel: 0.1 }),
+			...[-0.32, 0.04].map((y) => box('nozzles', [0, y, 0.42], [0.64, 0.06, 0.32], { bevel: 0.1 })),
+			yoke(0.3, [-0.2, 0.36], [0.34, 0.92], 0.1),
+			rod('trim', [-0.4, 0.08, 0.76], [0.4, 0.08, 0.76], 0.13, { mirror: false }),
+			tube('nozzles', [0.3, 0.44], [-0.66, -0.28], 0.17),
+			rod('nozzles', [0.2, -0.4, 0.5], [0.13, 0.3, 0.88], 0.05),
+			...dome('windows', [0, -0.38], 0.09, [0.57, 0.06], { light: 'blink' })
+		],
+		barrels: [
+			box('crates', [0, 0.52, 0.76], [0.28, 0.9, 0.26], { bevel: 0.07 }),
+			box('nozzles', [0, 0.46, 0.9], [0.12, 0.62, 0.03], { bevel: 0.01 }),
+			rod('trim', [0.19, 0.2, 0.7], [0.19, 0.84, 0.72], 0.045),
+			rod('trim', [-0.27, 1.02, 0.76], [0.27, 1.02, 0.76], 0.17, { mirror: false }),
+			box('nozzles', [0, 1.02, 0.76], [0.36, 0.3, 0.36], { bevel: 0.08 }),
+			box('crates', [0, 1.44, 0.68], [0.2, 0.62, 0.2], { bevel: 0.05 }),
+			...[1.28, 1.6].map((y) => box('nozzles', [0, y, 0.68], [0.23, 0.06, 0.23], { bevel: 0.05 })),
+			rod('nozzles', [0.09, 1.0, 0.94], [0.08, 1.66, 0.82], 0.035),
+			tube('trim', [0, 0.62], [1.72, 1.86], 0.27),
+			tube('nozzles', [0, 0.62], [1.86, 1.96], 0.34),
+			lens([0, 0.62], 1.96, 0.12),
+			box('trim', [0.2, 2.06, 0.6], [0.09, 0.26, 0.17], { bevel: 0.03 }),
+			box('crates', [0.24, 2.26, 0.6], [0.08, 0.24, 0.15], { bevel: 0.03 }),
+			box('trim', [0.16, 2.42, 0.6], [0.15, 0.1, 0.12], { bevel: 0.03 })
 		]
 	},
 	// Two heavy naval guns.

@@ -14,6 +14,7 @@ import {
 	WELDING_COLOR,
 	WELDING_SPARKS
 } from '$lib/data/orbitalVelocity/effects';
+import { ARM_GROUPS, MOUNTED_ARM } from '$lib/data/orbitalVelocity/robotArm';
 import { filledLook } from '$lib/data/orbitalVelocity/capacity';
 import { exhaustOf, paintedLook, type FancyExhaust } from '$lib/data/orbitalVelocity/cosmetics';
 import type {
@@ -24,6 +25,7 @@ import type {
 	Weapon,
 	WeaponLook,
 	ParticleStyle,
+	ShipArm,
 	ShipClass,
 	ShipColors,
 	ShipClassId,
@@ -45,6 +47,7 @@ import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
 import { graphics, isCalm } from './graphics';
 import {
+	armsAtRest,
 	atRest,
 	buildShipMesh,
 	hasMovingParts,
@@ -60,6 +63,7 @@ import {
 	type SortedMesh
 } from './modelMesh';
 import { cockpitOf } from './cockpit';
+import { nearer, poseArm, restingArm, stepArm, type ArmPose, type ArmState } from './robotArms';
 import { colorLeft, PLAIN_SUNLIGHT, type ShipLight } from './lighting';
 import {
 	MOST_SPOT,
@@ -526,7 +530,11 @@ interface BuiltShip {
 	/** The same for the parts that spin. */
 	spinners: (ModelMesh | undefined)[];
 	/** The same for the parts that turn on the deck: one mesh, and where each group ends in it. */
-	turners: ({ mesh: ModelMesh; ends: number[] } | undefined)[];
+	turners: (GroupsMesh | undefined)[];
+	rollers: (GroupsMesh | undefined)[];
+	belts: (GroupsMesh | undefined)[];
+	/** The same for its arms: one mesh, with what they carry off at the end of it. */
+	arms: (ArmsMesh | undefined)[];
 	/** The top of its cockpit on the model, found when it first raises a flag. */
 	cockpit?: Hardpoint['at'];
 	heights?: WebGLTexture;
@@ -540,6 +548,28 @@ interface BuiltShip {
 	shell: ShieldShell | null;
 	/** The pieces it breaks into, made when it first starts to. */
 	pieces?: BuiltPiece[];
+}
+
+/** Parts that each move by themselves, in one mesh, and where each ends in it. */
+interface GroupsMesh {
+	mesh: ModelMesh;
+	ends: number[];
+}
+
+interface ArmsMesh {
+	mesh: ModelMesh;
+	/** Where each group of each arm is in the mesh, and how long it is. */
+	spans: [number, number][][];
+	/** How much of it is there while they're at rest. */
+	resting: number;
+}
+
+/** Arms to draw this frame, in the units of the ship. */
+interface PosedArms {
+	mesh: ArmsMesh;
+	poses: { pose: ArmPose; state: ArmState }[];
+	at: Hardpoint['at'];
+	scale: number;
 }
 
 interface BuiltPiece {
@@ -565,6 +595,10 @@ export interface WreckLook {
 	loose?: Map<number, LoosePiece>;
 	/** Whether the rest is still there. False once only the loose pieces are left. */
 	whole?: boolean;
+	/** The pieces that are gone altogether, by their place in `piecesOf`. */
+	gone?: Set<number>;
+	/** How much its edges still glow, 0 to 1. */
+	burning?: number;
 	/** How much of it shows, 0 to 1. */
 	shown?: number;
 }
@@ -598,6 +632,12 @@ interface Motion {
 	retros: Trail[];
 	/** What recently hit its shield. */
 	hits: ShieldHit[];
+	/** Its arms, by where they are on it, and when they last moved. */
+	arms: Map<string, ArmState>;
+	armsAt: number;
+	/** How far its gear has come on, 0 to 1, and how many seconds its rollers have turned. */
+	gear: number;
+	rolled: number;
 	/** The places on its shield that glow from the fire they took, and when they last faded. */
 	spots: HotSpot[];
 	charged: number;
@@ -621,8 +661,16 @@ const BARREL_SPIN = { firing: 16, shown: 2.5 };
 
 const lookOf = ({ mount, weapon }: ShownWeapon): WeaponLook =>
 	weapon?.look ?? (mount === 'heavy' ? 'battery' : mount === 'secondary' ? 'launcher' : mount);
+const isCutter = ({ weapon }: ShownWeapon) => weapon?.id === 'salvage-cutter';
 /** How far barrels slide back, in the weapon's own units. */
 const RECOIL = 0.3;
+
+/** What a salvage arm works on, from the middle of its ship, and how far toward it its hull goes on. */
+export interface Grip {
+	x: number;
+	y: number;
+	slack: number;
+}
 
 /** A weapon to draw on a ship. */
 export interface ShownWeapon extends Hardpoint {
@@ -630,6 +678,8 @@ export interface ShownWeapon extends Hardpoint {
 	aim: number;
 	/** 1 just after it fired, down to 0. */
 	recoil?: number;
+	/** For a salvage tool, what it's working on: pixels from the middle of its ship. */
+	grip?: Grip | null;
 	/** Which model it has, and the color its lit parts glow in. Without one, the plain one for its mount. */
 	weapon?: Pick<Weapon, 'look'> & Partial<Pick<Weapon, 'id' | 'color'>>;
 }
@@ -752,9 +802,14 @@ export class ShipRenderer {
 	private shields!: Shields;
 	/** By weapon, each with the color it was made in. */
 	private weapons = new Map<string, { color?: LinearColor; mesh: WeaponMesh }>();
+	private mountedArms: (ArmsMesh | undefined)[] = [];
 	private rotation = new Float32Array(9);
 	private motions = new Map<string, Motion>();
 	private wrecks = new Map<string, WreckLook>();
+	/** The ships with their gear on, besides those that are at work on something. */
+	readonly geared = new Set<string>();
+	private lamps = new Map<string, Hardpoint['at'][]>();
+	private burning = new Map<string, { at: Hardpoint['at']; biting: boolean }[]>();
 	private styles = new Map<ShipClassId, ExhaustStyles>();
 	private state: 'loading' | 'ready' | 'failed' = 'loading';
 	private disposed = false;
@@ -1060,6 +1115,9 @@ export class ShipRenderer {
 			meshes: [],
 			spinners: [],
 			turners: [],
+			rollers: [],
+			belts: [],
+			arms: [],
 			shell: null
 		};
 		this.built.set(key, built);
@@ -1070,6 +1128,9 @@ export class ShipRenderer {
 		meshes,
 		spinners,
 		turners,
+		rollers,
+		belts,
+		arms,
 		shell,
 		heights,
 		outline,
@@ -1084,7 +1145,7 @@ export class ShipRenderer {
 		if (shell) this.shields.discard(shell);
 		const guns = Object.values(batteries).flatMap(meshesOf);
 		const loose = pieces.map(({ mesh }) => mesh);
-		const turning = turners.map((turner) => turner?.mesh);
+		const turning = [...turners, ...rollers, ...belts, ...arms].map((moving) => moving?.mesh);
 		for (const mesh of [...meshes, ...spinners, ...turning, ...guns, ...loose])
 			if (mesh) deleteModel(this.gl, mesh);
 	}
@@ -1097,8 +1158,11 @@ export class ShipRenderer {
 
 	private piecesOfBuilt(built: BuiltShip, ship: ShipClass): BuiltPiece[] {
 		if (built.pieces) return built.pieces;
-		const data = buildShipMesh(built.shape, built.look.colors, DETAIL_LEVELS[1]);
-		const solid = this.meshFor(built, 1).clearFrom ?? data.length / SHIP_FLOATS;
+		const { shape } = built;
+		const parts = [...shape.parts, ...armsAtRest(shape.arms)];
+		const data = buildShipMesh({ ...shape, parts }, built.look.colors, DETAIL_LEVELS[1]);
+		const { count, clearFrom = count } = this.meshFor(built, 1);
+		const solid = data.length / SHIP_FLOATS - (count - clearFrom);
 		const seed = built.look.seed * 31 + ship.stats.length;
 		built.pieces = splitMesh(data, solid, piecesFor(ship.stats.length), seed).map(
 			({ data, pivot, radius }) => ({ mesh: uploadModel(this.gl, data), pivot, radius })
@@ -1133,6 +1197,19 @@ export class ShipRenderer {
 		return [c * x - s * y, s * x + c * y, 0];
 	}
 
+	/** A place out in the system on a ship's model. In a view from behind the ship nothing is squashed. */
+	private gripOn(
+		heading: number,
+		dx: number,
+		dy: number,
+		half: number,
+		view?: ShipCameraView
+	): Hardpoint['at'] {
+		if (!view) return this.toModel(heading, dx, dy, half);
+		const [c, s] = [Math.cos(heading) / half, Math.sin(heading) / half];
+		return [dx * c + dy * s, dx * s - dy * c, 0];
+	}
+
 	private meshFor(built: BuiltShip, level: number): ModelMesh {
 		const { look, shape, meshes, unsent } = built;
 		if (!level && unsent) {
@@ -1156,10 +1233,15 @@ export class ShipRenderer {
 	}
 
 	/** The parts of a ship that turn on its deck, if it has any, all in one mesh. */
-	private turnersFor({ look, shape, turners }: BuiltShip, level: number) {
-		if (!shape.turning?.length) return null;
-		return (turners[level] ??= (() => {
-			const groups = shape.turning!.map(({ parts }) =>
+	private groupsFor(
+		{ look, shape }: BuiltShip,
+		made: (GroupsMesh | undefined)[],
+		moving: { parts: ModelPart[] }[] | undefined,
+		level: number
+	): GroupsMesh | null {
+		if (!moving?.length) return null;
+		return (made[level] ??= (() => {
+			const groups = moving.map(({ parts }) =>
 				buildShipMesh({ ...shape, parts, engines: [] }, look.colors, DETAIL_LEVELS[level])
 			);
 			const data = new Float32Array(groups.reduce((sum, group) => sum + group.length, 0));
@@ -1173,6 +1255,175 @@ export class ShipRenderer {
 		})());
 	}
 
+	/** Draws a belt that has run for some seconds. Stretches shrink away at its back end and come up again at the front. */
+	private drawBelt(
+		{ mesh, ends }: GroupsMesh,
+		{ span: [aft, fore], z, speed }: NonNullable<ShipShape['belt']>,
+		seconds: number
+	): void {
+		const { gl } = this;
+		const long = fore - aft;
+		const each = long / ends.length;
+		gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
+		gl.bindVertexArray(mesh.vertices);
+		ends.forEach((end, i) => {
+			const from = ends[i - 1] ?? 0;
+			const rests = (i + 0.5) * each;
+			const gone = (rests + seconds * speed) % long;
+			const size = Math.min(1, Math.min(gone, long - gone) / (each * 0.499));
+			gl.uniform3f(this.uniforms['hull.uPivot'], 0, fore - rests, z);
+			gl.uniform3f(this.uniforms['hull.uDrift'], 0, rests - gone, 0);
+			gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, [size, 0, 0, 0, size, 0, 0, 0, size]);
+			gl.drawArrays(gl.TRIANGLES, from, end - from);
+		});
+		gl.uniform3f(this.uniforms['hull.uPivot'], 0, 0, 0);
+		gl.uniform3f(this.uniforms['hull.uDrift'], 0, 0, 0);
+		gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, IDENTITY);
+	}
+
+	private uploadArms(arms: ShipArm[], colors: ShipColors, level: number): ArmsMesh {
+		const plain = { engines: [], hardpoints: { guns: [], turrets: [] } };
+		const spans = arms.map((): [number, number][] => []);
+		const made: Float32Array[] = [];
+		let filled = 0;
+		const add = (arm: number, group: number) => {
+			const { parts } = arms[arm];
+			const data = buildShipMesh({ ...plain, parts: parts[group] }, colors, DETAIL_LEVELS[level]);
+			spans[arm][group] = [filled / SHIP_FLOATS, data.length / SHIP_FLOATS];
+			made.push(data);
+			filled += data.length;
+		};
+		const load = ARM_GROUPS.indexOf('load');
+		arms.forEach((_, arm) => ARM_GROUPS.forEach((_, group) => group !== load && add(arm, group)));
+		const resting = filled / SHIP_FLOATS;
+		arms.forEach((_, arm) => add(arm, load));
+		const data = new Float32Array(filled);
+		let at = 0;
+		for (const one of made) {
+			data.set(one, at);
+			at += one.length;
+		}
+		return { mesh: uploadModel(this.gl, data), spans, resting };
+	}
+
+	/**
+	 * Moves a ship's arms on. Those built into its model work wherever its salvage arms do, and any
+	 * other ship has an arm on each mount that carries one.
+	 */
+	private armsFor(
+		{ shape, look, arms }: BuiltShip,
+		motion: Motion,
+		geared: boolean,
+		level: number,
+		shown: ShownWeapon[],
+		half: number,
+		place: (grip: Grip) => Hardpoint['at'],
+		sizeOf: (weapon: ShownWeapon) => number
+	): PosedArms[] {
+		const now = performance.now();
+		const dt = Math.min(0.1, (now - motion.armsAt) / 1000);
+		motion.armsAt = now;
+		const on = geared || shown.some(({ grip }) => grip);
+		motion.gear += ((on ? 1 : 0) - motion.gear) * (1 - Math.exp(-dt * 2.5));
+		if (!on && motion.gear < 0.01) motion.gear = 0;
+		if (!isCalm()) motion.rolled += dt * motion.gear;
+		const pose = (
+			key: string,
+			arm: ShipArm,
+			at: Hardpoint['at'] | null,
+			slack: number,
+			index: number
+		) => {
+			const state = motion.arms.get(key) ?? restingArm(arm);
+			motion.arms.set(key, state);
+			const near = at && nearer(arm, at, slack);
+			stepArm(state, arm, near, index, now / 1000, dt, isCalm(), on);
+			return { pose: poseArm(arm, state), state };
+		};
+		const grabbers = shown.filter((one) => lookOf(one) === 'grabber');
+		const cutters = shown.filter((one) => isCutter(one) && one.grip);
+		if (shape.arms?.length) {
+			const grip = grabbers.find(({ grip }) => grip)?.grip;
+			const at = grip ? place(grip) : null;
+			const slack = (grip?.slack ?? 0) / half;
+			const mesh = (arms[level] ??= this.uploadArms(shape.arms, look.colors, level));
+			const poses = shape.arms.map((arm, i) => {
+				if (!arm.torch) return pose(`own:${i}`, arm, at, slack, i);
+				const cut = cutters.find((one) => one.at[0] * arm.joints[0][0] > 0)?.grip;
+				return pose(`own:${i}`, arm, cut ? place(cut) : null, 0, i);
+			});
+			return [{ mesh, poses, at: [0, 0, 0], scale: 1 }];
+		}
+		return grabbers.map((weapon, i) => {
+			const [x, y, z] = weapon.at;
+			const scale = sizeOf(weapon);
+			const held = weapon.grip && place(weapon.grip);
+			const slack = (weapon.grip?.slack ?? 0) / half / scale;
+			const at: Hardpoint['at'] | null = held
+				? [(held[0] - x) / scale, (held[1] - y) / scale, (held[2] - z) / scale]
+				: null;
+			const mesh = (this.mountedArms[level] ??= this.uploadArms([MOUNTED_ARM], COLORS, level));
+			const poses = [pose(`mount:${weapon.at.join()}`, MOUNTED_ARM, at, slack, i)];
+			return { mesh, poses, at: weapon.at, scale };
+		});
+	}
+
+	private drawArms({ mesh: { mesh, spans, resting }, poses, at, scale }: PosedArms): void {
+		const { gl } = this;
+		gl.uniform4f(this.uniforms['hull.uMount'], ...at, scale);
+		gl.bindVertexArray(mesh.vertices);
+		if (poses.every(({ state }) => !state.work)) {
+			gl.drawArrays(gl.TRIANGLES, 0, resting);
+		} else {
+			const inShip = ([x, y, z]: Hardpoint['at']): Hardpoint['at'] => [
+				at[0] + x * scale,
+				at[1] + y * scale,
+				at[2] + z * scale
+			];
+			poses.forEach(({ pose, state }, arm) =>
+				ARM_GROUPS.forEach((group, i) => {
+					const [from, count] = spans[arm][i];
+					if (!count || (group === 'load' && !state.holding)) return;
+					const { pivot, drift, tumble } = pose.moves[group];
+					gl.uniform3f(this.uniforms['hull.uPivot'], ...inShip(pivot));
+					gl.uniform3f(
+						this.uniforms['hull.uDrift'],
+						drift[0] * scale,
+						drift[1] * scale,
+						drift[2] * scale
+					);
+					gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, tumble);
+					gl.drawArrays(gl.TRIANGLES, from, count);
+				})
+			);
+			gl.uniform3f(this.uniforms['hull.uPivot'], 0, 0, 0);
+			gl.uniform3f(this.uniforms['hull.uDrift'], 0, 0, 0);
+			gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, IDENTITY);
+		}
+		gl.uniform4f(this.uniforms['hull.uMount'], 0, 0, 0, 1);
+	}
+
+	/** Where the claws are that a ship is cutting with, in pixels from its middle, as last drawn. */
+	burns(id: string, ship: ShipState): { at: [number, number]; biting: boolean }[] {
+		const burning = this.burning.get(id) ?? [];
+		return burning.map(({ at, biting }) => ({ at: this.spot(id, ship, at), biting }));
+	}
+
+	/** Where the lights are that go around while a ship's gear is on, in pixels from its middle. */
+	beacons(id: string, ship: ShipState): [number, number][] {
+		return (this.lamps.get(id) ?? []).map((at) => this.spot(id, ship, at));
+	}
+
+	/** The end of the arm that a ship's cutter fires from, if it has one for it. */
+	private torchOf(id: string, ship: ShipState, shown: ShownWeapon): Hardpoint['at'] | null {
+		if (!isCutter(shown)) return null;
+		const arms = this.builtYet(id, this.ships[ship.shipClass])?.shape.arms ?? [];
+		const i = arms.findIndex(({ torch, joints }) => torch && joints[0][0] * shown.at[0] > 0);
+		if (i < 0) return null;
+		const state = this.motions.get(id)?.arms.get(`own:${i}`);
+		return state ? poseArm(arms[i], state).tip : arms[i].joints[3];
+	}
+
 	/** Eases a ship's engines and roll. Both follow from its updates, so other players' ships get them too. */
 	private move(id: string, ship: ShipState, turnRate: number): Motion {
 		const now = performance.now();
@@ -1183,6 +1434,10 @@ export class ShipRenderer {
 			lean: 0,
 			hits: [],
 			spots: [],
+			arms: new Map(),
+			armsAt: now,
+			gear: 0,
+			rolled: 0,
 			charged: 0,
 			trails: [],
 			retros: [],
@@ -1210,6 +1465,8 @@ export class ShipRenderer {
 	keep(ids: Set<string>): void {
 		for (const id of this.motions.keys()) if (!ids.has(id)) this.motions.delete(id);
 		for (const id of this.wrecks.keys()) if (!ids.has(id)) this.wrecks.delete(id);
+		for (const id of this.lamps.keys()) if (!ids.has(id)) this.lamps.delete(id);
+		for (const id of this.burning.keys()) if (!ids.has(id)) this.burning.delete(id);
 		for (const id of this.worn.keys()) if (!ids.has(id)) this.worn.delete(id);
 		for (const looks of [this.looks, this.fills])
 			for (const id of looks.keys()) if (!ids.has(id)) this.undress(id);
@@ -1506,6 +1763,8 @@ export class ShipRenderer {
 		const [x, y, z] = ends[shot % ends.length];
 		const end: Hardpoint['at'] = [x, y - recoil * RECOIL, z];
 		const heading = drawn ? this.drawnHeading(ship.angle) : ship.angle;
+		const torch = this.torchOf(id, ship, shown);
+		if (torch) return this.spot(id, ship, torch, undefined, heading);
 		const turned = modelAim(heading, drawn ? this.drawnHeading(aim) : aim);
 		return this.spot(id, ship, onWeapon(at, turned, end, scale), undefined, heading);
 	}
@@ -1536,6 +1795,8 @@ export class ShipRenderer {
 		if (wreck?.shown === 0) return;
 		const pieces = wreck?.loose ? this.piecesOfBuilt(built, shipClass) : null;
 		const whole = wreck?.whole ?? true;
+		const intact = whole && !wreck?.gone;
+		const powered = look.powered && !wreck?.dark;
 		const half = stats.length / 2;
 		const strain = this.strains.get(id) ?? null;
 		const spots = this.spotsOf(motion);
@@ -1546,14 +1807,35 @@ export class ShipRenderer {
 		let reach = Math.max(built.reach, shell?.reach ?? 0);
 		for (const [i, { dx, dy }] of pieces ? wreck!.loose! : [])
 			reach = Math.max(reach, Math.hypot(dx, dy) / half + (pieces![i]?.radius ?? 0) + 0.05);
+		// The simplest meshes that still look right for a ship this many pixels long.
+		const pixels = stats.length * stage.scale * graphics.shipDetail;
+		const level = this.finest ? 0 : DETAIL_PIXELS.findIndex((least) => pixels >= least);
+		const heading = this.drawnHeading(ship.angle);
+		const arms =
+			whole && !pieces && !wreck?.gone
+				? this.armsFor(
+						built,
+						motion,
+						powered && !wreck && this.geared.has(id),
+						level,
+						(weapons ?? []).map((one) => (powered && !wreck ? one : { ...one, grip: null })),
+						half,
+						({ x, y }) => this.gripOn(heading, x, y, half, view),
+						(one) => weaponsAlone ?? scaleOf(one, stats.length)
+					)
+				: [];
+		for (const { poses, at, scale } of arms)
+			for (const { pose, state } of poses)
+				if (state.work)
+					reach = Math.max(
+						reach,
+						Math.hypot(...pose.tip.map((one, i) => at[i] + one * scale)) + 0.12
+					);
 		const perspective = view ? Math.min(half * view.inverseDepth, 0.45 / reach) : 0;
 		const placement = placementFor(stage, x, y, (half * reach) / (1 - reach * perspective));
 		if (!placement) return;
 		const { crop, nudge } = placement;
 		reach = placement.size / half;
-		// The simplest meshes that still look right for a ship this many pixels long.
-		const pixels = stats.length * stage.scale * graphics.shipDetail;
-		const level = this.finest ? 0 : DETAIL_PIXELS.findIndex((least) => pixels >= least);
 		const mesh = this.meshFor(built, level);
 		const { clearFrom = mesh.count } = mesh;
 		startGpu(gl, 'ships');
@@ -1565,12 +1847,10 @@ export class ShipRenderer {
 		const casting = shadows && !pieces && (wreck?.shown ?? 1) > 0.5;
 		if (casting) built.outline ??= bakeOutline(gl, mesh, built.reach, stats.length >= 400);
 		startCrop(stage, crop, true);
-		const heading = this.drawnHeading(ship.angle);
 		this.setRotation(heading, this.rolls && !wreck ? motion.lean * stats.lean : 0, view);
 		const placed = ShipShadows.placed(stage, x, y, half, built.reach);
 		if (casting) this.casts.keep(id, placed, this.rotation, built.outline!);
 		else this.casts.forget(id);
-		const powered = look.powered && !wreck?.dark;
 		const throttle = wreck?.dark ? 0 : motion.throttle;
 		const damage = Math.max(look.damage, wreck?.damage ?? 0);
 
@@ -1599,7 +1879,7 @@ export class ShipRenderer {
 		gl.uniform1f(this.uniforms['hull.uTexture'], look.texture);
 		gl.uniform1f(this.uniforms['hull.uWear'], look.wear);
 		gl.uniform1f(this.uniforms['hull.uDamage'], damage);
-		gl.uniform1f(this.uniforms['hull.uBurning'], wreck ? 1 : 0);
+		gl.uniform1f(this.uniforms['hull.uBurning'], wreck ? (wreck.burning ?? 1) : 0);
 		gl.uniform3f(this.uniforms['hull.uPivot'], 0, 0, 0);
 		gl.uniform3f(this.uniforms['hull.uDrift'], 0, 0, 0);
 		gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, IDENTITY);
@@ -1629,9 +1909,9 @@ export class ShipRenderer {
 			// A damaged hull needs its far faces visible through the holes.
 			const cull = capital && !damage;
 			if (cull) gl.enable(gl.CULL_FACE);
-			if (pieces) this.drawPieces(pieces, wreck!.loose!, whole, heading, half);
+			if (pieces) this.drawPieces(pieces, wreck!, whole, heading, half);
 			else gl.drawArrays(gl.TRIANGLES, 0, clearFrom);
-			const spinner = whole && this.spinnerFor(built, level);
+			const spinner = intact && this.spinnerFor(built, level);
 			if (spinner) {
 				const still = isCalm() || !powered;
 				const turned = still ? 0 : (performance.now() / 1000) * shape.spinning!.speed;
@@ -1641,7 +1921,7 @@ export class ShipRenderer {
 				gl.drawArrays(gl.TRIANGLES, 0, spinner.count);
 				gl.uniform1f(this.uniforms['hull.uSpin'], 0);
 			}
-			const turners = whole && this.turnersFor(built, level);
+			const turners = intact && this.groupsFor(built, built.turners, shape.turning, level);
 			if (turners) {
 				const seconds = isCalm() || !powered ? 0 : performance.now() / 1000;
 				gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
@@ -1653,9 +1933,39 @@ export class ShipRenderer {
 				});
 				gl.uniform3f(this.uniforms['hull.uTurn'], 0, 0, 0);
 			}
+			const rollers = intact && this.groupsFor(built, built.rollers, shape.rolling, level);
+			if (rollers) {
+				gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
+				gl.bindVertexArray(rollers.mesh.vertices);
+				shape.rolling!.forEach(({ at, speed }, i) => {
+					const from = rollers.ends[i - 1] ?? 0;
+					const [c, s] = [Math.cos(motion.rolled * speed), Math.sin(motion.rolled * speed)];
+					gl.uniform3f(this.uniforms['hull.uPivot'], 0, ...at);
+					gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, [1, 0, 0, 0, c, s, 0, -s, c]);
+					gl.drawArrays(gl.TRIANGLES, from, rollers.ends[i] - from);
+				});
+				gl.uniform3f(this.uniforms['hull.uPivot'], 0, 0, 0);
+				gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, IDENTITY);
+			}
+			const belt = intact && this.groupsFor(built, built.belts, shape.belt?.stretches, level);
+			if (belt) this.drawBelt(belt, shape.belt!, motion.rolled);
 			if (cull) gl.disable(gl.CULL_FACE);
 		}
 		if (shade) gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
+		const burns: { at: Hardpoint['at']; biting: boolean }[] = [];
+		for (const posed of arms) {
+			this.drawArms(posed);
+			for (const { pose, state } of posed.poses) {
+				if (!state.burning || state.work < 0.6) continue;
+				const [x, y, z] = pose.tip.map((one, i) => posed.at[i] + one * posed.scale);
+				burns.push({ at: [x, y, z], biting: state.biting });
+			}
+		}
+		if (burns.length || this.burning.has(id)) this.burning.set(id, burns);
+		if (intact && motion.gear > 0.5) {
+			const tools = (weapons ?? []).filter((one) => isCutter(one) || lookOf(one) === 'grabber');
+			this.lamps.set(id, shape.beacons ?? tools.map(({ at }) => at));
+		} else this.lamps.delete(id);
 		const resting = () =>
 			(shape.hardpoints.heavy ?? []).map((place): ShownWeapon => {
 				const id = place.outfit && OUTFITS[place.outfit].weapon;
@@ -1666,8 +1976,9 @@ export class ShipRenderer {
 					weapon: id ? WEAPONS[id] : undefined
 				};
 			});
-		for (const shown of whole ? (weapons ?? resting()) : []) {
-			if (shown.mount === 'secondary') continue;
+		for (const shown of intact ? (weapons ?? resting()) : []) {
+			if (shown.mount === 'secondary' || lookOf(shown) === 'grabber') continue;
+			if (isCutter(shown) && shape.arms?.some(({ torch }) => torch)) continue;
 			const scale = weaponsAlone ?? scaleOf(shown, stats.length);
 			const { at, recoil = 0 } = shown;
 			const wanted = this.drawnHeading(shown.aim);
@@ -1738,15 +2049,15 @@ export class ShipRenderer {
 	/** Draws a ship that is coming apart, each piece where it has got to and the rest in place while it's `whole`. */
 	private drawPieces(
 		pieces: BuiltPiece[],
-		loose: Map<number, LoosePiece>,
+		{ loose, gone }: WreckLook,
 		whole: boolean,
 		heading: number,
 		half: number
 	): void {
 		const { gl } = this;
 		pieces.forEach(({ mesh, pivot }, i) => {
-			const piece = loose.get(i);
-			if (!piece && !whole) return;
+			const piece = loose?.get(i);
+			if (gone?.has(i) || (!piece && !whole)) return;
 			gl.uniform3fv(this.uniforms['hull.uPivot'], pivot);
 			gl.uniform3fv(
 				this.uniforms['hull.uDrift'],

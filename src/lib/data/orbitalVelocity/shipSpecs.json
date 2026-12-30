@@ -438,8 +438,8 @@
 		"turrets": 4,
 		"secondaries": 2,
 		"price": 480000,
-		"specialty": "minerals",
-		"specialtyRoom": 3
+		"specialty": "salvage",
+		"specialtyRoom": 5
 	},
 	"grizzly": {
 		"health": 1050,

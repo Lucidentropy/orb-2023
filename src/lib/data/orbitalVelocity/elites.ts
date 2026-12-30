@@ -9,6 +9,7 @@ import type {
 import { fitRandom, npcFit } from './loadouts';
 import { offerOf, pick, placeAt, portsWithin } from './missions';
 import { OUTFITS } from './outfits';
+import { WEAPONS } from './weapons';
 import { roamersAt, type RoamerPlace } from './roamers';
 import { comesOff } from './spares';
 import { findSystem, STARTING_SYSTEM } from './systems';
@@ -108,6 +109,7 @@ export function dropsOf({ drops }: Elite, id: string, shipClass: ShipClassId): S
 		outfit &&
 		outfit !== 'tractor-turret' &&
 		outfit !== 'tractor-turret-b' &&
+		!WEAPONS[OUTFITS[outfit].weapon!].salvage &&
 		comesOff(OUTFITS[outfit]) &&
 		OUTFITS[outfit].price >= DROPS_FROM
 			? [outfit]

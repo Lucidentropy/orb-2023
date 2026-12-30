@@ -30,6 +30,7 @@ export const SHIP_METERS: Record<ShipClassId, number> = {
 	liner: 560,
 	tanker: 140,
 	'heavy-freighter': 120,
+	magpie: 80,
 	grizzly: 150,
 	pathfinder: 160,
 	destroyer: 140,

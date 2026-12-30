@@ -2,6 +2,7 @@ import { ASTEROID_MATERIALS } from '$lib/data/orbitalVelocity/asteroids';
 import { LOCK_KINDS, lockOf } from '$lib/data/orbitalVelocity/jamming';
 import { DEFAULT_LIGHT } from '$lib/data/orbitalVelocity/lighting';
 import { canCarry, hardpointsOf, type MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
+import { missingPieces } from '$lib/data/orbitalVelocity/salvage';
 import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 import { outfitClass } from '$lib/data/orbitalVelocity/systemClasses';
@@ -156,11 +157,15 @@ const still = (shipClass: ShipClassId, x: number, y: number, angle = 0): ShipSta
 	jumping: false
 });
 
+/** Seconds a wreck takes to come apart here. */
+const WRECK_SECONDS = 14;
+
 /** What a weapon is shown being used on. */
-type Mark = 'ship' | 'ally' | 'rock' | 'crate' | 'missiles' | 'self';
+type Mark = 'ship' | 'ally' | 'rock' | 'crate' | 'wreck' | 'missiles' | 'self';
 
 function markOf(weapon: Weapon): Mark {
 	const { turret, seeker, damage, tractor, mends, repairs, rocks } = weapon;
+	if (weapon.salvage) return 'wreck';
 	if (repairs) return 'self';
 	if (mends) return 'ally';
 	if (tractor && !weapon.pullsShips) return 'crate';
@@ -370,7 +375,7 @@ export class OutfitRange {
 			return { ...base, zoom, host: still(shipClass, 0, 0), mounted: slot, target: null, home };
 		}
 		const pick = this.onShips && mark === 'ship' ? trialTarget : targetFor;
-		const ship = mark === 'ship' || mark === 'ally' ? pick(outfit, weapon) : null;
+		const ship = ['ship', 'ally', 'wreck'].includes(mark) ? pick(outfit, weapon) : null;
 		const across = ship?.stats.length ?? ROCK * 2;
 		const broadside = across > BROADSIDE;
 		const trial = this.onShips ? trialFor(outfit, weapon, across) : null;
@@ -562,6 +567,14 @@ export class OutfitRange {
 			if (show.rockGone > NEW_ROCK) this.newCrate(show);
 			own.haul = this.crates.crates[0] ?? null;
 		}
+		if (mark === 'wreck' && target) {
+			const left = 1 - (t % WRECK_SECONDS) / WRECK_SECONDS;
+			const count = ships.piecesOf('target', target).length;
+			const gone = missingPieces('range', count, left);
+			ships.wreck('target', { damage: 0.7, dark: true, loose: new Map(), gone, burning: 0.4 });
+			const { length } = SHIPS[target.shipClass].stats;
+			own.wreck = { x: target.x + Math.sin(t * 1.3) * length * 0.2, y: target.y, size: length };
+		} else own.wreck = null;
 		// A tractor beam lets go now and then, or there'd be nothing left to pull. A few bots are enough.
 		const rests = weapon.tractor && t % 5 > 3.4;
 		const enough = mark === 'self' && own.inFlight >= 3;
@@ -580,6 +593,10 @@ export class OutfitRange {
 		const hits = own.step(dt, rocks, covers);
 		for (const hit of hits) {
 			if (weapon.mends || weapon.repairs) continue;
+			if (weapon.salvage) {
+				if (Math.random() < 0.4) showImpact(this.effects, hit, 'hull');
+				continue;
+			}
 			if (hit.hauls) {
 				this.crates.haul(this.crates.crates[0], weapon.tractor ?? 0);
 				continue;

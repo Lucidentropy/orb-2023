@@ -571,10 +571,11 @@ const salvaging = (): CodexEntry => ({
 	description:
 		'Most ships leave a wreck when they’re destroyed. With a salvage tool you can target it, cut it up for scrap, or tow it in and sell it whole.',
 	text: [
-		'Your tools work on the targeted wreck by themselves once you’re close. What comes off drifts over to you. Some of it is machinery or electronics, and now and then a weapon or other equipment comes out in one piece. Salvage arms are gentler than cutters.',
+		'On a ship with salvage tools and no guns, like the Vulture, Space turns the gear on and off. While it’s on, amber lights go around and it takes apart any wreck in reach, targeted or not. A class A tractor beam pulls in crates by itself too, but gives the pieces you cut off a while to drift over first. Your top speed is a quarter lower with the gear on. Off, the arms fold away and you get it back. If you carry guns as well, Space fires those, and your tools work on the targeted wreck by themselves once you’re close.',
+		' What comes off drifts over to you. Some of it is machinery or electronics, and now and then a weapon or other equipment comes out in one piece. Salvage arms are gentler than cutters, but have to be right next to it. Cutters slowly draw a wreck in, harder the further off it is, and hardly at all once it’s close.',
 		'Press B next to a wreck to put it on your tow line. It can be a lot bigger than your ship, but it slows you down. Land somewhere that buys scrap to sell it.',
 		'Old wrecks drift in some systems far from the center of things. The map says which, for systems you’ve been to or have a chart of.',
-		'When a lot of ships have been destroyed in one place, salvage ships turn up to clean up. They leave alone what you’re working on.'
+		'When a lot of ships have been destroyed in one place, salvage ships usually turn up to clean up. They circle the edge of a fight until it’s over, and leave alone what you’re working on. If you fly with salvage tools yourself, they mostly stay away.'
 	],
 	facts: [
 		['A wreck lasts', `${SALVAGE.life / 60} minutes, or longer while it’s worked on`],

@@ -314,7 +314,8 @@ const CLEARER: Record<string, string> = {
 };
 
 /** What a weapon that harms nothing is for, if it doesn't mend. */
-function useRow({ tractor, pullsShips }: Weapon): ItemRow | null {
+function useRow({ tractor, pullsShips, salvage }: Weapon): ItemRow | null {
+	if (salvage) return { label: 'Cuts up', value: 'Wrecks' };
 	if (tractor) return { label: 'Pulls in', value: pullsShips ? 'Ships' : 'Crates' };
 	return null;
 }

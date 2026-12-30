@@ -89,8 +89,17 @@ export const CAREERS: Career[] = [
 		name: 'Miner',
 		about: 'Ore mining and salvage',
 		plays: 'You find a good spot and work it, or tow a wreck home.',
-		edge: 'Cracks the richest asteroids.',
+		edge: 'Pirates don’t hunt it or attack it unprovoked, because all it carries is rocks and scrap.',
+		edgeBuilt: true,
+		passives: [
+			{
+				name: 'Undesired Cargo',
+				about:
+					'Because your cargo is rocks and scrap, pirates don’t hunt you or attack you unprovoked.'
+			}
+		],
 		planned: [
+			'Cracks the richest asteroids.',
 			'Ore speculation: leave a load of rocks with a dealer, and much later there’s a chance they find something valuable in it.'
 		],
 		missions: {
@@ -103,7 +112,7 @@ export const CAREERS: Career[] = [
 				label: 'Haul',
 				unit: 't',
 				value: ({ specs }) =>
-					specs.specialty === 'minerals' || specs.specialty === 'fish'
+					['minerals', 'salvage', 'fish'].includes(specs.specialty)
 						? specialtyTons(specs)
 						: specs.cargo,
 				atLeast: 200

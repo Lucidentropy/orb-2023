@@ -1,6 +1,6 @@
 {
 	"ships": {
-		"shuttle": {"name":"Shuttlecraft","added":"2026-12-19T20:02:10Z","modified":"2026-12-26T22:46:12Z","print":"8ba61n"},
+		"shuttle": {"name":"Shuttlecraft","added":"2026-12-19T20:02:10Z","modified":"2026-12-30T13:38:32Z","print":"t89bu4"},
 		"scout": {"name":"Scout","added":"2026-12-19T20:02:10Z","modified":"2026-12-29T16:26:45Z","print":"1r4lato"},
 		"courier": {"name":"Courier","added":"2026-12-19T20:02:10Z","modified":"2026-12-30T13:14:29Z","print":"15e9x0i"},
 		"fighter": {"name":"Fighter","added":"2026-12-19T20:02:10Z","modified":"2026-12-29T23:42:11Z","print":"t8m07o"},
@@ -11,7 +11,7 @@
 		"kestrel": {"name":"Kestrel","added":"2026-12-20T11:21:03Z","modified":"2026-12-30T13:14:29Z","print":"1sqz6tb"},
 		"lighter": {"name":"Lighter","added":"2026-12-21T10:19:05Z","modified":"2026-12-24T23:28:02Z","print":"1pavqe5"},
 		"moth": {"name":"Moth","added":"2026-12-21T10:19:05Z","modified":"2026-12-29T20:01:05Z","print":"1iar1nn"},
-		"puffin": {"name":"Puffin","added":"2026-12-21T10:19:05Z","modified":"2026-12-26T04:20:01Z","print":"3rh5kx"},
+		"puffin": {"name":"Puffin","added":"2026-12-21T10:19:05Z","modified":"2026-12-30T13:38:32Z","print":"4uo6ek"},
 		"clipper": {"name":"Clipper","added":"2026-12-20T08:58:29Z","modified":"2026-12-30T13:14:29Z","print":"kbi6nm"},
 		"blockade-runner": {"name":"Blockade runner","added":"2026-12-20T11:21:03Z","modified":"2026-12-30T13:14:29Z","print":"1ibtixu"},
 		"corvette": {"name":"Corvette","added":"2026-12-20T08:58:29Z","modified":"2026-12-29T00:32:00Z","print":"cmhjph"},
@@ -24,7 +24,7 @@
 		"liner": {"name":"Liner","added":"2026-12-20T11:21:03Z","modified":"2026-12-29T04:52:17Z","print":"2loctc"},
 		"tanker": {"name":"Tanker","added":"2026-12-20T11:21:03Z","modified":"2026-12-29T20:01:05Z","print":"dr7wcq"},
 		"heavy-freighter": {"name":"Heavy freighter","added":"2026-12-20T08:58:29Z","modified":"2026-12-29T20:01:05Z","print":"dfo9rp"},
-		"magpie": {"name":"Magpie","added":"2026-12-30T13:12:50Z","modified":"2026-12-30T13:12:50Z","print":"17y4gr1"},
+		"magpie": {"name":"Vulture","added":"2026-12-30T13:12:50Z","modified":"2026-12-30T15:51:58Z","print":"e6ji4o"},
 		"grizzly": {"name":"Grizzly","added":"2026-12-25T03:11:45Z","modified":"2026-12-29T20:01:05Z","print":"1j8qfdh"},
 		"pathfinder": {"name":"Pathfinder","added":"2026-12-20T11:21:03Z","modified":"2026-12-29T03:45:19Z","print":"1iqopaw"},
 		"destroyer": {"name":"Destroyer","added":"2026-12-20T11:21:03Z","modified":"2026-12-29T00:32:00Z","print":"13zmtzx"},

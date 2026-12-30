@@ -10,6 +10,7 @@ import {
 	drawSnow,
 	drawStar,
 	drawStatic,
+	drawWreck,
 	staticNoise,
 	type RadarShip,
 	type RadarView
@@ -180,6 +181,11 @@ export function drawLocalMap(
 		ctx.fillRect(x * scale - 1.5, y * scale - 1.5, 3, 3);
 	ctx.strokeStyle = highlight;
 	if (crate) drawBrackets(ctx, crate.x * scale, crate.y * scale, 7, 3);
+	const { wrecks = [], wreck } = view;
+	for (const { x, y } of wrecks.filter(inReach))
+		drawWreck(ctx, x * scale, y * scale, 3, muted);
+	ctx.strokeStyle = highlight;
+	if (wreck) drawBrackets(ctx, wreck.x * scale, wreck.y * scale, 7, 3);
 	for (const { x, y } of beacons.filter(inReach)) {
 		ctx.beginPath();
 		ctx.moveTo(x * scale - 4, y * scale);

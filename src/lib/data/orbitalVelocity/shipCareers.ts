@@ -88,6 +88,10 @@ export const LEAPS: { freelancer: number; ships: Partial<Record<ShipClassId, num
 	ships: { azimuth: 3 }
 };
 
+/** Whether a ship's usual cargo is nothing pirates want, so they leave it alone unless it starts a fight. */
+export const hasUndesiredCargo = (shipClass: ShipClassId): boolean =>
+	SHIP_CAREERS[shipClass] === 'miner';
+
 /** Ships of a career up to this tier are for anyone with the money, with no license. */
 export const OPEN_TIERS = 3;
 

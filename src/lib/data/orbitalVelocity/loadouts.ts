@@ -190,7 +190,7 @@ const FIGHTERS_TRY_EVERYTHING = false;
 /** Ships shorter than this with guns count as fighters, as `tacticFor` flies them. */
 const FIGHTER_LENGTH = 100;
 
-/** Every weapon for each kind of hardpoint, but the mining tools and tractor beams, which never fire at ships. */
+/** Every weapon for each kind of hardpoint, but the mining and salvage tools and tractor beams, which never fire at ships. */
 const ANYTHING: Record<'gun' | 'turret', OutfitId[]> = {
 	gun: anyFor('gun'),
 	turret: anyFor('turret')
@@ -200,8 +200,8 @@ function anyFor(mount: MountKind): OutfitId[] {
 	return Object.values(OUTFITS)
 		.filter((outfit) => outfit.mount === mount && outfit.weapon && !outfit.needs)
 		.filter(({ weapon }) => {
-			const { rocks = 1, turret, tractor } = WEAPONS[weapon!];
-			return !tractor && rocks <= 2 && turret?.targets !== 'rocks';
+			const { rocks = 1, turret, tractor, salvage } = WEAPONS[weapon!];
+			return !tractor && !salvage && rocks <= 2 && turret?.targets !== 'rocks';
 		})
 		.map(({ id }) => id);
 }
@@ -272,7 +272,10 @@ function poolOf(list: OutfitId[], kit: Kit): OutfitId[] {
 }
 
 function withoutTractors(list: OutfitId[] = []): OutfitId[] | undefined {
-	const kept = list.filter((id) => !WEAPONS[OUTFITS[id].weapon!].tractor);
+	const kept = list.filter((id) => {
+		const { tractor, salvage } = WEAPONS[OUTFITS[id].weapon!];
+		return !tractor && !salvage;
+	});
 	return kept.length ? kept : undefined;
 }
 
@@ -404,7 +407,8 @@ export function npcFit(
 	}
 	if (!kitId && !pirate && !tries)
 		stockFit(id).mounts.forEach((outfit, i) => {
-			if (!outfit || !WEAPONS[OUTFITS[outfit].weapon!].tractor) return;
+			const { tractor, salvage } = (outfit && WEAPONS[OUTFITS[outfit].weapon!]) || {};
+			if (!tractor && !salvage) return;
 			mounts[i] = outfit;
 			editions[i] = null;
 		});

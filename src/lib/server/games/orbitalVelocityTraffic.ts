@@ -4,6 +4,7 @@ import {
 	DOCK,
 	PATROL
 } from '$lib/data/orbitalVelocity/behaviorClasses';
+import { marketOf } from '$lib/data/orbitalVelocity/goods';
 import { motionOf, moveObjects } from '$lib/data/orbitalVelocity/orbits';
 import { jumpDistanceOf } from '$lib/data/orbitalVelocity/outfits';
 import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
@@ -73,6 +74,18 @@ const CRUISE = 0.45;
 const PATIENCE = 180;
 /** How far past its jump distance a trader flies before it stops to jump, in pixels. */
 const JUMP_ROOM = 150;
+/** The share of its speed that a ship towing a wreck still has. */
+const TOWING = 0.6;
+/** How a salvage ship wanders off once there's nothing left for it. */
+const STROLL: Rounds = {
+	go: 'around',
+	stops: [1, 2],
+	within: [1500, 4000],
+	hops: [500, 1100],
+	stay: [2, 6]
+};
+/** Seconds a salvage ship gives itself to reach a wreck, and to work on it. */
+const SALVAGE_SECONDS = 600;
 /** Ports moving faster than this share of a trader's speed are left alone, as it might never catch up. */
 const CATCHABLE = 0.6;
 /** Ships come in to dock with this share of their engines' power, so they brake early and gently. */
@@ -373,6 +386,66 @@ export class Traffic {
 			const first = { x: near.x + room, y: near.y - room / 2 };
 			Object.assign(trader, { routine: [PATROL], first });
 		}
+	}
+
+	/** Has a salvage ship jump in, and returns it. It leaves again unless it's sent somewhere with `goTo`. */
+	salvager(ship: ShipClassId, now: number): Trader | null {
+		const already = this.traders.length;
+		const taken = new Set(this.traders.map(({ name }) => name));
+		const name = pick(TRADER_NAMES.filter((name) => !taken.has(name))) ?? SHIPS[ship].name;
+		const faction = this.pickFaction();
+		if (!this.arrive(now, { ship, name, faction, behaviorClass: 'salvager' })) return null;
+		const trader = this.traders[already];
+		return Object.assign(trader, {
+			routine: [],
+			invited: this.system.traffic ? undefined : true
+		});
+	}
+
+	/** The salvage ships that nobody is playing within `reach` of a place. */
+	salvagersNear({ x, y }: { x: number; y: number }, reach: number): Trader[] {
+		return this.traders.filter(
+			({ ship, leader, plan, behaviorClass }) =>
+				(behaviorClass === 'salvager' || ship.shipClass === 'magpie') &&
+				!leader &&
+				!ship.landed &&
+				plan.kind !== 'jump' &&
+				Math.hypot(ship.x - x, ship.y - y) < reach
+		);
+	}
+
+	/** Has a ship fly to a place, which may move, and stay there. */
+	goTo(id: string, spot: { x: number; y: number }, now: number): void {
+		const trader = this.traders.find((trader) => trader.id === id);
+		if (!trader || trader.plan.kind === 'jump') return;
+		trader.legs = [];
+		const until = now + SALVAGE_SECONDS * 1000;
+		const stay: Span = [SALVAGE_SECONDS, SALVAGE_SECONDS];
+		const leg: Rounds = { go: 'around', stops: [1, 1], within: PATROL.within, stay };
+		trader.plan = { kind: 'patrol', pilot: new Autopilot(spot), left: 1, until, leg };
+	}
+
+	/** Has a salvage ship look around once or twice more, further out each time, and jump out. */
+	moveOn(id: string, now: number): void {
+		const trader = this.traders.find((trader) => trader.id === id);
+		if (!trader || trader.plan.kind === 'jump') return;
+		Object.assign(trader, { legs: [], passing: true });
+		this.patrol(trader, whole(STROLL.stops), STROLL, now + PATIENCE * 1000);
+	}
+
+	/** Has a salvage ship tow a wreck to the closest port that buys scrap, or out of the system if none does. */
+	headHome(id: string, now: number): void {
+		const trader = this.traders.find((trader) => trader.id === id);
+		if (!trader || trader.plan.kind === 'jump') return;
+		const { ship } = trader;
+		trader.legs = [];
+		trader.cruise *= TOWING;
+		const away = ({ x, y }: SystemObject) => Math.hypot(x - ship.x, y - ship.y);
+		const port = this.portsFor(ship.shipClass)
+			.filter((port) => marketOf(port).scrap)
+			.sort((a, b) => away(a) - away(b))[0];
+		if (port) this.dock(trader, now, DOCKED_SECONDS, port);
+		else this.leave(trader);
 	}
 
 	/** Has a ship of a behavior class jump in, for the Sandbox. */
@@ -1151,10 +1224,15 @@ export class Traffic {
 	}
 
 	/** Heads for a port. Ships too big to land stop next to it. Returns false if there's nowhere to go. */
-	private dock(trader: Trader, now: number, stay: Span = DOCKED_SECONDS): boolean {
+	private dock(
+		trader: Trader,
+		now: number,
+		stay: Span = DOCKED_SECONDS,
+		to?: SystemObject
+	): boolean {
 		const { shipClass } = trader.ship;
 		const { port: asked, until = 0 } = trader.meets ?? {};
-		const port = until > now ? asked : this.pickPort(shipClass);
+		const port = until > now ? asked : (to ?? this.pickPort(shipClass));
 		if (!port) return this.leave(trader);
 		const room = roomAt(trader, port);
 		trader.plan = {

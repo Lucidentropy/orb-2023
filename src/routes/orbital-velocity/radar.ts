@@ -69,6 +69,9 @@ export interface RadarView {
 	/** Crates adrift, and the one that's targeted. */
 	crates?: { x: number; y: number }[];
 	crate?: { x: number; y: number } | null;
+	/** Wrecks a salvage tool finds, and the one that's targeted. */
+	wrecks?: { x: number; y: number }[];
+	wreck?: { x: number; y: number } | null;
 	/** Message beacons. */
 	beacons?: { x: number; y: number }[];
 	/** Where a hidden signal could be, going by its echoes, and those whose place is known. */
@@ -78,6 +81,23 @@ export interface RadarView {
 	whale?: { x: number; y: number; heading: number; shown: number } | null;
 	/** Static from the system itself, 0 to 1: contacts jitter and drop out, and snow lies over them. */
 	interference?: number;
+}
+
+/** A wreck's mark, a small cross on its side. */
+export function drawWreck(
+	ctx: CanvasRenderingContext2D,
+	x: number,
+	y: number,
+	half: number,
+	color: string
+): void {
+	ctx.strokeStyle = color;
+	ctx.beginPath();
+	ctx.moveTo(x - half, y - half);
+	ctx.lineTo(x + half, y + half);
+	ctx.moveTo(x + half, y - half);
+	ctx.lineTo(x - half, y + half);
+	ctx.stroke();
 }
 
 export const radarSize = (viewWidth: number) => (viewWidth < 640 ? 110 : 150);
@@ -245,6 +265,8 @@ export function drawRadar(
 		lodes = [],
 		crates = [],
 		crate,
+		wrecks = [],
+		wreck,
 		beacons = [],
 		echoes = [],
 		signals = [],
@@ -308,6 +330,9 @@ export function drawRadar(
 	}
 	ctx.strokeStyle = highlight;
 	if (crate) drawBrackets(ctx, ...placing(crate), 5, 3);
+	for (const one of wrecks) drawWreck(ctx, ...placing(one), 2, muted);
+	ctx.strokeStyle = highlight;
+	if (wreck) drawBrackets(ctx, ...placing(wreck), 5, 3);
 	for (const beacon of beacons) {
 		const [x, y] = placing(beacon);
 		ctx.beginPath();

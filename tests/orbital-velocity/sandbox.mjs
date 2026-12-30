@@ -195,7 +195,8 @@ describe('sandbox', () => {
 				`${id} picks a ship`
 			);
 			const { credits = usualPilot().credits } = commands.find((one) => one.do === 'pilot') ?? {};
-			assert.deepEqual([scene.law, scene.pilot.credits], [false, credits], id);
+			const law = commands.some((one) => one.do === 'setting' && one.law);
+			assert.deepEqual([scene.law, scene.pilot.credits], [law, credits], id);
 		}
 		assert.throws(() => after({ do: 'scenario', what: 'picnic' }), /No test "picnic"/);
 	});

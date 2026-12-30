@@ -322,10 +322,13 @@ interface Pilot {
 	from: StarSystem | null;
 	/** The ships nobody is playing that are in a fight in their browser. */
 	busy?: string[];
+	/** Where the ships are that are fighting in their browser. */
+	brawl?: { x: number; y: number }[];
 }
 
 /** The most ships a browser can say are in a fight. */
 const MOST_BUSY = 64;
+const MOST_BRAWLING = 24;
 
 /** What a player has on their account. Their updates are ignored until it's been read. */
 interface Account {
@@ -662,15 +665,22 @@ export const orbitalVelocity = {
 		function stepHulks(): void {
 			for (const [system, gone] of hulks.expire()) sendHulks(system, [], gone);
 			for (const [system, ships] of traffic) {
-				const busy = new Set(inSystem(system).flatMap(([, pilot]) => pilot.busy ?? []));
-				salvagers.step(system, ships, busy);
+				const here = inSystem(system);
+				salvagers.step(system, ships, {
+					busy: new Set(here.flatMap(([, pilot]) => pilot.busy ?? [])),
+					fights: here.flatMap(([, pilot]) => pilot.brawl ?? []),
+					rivals: here.some(([id]) => {
+						const own = accounts.get(id)?.save?.ship;
+						return !!own && weaponsOn(own).some(({ weapon }) => weapon.salvage);
+					})
+				});
 			}
 		}
 
 		/** Leaves the wreck of a ship that has started to break up, unless it was too small to leave one. */
 		function leaveHulk(system: StarSystem, from: string, ship: Omit<LostShip, 'ship'>, worth = 1) {
 			const { escortOf, stats } = SHIPS[ship.shipClass];
-			if (escortOf) return;
+			if (escortOf) return null;
 			const hulk = hulks.add(system.id, {
 				...ship,
 				from,
@@ -678,6 +688,7 @@ export const orbitalVelocity = {
 				worth
 			});
 			sendHulks(system.id, [hulk]);
+			return hulk;
 		}
 
 		/** Works on a wreck for a pilot: cuts off what their tools can in the time since the last cut, or hooks it to their tow line. */
@@ -714,6 +725,9 @@ export const orbitalVelocity = {
 			const seconds = Math.min(MOST_CUTTING, (now - (account.cutAt ?? 0)) / 1000);
 			account.cutAt = now;
 			const tons = Math.min(cut, cutRate(tools) * seconds * CUT_SLACK);
+			const drawing = tools.filter(({ salvage }) => salvage?.draws).length;
+			if (drawing)
+				hulks.draw(system.id, hulk.id, ship, far + SALVAGE.slack, seconds * drawing, massOf(own), now);
 			const after = hulks.cut(system.id, hulk.id, tons, careOf(tools), ship, now);
 			if (!after) return;
 			if (after.crates.length) setAdrift(system, after.crates);
@@ -1005,7 +1019,7 @@ export const orbitalVelocity = {
 				const brought = [...chases].filter(
 					([id, { to }]) => to === system && pilots.get(id)?.system === system
 				);
-				const littered = hulks.unclaimed(system.id, now).length >= SALVAGERS.from;
+				const littered = hulks.fresh(system.id, now).length >= SALVAGERS.from;
 				if (!system.traffic && !tradersIn(system).length && !brought.length && !littered) continue;
 				moveObjects(system.objects, now);
 				const ships =
@@ -2268,7 +2282,10 @@ export const orbitalVelocity = {
 					const worth = ownWorth(shipClass, save.loss?.fee ?? costOfLoss(save, shipClass, rules()).fee);
 					const { x, y, vx, vy, angle } = own;
 					const name = save.ship.name ?? '';
-					leaveHulk(system, id, { x, y, vx, vy, angle, name, shipClass, faction: null }, worth);
+					const lost = { x, y, vx, vy, angle, name, shipClass, faction: null };
+					const hulk = leaveHulk(system, id, lost, worth);
+					const ships = traffic.get(system);
+					if (hulk && ships) salvagers.feast(system.id, hulk, id, ships);
 				}
 				return tellOthers(id, { type: 'fallen', id, back: false });
 			}
@@ -3093,6 +3110,7 @@ export const orbitalVelocity = {
 					return;
 				}
 				if (update.type === 'respawned') {
+					salvagers.feastOver(player.id);
 					tellOthers(player.id, { type: 'fallen', id: player.id, back: true });
 					const { save } = account;
 					account.refuge = save.loss && refugeFor(save, update.at);
@@ -3155,7 +3173,13 @@ export const orbitalVelocity = {
 				if (system) changed.add(system);
 				const from = system ?? previous?.from ?? null;
 				const busy = Array.isArray(update.busy) ? update.busy.slice(0, MOST_BUSY) : undefined;
-				const pilot: Pilot = { ship, at: Date.now(), system, from, busy };
+				const brawl = Array.isArray(update.brawl)
+					? update.brawl.slice(0, MOST_BRAWLING).flatMap((one) => {
+							const [x, y] = Array.isArray(one) ? one.map(finite) : [];
+							return typeof x === 'number' && typeof y === 'number' ? [{ x, y }] : [];
+						})
+					: undefined;
+				const pilot: Pilot = { ship, at: Date.now(), system, from, busy, brawl };
 				pilots.set(player.id, pilot);
 				if (system !== (previous?.system ?? null))
 					moveHulks(player.id, previous?.system ?? null, system, ship);

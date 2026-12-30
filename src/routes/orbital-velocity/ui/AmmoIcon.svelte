@@ -2,7 +2,7 @@
 	import type { AmmoShape } from '$lib/data/orbitalVelocity/ammo';
 
 	/** Each shape on a 24 by 24 grid, pointing up. */
-	export const SHAPES: Record<AmmoShape | 'power' | 'craft', string> = {
+	export const SHAPES: Record<AmmoShape | 'power' | 'craft' | 'claw', string> = {
 		rocket: 'M12 2l3 5v9h-6V7zM9 12l-3 5h3zM15 12l3 5h-3zM10.5 18h3L12 22z',
 		missile:
 			'M12 1l2 4v13h-4V5zM10 7L6.5 10.5H10zM14 7l3.5 3.5H14zM10 14l-4 4.5h4zM14 14l4 4.5h-4zM10.5 20h3v2.5h-3z',
@@ -25,6 +25,7 @@
 		shell: 'M12 2c3 2.5 4.5 5.5 4.5 9v4h-9v-4c0-3.5 1.5-6.5 4.5-9zM7 16.5h10V22H7z',
 		flak: 'M6 5c1.5 1.5 2 3 2 5v4H4v-4c0-2 .5-3.5 2-5zM12 2c1.5 1.5 2 3 2 5v7h-4V7c0-2 .5-3.5 2-5zM18 5c1.5 1.5 2 3 2 5v4h-4v-4c0-2 .5-3.5 2-5zM4 15.5h16V20H4z',
 		power: 'M14 1L4 14h6l-1 9 11-14h-7z',
+		claw: 'M10 1h4v5h-4zM8 7h8v4H8zM7 12h3l-3 5 3 4-1.5 2L4 17zM17 12h-3l3 5-3 4 1.5 2L20 17z',
 		craft: 'M12 1l2.5 8L22 14v3l-7.5-1.5L14 20l3 2v1H7v-1l3-2-.5-4.5L2 17v-3l7.5-5z'
 	};
 </script>

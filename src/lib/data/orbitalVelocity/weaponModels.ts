@@ -519,6 +519,26 @@ const MODELS: Record<WeaponLook, WeaponModel> = {
 		muzzles: [[0, 1.16, 0.38]],
 		flash: 0.7
 	},
+	// A robot arm on a turntable, folded back over itself, with a claw at the end.
+	grabber: {
+		base: [
+			...plinth(1.3),
+			box('crates', [0, -0.1, 0.36], [0.7, 0.8, 0.36], { bevel: 0.1 }),
+			box('nozzles', [0.36, 0.05, 0.56], [0.12, 0.46, 0.5], { bevel: 0.05 }),
+			tube('nozzles', [0.3, 0.42], [-0.62, -0.2], 0.2),
+			lit([0, -0.44, 0.56], [0.2, 0.06, 0.05])
+		],
+		barrels: [
+			box('crates', [0, 0.5, 0.74], [0.3, 1.1, 0.3], { bevel: 0.06 }),
+			box('nozzles', [0, 1.02, 0.74], [0.46, 0.3, 0.42], { bevel: 0.08 }),
+			box('crates', [0, 1.5, 0.62], [0.22, 0.8, 0.22], { bevel: 0.05 }),
+			box('nozzles', [0, 1.92, 0.58], [0.4, 0.18, 0.32], { bevel: 0.05 }),
+			box('trim', [0.22, 2.12, 0.56], [0.1, 0.4, 0.2], { bevel: 0.03 }),
+			box('trim', [0.13, 2.36, 0.56], [0.12, 0.14, 0.16], { bevel: 0.03 })
+		],
+		muzzles: [[0, 2.2, 0.56]],
+		flash: 0
+	},
 	battery: {
 		...BATTERY_PARTS,
 		muzzles: [

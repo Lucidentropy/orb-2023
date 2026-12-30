@@ -28,7 +28,7 @@ import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
 import { drawBeam, drawBoom, drawFlash, drawShot } from './shotDrawing';
 import type { Stage } from './stage';
-import type { ShownWeapon } from './shipRenderer';
+import type { Grip, ShownWeapon } from './shipRenderer';
 
 /** For weapons that weren't made for a turret but are on one. */
 const PLAIN_TURRET: TurretHandling = { turn: 7, aim: 0.12 };
@@ -211,7 +211,7 @@ export interface ShotHit extends Place {
 	ship: string | null;
 	angle: number;
 	broke: boolean;
-	/** Set when it's a tractor beam on the targeted crate. */
+	/** Set when it's a tractor beam on the targeted crate, or a salvage tool on the targeted wreck. */
 	hauls?: boolean;
 	/** The share of the weapon's damage that it did, less at the edge of a blast or after going through something. */
 	share: number;
@@ -317,6 +317,8 @@ export class Shots {
 	jitter = 0;
 	/** The crate the pilot has targeted and the ship they're pulling in, which tractor beams go for by themselves. */
 	haul: Haul | null = null;
+	/** The wreck the pilot has targeted, which salvage tools work on by themselves. */
+	wreck: Haul | null = null;
 	pulls: Haul | null = null;
 	/** Which hardpoints are on it. */
 	private hauling: boolean[] = [];
@@ -341,6 +343,14 @@ export class Shots {
 	/** Radians from the ship's nose that a hardpoint's weapon points. */
 	aimOf(index: number): number {
 		return this.aims[index] ?? 0;
+	}
+
+	/** What a salvage tool works on, from the middle of its ship. */
+	gripOf(index: number, ship: Place): Grip | null {
+		const beam = this.beams.find((one) => one.index === index && one.weapon.salvage);
+		if (!beam) return null;
+		const slack = (this.wreck?.size ?? 0) * 0.38;
+		return { x: beam.x1 - ship.x, y: beam.y1 - ship.y, slack };
 	}
 
 	/** How far back a weapon's barrels are, 1 just after it fired. */
@@ -594,10 +604,11 @@ export class Shots {
 			const allowed = loaded && (trigger.allows?.(mounted) ?? true);
 			// Barrels take a while to work out, so a turret that's only turning here goes by the ship.
 			const from = told && !due ? ship : place(mounted, this.fired[index] ?? 0);
-			const hauls = allowed && !!weapon.tractor && this.canHaul(mounted, from, ship.angle);
+			const works = !!weapon.tractor || !!weapon.salvage;
+			const hauls = allowed && works && this.canHaul(mounted, from, ship.angle);
 			this.hauling[index] = hauls;
-			if (weapon.tractor && !turret) this.aims[index] = 0;
-			const fires = allowed && (!weapon.tractor || !!weapon.pullsShips);
+			if (works && !turret) this.aims[index] = 0;
+			const fires = allowed && (!works || !!weapon.pullsShips);
 			const pulled =
 				hauls ||
 				(fires &&
@@ -625,7 +636,7 @@ export class Shots {
 				this.aims[index] = held ? shortestTurn(ship.angle, bearing(from, held)) : (toward ?? 0);
 				// Bombs, mines and drones are let go, so there's nothing to line up.
 				const dropped = weapon.guidance === 'bomb' || weapon.guidance === 'drone';
-				if (this.careful && !weapon.auto && !dropped && toward === null)
+				if (this.careful && !hauls && !weapon.auto && !dropped && toward === null)
 					aimed = this.linedUp(from, ship.angle, weapon);
 			}
 			if (!told) {
@@ -808,10 +819,11 @@ export class Shots {
 	}
 
 	private heldBy(weapon: Weapon): Haul | null {
+		if (weapon.salvage) return this.wreck;
 		return weapon.pullsShips ? this.pulls : this.haul;
 	}
 
-	/** Whether a tractor beam reaches what it should hold. Fixed ones have it somewhere ahead of them. */
+	/** Whether a tractor beam or salvage tool reaches what it should hold. Fixed ones have it somewhere ahead of them. */
 	private canHaul({ mount, weapon, facing = 0, arc }: MountedWeapon, from: Place, heading: number) {
 		const held = this.heldBy(weapon);
 		if (!held || away(from, held) - (held.size ?? 0) / 2 > rangeOf(weapon)) return false;

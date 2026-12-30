@@ -1,3 +1,4 @@
+import { ARM_GROUPS } from '$lib/data/orbitalVelocity/robotArm';
 import type {
 	BlockPart,
 	LinearColor,
@@ -6,6 +7,7 @@ import type {
 	LathePart,
 	RingPart,
 	SailPart,
+	ShipArm,
 	SkinPart,
 	SolidPart,
 	ShipColors,
@@ -503,13 +505,26 @@ export const atRest = (shape: ShipShape): ShipShape => ({
 	parts: [
 		...shape.parts,
 		...(shape.spinning?.parts ?? []),
-		...(shape.turning ?? []).flatMap(({ parts }) => parts)
+		...(shape.turning ?? []).flatMap(({ parts }) => parts),
+		...(shape.rolling ?? []).flatMap(({ parts }) => parts),
+		...(shape.belt?.stretches ?? []).flatMap(({ parts }) => parts),
+		...armsAtRest(shape.arms)
 	]
 });
 
+/** Arms without what they carry off. */
+export const armsAtRest = (arms: ShipArm[] = []): ModelPart[] =>
+	arms.flatMap(({ parts }) => parts.filter((_, i) => ARM_GROUPS[i] !== 'load').flat());
+
 /** Whether some of a shape's parts are drawn apart from the rest, to move on their own. */
 export const hasMovingParts = (shape: ShipShape): boolean =>
-	!!(shape.spinning || shape.turning?.length);
+	!!(
+		shape.spinning ||
+		shape.turning?.length ||
+		shape.rolling?.length ||
+		shape.belt ||
+		shape.arms?.length
+	);
 
 export function buildShipMesh(
 	{ parts, engines }: ShipShape,

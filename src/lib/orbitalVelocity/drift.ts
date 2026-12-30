@@ -31,7 +31,7 @@ export interface CrateSource {
 
 export type LooseCrate = Pick<
 	AdriftCrate,
-	'good' | 'tons' | 'spare' | 'find' | 'finder' | 'x' | 'y' | 'vx' | 'vy'
+	'good' | 'tons' | 'spare' | 'find' | 'finder' | 'salvaged' | 'x' | 'y' | 'vx' | 'vy'
 > & {
 	/** Whether it's only for players, and other ships leave it alone. */
 	prize?: boolean;

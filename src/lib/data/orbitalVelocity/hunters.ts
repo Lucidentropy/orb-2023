@@ -18,14 +18,14 @@ export interface HunterSquad {
 
 export const HUNTER_SQUADS: HunterSquad[] = [
 	{
-		id: 'vultures',
+		id: 'shrikes',
 		leader: { name: 'Sable Kint', ship: 'kestrel' },
 		wings: [
 			{ ship: 'fighter', count: [1, 2] },
 			{ ship: 'fighter', count: [1, 2], kit: 'tethers' },
 			{ ship: 'picket', count: [1, 1], kit: 'support' }
 		],
-		callsign: 'Vulture'
+		callsign: 'Shrike'
 	},
 	{
 		id: 'gristle',

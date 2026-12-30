@@ -29,6 +29,7 @@ import * as catalog from './catalogShips';
 import { onesie } from './onesie';
 import { ANVIL } from './anvil';
 import { GRIZZLY } from './grizzly';
+import { MAGPIE } from './magpie';
 import { OVERBURDEN } from './overburden';
 import { applyCodexEdits } from './codexEdits';
 import type {
@@ -179,6 +180,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	liner: shipClass(LINER),
 	tanker: shipClass(TANKER),
 	'heavy-freighter': shipClass(HEAVY_FREIGHTER),
+	magpie: shipClass(MAGPIE),
 	grizzly: shipClass(GRIZZLY),
 	pathfinder: shipClass(PATHFINDER),
 	destroyer: shipClass(DESTROYER),
