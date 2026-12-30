@@ -8,6 +8,14 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.80',
+		date: '2026-12-30',
+		changes: [
+			'Bars list the players who are in them at the top left, starting with you. An icon after a name says if they’re listening in, at the bartender, at the Space dice or at the card table.',
+			'Who’s online says when someone is talking to a bartender.'
+		]
+	},
+	{
 		version: 'v0.004.79',
 		date: '2026-12-30',
 		changes: [

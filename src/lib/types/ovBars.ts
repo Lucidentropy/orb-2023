@@ -1,5 +1,5 @@
 import type { TableThing } from '$lib/data/orbitalVelocity/barSprites';
-import type { PilotHelmet } from './orbitalVelocity';
+import type { PilotHelmet, PortSpot } from './orbitalVelocity';
 
 /** Something in a bar that can be clicked, apart from the people at the long table. */
 export type BarSpot = 'talk' | 'cards' | 'dice' | 'radio' | 'bartender';
@@ -46,6 +46,8 @@ export interface BarGuest {
 	name: string;
 	helmet: PilotHelmet;
 	stand: BarStand;
+	/** Where they are and what they're up to, as the server has it. */
+	spot: PortSpot;
 	/** What they're up to, in a few words. */
 	doing: string;
 	/** They're in a card game already. */

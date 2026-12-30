@@ -10,7 +10,7 @@
 	} from '$lib/types/ovBars';
 	import { untrack, type Snippet } from 'svelte';
 	import BarPlayer from './BarPlayer.svelte';
-	import { paintBar, ROOM, type PaintedBar } from './barPainter';
+	import { darkUntil, paintBar, ROOM, type PaintedBar } from './barPainter';
 	import type { Area } from './barFittings';
 	import { GUEST } from './barPatron';
 	import { isCalm } from './graphics';
@@ -57,6 +57,9 @@
 					width: number;
 					tableEnd: number;
 					talkers: BarTalker[];
+					/** How wide each line of a list to the left of the room can be, and how high it is, in the screen's pixels. */
+					lines: number[];
+					high: number;
 				}
 			]
 		>;
@@ -116,6 +119,19 @@
 			x: Math.max(0, Math.min(spare.x, x * pixel - width / 2)),
 			y: Math.max(0, lowest * pixel - height + FRONT)
 		};
+	});
+
+	/** The list in the dark to the left of the room: how far it is from the window's top and left, how high a line is, how narrow one can get, and how many there are. */
+	const LIST = { top: 8, left: 20, high: 20, narrow: 90, least: 2, most: 8 };
+	let lines = $derived.by(() => {
+		const found: number[] = [];
+		while (found.length < LIST.most) {
+			const down = LIST.top + (found.length + 1) * LIST.high + spare.y / 2;
+			const wide = darkUntil(columns, down / pixel) * pixel - LIST.left;
+			if (wide < LIST.narrow && found.length >= LIST.least) break;
+			found.push(Math.max(LIST.narrow, Math.min(wide, width * 0.4)));
+		}
+		return found;
 	});
 
 	/** Where the talkers are in the window, in the larger pixels of what's in front. */
@@ -305,7 +321,9 @@
 			pixel: near,
 			width: Math.ceil(width / near),
 			tableEnd: Math.min(Math.floor((bar.tableEnd * pixel) / near), Math.ceil(width / near)),
-			talkers
+			talkers,
+			lines,
+			high: LIST.high
 		})}
 	{/if}
 </div>

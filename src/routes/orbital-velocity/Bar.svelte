@@ -165,6 +165,7 @@
 		room: 'room',
 		person: 'room',
 		pilots: 'room',
+		bartender: 'room',
 		talk: 'talk',
 		dice: 'dice',
 		cards: 'cards',
@@ -175,7 +176,8 @@
 			const stand = spot && STANDS[spot];
 			if (!stand || sandbox || at?.system !== star.id || at.landed !== port.id) return [];
 			const busy = spot === 'cards';
-			return [{ id, name, stand, helmet: helmetOf(helmet, name), doing: PORT_SPOTS[spot], busy }];
+			const doing = PORT_SPOTS[spot];
+			return [{ id, name, stand, spot, helmet: helmetOf(helmet, name), doing, busy }];
 		})
 	);
 
@@ -252,7 +254,7 @@
 
 	$effect(() => {
 		if (place === 'cards') onspot(cards.table ? 'cards' : 'deck');
-		else if (place === 'talk' || place === 'dice') onspot(place);
+		else if (place === 'talk' || place === 'dice' || place === 'bartender') onspot(place);
 		else onspot(hire ? 'pilots' : person ? 'person' : 'room');
 	});
 
@@ -394,7 +396,7 @@
 		{talker}
 		onswitch={dev ? step : undefined}
 	>
-		{#snippet children({ pixel, width, tableEnd, talkers })}
+		{#snippet children({ pixel, width, tableEnd, talkers, lines, high })}
 			{#if place === 'talk'}
 				{#key turn}
 					<BarTalk
@@ -442,6 +444,10 @@
 					{pixel}
 					{width}
 					{tableEnd}
+					{me}
+					{guests}
+					{lines}
+					{high}
 				>
 					{#if hire}
 						<Hires

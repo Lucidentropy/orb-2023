@@ -17,6 +17,7 @@ import type {
 	OrbitalVelocityClientMessage,
 	OrbitalVelocityServerMessage,
 	OvShipsMessage,
+	PortSpot,
 	SandboxPlayer,
 	ShipState,
 	ShipStats,
@@ -95,6 +96,9 @@ type Plan =
 	| { kind: 'docked'; port: SystemObject; until: number }
 	| { kind: 'jump'; jump: Jump }
 	| { kind: 'away'; jump: Jump; until: number };
+
+/** What those who hang around in a bar are up to, one after the other. */
+const BAR_SPOTS: PortSpot[] = ['talk', 'bartender', 'dice', 'cards', 'room'];
 
 /** Someone who plays the way a real visitor's browser does: over a connection, a message at a time. */
 class SimulatedPlayer {
@@ -263,6 +267,15 @@ class SimulatedPlayer {
 		this.queue.push({ at: lag ? at : now, text });
 	}
 
+	private get inBar(): boolean {
+		return this.who.doing === 'cards' || this.who.doing === 'bar';
+	}
+
+	private get barSpot(): PortSpot | null {
+		if (!this.inBar) return null;
+		return this.who.doing === 'cards' ? 'deck' : BAR_SPOTS[this.index % BAR_SPOTS.length];
+	}
+
 	private report(now: number): void {
 		const { ship, plan } = this;
 		const system = plan?.kind === 'away' ? null : this.system.id;
@@ -278,10 +291,7 @@ class SimulatedPlayer {
 			this.send(now, { type: 'hangar', rename: 'flown', name });
 		}
 		if (changed)
-			this.send(now, {
-				type: 'spot',
-				spot: ship.landed && this.who.doing === 'cards' ? 'deck' : null
-			});
+			this.send(now, { type: 'spot', spot: ship.landed ? this.barSpot : null });
 		if (!this.who.pings || !system || ship.landed || now < this.pingAt) return;
 		this.pingAt = now + PING_MS * between([0.8, 1.2]);
 		this.send(now, { type: 'ping' });
@@ -310,15 +320,14 @@ class SimulatedPlayer {
 		}
 		if (plan?.kind === 'docked') {
 			const { port } = plan;
-			const { doing } = this.who;
 			const theirs = this.leader?.ship.landed;
-			const stays = doing === 'cards' && (!theirs || theirs === port.id);
-			const until = stays ? Infinity : doing === 'cards' ? 0 : plan.until;
+			const stays = this.inBar && (!theirs || theirs === port.id);
+			const until = stays ? Infinity : this.inBar ? 0 : plan.until;
 			const gone = !this.system.objects.includes(port);
 			if (!gone) Object.assign(ship, { x: port.x, y: port.y, ...motionOf(port) });
 			if (now < until && !gone) return;
 			ship.landed = null;
-			this.plan = doing === 'cards' ? null : this.wander();
+			this.plan = this.inBar ? null : this.wander();
 			return;
 		}
 		if (plan?.kind === 'fly') return this.flyOn(plan, now, dt);
@@ -350,10 +359,9 @@ class SimulatedPlayer {
 				},
 				dt
 			);
-		} else if (who.doing === 'dock' || who.doing === 'cards') {
+		} else if (who.doing === 'dock' || this.inBar) {
 			const ports = this.system.objects.filter(({ landable }) => landable);
-			const theirs =
-				who.doing === 'cards' && ports.find(({ id }) => id === leader?.ship.landed);
+			const theirs = this.inBar && ports.find(({ id }) => id === leader?.ship.landed);
 			const port = theirs || ports[Math.floor(Math.random() * ports.length)];
 			if (!port) this.plan = this.wander();
 			else {

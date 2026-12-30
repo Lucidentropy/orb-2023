@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { figureOf } from '$lib/data/orbitalVelocity/barRooms';
-	import type { BarPalette, BarPerson } from '$lib/types/ovBars';
+	import type { BarGuest, BarPalette, BarPerson } from '$lib/types/ovBars';
 	import type { Snippet } from 'svelte';
 	import BarPatron from './BarPatron.svelte';
+	import BarPlayers from './BarPlayers.svelte';
 	import { drawTable, LEAN, PATRON, TABLE_TOP } from './barPatron';
 
 	interface Props {
@@ -18,12 +19,31 @@
 		/** How wide the window is and how far the table reaches into it, in the picture's pixels. */
 		width: number;
 		tableEnd: number;
+		/** What the pilot goes by, and the other players who are here. */
+		me: string;
+		guests: BarGuest[];
+		/** How wide each line of the list of players can be, and how high it is, in the screen's pixels. */
+		lines: number[];
+		high: number;
 		/** The talk with the one who's picked. */
 		children?: Snippet;
 	}
 
-	let { description, palette, people, picked, onpick, pixel, width, tableEnd, children }: Props =
-		$props();
+	let {
+		description,
+		palette,
+		people,
+		picked,
+		onpick,
+		pixel,
+		width,
+		tableEnd,
+		me,
+		guests,
+		lines,
+		high,
+		children
+	}: Props = $props();
 
 	/** How close together people sit, and how far apart, in the picture's pixels. */
 	const SEAT = { least: 46, most: 62 };
@@ -62,13 +82,16 @@
 	{#if picked}
 		{@render children?.()}
 	{:else}
-		<div class="about ml-auto max-w-68 text-right text-white">
-			{#if shown}
-				<p class="game-text m-0 text-xl leading-tight">{shown.name}</p>
-				<p class="m-0 mt-1">{shown.look}</p>
-			{:else}
-				<p class="m-0">{description}</p>
-			{/if}
+		<div class="about flex items-start justify-between gap-4">
+			<BarPlayers {me} {guests} {lines} {high} />
+			<div class="max-w-68 min-w-0 text-right text-white">
+				{#if shown}
+					<p class="game-text m-0 text-xl leading-tight">{shown.name}</p>
+					<p class="m-0 mt-1">{shown.look}</p>
+				{:else}
+					<p class="m-0">{description}</p>
+				{/if}
+			</div>
 		</div>
 	{/if}
 </div>

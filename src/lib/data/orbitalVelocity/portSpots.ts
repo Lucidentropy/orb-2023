@@ -15,6 +15,7 @@ export const PORT_SPOTS: Record<PortSpot, string> = {
 	person: 'Chatting with someone at the bar',
 	talk: 'Eavesdropping at the bar',
 	pilots: 'Meeting pilots for hire at the bar',
+	bartender: 'Talking to the bartender',
 	dice: 'Playing Space dice at the bar',
 	cards: 'Playing Arcadian Stars at the bar',
 	deck: 'Looking for a card game at the bar',
@@ -24,7 +25,16 @@ export const PORT_SPOTS: Record<PortSpot, string> = {
 export const readSpot = (spot: unknown): PortSpot | null =>
 	typeof spot === 'string' && Object.hasOwn(PORT_SPOTS, spot) ? (spot as PortSpot) : null;
 
-const BAR_SPOTS: PortSpot[] = ['room', 'person', 'talk', 'pilots', 'dice', 'cards', 'deck'];
+const BAR_SPOTS: PortSpot[] = [
+	'room',
+	'person',
+	'talk',
+	'pilots',
+	'bartender',
+	'dice',
+	'cards',
+	'deck'
+];
 
 export const isInBar = (spot: PortSpot | null | undefined): boolean =>
 	!!spot && BAR_SPOTS.includes(spot);

@@ -971,6 +971,7 @@ export type PortSpot =
 	| 'person'
 	| 'talk'
 	| 'pilots'
+	| 'bartender'
 	| 'dice'
 	| 'cards'
 	| 'deck'
@@ -4817,7 +4818,15 @@ export interface SandboxShip {
 }
 
 /** What a simulated player does with their time. */
-export type SandboxDoing = 'circle' | 'follow' | 'wander' | 'dock' | 'cards' | 'jump' | 'wait';
+export type SandboxDoing =
+	| 'circle'
+	| 'follow'
+	| 'wander'
+	| 'dock'
+	| 'cards'
+	| 'bar'
+	| 'jump'
+	| 'wait';
 
 /** Someone in the Sandbox who isn't there, but plays over a connection like anyone else. */
 export interface SandboxPlayer {

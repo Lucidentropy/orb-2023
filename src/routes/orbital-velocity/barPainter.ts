@@ -45,6 +45,20 @@ export const ROOM = { width: 500, height: 240 };
 /** How high the walls are, and how far the sign sticks out over them. */
 const WALL = 84;
 const RISE = 27;
+/** How far the lights along the top of the walls reach over them. */
+const TRIM = 6;
+/** Where the room's back corner is, in a picture this wide. */
+const cornerIn = (width: number) => ({
+	x: 200 + Math.max(0, Math.floor((width - ROOM.width) / 2)),
+	y: 80
+});
+
+/** How far the dark to the left of the room reaches, this far down a picture this wide. */
+export function darkUntil(width: number, down: number): number {
+	const { x, y } = cornerIn(width);
+	return x - 2 * (down - y + WALL + TRIM);
+}
+
 /** How long the counter is, how far from the wall, and how high. */
 const COUNTER = { from: 26, to: 186, back: 44, front: 56, high: 18 };
 const BOOTH = { from: 40, to: 118 };
@@ -87,10 +101,7 @@ export function paintBar(
 	const { colors, lights, movers } = room;
 	const { neon, second, lamp } = colors;
 	const [, low, base] = colors.wall;
-	const corner = {
-		x: 200 + Math.max(0, Math.floor((width - ROOM.width) / 2)),
-		y: 80
-	};
+	const corner = cornerIn(width);
 	const long = { x: Math.max(300, width - corner.x + 2), y: corner.x + 4 };
 	const paint = new ImageData(width, height);
 	const glow = new ImageData(width, height);

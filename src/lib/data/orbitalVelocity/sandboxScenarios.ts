@@ -502,5 +502,21 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 			},
 			{ do: 'player', ship: 'shuttle', ...START, angle: 90 }
 		]
+	},
+	{
+		id: 'bar-players',
+		group: 'In port',
+		label: 'Players in a bar',
+		about:
+			'Seven players come to whatever bar you’re in. Land, go to the bar and give them a moment. The list at the top left has you first, then them, with an icon for listening in, the bartender, dice and cards. It ends with how many more there are when they don’t all fit.',
+		commands: [
+			{
+				do: 'add',
+				view: false,
+				things: [{ kind: 'station', type: 'shipyard', name: 'Full house', x: 700, y: 0 }]
+			},
+			{ do: 'player', ship: 'shuttle', ...START, angle: 90 },
+			{ do: 'join', count: 7, doing: 'bar', x: 700, y: 300 }
+		]
 	}
 ];
