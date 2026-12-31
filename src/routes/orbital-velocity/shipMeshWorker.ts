@@ -4,6 +4,7 @@
  * load. The page only hands the finished vertices to the graphics card.
  */
 import { fitted } from '$lib/data/orbitalVelocity/fittings';
+import { tryMoves } from '$lib/data/orbitalVelocity/partMoves';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import type {
 	OutfitId,
@@ -28,6 +29,8 @@ export interface MeshRequest {
 	colors: ShipColors;
 	outfits: OutfitId[];
 	stats: ShipStats;
+	/** Where its parts have been moved to, as the worker isn't told about edits. */
+	moves: string;
 }
 
 export type MeshReply =
@@ -35,8 +38,9 @@ export type MeshReply =
 	| { id: number; failed: string };
 
 onmessage = ({ data }: MessageEvent<MeshRequest>) => {
-	const { id, ship, details, colors, outfits, stats } = data;
+	const { id, ship, details, colors, outfits, stats, moves } = data;
 	try {
+		tryMoves(ship, moves);
 		const shape = fitted(SHIPS[ship].model.build(details), outfits, stats);
 		const vertices = buildShipMesh(shape, colors);
 		const whole = hasMovingParts(shape) ? buildShipMesh(atRest(shape), colors) : vertices;

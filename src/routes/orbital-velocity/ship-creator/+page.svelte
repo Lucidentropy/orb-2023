@@ -23,6 +23,7 @@
 		type ShipSection,
 		type ShipSettings
 	} from '$lib/data/orbitalVelocity/shipCreator/settings';
+	import { SHIP_STUDIO_PATH } from '$lib/data/orbitalVelocity/screens';
 	import { HEADER_COOKIE, HIDDEN_HEADER } from '$lib/data/orbitalVelocity/viewSize';
 	import { setDice, type Roll, type Throw } from '../ui/dice';
 	import TuneSlider from '../ui/TuneSlider.svelte';
@@ -366,7 +367,7 @@
 <svelte:window onkeydown={keydown} />
 
 <PageMeta
-	title="Ship Creator"
+	title="Procedural ships"
 	description="Generate and inspect procedural Orbital Velocity ships."
 	noindex
 />
@@ -406,15 +407,15 @@
 	<div class="game-ui creator h-full bg-bg-deep text-orb-highlight">
 		<aside
 			class="controls game-frame z-10 min-w-0 border-border-default bg-bg-deep"
-			aria-label="Ship Creator controls"
+			aria-label="Procedural ship controls"
 			onchange={endEdit}
 			onfocusout={endEdit}
 		>
 			<div class="control-layout flex flex-col gap-3 p-4">
 				<header class="flex items-center justify-between gap-3">
-					<h1 class="game-title game-title-small whitespace-nowrap">Ship Creator</h1>
-					<a class="game-btn-secondary game-btn-small whitespace-nowrap" href="/orbital-velocity"
-						>Main menu</a
+					<h1 class="game-title game-title-small whitespace-nowrap">Procedural ships</h1>
+					<a class="game-btn-secondary game-btn-small whitespace-nowrap" href={SHIP_STUDIO_PATH}
+						>Ship Studio</a
 					>
 				</header>
 				<div class="game-streak" aria-hidden="true"></div>
@@ -661,6 +662,10 @@
 </GameFrame>
 
 <style>
+	.creator a {
+		text-decoration: none;
+	}
+
 	.creator {
 		display: grid;
 		grid-template-areas: 'preview' 'controls';

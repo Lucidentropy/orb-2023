@@ -72,6 +72,7 @@ import shipFlags from './shipFlags.json';
 import shipLooks from './shipLooks.json';
 import { SHIP_CAREERS, SHIP_TIERS } from './shipCareers';
 import { SHIP_METERS } from './shipMeters';
+import { movesOf, withMoves } from './partMoves';
 import type { ShipDesign } from './shipParts';
 import shipSpecs from './shipSpecs.json';
 import shipStats from './shipStats.json';
@@ -140,6 +141,7 @@ function shipClass(design: ShipDesign): ShipClass {
 	const saved = (shipLooks as unknown as Record<ShipClassId, SavedShipLook>)[id];
 	return {
 		...design,
+		model: { ...model, build: (details) => withMoves(model.build(details), movesOf(id)) },
 		notSold: design.notSold || design.npcOnly,
 		career: SHIP_CAREERS[id],
 		careerTier: SHIP_TIERS[id],

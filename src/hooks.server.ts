@@ -8,7 +8,7 @@ import { startScreenshotSyncSchedule } from '$lib/server/steamScreenshots';
 import { ensureAnalyticsTable } from '$lib/server/analytics';
 import { startCachePurgeSchedule } from '$lib/server/cacheHandler';
 import { isAdminPath, isLocalOnlyPath, isLocalRequest, isLocalhostRequest, isOwner, isOwnerPath, pathPermission } from '$lib/server/adminAccess';
-import { SANDBOX_PATH, SHIP_CREATOR_PATH } from '$lib/data/orbitalVelocity/screens';
+import { SANDBOX_PATH, SHIP_CREATOR_PATH, SHIP_STUDIO_PATH } from '$lib/data/orbitalVelocity/screens';
 import { ovRights } from '$lib/server/games/ovRights';
 import { UUID } from '$lib/server/inputs';
 import { isCrossSiteForm } from '$lib/server/crossSite';
@@ -87,7 +87,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     if (isOwnerPath(event.route.id ?? '') && !isOwner(event)) return notFound(event);
     if (isLocalOnlyPath(event.route.id ?? '') && !isLocalhostRequest(event)) return notFound(event);
     if (pathname === SANDBOX_PATH && !isLocalhostRequest(event)) return notFound(event);
-    if (event.route.id === SHIP_CREATOR_PATH && !ovRights(event).admin) return notFound(event);
+    if ((event.route.id === SHIP_CREATOR_PATH || event.route.id === SHIP_STUDIO_PATH) && !ovRights(event).create) return notFound(event);
     const needed = pathPermission(event.route.id ?? '');
     if (needed && !isLocalhostRequest(event) && !can(event.locals.user, needed)) return notFound(event);
     if (event.route.id === '/api/wow/character/refresh' && !isLocalRequest(event)) return notFound(event);

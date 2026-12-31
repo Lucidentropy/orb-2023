@@ -7,10 +7,17 @@ import {
 	recordsOn,
 	setGameEdits
 } from '$lib/data/orbitalVelocity/gameEdits';
+import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
 import { sql } from '$lib/server/db';
 import { runMigrations } from '$lib/server/migrate';
-import type { EditKind, EditValue, GameEdit, PastEdit } from '$lib/types/orbitalVelocity';
+import type {
+	EditKind,
+	EditValue,
+	GameEdit,
+	PastEdit,
+	ShipClassId
+} from '$lib/types/orbitalVelocity';
 
 /** Changes made on another server, such as the dev machine, are picked up this long after, in ms. */
 const FRESH_MS = 5000;
@@ -87,7 +94,14 @@ function openPages(): Map<string, string[]> {
 
 /** Whether a record is on a page that players can see. */
 export function isOpen(kind: EditKind, id: string): boolean {
-	return [...openPages().values()].some((records) => records.includes(`${kind} ${id}`));
+	const record = `${kind === 'parts' ? 'ship' : kind} ${id}`;
+	return [...openPages().values()].some((records) => records.includes(record));
+}
+
+/** The ships that players can see. */
+export function openShips(): ShipClassId[] {
+	const open = new Set([...openPages().values()].flat());
+	return Object.values(SHIPS).flatMap(({ id }) => (open.has(`ship ${id}`) ? [id] : []));
 }
 
 /** The stories for pages of the Codex. Those of secret pages are for admins only. */
@@ -111,7 +125,7 @@ export async function saveEdit(
 	await runMigrations();
 	const field = editFields(kind, id).find(({ path }) => path === given.field);
 	if (!field || (value !== null && !mayBe(field, value))) return null;
-	if (!admin && !isOpen(kind, id)) return null;
+	if (!admin && (field.hidden || !isOpen(kind, id))) return null;
 	if (admin && kind === 'story' && !isPage(id)) return null;
 	const was = ownValue(kind, id, field.path);
 	const kept = value === was || value === '' ? null : value;

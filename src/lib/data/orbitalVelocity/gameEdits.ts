@@ -11,6 +11,7 @@ import { LANGUAGES } from './languages';
 import { isObject } from './lookTuning';
 import { SHIP_MAKERS } from './makers';
 import { OUTFITS } from './outfits';
+import { PART_MOVES } from './partMoves';
 import { REGIONS } from './regions';
 import { SHIPS } from './ships';
 import { SPEC_NUMBERS, STAT_NUMBERS } from './shipTuning';
@@ -27,6 +28,8 @@ export interface EditField {
 	label: string;
 	type: 'text' | 'long' | 'story' | 'number';
 	control?: NumberControl;
+	/** Only for admins, in the Ship Studio. */
+	hidden?: true;
 }
 
 const LENGTHS = { text: 200, long: 2000, story: 40_000 };
@@ -36,7 +39,9 @@ const TEXTS: Record<string, string> = {
 	one: 'Name of one',
 	kind: 'Kind',
 	role: 'Role',
-	slogan: 'Slogan'
+	slogan: 'Slogan',
+	purpose: 'Intended purpose',
+	reference: 'Reference'
 };
 const LONG_TEXTS: Record<string, string> = {
 	description: 'Description',
@@ -63,6 +68,8 @@ interface EditableRecords {
 	records: Record<string, object>;
 	/** Texts and numbers it has that can be changed. Anything a record lacks is left out. */
 	texts: string[];
+	/** Short texts that only admins see, which a record can be without. */
+	hidden?: string[];
 	numbers?: Record<string, NumberControl>;
 	/** Parts whose numbers can all be changed, whatever they are. */
 	parts?: string[];
@@ -75,16 +82,20 @@ const stats = Object.fromEntries(
 	Object.entries(STAT_NUMBERS).filter(([key]) => key !== 'length')
 );
 
+for (const id of Object.keys(SHIPS)) PART_MOVES[id] ??= { moves: '' };
+
 const EDITABLE: Record<Exclude<EditKind, 'story'>, EditableRecords> = {
 	ship: {
 		records: SHIPS,
 		texts: ['name', 'description'],
+		hidden: ['purpose', 'reference'],
 		numbers: {
 			tier: { label: 'Tier', min: 0, max: 20, step: 1 },
 			...under('stats', stats),
 			...under('specs', SPEC_NUMBERS)
 		}
 	},
+	parts: { records: PART_MOVES, texts: [] },
 	outfit: {
 		records: OUTFITS,
 		texts: ['name', 'description'],
@@ -196,7 +207,8 @@ export function editFields(kind: EditKind, id: string): EditField[] {
 	if (kind === 'story') return [{ path: 'story', label: 'Story', type: 'story' }];
 	const record = recordOf(kind, id);
 	if (!record) return [];
-	const { texts, numbers = {}, parts = [] } = EDITABLE[kind];
+	if (kind === 'parts') return [{ path: 'moves', label: 'Moved parts', type: 'story' }];
+	const { texts, hidden = [], numbers = {}, parts = [] } = EDITABLE[kind];
 	const controls =
 		kind === 'weapon' ? weaponControls(record as Weapon).numbers : Object.entries(numbers);
 	return [
@@ -206,6 +218,12 @@ export function editFields(kind: EditKind, id: string): EditField[] {
 				const long = LONG_TEXTS[path];
 				return { path, label: long ?? TEXTS[path], type: long ? 'long' : 'text' };
 			}),
+		...hidden.map((path): EditField => ({
+			path,
+			label: TEXTS[path],
+			type: 'text',
+			hidden: true
+		})),
 		...controls
 			.filter(([path]) => typeof valueAt(record, path) === 'number')
 			.map(([path, control]): EditField => ({
@@ -244,7 +262,7 @@ export function setGameEdits(edits: GameEdit[]): void {
 		const record = recordOf(kind, id);
 		const known = record && editFields(kind, id).find(({ path }) => path === field);
 		if (!known || !mayBe(known, value)) continue;
-		const now = valueAt(record, field) as EditValue;
+		const now = (valueAt(record, field) ?? '') as EditValue;
 		// The code has changed since, so the code is the newer one.
 		if (now !== was) continue;
 		own.set(keyOf(edit), { edit, value: now });

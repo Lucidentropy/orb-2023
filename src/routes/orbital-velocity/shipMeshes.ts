@@ -1,3 +1,4 @@
+import { movesOf } from '$lib/data/orbitalVelocity/partMoves';
 import type { MeshReply, MeshRequest } from './shipMeshWorker';
 
 export type BuiltMesh = Extract<MeshReply, { shape: unknown }>;
@@ -47,14 +48,16 @@ function startThreads(): Thread[] | null {
 }
 
 /** Builds a ship's shape and mesh in a worker, or gives null where that can't be done. */
-export function buildShipInWorker(request: Omit<MeshRequest, 'id'>): Promise<BuiltMesh | null> {
+export function buildShipInWorker(
+	request: Omit<MeshRequest, 'id' | 'moves'>
+): Promise<BuiltMesh | null> {
 	const pool = startThreads();
 	if (!pool) return Promise.resolve(null);
 	const thread = pool.reduce((least, one) => (one.busy < least.busy ? one : least));
 	const id = next++;
 	return new Promise((resolve) => {
 		try {
-			thread.worker.postMessage({ ...request, id } satisfies MeshRequest);
+			thread.worker.postMessage({ ...request, id, moves: movesOf(request.ship) } satisfies MeshRequest);
 			thread.busy++;
 			waiting.set(id, resolve);
 		} catch {

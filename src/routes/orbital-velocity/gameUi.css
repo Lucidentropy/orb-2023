@@ -56,8 +56,9 @@
 	--game-community: #a4ec3f;
 	/* Systems with a station that pays the pilot tribute, on the map. */
 	--game-tribute: #b36bff;
-	/* Tools that only testers or only admins have, wherever they are. */
+	/* Tools that only testers, creators or admins have, wherever they are. */
 	--game-tester: #c77dff;
+	--game-creator: #ff6fae;
 	--game-admin: #ff9a4d;
 	/* Crew and electronics cards in Arcadian Stars. */
 	--game-crew: #fde047;
@@ -1301,12 +1302,17 @@
 	--orb-highlight: var(--game-tester);
 }
 
+.game-tone-creator {
+	--orb-highlight: var(--game-creator);
+}
+
 .game-tone-admin {
 	--orb-highlight: var(--game-admin);
 }
 
 /* Whatever is mixed from the highlight has to be mixed again, as the ones on .game-ui are already blue. */
 .game-tone-tester,
+.game-tone-creator,
 .game-tone-admin {
 	--orb-link: color-mix(in srgb, var(--orb-highlight) 45%, white);
 	--orb-border: color-mix(in srgb, var(--orb-highlight) 80%, transparent);

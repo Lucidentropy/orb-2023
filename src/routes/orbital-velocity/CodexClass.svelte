@@ -110,7 +110,7 @@
 				</div>
 				{#if creator}
 					<button
-						class="game-tone-admin game-btn-secondary game-btn-small"
+						class="game-tone-creator game-btn-secondary game-btn-small"
 						aria-pressed={editing}
 						onclick={() => (editing = !editing)}
 					>

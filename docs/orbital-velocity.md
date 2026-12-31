@@ -1177,9 +1177,61 @@ A pilot who's arrested on landing reads why, clicks OK, and wakes up at a penal 
 - **Makers** (`makers.ts`) each have a slogan, a place they're run from and a `background`, like the factions, and a mark (`ui/MakerMark.svelte`), a few flat shapes on a 48 by 48 grid that have to read at 18 px. The histories lean on each other and on the factions': Tally began as Hallam's counting room, Cartwright built the navy that became Bastion, and Harrow sells to both Strata and the Shoals Cooperative. Four are named after the people behind Escape Velocity and keep their older IDs: Burch Industries (`meridian`) for Matt Burch, Cartwright Fleetworks (`corran`) for Peter Cartwright of Override, Atmos Orbital (`tessaly`) for the ATMOS team of Nova, and Ambrosia Tech (`nightjar`) for Ambrosia Software. A new maker needs an entry in both files and in `MAKER_IDS`.
 - **Drive colors**: each maker has one (`makers.ts`), shown in the Codex, and every ship's exhaust starts in its maker's color, so ships can be told apart by their trails. Give new ships their maker's color.
 
-## Ship Creator
+## Ship Studio
 
-Ship Creator opens from the title screen for OV admins. It previews procedural models with the
+Ship Studio (`ship-studio/+page.svelte`, at `/orbital-velocity/ship-studio`) opens from the title
+screen for OV creators and admins, and the server answers anyone else as if it weren't there. Creators who aren't admins
+get only the ships players can see, without the hidden texts (`openShips` and `saveEdit` in `ovEdits.ts`). A select box has every
+ship, special and NPC ones included (`?ship=` in the address), and the ship shows from any angle at full
+detail (`shipView.ts`), up to 8 times enlarged, over a floor grid at its lowest point. The camera
+angles at the top right (`ViewPicker.svelte`) are the outlines a target has in the game, drawn on the fly
+from each side with `drawTopView`. The tabs are Model
+(its parts), Movement, Stats and Text. The last three (`ShipTuner.svelte`) change the page's own copy of the
+ship at once, and Save sends them to `ov_edits`, live for everyone. Unsaved changes stay while other tabs
+and ships are open, and turn their tab yellow. A stat's slider ends at about three times what the ship has,
+and stretches after a save.
+
+**Test flight** (`TestFlight.svelte`, `testFlight.ts`), under the Movement tab, flies the picked ship by a plain moon, with random
+ships passing by that can't be targeted or hit. It reads the ship's stats every frame, so a slider is
+felt right away, saved or not. Nothing in it reaches the server.
+
+**Look and controls** follow Blender, with far fewer options, as the maintainer wants a 3D editor's feel there. The page
+has its own look in `studio.css`, with the game's blues (the maintainer turned down Blender's grays). In the Model tab, dragging
+selects with a box (Shift adds, Ctrl takes away), the right or middle button turns the view and with Shift slides it, and G and S move and scale
+with the mouse until a click, along X, Y or Z and by a typed amount if wanted (`modal` in `+page.svelte`). The arrow keys nudge what's picked along the axis that looks closest to that way
+from the current angle, and Page Up and Page Down nudge it in height (`nudge`). The bar at the
+bottom lists the keys that work at the moment. Save buttons are the only green ones.
+
+The view counts what it draws (triangles and draw calls from `gpuMeter.ts`, moving parts and lights included) and can draw any of the model's
+three `DETAIL_LEVELS` up close, or switch by size as the game does (`level` in `ShipRenderer`). The FPS meter
+(`Performance.svelte`) needs the view to draw all the time. With it off, it only draws when something changes.
+
+The Text tab also has the ship's `purpose` and `reference`. Those are `hidden` fields in `gameEdits.ts`: only admins can save them, and
+the Codex form leaves them out.
+
+**Parts**: in the Model tab, a click on the ship picks the part under it (`pickPart.ts`) and shows its ID, six letters and
+digits made from its shape and place (`partId` in `partMoves.ts`). To find the part in the code, build the
+ship with `SHIPS[id].model.build` and look for that ID. The arrows on it (`MoveArrows.svelte`) pull it along one axis, slower with Shift.
+A ship that takes long to build shows only the part's outline moving until it's let go. A right click
+(`PartMenu.svelte`) copies its ID or material, picks the part behind it and removes it, and Ctrl+Z undoes
+(`partEdits.ts`). Shift-click picks more parts, and a dragged box
+picks every part that's all the way inside the box, hidden ones included. A group moves and scales as one
+around its middle (`partGroup.ts`). A part that's drawn on both sides stays put sideways when both copies are in
+a group, as they can only mirror each other. `PartPanel.svelte` nudges and resizes what's picked and changes one
+part's color, surface and gloss, and Save keeps every changed part of the ship in `ov_edits` as one text (kind
+`parts`). `ships.ts` wraps each model's `build` to
+make the changes, and the mesh worker gets them with each request. A part that's later reshaped or moved in
+the code gets a new ID, so its changes stop counting. Games already running show it after a reload. Belts
+and salvage arms can't be picked.
+
+Under the parts, `Variations.svelte` has a control for each of the model's `details`, with Randomize and a way back to
+the usual look. It only changes what the page shows. A part that a detail reshapes or moves has another ID in each
+variation, so its changes count only where it looks the same.
+
+## Procedural ships
+
+Procedural ships, which used to be called Ship Creator, opens from the Ship Studio. Its address is still
+`/orbital-velocity/ship-creator`, so shared links keep working. It previews procedural models with the
 usual ship renderer. The preview owns its ship class and fitting data for the duration of the page.
 New ship rolls a new seed. Keep overrides carries the current slider edits to the next ship. Copy
 copies the seed text. Press Enter to apply a typed seed. The controls use the same tabs, sliders

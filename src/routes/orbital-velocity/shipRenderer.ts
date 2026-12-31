@@ -832,6 +832,8 @@ export class ShipRenderer {
 	vintage = false;
 	/** Whether ships get their full detail however small they are, for pictures rather than the game. */
 	finest = false;
+	/** Always draws ships with this one of `DETAIL_LEVELS`, to look at it up close. */
+	level: number | null = null;
 	/** Whether ships that aren't built yet are built in the background, and left out until then. */
 	lazy = false;
 	/** Whether ships cast shadows on each other, which only makes sense where they share a system. */
@@ -1809,7 +1811,8 @@ export class ShipRenderer {
 			reach = Math.max(reach, Math.hypot(dx, dy) / half + (pieces![i]?.radius ?? 0) + 0.05);
 		// The simplest meshes that still look right for a ship this many pixels long.
 		const pixels = stats.length * stage.scale * graphics.shipDetail;
-		const level = this.finest ? 0 : DETAIL_PIXELS.findIndex((least) => pixels >= least);
+		const level =
+			this.level ?? (this.finest ? 0 : DETAIL_PIXELS.findIndex((least) => pixels >= least));
 		const heading = this.drawnHeading(ship.angle);
 		const arms =
 			whole && !pieces && !wreck?.gone

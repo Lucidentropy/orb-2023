@@ -149,7 +149,7 @@
 					{/if}
 				</div>
 				{#if creator || (local && tunable)}
-					<div class="game-tone-admin flex gap-2">
+					<div class="game-tone-creator flex gap-2">
 						{#if creator}
 							<button
 								class="game-btn-secondary game-btn-small"
@@ -161,7 +161,7 @@
 						{/if}
 						{#if local && tunable}
 							<button
-								class="game-btn-secondary game-btn-small"
+								class="game-tone-admin game-btn-secondary game-btn-small"
 								aria-pressed={tuning}
 								onclick={() => (tuning = !tuning)}
 							>

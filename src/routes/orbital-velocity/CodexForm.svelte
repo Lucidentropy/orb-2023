@@ -27,14 +27,16 @@
 	const fields = $derived.by(() => {
 		void version;
 		return records.flatMap(({ kind, id }) =>
-			editFields(kind, id).map((field) => ({
-				kind,
-				id,
-				field,
-				value: shownAs(field, currentValue(kind, id, field.path)),
-				own: shownAs(field, ownValue(kind, id, field.path)),
-				edited: isEdited(kind, id, field.path)
-			}))
+			editFields(kind, id)
+				.filter(({ hidden }) => !hidden)
+				.map((field) => ({
+					kind,
+					id,
+					field,
+					value: shownAs(field, currentValue(kind, id, field.path)),
+					own: shownAs(field, ownValue(kind, id, field.path)),
+					edited: isEdited(kind, id, field.path)
+				}))
 		);
 	});
 	const texts = $derived(fields.filter(({ field }) => field.type !== 'number'));
@@ -114,7 +116,7 @@
 	{/if}
 {/snippet}
 
-<section class="game-tone-admin game-well m-0 flex flex-col gap-4 p-4" aria-label="Edit">
+<section class="game-tone-creator game-well m-0 flex flex-col gap-4 p-4" aria-label="Edit">
 	<div class="flex flex-wrap items-baseline justify-between gap-2">
 		<p class="m-0 text-orb-muted">
 			A change is saved when you leave the field, and it’s live for everyone right away.

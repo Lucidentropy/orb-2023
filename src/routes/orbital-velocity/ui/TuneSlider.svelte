@@ -42,10 +42,36 @@
 	let filled = $derived(
 		Math.min(1, Math.max(0, (shown - control.min) / (control.max - control.min || 1)))
 	);
+
+	const nudge = $derived.by(() => {
+		const steps = (control.max - control.min) / control.step / 100;
+		if (!(steps > 1)) return control.step;
+		const ten = 10 ** Math.floor(Math.log10(steps));
+		return control.step * ten * [1, 2, 5, 10].find((one) => one * ten >= steps * 0.999)!;
+	});
+
+	function nudgeBy(way: number) {
+		const next = Math.min(control.max, Math.max(control.min, shown + way * nudge));
+		onchange(toStored(control, Number(next.toPrecision(10))));
+		onrelease();
+	}
 </script>
 
 {#snippet randomButton()}
 	{#if dice && !disabled}<RandomButton {label} onclick={() => dice.one(roll)} />{/if}
+{/snippet}
+
+{#snippet nudgeButton(way: number)}
+	<button
+		class="nudge"
+		type="button"
+		tabindex="-1"
+		aria-label="{label}, {way < 0 ? 'down' : 'up'} a little"
+		disabled={disabled || (way < 0 ? shown <= control.min : shown >= control.max)}
+		onclick={() => nudgeBy(way)}
+	>
+		<svg viewBox="0 0 8 12" aria-hidden="true"><path d={way < 0 ? 'M7 1v10L1 6z' : 'M1 1v10l6-5z'} /></svg>
+	</button>
 {/snippet}
 
 {#if control.names && display === undefined}
@@ -74,19 +100,23 @@
 				<label for={id}>
 					{label}{#if note}<span class="note">{note}</span>{/if}
 				</label>
-				<input
-					{id}
-					type="range"
-					style:--filled={filled}
-					min={control.min}
-					max={control.max}
-					step={control.step}
-					value={shown}
-					{disabled}
-					aria-valuetext={display}
-					oninput={(e) => onchange(toStored(control, e.currentTarget.valueAsNumber))}
-					onpointerup={onrelease}
-				/>
+				<div class="track">
+					{@render nudgeButton(-1)}
+					<input
+						{id}
+						type="range"
+						style:--filled={filled}
+						min={control.min}
+						max={control.max}
+						step={control.step}
+						value={shown}
+						{disabled}
+						aria-valuetext={display}
+						oninput={(e) => onchange(toStored(control, e.currentTarget.valueAsNumber))}
+						onpointerup={onrelease}
+					/>
+					{@render nudgeButton(1)}
+				</div>
 				{#if display !== undefined}
 					<output for={id} class="amount text-sm text-white">{display}</output>
 				{:else}
@@ -193,10 +223,45 @@
 		outline: none;
 	}
 
+	.track {
+		display: flex;
+		grid-column: 1 / -1;
+		min-width: 0;
+		align-items: center;
+		gap: 0.125rem;
+	}
+
+	.nudge {
+		display: grid;
+		width: 1.25rem;
+		height: 1.5rem;
+		flex: none;
+		place-items: center;
+		border: 0;
+		background: none;
+		padding: 0;
+		color: var(--orb-muted);
+		cursor: pointer;
+	}
+
+	.nudge:hover:not(:disabled) {
+		color: white;
+	}
+
+	.nudge:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+
+	.nudge svg {
+		width: 0.5rem;
+		fill: currentColor;
+	}
+
 	input[type='range'] {
 		--thumb: 0.5rem;
-		grid-column: 1 / -1;
-		width: 100%;
+		min-width: 0;
+		flex: 1;
 		height: 1.25rem;
 		margin: 0;
 		appearance: none;
@@ -234,12 +299,12 @@
 	}
 
 	/* Side by side, so that a list of them lines up in columns. */
-	@container (width >= 21rem) {
+	@container (width >= 25rem) {
 		.slider {
 			grid-template-columns: 9.5rem 1fr auto;
 		}
 
-		input[type='range'] {
+		.track {
 			grid-column: auto;
 		}
 	}

@@ -83,7 +83,7 @@ async function shipWire(id: ShipClassId, look: ShipLook): Promise<Wire> {
 }
 
 /** The triangles of a plain version of a ship: three corners each, to the right, toward the nose and up. */
-async function shipShape(id: ShipClassId, look: ShipLook): Promise<Float32Array> {
+export async function shipShape(id: ShipClassId, look: ShipLook): Promise<Float32Array> {
 	const { model } = SHIPS[id];
 	const mesh = buildShipMesh(
 		atRest(model.build(look.details)),

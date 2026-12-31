@@ -19,6 +19,8 @@ export const SCREENS = [
 /** The dev-only Sandbox's own address, /orbital-velocity/test, which opens straight into it. */
 export const SANDBOX_SCREEN = 'test';
 export const SANDBOX_PATH = `/orbital-velocity/${SANDBOX_SCREEN}`;
+export const SHIP_STUDIO_PATH = '/orbital-velocity/ship-studio';
+/** Procedural ships, a section of the Ship Studio with a page of its own. */
 export const SHIP_CREATOR_PATH = '/orbital-velocity/ship-creator';
 
 export type Screen = (typeof SCREENS)[number];

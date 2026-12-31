@@ -5202,6 +5202,8 @@ export interface WorldChanges {
 /** The kinds of records that creators can change in the Codex. A story is what's written for a page of it. */
 export type EditKind =
 	| 'ship'
+	/** Where a ship's parts have been moved to. */
+	| 'parts'
 	| 'outfit'
 	| 'weapon'
 	| 'ammo'
