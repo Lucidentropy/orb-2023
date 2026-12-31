@@ -1149,6 +1149,11 @@
 									{formatCredits(askingPrice(ship.id))}
 								</span>
 							</div>
+							{#if askingPrice(ship.id) < shipPrice(ship.id)}
+								<s class="text-right text-sm whitespace-nowrap text-orb-subtle tabular-nums"
+									>{formatCredits(shipPrice(ship.id))}</s
+								>
+							{/if}
 							<div class="flex items-baseline justify-between gap-4">
 								<span class="game-label">Your credits</span>
 								<span class="text-sm whitespace-nowrap text-orb-muted tabular-nums"

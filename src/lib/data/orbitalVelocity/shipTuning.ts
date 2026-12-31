@@ -135,7 +135,7 @@ export const SPEC_NUMBERS: Record<Exclude<keyof ShipSpecs, 'specialty'>, NumberC
 		max: 10,
 		step: 0.5
 	},
-	price: { label: 'Price (credits)', min: 0, max: 100000000, step: 1000 }
+	price: { label: 'Hull price (credits)', min: 0, max: 100000000, step: 1000 }
 };
 
 export const FLAGS: Record<keyof ShipFlags, string> = {

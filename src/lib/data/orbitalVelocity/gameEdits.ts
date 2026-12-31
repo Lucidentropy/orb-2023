@@ -12,6 +12,7 @@ import { isObject } from './lookTuning';
 import { SHIP_MAKERS } from './makers';
 import { OUTFITS } from './outfits';
 import { PART_MOVES } from './partMoves';
+import { forgetShipPrices } from './prices';
 import { REGIONS } from './regions';
 import { SHIPS } from './ships';
 import { SPEC_NUMBERS, STAT_NUMBERS } from './shipTuning';
@@ -268,6 +269,7 @@ export function setGameEdits(edits: GameEdit[]): void {
 		own.set(keyOf(edit), { edit, value: now });
 		putAt(record, field, value);
 	}
+	forgetShipPrices();
 }
 
 /** The changes that count at the moment. */

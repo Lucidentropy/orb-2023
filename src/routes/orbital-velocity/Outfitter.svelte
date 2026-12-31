@@ -1066,9 +1066,14 @@
 								<span
 									class="game-text text-2xl leading-none whitespace-nowrap text-white tabular-nums"
 								>
-									{formatCredits(Math.round(item.price * (1 - discount)))}
+									{formatCredits(lessDiscount(item.price, discount))}
 								</span>
 							</div>
+							{#if lessDiscount(item.price, discount) < item.price}
+								<s class="text-right text-sm whitespace-nowrap text-orb-subtle tabular-nums"
+									>{formatCredits(item.price)}</s
+								>
+							{/if}
 							{#if !low.current}
 								<div class="flex items-baseline justify-between gap-4">
 									<span class="game-label">Your credits</span>

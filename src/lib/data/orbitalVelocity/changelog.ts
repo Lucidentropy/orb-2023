@@ -21,6 +21,8 @@ export const CHANGELOG: Release[] = [
 			'Scenic Route: stamps have a gold version now, for going there in a Nomad ship. You still get the normal one in any ship. For stamps you already have, go back in a Nomad ship to get the gold one.',
 			'Your name and the number of pilots in the system no longer show at the bottom left while you’re landed or in the menu. In flight, both are still in the panel under the radar.',
 			'The bottom of the landing screen says how many people are online. Click it to see who and where they are. Cargo, passengers and ammo are stacked there now to make room.',
+			'A ship’s own page in the Codex shows the same price as the shipyard. It used to leave out the weapons the ship comes with.',
+			'When a port gives you a discount, the shipyard and outfitter show the original price crossed out under yours.',
 			'Ships no longer offer to help with your shield while you’re cloaked, or while it recharges afterward.'
 		]
 	},

@@ -56,6 +56,7 @@ import { OBJECT_SCIENCE } from './objectScience';
 import { outfitIcon } from './outfitIcons';
 import { MOUNTS, OUTFIT_GROUPS, OUTFITS, WEAPON_GROUPS } from './outfits';
 import { isBlackHole, isSun, PHENOMENA } from './phenomena';
+import { shipPrice } from './prices';
 import { RARITIES, type RarityId } from './rarities';
 import { factionOf, regionOf, REGIONS } from './regions';
 import { relicOf } from './relics';
@@ -539,7 +540,12 @@ export function codexSections({
 								.map(({ name }): [string, string] => ['Elite ship of', name]),
 							...company(id, admin),
 							['Tier', String(tierOf(ship))],
-							['Price', ship.notSold ? 'Not for sale' : formatCredits(specs.price)],
+							[
+								'Price',
+								ship.special || ship.notSold || ship.npcOnly
+									? 'Not for sale'
+									: formatCredits(shipPrice(id))
+							],
 							['Shield', specs.shield.toLocaleString('en-US')],
 							['Hull', specs.health.toLocaleString('en-US')],
 							['Top speed', `${stats.maxSpeed} m/s`],

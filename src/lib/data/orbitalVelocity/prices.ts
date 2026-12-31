@@ -374,6 +374,9 @@ export function shipPrice(id: ShipClassId): number {
 	return fitted.get(id)!;
 }
 
+/** Has every ship's price worked out again, for when the numbers it comes from change. */
+export const forgetShipPrices = (): void => fitted.clear();
+
 /** What a ship and everything on it is taken in for against another. */
 export const tradeInOf = (ship: SavedShip): number =>
 	Math.round((SHIPS[ship.shipClass].specs.price + fitValue(ship)) * SHOP.tradeIn);

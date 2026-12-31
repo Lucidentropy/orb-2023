@@ -8,13 +8,14 @@ const { activeEdits, currentValue, editFields, mayBe, setGameEdit, setGameEdits 
 const { SHIPS } = await data('ships');
 const { OUTFITS } = await data('outfits');
 const { WEAPONS } = await data('weapons');
-const { GOODS } = await data('goods');
+const { formatCredits, GOODS } = await data('goods');
 const { FACTIONS } = await data('factions');
 const { HELMETS } = await data('helmets');
 const { SPECIAL_PILOTS } = await data('specialPilots');
 const { SYSTEMS } = await data('systems/index');
 const { relicOf } = await data('relics');
 const { ELITES } = await data('elites');
+const { shipPrice } = await data('prices');
 
 const HOME = SYSTEMS[0].id;
 const all = codexSections({ admin: true, dates: null, explored: [HOME] });
@@ -135,6 +136,35 @@ describe('the Codex', () => {
 		};
 		assert.deepEqual(named(everywhere, secret), []);
 		assert.deepEqual(named(open, unseen), []);
+	});
+
+	test('gives every ship the price that shipyards ask, also after a change', () => {
+		const priceOf = (id) => {
+			const ships = entriesOf(
+				codexSections({ admin: true, dates: null, explored: [HOME] }),
+				'ships'
+			);
+			return new Map(ships.find((entry) => entry.id === id).facts).get('Price');
+		};
+		for (const { id, facts } of entriesOf(all, 'ships')) {
+			const { special, notSold, npcOnly } = SHIPS[id];
+			assert.equal(
+				new Map(facts).get('Price'),
+				special || notSold || npcOnly ? 'Not for sale' : formatCredits(shipPrice(id)),
+				id
+			);
+		}
+		const before = shipPrice('doorstop');
+		const was = SHIPS.doorstop.specs.price;
+		const edit = { kind: 'ship', id: 'doorstop', field: 'specs.price', was };
+		try {
+			setGameEdit({ ...edit, value: was + 5000 });
+			assert.equal(shipPrice('doorstop'), before + 5000);
+			assert.equal(priceOf('doorstop'), formatCredits(before + 5000));
+		} finally {
+			setGameEdits([]);
+		}
+		assert.equal(shipPrice('doorstop'), before);
 	});
 
 	test('keeps secrets from players, wherever they have been', () => {
