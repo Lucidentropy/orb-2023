@@ -87,10 +87,7 @@ describe('Two flagships home', () => {
 	test('it says who follows, and where to take them next', () => {
 		assert.deepEqual(
 			factsOf(story, 1).filter(([label]) => label === 'Follows you'),
-			[
-				['Follows you', 'Paramount, Dreadnought'],
-				['Follows you', 'Steadfast, Dreadnought, badly damaged']
-			]
+			[['Follows you', 'Paramount, Dreadnought; Steadfast, Dreadnought, badly damaged']]
 		);
 		assert.match(nextStep(story).text, /^Take Paramount and Steadfast to /);
 		const halfway = landWith(story, story.to, loader);
@@ -129,6 +126,8 @@ describe('Allies met on the way', () => {
 			const agreed = answered(asked, id, 0);
 			const [mission] = agreed.missions;
 			assert.ok(missionEscorts(agreed.missions).length);
+			const labels = factsOf(mission, 1).map(([label]) => label);
+			assert.equal(new Set(labels).size, labels.length);
 			assert.deepEqual(readPilotSave(structuredClone(agreed)).missions, [mission]);
 			assert.ok(!/[{}]|undefined/.test(mission.title + mission.description + mission.done));
 			assert.ok(landWith(mission, { system: to.system.id, port: to.port.id }, loader).done);

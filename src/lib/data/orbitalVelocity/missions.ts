@@ -1147,10 +1147,15 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 	}
 	if (tour)
 		facts.push(['Sights', tour.stops.map((stop) => sightAt(stop)?.name ?? 'Unknown').join(', ')]);
-	for (const { name, shipClass, broken } of escorts ?? [])
+	if (escorts?.length)
 		facts.push([
 			'Follows you',
-			`${name}, ${SHIPS[shipClass].name}${broken ? ', badly damaged' : ''}`
+			escorts
+				.map(
+					({ name, shipClass, broken }) =>
+						`${name}, ${SHIPS[shipClass].name}${broken ? ', badly damaged' : ''}`
+				)
+				.join('; ')
 		]);
 	if (lends) facts.push(['You fly', `${SHIPS[lends.shipClass].name}, only for this`]);
 	if (to)

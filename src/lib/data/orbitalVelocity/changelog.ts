@@ -15,7 +15,8 @@ export const CHANGELOG: Release[] = [
 			'Who’s online says when someone is talking to a bartender.',
 			'When you hail someone, friendly choices are green and hostile ones, such as demanding their cargo, are red. The rest are still blue.',
 			'F1 opens the Codex, and closes it again.',
-			'The Blockade runner is called the Valkyr now, and it has a new look. It’s darker and smoother, with gold cockpit glass around the nose, short guns on its sides, wings that angle down and open intakes on its four engines. It flies the same as before. You can read where it came from on its Background tab in the shipyard, or in the Codex.'
+			'The Blockade runner is called the Valkyr now, and it has a new look. It’s darker and smoother, with gold cockpit glass around the nose, short guns on its sides, wings that angle down and open intakes on its four engines. It flies the same as before. You can read where it came from on its Background tab in the shipyard, or in the Codex.',
+			'The game no longer crashes when you open Missions on the Status screen while two ships are following you for a mission.'
 		]
 	},
 	{

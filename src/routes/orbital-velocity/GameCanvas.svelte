@@ -1980,6 +1980,7 @@
 			ship: ownShip.shipClass,
 			mounts: ownShip.mounts,
 			outfits: ownShip.outfits,
+			missions: holdings.missions.map(({ id, kind, title }) => ({ id, kind, title })),
 			place: { x: round(me.x), y: round(me.y), vx: round(me.vx), vy: round(me.vy) },
 			target: target?.id ?? (targetShip && nameOf(targetShip)) ?? null,
 			shield: round(condition.shield),
