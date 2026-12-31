@@ -78,7 +78,8 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 
 Rules:
 
-- Blue is the interface. Other colors always mean something: green is a course, yellow is a mission, red is danger, amber is caution, and the instrument colors below belong to their bars.
+- Blue is the interface. Other colors always mean something: green is a course or something friendly, yellow is a mission, red is danger, amber is caution, and the instrument colors below belong to their bars.
+- **Choices show how they go down.** Where a player picks between things to do to or say to someone, friendly ones are green (`--orb-success`), hostile ones red (`--orb-danger`), and business and anything neutral stays blue. Color only the edge, icon and small line (`game-tile-friendly`, `game-tile-hostile`), never the whole box, and keep the wording clear without the color. Do this in anything new, and in older windows as they’re worked on.
 - **Names have colors.** Special captains are periwinkle, elite captains pink and other players teal, wherever their names show in flight (`names.ts`). Use none of them for anything else outside the card game.
 - White is for the thing being looked at or the state that's on. If everything is white, nothing is.
 - **Tester tools are purple and admin tools orange, everywhere.** Everything only they can see gets the color, so it's plain at a glance that players don't have it. `game-tone-tester` or `game-tone-admin` on a button, or around a few controls, changes the lines, text and fills inside. Entries in `RadialMenu`, `SpaceMenu` and `MainMenu` take a `tone`, and so does `GameWindow`, which colors only its kicker and streak, so what's in it still reads as usual. Something both have goes by who it's meant for. Never use the two for anything players have.
@@ -279,6 +280,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `game-btn-small`, `game-btn-icon` | The short height, and a square button with only a symbol |
 | `game-key` | A key on a button or in a line: `Jump <kbd class="game-key">J</kbd>` |
 | `game-tile`, `game-card` | A choice in a list, and its card form with a picture |
+| `game-tile-friendly`, `game-tile-hostile` | On a `game-tile`: a green or red left edge and icon, for how whoever is hailed takes it. Neutral choices stay blue |
 | `game-item`, `game-item-on` | A row with its own button, such as an upgrade to fit, and how it looks once it's on |
 | `game-stack` | Around `game-tile`s that sit against each other with no gaps, so a click always lands on one |
 | `game-pin`, `game-pin-empty` | A numbered marker on a picture, such as a hardpoint |

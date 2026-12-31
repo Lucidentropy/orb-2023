@@ -1075,6 +1075,25 @@
 	background: color-mix(in srgb, var(--game-community) 22%, transparent);
 }
 
+.game-ui .game-tile-friendly {
+	--game-mood: var(--orb-success);
+}
+
+.game-ui .game-tile-hostile {
+	--game-mood: var(--orb-danger);
+}
+
+.game-ui .game-tile:is(.game-tile-friendly, .game-tile-hostile) {
+	border-left-color: var(--game-mood);
+	color: var(--game-mood);
+}
+
+.game-ui
+	.game-tile:is(.game-tile-friendly, .game-tile-hostile):is(:hover, :focus-visible):not(:disabled) {
+	border-left-color: white;
+	color: color-mix(in srgb, var(--game-mood) 40%, white);
+}
+
 .game-ui .game-tile.game-card {
 	flex-direction: column;
 	align-items: stretch;
@@ -1119,6 +1138,10 @@
 
 .game-ui .game-tile.game-tile-community:not(.menu *) {
 	--game-fill: color-mix(in srgb, var(--game-community) 30%, var(--orb-bg-deep));
+}
+
+.game-ui .game-tile:is(.game-tile-friendly, .game-tile-hostile):not(.menu *) {
+	--game-fill: color-mix(in srgb, var(--game-mood) 30%, var(--orb-bg-deep));
 }
 
 .game-ui .game-btn-secondary:not(.menu *) {

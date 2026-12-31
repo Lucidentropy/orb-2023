@@ -3366,6 +3366,7 @@
 			options.push({
 				label: 'Which way is the closest port?',
 				icon: 'talk',
+				mood: 'friendly',
 				note: 'They mark it for you',
 				action: () => {
 					aimAt(closest);
@@ -3376,6 +3377,7 @@
 			options.push({
 				label: 'Ask for some fuel · free',
 				icon: 'liquids',
+				mood: 'friendly',
 				note: 'A jump’s worth',
 				action: () => {
 					takeFuel();
@@ -3386,6 +3388,7 @@
 		options.push({
 			label: 'I’m fine, thanks',
 			calm: true,
+			mood: 'friendly',
 			action: () => {
 				if (hail) hail = { ...hail, text: HELP_SAYS.fine, options: [] };
 			}
@@ -3401,6 +3404,7 @@
 			label: 'Register · free',
 			calm: true,
 			icon: 'held',
+			mood: 'friendly',
 			note: 'Hector stops asking',
 			action: () => {
 				hector.register();
@@ -6507,6 +6511,7 @@
 				label: 'Stop taking tribute',
 				calm: true,
 				icon: 'standing',
+				mood: 'friendly',
 				note: `It pays you ${formatCredits(tributeOf(place))} a day`,
 				action: () => ask({ type: 'tribute', port: place.id, step: 'release' })
 			});
@@ -6514,6 +6519,7 @@
 			options.push({
 				label: 'Demand tribute',
 				icon: 'standing',
+				mood: 'hostile',
 				note: `Beat ${wavesOf(place)} waves of defenders first`,
 				title: `It sends out ${wavesOf(place)} waves of defenders. Beat them all without landing or losing power, and it pays you ${formatCredits(tributeOf(place))} a day.`,
 				action: () => {
@@ -6654,6 +6660,7 @@
 			{
 				label: `Speak ${LANGUAGES[language].name} · ${Math.round(odds * 100)}%`,
 				icon: 'talk',
+				mood: 'friendly',
 				note: 'It may win them over. You get one try',
 				title: 'The more of it you know, the likelier it goes down well. You get one try.',
 				action: () => {
@@ -6679,6 +6686,7 @@
 				label: voiceFor(id)?.common === 'fluent' ? `Ask for some ${name}` : 'Ask for a translation',
 				calm: true,
 				icon: 'talk',
+				mood: 'friendly',
 				note: `You pick up a bit of ${name}`,
 				title: `They explain what they’re saying, and you pick up a bit of ${name}. Each ship teaches you once.`,
 				action: () => {
@@ -6697,6 +6705,7 @@
 				label: waiting === 1 ? 'Show them a note' : `Show them ${waiting} notes`,
 				calm: true,
 				icon: 'notes',
+				mood: 'friendly',
 				note: `They put ${waiting === 1 ? 'it' : 'them'} into Common for you`,
 				title: `They put your notes in ${name} into Common, and you pick up some of it along the way. Each ship does this once.`,
 				action: () => {
@@ -6763,6 +6772,7 @@
 				label: ASK_FOR_GAME,
 				calm: true,
 				icon: 'cards',
+				mood: 'friendly',
 				note: 'In a bar around here',
 				action: () => sendToServer({ type: 'cards', meet: id })
 			});
@@ -6784,6 +6794,7 @@
 			options.push({
 				label: 'Demand their cargo',
 				icon: 'cargo',
+				mood: 'hostile',
 				note: 'They may shoot instead',
 				title:
 					'A bigger ship and a name for fighting make them likelier to hand it over. Warships never do, and whoever refuses may shoot.',

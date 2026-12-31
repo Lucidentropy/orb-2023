@@ -7,6 +7,8 @@
 	export interface HailOption {
 		label: string;
 		icon?: StatusIconId;
+		/** How whoever answered takes it. Left out for business and anything else neutral. */
+		mood?: 'friendly' | 'hostile';
 		/** What comes of it, in a few words. */
 		note?: string;
 		/** The same in full, for the tooltip. */
@@ -263,10 +265,10 @@
 				<h3 class="game-heading mb-1">Something else</h3>
 			{/if}
 			<ul class={['m-0 grid list-none gap-1.5 p-0', !compact && 'sm:grid-cols-2']}>
-				{#each choices as { id, label, icon, note, title, worth, why, action }, at (id)}
+				{#each choices as { id, label, icon, mood, note, title, worth, why, action }, at (id)}
 					<li class="m-0">
 						<button
-							class="game-tile h-full disabled:opacity-100!"
+							class={['game-tile h-full disabled:opacity-100!', mood && `game-tile-${mood}`]}
 							{title}
 							disabled={!!why}
 							onclick={action}
@@ -280,8 +282,11 @@
 									]}>{label}</span
 								>
 								{#if why || note}
-									<span class={['block text-sm', why ? 'text-(--orb-warning)' : 'text-orb-muted']}
-										>{why ?? note}</span
+									<span
+										class={[
+											'block text-sm',
+											why ? 'text-(--orb-warning)' : !mood && 'text-orb-muted'
+										]}>{why ?? note}</span
 									>
 								{/if}
 							</span>
