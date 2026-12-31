@@ -511,6 +511,7 @@
 	import GameControls from './GameControls.svelte';
 	import HowToPlay from './HowToPlay.svelte';
 	import type { Hail, HailOption, Loot } from './HailWindow.svelte';
+	import { reportDraft } from './reportDraft.svelte';
 	import ReportIssue from './ReportIssue.svelte';
 	import type { ShipNow } from './ShipStatus.svelte';
 	import type { StatusTab } from './StatusRail.svelte';
@@ -12612,7 +12613,8 @@
 				<button
 					class="game-btn-secondary game-tone-tester"
 					aria-pressed={panel === 'report'}
-					onclick={() => press(() => togglePanel('report'))}>Report issue</button
+					onclick={() => press(() => togglePanel('report'))}
+					>{reportDraft.started ? 'Continue report' : 'Report issue'}</button
 				>
 			{/if}
 			<button class="game-btn-secondary" onclick={openMenu}>Menu</button>

@@ -11,15 +11,10 @@
 	} from '$lib/data/orbitalVelocity/issueReports';
 	import { BOUNTY } from '$lib/data/orbitalVelocity/mail';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import type {
-		IssueArea,
-		IssueHappens,
-		IssueKind,
-		IssueSeverity,
-		ShipClassId
-	} from '$lib/types/orbitalVelocity';
+	import type { IssueArea, IssueSeverity, ShipClassId } from '$lib/types/orbitalVelocity';
 	import { untrack } from 'svelte';
 	import { loadDiscordChoice } from './discordNews';
+	import { reportDraft as draft } from './reportDraft.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import HoverTip from './ui/HoverTip.svelte';
 	import IssueIcon from './ui/IssueIcon.svelte';
@@ -35,26 +30,25 @@
 
 	let { context, onclose }: Props = $props();
 
-	/** Taken when the window opens, so it's where the problem was rather than where the report was sent. */
-	const at = untrack(() => context());
+	/** Taken when a report is started, so it's where the problem was rather than where the report was sent. */
+	function takeContext() {
+		draft.context = context();
+	}
+	untrack(() => {
+		if (!draft.started) takeContext();
+	});
 
-	const ship = SHIPS[at.ship as ShipClassId]?.name;
-	const fps = (at.performance as { fps: number } | null)?.fps;
-	const errors = (at.errors as unknown[] | undefined)?.length ?? 0;
-	const recentErrors = `${errors || 'no'} recent ${errors === 1 ? 'error' : 'errors'}`;
+	const at = $derived(draft.context);
+	const ship = $derived(SHIPS[at.ship as ShipClassId]?.name);
+	const fps = $derived((at.performance as { fps: number } | null)?.fps);
+	const errors = $derived((at.errors as unknown[] | undefined)?.length ?? 0);
+	const recentErrors = $derived(`${errors || 'no'} recent ${errors === 1 ? 'error' : 'errors'}`);
 
-	let kind = $state<IssueKind>('bug');
-	let severity = $state<IssueSeverity>('annoying');
-	let happens = $state<IssueHappens>('sometimes');
-	let areas = $state<IssueArea[]>([]);
-	let summary = $state('');
-	let details = $state('');
-	let mayMessage = $state(false);
+	let summaryField = $state<HTMLInputElement>();
 	/** Null until it's known. */
 	let linked = $state<boolean | null>(null);
-	let sending = $state(false);
 	let error = $state('');
-	let sent = $state<number | null>(null);
+	let sent = $state<{ id: number; mayMessage: boolean } | null>(null);
 
 	const SEVERITY_COLORS: Record<IssueSeverity, string> = {
 		minor: 'var(--orb-highlight)',
@@ -64,7 +58,7 @@
 	};
 	const severities = ISSUE_SEVERITIES.map((one) => ({ ...one, color: SEVERITY_COLORS[one.id] }));
 
-	const prompt = $derived(ISSUE_PROMPTS[kind]);
+	const prompt = $derived(ISSUE_PROMPTS[draft.kind]);
 
 	loadDiscordChoice().then(
 		(choice) => (linked = choice.linked),
@@ -72,12 +66,22 @@
 	);
 
 	function toggleArea(area: IssueArea) {
-		areas = areas.includes(area) ? areas.filter((one) => one !== area) : [...areas, area];
+		draft.areas = draft.areas.includes(area)
+			? draft.areas.filter((one) => one !== area)
+			: [...draft.areas, area];
+	}
+
+	function discard() {
+		draft.clear();
+		error = '';
+		takeContext();
+		summaryField?.focus({ preventScroll: true });
 	}
 
 	async function send() {
-		if (!summary.trim() || sending) return;
-		sending = true;
+		if (!draft.summary.trim() || draft.sending) return;
+		const { kind, severity, happens, areas, summary, details, mayMessage } = draft;
+		draft.sending = true;
 		error = '';
 		try {
 			const res = await fetch('/api/orbital-velocity/reports', {
@@ -97,11 +101,12 @@
 			});
 			const body = await res.json().catch(() => ({}));
 			if (!res.ok) throw new Error(body.message ?? `The server said ${res.status}.`);
-			sent = body.id;
+			sent = { id: body.id, mayMessage };
+			draft.clear();
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'It could not be sent.';
 		} finally {
-			sending = false;
+			draft.sending = false;
 		}
 	}
 </script>
@@ -116,8 +121,9 @@
 	{#if sent !== null}
 		<div class="game-empty" role="status">
 			<StatusIcon icon="held" class="size-12 text-orb-highlight" />
-			<span class="text-2xl text-white">Report #{sent} sent. Thanks!</span>
-			{#if mayMessage}<span class="text-base">Orbot can message you about it on Discord.</span>{/if}
+			<span class="text-2xl text-white">Report #{sent.id} sent. Thanks!</span>
+			{#if sent.mayMessage}<span class="text-base">Orbot can message you about it on Discord.</span
+				>{/if}
 		</div>
 	{:else}
 		<div class="report grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -127,8 +133,8 @@
 						<button
 							type="button"
 							class="game-tile game-card items-center! justify-center text-center! leading-tight!"
-							aria-pressed={id === kind}
-							onclick={() => (kind = id)}
+							aria-pressed={id === draft.kind}
+							onclick={() => (draft.kind = id)}
 						>
 							<IssueIcon icon={id} class="size-7" />
 							<span class="text-white">{label}</span>
@@ -139,14 +145,15 @@
 					<span class="flex items-baseline justify-between">
 						<span class="text-lg text-white">{prompt.title}</span>
 						<span class="text-sm text-(--orb-subtle) tabular-nums" aria-hidden="true"
-							>{summary.length}/{SUMMARY_LENGTH}</span
+							>{draft.summary.length}/{SUMMARY_LENGTH}</span
 						>
 					</span>
 					<input
 						class="game-field min-h-(--game-control)! text-lg!"
 						maxlength={SUMMARY_LENGTH}
 						placeholder={prompt.example}
-						bind:value={summary}
+						bind:this={summaryField}
+						bind:value={draft.summary}
 						{@attach (node) => node.focus({ preventScroll: true })}
 						onkeydown={(event) => event.key === 'Enter' && void send()}
 					/>
@@ -159,7 +166,7 @@
 						class="game-field min-h-20 flex-1 resize-none"
 						maxlength={DETAILS_LENGTH}
 						placeholder={prompt.details}
-						bind:value={details}
+						bind:value={draft.details}
 					></textarea>
 				</label>
 				<div class="game-labelled">
@@ -167,8 +174,8 @@
 					<Segmented
 						label="How bad"
 						options={severities}
-						value={severity}
-						onpick={(id) => (severity = id)}
+						value={draft.severity}
+						onpick={(id) => (draft.severity = id)}
 					/>
 				</div>
 				<div class="game-labelled">
@@ -176,8 +183,8 @@
 					<Segmented
 						label="How often"
 						options={ISSUE_HAPPENS}
-						value={happens}
-						onpick={(id) => (happens = id)}
+						value={draft.happens}
+						onpick={(id) => (draft.happens = id)}
 					/>
 				</div>
 			</div>
@@ -192,7 +199,7 @@
 								<input
 									class="game-check-box"
 									type="checkbox"
-									checked={areas.includes(area.id)}
+									checked={draft.areas.includes(area.id)}
 									onchange={() => toggleArea(area.id)}
 								/>
 								<IssueIcon icon={area.id} class="size-4 text-orb-highlight" />
@@ -214,18 +221,18 @@
 						>
 						<p class="m-0 mt-1">
 							Your ship, system, place, standing, escorts and any ships you’re fighting, as they
-							were when this opened. Also your browser, graphics card, screen, options, how fast the
-							game was running, recent errors and where you were if the game closed by itself last
-							time.
+							were when you started this report. Also your browser, graphics card, screen, options,
+							how fast the game was running, recent errors and where you were if the game closed by
+							itself last time.
 						</p>
 					</details>
 				</div>
 				<div class="game-rule">
 					<Toggle
 						label="Orbot may message me on Discord"
-						checked={mayMessage}
+						checked={draft.mayMessage}
 						disabled={!linked}
-						onchange={(on) => (mayMessage = on)}
+						onchange={(on) => (draft.mayMessage = on)}
 					/>
 					<p class="m-0 text-sm text-(--orb-subtle)">
 						{#if linked === false}
@@ -257,7 +264,7 @@
 	{#snippet status()}
 		{#if error}
 			<span class="game-error" role="alert">{error}</span>
-		{:else if sent === null && !summary.trim()}
+		{:else if sent === null && !draft.summary.trim()}
 			One line is enough to send it.
 		{/if}
 	{/snippet}
@@ -265,9 +272,16 @@
 		{#if sent !== null}
 			<button class="game-btn-primary" onclick={onclose}>Close</button>
 		{:else}
-			<button class="game-btn-secondary" onclick={onclose}>Cancel</button>
-			<button class="game-btn-primary" disabled={!summary.trim() || sending} onclick={send}
-				>{sending ? 'Sending…' : 'Send report'}</button
+			{#if draft.started}
+				<button class="game-btn-secondary" disabled={draft.sending} onclick={discard}
+					>Discard</button
+				>
+			{/if}
+			<button class="game-btn-secondary" onclick={onclose}>Close</button>
+			<button
+				class="game-btn-primary"
+				disabled={!draft.summary.trim() || draft.sending}
+				onclick={send}>{draft.sending ? 'Sending…' : 'Send report'}</button
 			>
 		{/if}
 	{/snippet}
