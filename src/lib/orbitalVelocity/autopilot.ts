@@ -8,6 +8,10 @@ const CLOSE_ENOUGH = 20;
 const AIM = 0.2;
 /** Share of the full brake that stopping is planned with, to leave some to spare. */
 const BRAKES = 0.92;
+/** Share of the full brake that has to be needed before it starts to slow down, so it doesn't stop short. */
+const FIRM = 0.99;
+/** How straight at its destination a ship has to be going to wait for that, as a cosine. */
+const STRAIGHT = 0.995;
 /** How far around rocks it steers, in pixels, and how many seconds ahead it looks for them. */
 const ROCK_ROOM = 30;
 const LOOK_AHEAD = 1.5;
@@ -83,6 +87,7 @@ export function steerClear(
  */
 export class Autopilot {
 	private braking = false;
+	private slowing = false;
 	private burning = false;
 	private aimed = false;
 
@@ -139,8 +144,17 @@ export class Autopilot {
 
 		const flip = retros ? 0 : Math.abs(shortestTurn(ship.angle, headingOf(-vx, -vy))) / turnRate;
 		const stopping = speed ** 2 / (2 * acceleration * BRAKES) + speed * flip;
-		if (speed < slow) this.braking = false;
+		if (speed < slow) this.braking = this.slowing = false;
 		else if (stopping >= distance) this.braking = true;
+		if (this.braking && !this.slowing) {
+			const needed = speed ** 2 / (2 * acceleration * FIRM);
+			const straight = vx * dx + vy * dy >= STRAIGHT * speed * distance;
+			this.slowing = needed >= distance || !straight;
+		}
+		if (this.braking && !this.slowing) {
+			turnTo(retros ? headingOf(vx, vy) : headingOf(-vx, -vy));
+			return false;
+		}
 		if (this.braking && retros) {
 			turnTo(headingOf(vx, vy));
 			const kept = Math.max(0, 1 - (acceleration * dt) / speed);

@@ -208,7 +208,7 @@ describe('NPC traffic', () => {
 		const traffic = new Traffic(system, 100000);
 		assert.ok(traffic.traders.length > 0);
 		const arrived = new Set();
-		for (let i = 1; i <= 200; i++) {
+		for (let i = 1; i <= 400; i++) {
 			traffic.step(100000 + i * 50, 0.05);
 			assert.ok(traffic.traders.length <= 2);
 			for (const { ship: s, id } of traffic.traders) {

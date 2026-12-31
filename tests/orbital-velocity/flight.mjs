@@ -349,6 +349,26 @@ describe('Autopilot', () => {
 			}
 		);
 	}
+	for (const retros of [false, true])
+		test(`stops only once, however far it goes, ${retros ? 'using retros' : 'by flipping'}`, () => {
+			const { stats: azimuth } = SHIPS.azimuth;
+			for (const distance of [300, 800, 3000, 12000]) {
+				const s = ship();
+				const pilot = new Autopilot({ x: distance, y: 0 });
+				let stops = 0;
+				let moving = false;
+				for (let frame = 0; frame < 60 * 60; frame++) {
+					if (pilot.steer(s, azimuth, 1 / 60, clear, retros)) break;
+					fly(s, azimuth.acceleration, azimuth.maxSpeed, 1 / 60);
+					const moves = Math.hypot(s.vx, s.vy) > 20;
+					if (moving && !moves) stops++;
+					moving = moves;
+				}
+				assert.ok(Math.abs(s.x - distance) < 23, `${distance}: ended at ${s.x}`);
+				assert.equal(Math.hypot(s.vx, s.vy), 0);
+				assert.equal(stops, 1, `${distance}: stopped ${stops} times`);
+			}
+		});
 	test('steers away from a rock just right of the flight path before burning', () => {
 		const s = ship();
 		const pilot = new Autopilot({ x: 0, y: -900 });
