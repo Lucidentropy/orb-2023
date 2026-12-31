@@ -13,6 +13,9 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 	lancet: null,
 
 	shuttle: 'nomad',
+	'tide-hop': 'nomad',
+	foldwing: 'nomad',
+	clinker: 'nomad',
 	puffin: 'nomad',
 
 	miner: 'miner',
@@ -109,6 +112,9 @@ export const OPEN_TIERS = 3;
  */
 export const SHIP_TIERS: Partial<Record<ShipClassId, number>> = {
 	shuttle: 1,
+	'tide-hop': 1,
+	foldwing: 1,
+	clinker: 1,
 	puffin: 2,
 
 	miner: 1,

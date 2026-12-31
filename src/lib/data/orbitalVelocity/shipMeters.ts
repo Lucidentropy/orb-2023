@@ -7,6 +7,9 @@ import type { ShipClassId } from '$lib/types/orbitalVelocity';
  */
 export const SHIP_METERS: Record<ShipClassId, number> = {
 	shuttle: 9,
+	'tide-hop': 9.1,
+	foldwing: 8.9,
+	clinker: 9,
 	scout: 20,
 	courier: 26,
 	fighter: 19,

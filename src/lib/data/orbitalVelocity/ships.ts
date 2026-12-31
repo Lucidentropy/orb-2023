@@ -85,6 +85,7 @@ import {
 	TANKER
 } from './traderShips';
 import { VISE } from './vise';
+import { CLINKER, FOLDWING, TIDE_HOP } from './starterShuttles';
 import { WAYBILL } from './waybill';
 import { BATTLECRUISER, CORVETTE, CRUISER, DESTROYER, DREADNOUGHT, SPEARHEAD } from './warships';
 import { BRICK, DEFENSE_PLATFORM, THRESHOLD, WREN } from './specialShips';
@@ -157,6 +158,9 @@ function shipClass(design: ShipDesign): ShipClass {
 
 export const SHIPS: Record<ShipClassId, ShipClass> = {
 	shuttle: shipClass(SHUTTLE),
+	'tide-hop': shipClass(TIDE_HOP),
+	foldwing: shipClass(FOLDWING),
+	clinker: shipClass(CLINKER),
 	scout: shipClass(SCOUT),
 	courier: shipClass(COURIER),
 	fighter: shipClass(FIGHTER),

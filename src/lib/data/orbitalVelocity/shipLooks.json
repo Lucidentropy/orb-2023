@@ -12,6 +12,19 @@
 	"shuttle": {
 		"wear": 0.15
 	},
+	"tide-hop": {
+		"wear": 0.08,
+		"panelLines": 0.14
+	},
+	"foldwing": {
+		"wear": 0.07,
+		"panelLines": 0.1,
+		"finish": 2
+	},
+	"clinker": {
+		"wear": 0.18,
+		"panelLines": 0.22
+	},
 	"scout": {
 		"panelLines": 0.3
 	},

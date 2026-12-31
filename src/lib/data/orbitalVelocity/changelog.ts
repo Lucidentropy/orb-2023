@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.81',
+		date: '2026-12-30',
+		changes: [
+			'Three more small ships are in the Nomad class at tier 1, next to the Shuttlecraft. The Tide Hop takes 8 passengers and 9 t of cargo for 10,200 cr. The Foldwing takes 6 passengers and 8 t for 10,400 cr, and is the fastest of them. The Clinker takes 4 passengers and 11 t for 9,800 cr, has the most hull, and is the slowest. You’ll see other pilots flying them too.'
+		]
+	},
+	{
 		version: 'v0.004.80',
 		date: '2026-12-30',
 		changes: [

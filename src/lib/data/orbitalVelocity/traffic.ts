@@ -45,7 +45,10 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 		name: 'Light traders',
 		description: 'Small cargo ships making short runs between nearby systems.',
 		ships: {
-			shuttle: 3,
+			shuttle: 0.9,
+			'tide-hop': 0.55,
+			foldwing: 0.65,
+			clinker: 0.9,
 			courier: 2,
 			'light-freighter': 3,
 			clipper: 2,
@@ -87,7 +90,10 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 			petrel: 3,
 			transit: 2,
 			jitney: 2,
-			shuttle: 2,
+			shuttle: 0.6,
+			'tide-hop': 0.75,
+			foldwing: 0.45,
+			clinker: 0.2,
 			clipper: 1
 		},
 		fleets: ['liner', 'belvedere', 'petrel']

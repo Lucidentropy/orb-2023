@@ -1,6 +1,9 @@
 {
 	"ships": {
 		"shuttle": {"name":"Shuttlecraft","added":"2026-12-19T20:02:10Z","modified":"2026-12-30T13:38:32Z","print":"t89bu4"},
+		"tide-hop": {"name":"Tide Hop","added":"2026-12-31T02:12:39Z","modified":"2026-12-31T02:12:39Z","print":"w2i6ah"},
+		"foldwing": {"name":"Foldwing","added":"2026-12-31T02:12:39Z","modified":"2026-12-31T02:12:39Z","print":"axwvn6"},
+		"clinker": {"name":"Clinker","added":"2026-12-31T02:12:39Z","modified":"2026-12-31T02:12:39Z","print":"3lbohk"},
 		"scout": {"name":"Scout","added":"2026-12-19T20:02:10Z","modified":"2026-12-29T16:26:45Z","print":"1r4lato"},
 		"courier": {"name":"Courier","added":"2026-12-19T20:02:10Z","modified":"2026-12-30T13:14:29Z","print":"15e9x0i"},
 		"fighter": {"name":"Fighter","added":"2026-12-19T20:02:10Z","modified":"2026-12-29T23:42:11Z","print":"t8m07o"},

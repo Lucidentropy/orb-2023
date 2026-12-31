@@ -2009,6 +2009,51 @@
 				"above": 40.400000000000006,
 				"below": 18
 			}
+		},
+		"tide-hop": {
+			"key": "1gun6k9",
+			"version": "ogza14",
+			"reach": {
+				"left": 17.11,
+				"right": 16.095,
+				"top": 8.844999999999999,
+				"bottom": 10.3675
+			},
+			"stand": {
+				"around": 17.132352358681185,
+				"above": 4.857499999999998,
+				"below": 4.785
+			}
+		},
+		"foldwing": {
+			"key": "ykfnsj",
+			"version": "pguryh",
+			"reach": {
+				"left": 16.1675,
+				"right": 13.920000000000002,
+				"top": 8.555,
+				"bottom": 7.830000000000002
+			},
+			"stand": {
+				"around": 16.12646232242994,
+				"above": 3.987499999999997,
+				"below": 4.857500000000002
+			}
+		},
+		"clinker": {
+			"key": "143odtr",
+			"version": "1oczgvp",
+			"reach": {
+				"left": 15.8775,
+				"right": 16.3125,
+				"top": 9.0625,
+				"bottom": 10.005000000000003
+			},
+			"stand": {
+				"around": 16.714053413068143,
+				"above": 4.785,
+				"below": 4.857500000000002
+			}
 		}
 	},
 	"weapons": {

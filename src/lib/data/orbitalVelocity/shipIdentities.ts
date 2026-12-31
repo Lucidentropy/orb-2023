@@ -8,6 +8,9 @@ import type { ShipClassId } from '$lib/types/orbitalVelocity';
 export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	shuttle:
 		'A used cargo van that flies: a square box with a two-seat cab, a sliding door from another van, a loaded roof rack, back doors with a step, and an engine bolted to each side. Hyper practical, a bit scuffed, and somebody’s first ship.',
+	'tide-hop': 'A harbor catamaran with a raised two-seat wheelhouse, pale sponsons, exposed braces and long skids.',
+	foldwing: 'A low commuter wedge with a raked canopy, thin swept shoulders and recessed slot drives.',
+	clinker: 'A foundry runabout with an offset cab, exposed cargo cassette and a heavy striped loading bumper.',
 	scout:
 		'A one-seat runabout with nothing to spare: a glass ball of a cab with a bunk, lockers and a telescope around the seat, an open frame, four round fuel tanks (one of them off another ship), a dish on a post, landing skids and an engine far too big for it. Small, cheap and quick, and nothing like an airplane.',
 	courier:

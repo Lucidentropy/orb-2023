@@ -13,6 +13,27 @@
 		"lean": 0.1571,
 		"length": 29
 	},
+	"tide-hop": {
+		"maxSpeed": 430,
+		"acceleration": 140,
+		"turnRate": 2.23,
+		"lean": 0.128,
+		"length": 29
+	},
+	"foldwing": {
+		"maxSpeed": 465,
+		"acceleration": 152,
+		"turnRate": 2.1118,
+		"lean": 0.22,
+		"length": 29
+	},
+	"clinker": {
+		"maxSpeed": 420,
+		"acceleration": 134,
+		"turnRate": 1.98,
+		"lean": 0.12,
+		"length": 29
+	},
 	"scout": {
 		"maxSpeed": 900,
 		"acceleration": 540,
