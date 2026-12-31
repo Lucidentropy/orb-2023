@@ -216,7 +216,7 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		subgroup: 'Freelancer',
 		label: 'Smuggle past a blockade',
 		about:
-			'You fly a Blockade runner, and every patrol here scans whoever comes close. Land, take the smuggling job at the Mission center and fly right past the Corvettes on the way to the other port. They get nothing. To compare, start this test over, switch to a Heavy freighter and do the same: once one has been next to you for a few seconds you’re fined and the job is lost.',
+			'You fly a Valkyr, and every patrol here scans whoever comes close. Land, take the smuggling job at the Mission center and fly right past the Corvettes on the way to the other port. They get nothing. To compare, start this test over, switch to a Heavy freighter and do the same: once one has been next to you for a few seconds you’re fined and the job is lost.',
 		commands: [
 			{ do: 'mission', what: 'smuggling' },
 			{ do: 'setting', law: true, events: ['blockade'] },

@@ -56,7 +56,7 @@ export const SHIP_MAKERS: Record<ShipMakerId, ShipMaker> = {
 		seat: 'It would rather not say',
 		slogan: 'By appointment.',
 		background:
-			'Ambrosia is eleven people, three lathes and a parrot. Each hull is turned in one piece, so there are no seams to leak or rattle, and it can’t be hurried. Every ship goes out on a thirty-day trial, on your honor, and the parrot keeps track of who hasn’t paid. The Liner came of a bet in the workshop over whether a fast ship could have a pool. The Blockade runner is sold as a freighter, and nobody there has ever asked why a freighter would need to leave so early. Customs has inspected the place twice and found everything in order, coffee included. The card of whoever’s in charge says President and Thaumaturgist.',
+			'Ambrosia is eleven people, three lathes and a parrot. Each hull is turned in one piece, so there are no seams to leak or rattle, and it can’t be hurried. Every ship goes out on a thirty-day trial, on your honor, and the parrot keeps track of who hasn’t paid. The Liner came of a bet in the workshop over whether a fast ship could have a pool. The Valkyr is sold as a freighter, and nobody there has ever asked why a freighter would need to leave so early. Customs has inspected the place twice and found everything in order, coffee included. The card of whoever’s in charge says President and Thaumaturgist.',
 		drive: { name: 'Violet', color: [0.65, 0.35, 1] }
 	},
 	marlow: {

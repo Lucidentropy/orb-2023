@@ -14,7 +14,8 @@ export const CHANGELOG: Release[] = [
 			'Bars list the players who are in them at the top left, starting with you. An icon after a name says if they’re listening in, at the bartender, at the Space dice or at the card table.',
 			'Who’s online says when someone is talking to a bartender.',
 			'When you hail someone, friendly choices are green and hostile ones, such as demanding their cargo, are red. The rest are still blue.',
-			'F1 opens the Codex, and closes it again.'
+			'F1 opens the Codex, and closes it again.',
+			'The Blockade runner is called the Valkyr now, and it has a new look. It’s darker and smoother, with gold cockpit glass around the nose, short guns on its sides, wings that angle down and open intakes on its four engines. It flies the same as before.'
 		]
 	},
 	{

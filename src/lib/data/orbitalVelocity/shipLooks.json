@@ -56,7 +56,11 @@
 		"panelLines": 0.2,
 		"wear": 0.2
 	},
-	"blockade-runner": {},
+	"blockade-runner": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.12
+	},
 	"corvette": {},
 	"lancet": {
 		"panelLines": 0.58,

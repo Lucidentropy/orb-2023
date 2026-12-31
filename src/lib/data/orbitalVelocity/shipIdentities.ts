@@ -32,7 +32,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	clipper:
 		'A sleek silver trader that sits like a jet: a dark blue canopy up front, wide sickle wings with a broad blue stripe, upright wingtips and one big engine with a scorched copper tail.',
 	'blockade-runner':
-		'A rounded, lathe-smooth smuggler in gunmetal grey, sleek and windowless, with four big engines clustered at the back for leaving early.',
+		'A rounded, lathe-smooth smuggler in near black, with a band of gold cockpit glass around its nose, wings that angle down and four big engines with steel-ringed intakes for leaving early.',
 	corvette:
 		'A small, scrappy warship with a hammerhead bow and a glass visor across it, a blue and a thin red stripe, armored casemates down both sides, a little bridge and a gun at each end of the hammer.',
 	lancet:
