@@ -797,11 +797,11 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 
 ## New pilots
 
-- **The start** (`NEW_PILOT` in `pilotSave.ts`): a stock Shuttlecraft docked at Orb Station, and `MARKET.startingCredits` (10,000 cr).
+- **The start** (`newPilot` in `pilotSave.ts`): one of `STARTING_SHIPS` (Shuttlecraft, Tide Hop, Foldwing or Clinker) docked at Orb Station, and `MARKET.startingCredits` (10,000 cr). `startingShipOf` picks the ship from the player's ID, since the page and the game server each work out a pilot who hasn't been saved yet and have to agree. `NEW_PILOT` is the same start in a Shuttlecraft, for the Sandbox and for filling in what a save is missing.
 - **The introduction** (`Intro.svelte`, script in `intro.ts`): the dockmaster hands over the ship and the money in four steps, each with two answers that change what's said next, and ends with a job. Taking it opens the port screen with the cargo aboard, and turning it down opens the mission board. The ship and credits are already in the save by then, so leaving halfway loses nothing. It takes the place of the port screen, the game's keys wait for it, Esc opens the menu, and Skip ends it. The help window doesn't open by itself for anyone who gets it.
 - **The first job** (`FIRST_JOB` in `intro.ts`): 4 t of coffee to Orb Prime for 1,500 cr, with no jump, so it teaches undocking, flying and landing. The client only says whether it was taken (`job` on `introduced`), and the server adds it once per pilot. Orb Prime is targeted from the start.
 - **Once per pilot:** `PilotSave.introduced` is false until the client sends `introduced`. Saves without the field are from before the introduction and count as introduced, and so does a save that couldn't be read, so an existing pilot never gets it by mistake.
-- **Trying it as an admin:** New player start, under Admin on the title screen (`rights.admin`), starts over as a new pilot. The client sends `trial` each time it connects, and the server swaps in `NEW_PILOT` with `keeps` off until they disconnect, so their own pilot is never written to. The browser's explored systems and known prices are left alone too. Trades still move the shared market prices.
+- **Trying it as an admin:** New player start, under Admin on the title screen (`rights.admin`), starts over as a new pilot. It picks one of the starting ships at random each time. The client sends `trial` with that ship each time it connects, and the server swaps in a new pilot in it with `keeps` off until they disconnect, so their own pilot is never written to. The browser's explored systems and known prices are left alone too. Trades still move the shared market prices.
 
 ## Crew
 
@@ -1719,7 +1719,7 @@ Rough and unordered; move items up into Status when they're done.
 
   | Tier | Ships | What sets them apart |
   | --- | --- | --- |
-  | 1 | Shuttlecraft (done) | Where everyone starts; does a bit of everything badly |
+  | 1 | Shuttlecraft, Tide Hop, Foldwing, Clinker (done) | Where everyone starts, in one of the four at random; does a bit of everything badly |
   | 2 | Scout (done) | Quick and nimble, hardly any cargo |
   | 2 | Courier (done) | Some cargo, still fairly quick |
   | 3 | Light freighter (done) | Lots of cargo, slow to turn |

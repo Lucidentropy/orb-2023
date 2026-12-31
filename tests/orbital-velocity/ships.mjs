@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { close, data, page } from './game.mjs';
 
-const { newShip, NEW_PILOT, readPilotSave, statsOf } = await data('pilotSave');
+const { newPilot, newShip, NEW_PILOT, readPilotSave, startingShipOf, statsOf } =
+	await data('pilotSave');
 const { FIRST_JOB } = await data('intro');
 const { boardAt, cantTake, landWith, MISSIONS, portsOf, systemsOf, taken } = await data('missions');
 const { regionOf } = await data('regions');
@@ -199,8 +200,23 @@ describe('Saved pilots and options', () => {
 			});
 		}
 	});
+	test('new pilots start in any of the starting ships, and always the same one for a player', () => {
+		const counts = {};
+		for (let i = 0; i < 2000; i++) {
+			const ship = startingShipOf(`player-${i}`);
+			assert.equal(startingShipOf(`player-${i}`), ship);
+			counts[ship] = (counts[ship] ?? 0) + 1;
+		}
+		assert.deepEqual(Object.keys(counts).sort(), [...shipData.STARTING_SHIPS].sort());
+		for (const count of Object.values(counts)) assert.ok(count > 400 && count < 600, `${count}`);
+		for (const id of shipData.STARTING_SHIPS) {
+			const pilot = newPilot(id);
+			assert.deepEqual([pilot.ship.shipClass, pilot.log[0].ship], [id, id]);
+			assert.deepEqual(readPilotSave(JSON.parse(JSON.stringify(pilot))), pilot);
+		}
+	});
 	test('the first job fits a new pilot’s ship and pays on landing at Orb Prime', () => {
-		assert.equal(cantTake(NEW_PILOT, FIRST_JOB), null);
+		for (const id of shipData.STARTING_SHIPS) assert.equal(cantTake(newPilot(id), FIRST_JOB), null);
 		const mission = taken(FIRST_JOB, 1);
 		const save = readPilotSave(JSON.parse(JSON.stringify({ ...NEW_PILOT, missions: [mission] })));
 		assert.deepEqual(save.missions, [mission]);

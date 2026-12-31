@@ -47,6 +47,7 @@
 			.filter(Boolean)
 			.join(' ')
 			.replace('{name}', () => name)
+			.replace('{ship}', () => hull.name)
 			.replace('{credits}', () => formatCredits(credits))
 	);
 	let facts = $derived.by((): [string, string][] => {

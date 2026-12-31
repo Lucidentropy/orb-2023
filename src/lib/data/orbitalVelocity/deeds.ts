@@ -17,7 +17,7 @@ import { EARNED_HELMETS, HELMETS } from './helmets';
 import { RATINGS } from './law';
 import { isObject } from './lookTuning';
 import { STANDING_LIMIT, STANDINGS } from './record';
-import { SHIPS } from './ships';
+import { isStartingShip, SHIPS } from './ships';
 import { flyingOf, missionEscorts } from './hiredEscorts';
 import { sizeClassOf } from './sizeClasses';
 import { readStamps, withStamps } from './stamps';
@@ -281,7 +281,7 @@ export const ACHIEVEMENTS = (
 		{
 			id: 'shuttle-pay',
 			name: 'It Still Runs',
-			how: 'Earn 100,000 cr from missions while flying a Shuttlecraft',
+			how: 'Earn 100,000 cr from missions while flying one of the ships pilots start in',
 			count: 100_000,
 			by: { run: 'shuttle-pay' }
 		},
@@ -453,7 +453,7 @@ const RUNS: Record<
 		ends: ({ grew }) => grew('landings') > 0
 	},
 	'shuttle-pay': {
-		adds: ({ next, grew }) => (next.ship.shipClass === 'shuttle' ? grew('missionPay') : 0)
+		adds: ({ next, grew }) => (isStartingShip(next.ship.shipClass) ? grew('missionPay') : 0)
 	},
 	'escorts-home': {
 		adds: ({ before, days }) => (flyingOf(before.escorts).length ? days : 0),

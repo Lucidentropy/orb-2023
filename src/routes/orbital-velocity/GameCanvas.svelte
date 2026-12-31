@@ -10570,7 +10570,7 @@
 					// A deploy restarts the server, so this is when there can be a new version.
 					void updated.check().then((newer) => (outdated ||= newer));
 					// Every time, as the server forgets it when the connection drops.
-					if (trial) socket.send({ type: 'trial' });
+					if (trial) socket.send({ type: 'trial', ship: saved.ship.shipClass });
 					if (!sandbox) socket.send({ type: 'check' });
 					// The Sandbox's server starts from any ship, and takes this one as it is.
 					if (sandbox) {

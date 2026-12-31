@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.82',
+		date: '2026-12-31',
+		changes: [
+			'New pilots start in a Shuttlecraft, Tide Hop, Foldwing or Clinker, picked at random. The It Still Runs achievement counts all four.'
+		]
+	},
+	{
 		version: 'v0.004.81',
 		date: '2026-12-30',
 		changes: [

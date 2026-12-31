@@ -11,9 +11,10 @@
 		VIEW_COOKIE
 	} from '$lib/data/orbitalVelocity/viewSize';
 	import { setSharedEdits } from '$lib/data/orbitalVelocity/gameEdits';
-	import { NEW_PILOT } from '$lib/data/orbitalVelocity/pilotSave';
+	import { NEW_PILOT, newPilot } from '$lib/data/orbitalVelocity/pilotSave';
 	import { SANDBOX_SYSTEM } from '$lib/data/orbitalVelocity/sandbox';
 	import { SANDBOX_PATH, SANDBOX_SCREEN } from '$lib/data/orbitalVelocity/screens';
+	import { STARTING_SHIP, STARTING_SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type { PilotSave } from '$lib/types/orbitalVelocity';
 	import GameCanvas from '../GameCanvas.svelte';
 	import { isCalm } from '../graphics';
@@ -34,13 +35,14 @@
 	let left = $state.raw<PilotSave | null>(null);
 	/** An admin is playing as a new pilot, which isn't saved. */
 	let trial = $state(false);
+	let trialShip = $state(STARTING_SHIP);
 
 	/** A developer is in the Sandbox, with a copy of their own ship. */
 	let sandbox = $derived(page.params.screen === SANDBOX_SCREEN);
 
 	/** Who's playing: the saved pilot, a new one, or whoever visits the Sandbox. */
 	function pilotNow(own: PilotSave): PilotSave {
-		if (trial && !sandbox) return NEW_PILOT;
+		if (trial && !sandbox) return newPilot(trialShip);
 		const pilot = data.session ? NEW_PILOT : (left ?? own);
 		if (!sandbox) return pilot;
 		const ship = { ...pilot.ship };
@@ -113,6 +115,7 @@
 			{returned}
 			{trial}
 			ontrial={() => {
+				trialShip = STARTING_SHIPS[Math.floor(Math.random() * STARTING_SHIPS.length)];
 				trial = true;
 				visit++;
 			}}

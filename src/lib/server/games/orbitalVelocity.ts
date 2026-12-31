@@ -145,7 +145,13 @@ import {
 	weaponsOn
 } from '$lib/data/orbitalVelocity/outfits';
 import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
-import { NEW_PILOT, newShip, readPilot, statsOf } from '$lib/data/orbitalVelocity/pilotSave';
+import {
+	newPilot,
+	newShip,
+	readPilot,
+	startingShipOf,
+	statsOf
+} from '$lib/data/orbitalVelocity/pilotSave';
 import { sellsAmmo } from '$lib/data/orbitalVelocity/desolate';
 import { refuelOf, sellsFuel } from '$lib/data/orbitalVelocity/fuel';
 import {
@@ -204,7 +210,7 @@ import {
 } from '$lib/data/orbitalVelocity/salvage';
 import { findIn } from '$lib/data/orbitalVelocity/rockFinds';
 import { isInBar, readSpot } from '$lib/data/orbitalVelocity/portSpots';
-import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { isShipClass, isStartingShip, SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
 import { systemRadius } from '$lib/data/orbitalVelocity/systemEdge';
 import { canSurvey, surveyPay } from '$lib/data/orbitalVelocity/survey';
 import {
@@ -378,8 +384,8 @@ interface Account {
 	playedAt: number;
 	/** When the clocks of timed deliveries last ran, in ms. */
 	clockedAt: number;
-	/** An admin trying the game as a new pilot, which leaves their own pilot alone. */
-	trial: boolean;
+	/** The ship an admin is trying the game in as a new pilot, which leaves their own pilot alone. */
+	trial: ShipClassId | null;
 	/**
 	 * Counts their changes of ship at a yard. Until their game's updates carry the count, they still
 	 * describe the ship they had, and nothing about the ship is taken from them.
@@ -2648,7 +2654,7 @@ export const orbitalVelocity = {
 
 		async function open(player: GamePlayer, account: Account): Promise<void> {
 			if (sandbox) return keepEscorts(player.id, account, sandbox.pilot);
-			let save = NEW_PILOT;
+			let save = newPilot(startingShipOf(player.id));
 			let removed: Spare[] = [];
 			let left = false;
 			let inArena = false;
@@ -2657,7 +2663,7 @@ export const orbitalVelocity = {
 				if (!player.guest) {
 					while (writing.has(player.id)) await writing.get(player.id);
 					const saved = await claimGameSave(player.id, SLUG, account.claim);
-					({ save, removed } = readPilot(saved));
+					if (saved !== null) ({ save, removed } = readPilot(saved));
 					inArena = save.quest?.mission === null;
 					({ save, left } = backInGame(save, Date.now()));
 					account.keeps = true;
@@ -2672,7 +2678,7 @@ export const orbitalVelocity = {
 				console.error('[orbital-velocity] loading a pilot failed:', err);
 			}
 			if (account.trial) {
-				save = NEW_PILOT;
+				save = newPilot(account.trial);
 				account.keeps = account.changed = false;
 				removed = [];
 				bounty = null;
@@ -2731,7 +2737,7 @@ export const orbitalVelocity = {
 		/** Tells a pilot whether the server can save them. Guests and trials have nothing to save. */
 		async function sayReady({ id, guest }: GamePlayer, account: Account): Promise<void> {
 			await account.opened;
-			let saves = guest || account.trial || account.keeps;
+			let saves = guest || !!account.trial || account.keeps;
 			if (account.keeps)
 				try {
 					if (!(await touchGameSave(id, SLUG, account.claim))) return lostClaim(id, account);
@@ -2743,16 +2749,17 @@ export const orbitalVelocity = {
 		}
 
 		/** Puts an admin in a new pilot's place until they disconnect. Only before they've started to fly. */
-		function startTrial(player: GamePlayer, account: Account): void {
+		function startTrial(player: GamePlayer, account: Account, ship: unknown): void {
 			if (!player.rights.includes('admin') || account.trial || pilots.has(player.id)) return;
-			account.trial = true;
+			account.trial = isStartingShip(ship) ? ship : STARTING_SHIP;
 			// Otherwise `open` sees to it, once it has read their own pilot.
 			if (!account.save) return;
 			account.keeps = account.changed = false;
-			account.save = NEW_PILOT;
-			sendLog(player.id, NEW_PILOT);
-			room.send(player.id, holdings(NEW_PILOT));
-			room.send(player.id, { type: 'escorts', escorts: NEW_PILOT.escorts });
+			const save = newPilot(account.trial);
+			account.save = save;
+			sendLog(player.id, save);
+			room.send(player.id, holdings(save));
+			room.send(player.id, { type: 'escorts', escorts: save.escorts });
 		}
 
 		/** Marks a letter as read, at a post office, and pays out the money in it. */
@@ -3016,7 +3023,7 @@ export const orbitalVelocity = {
 					reported: new Map<string, number>(),
 					playedAt: Date.now(),
 					clockedAt: Date.now(),
-					trial: false,
+					trial: null,
 					swaps: 0,
 					signals: [],
 					reconnected: false,
@@ -3091,7 +3098,7 @@ export const orbitalVelocity = {
 				const account = accounts.get(player.id);
 				if (!account || !data || typeof data !== 'object') return;
 				const update = data as Record<string, unknown>;
-				if (update.type === 'trial') return startTrial(player, account);
+				if (update.type === 'trial') return startTrial(player, account, update.ship);
 				if (update.type === 'check') return void sayReady(player, account);
 				if (update.type === 'spot') {
 					account.spot = readSpot(update.spot);

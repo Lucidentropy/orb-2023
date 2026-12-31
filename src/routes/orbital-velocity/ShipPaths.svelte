@@ -3,7 +3,7 @@
 	import { shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { LICENSES, shipLicenses, shipPrice } from '$lib/data/orbitalVelocity/prices';
 	import { SHIP_PATHS, type PathFact } from '$lib/data/orbitalVelocity/shipPaths';
-	import { SHIPS, STARTING_SHIP } from '$lib/data/orbitalVelocity/ships';
+	import { isStartingShip, SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type { ShipClass } from '$lib/types/orbitalVelocity';
 	import TuneTabs from './ui/TuneTabs.svelte';
 
@@ -56,7 +56,7 @@
 						<div class="flex flex-wrap items-baseline justify-between gap-x-4">
 							<span class="game-text text-lg leading-tight text-white">{ship.name}</span>
 							<span class="text-white tabular-nums">
-								{id === STARTING_SHIP ? 'You start with it' : formatCredits(shipPrice(id))}
+								{isStartingShip(id) ? 'You may start with it' : formatCredits(shipPrice(id))}
 							</span>
 						</div>
 						<span>{why}</span>

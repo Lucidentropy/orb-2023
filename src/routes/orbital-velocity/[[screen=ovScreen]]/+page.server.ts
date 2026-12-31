@@ -5,7 +5,7 @@ import {
 	SMALL_VIEW,
 	VIEW_COOKIE
 } from '$lib/data/orbitalVelocity/viewSize';
-import { NEW_PILOT, readPilotSave } from '$lib/data/orbitalVelocity/pilotSave';
+import { newPilot, readPilotSave, startingShipOf } from '$lib/data/orbitalVelocity/pilotSave';
 import { backInGame } from '$lib/data/orbitalVelocity/questShip';
 import { SESSION_RULE, sessionIn } from '$lib/data/orbitalVelocity/sandbox';
 import { SANDBOX_SCREEN } from '$lib/data/orbitalVelocity/screens';
@@ -31,11 +31,14 @@ async function loadAccount({ id, displayName, flags }: User) {
 		getGameSave(id, GAME).catch((err) => {
 			console.error('[orbital-velocity] loading the pilot failed:', err);
 			// They may well have a pilot, so this doesn't introduce them as a new one.
-			return { ...NEW_PILOT, introduced: true };
+			return { ...newPilot(startingShipOf(id)), introduced: true };
 		})
 	]);
 	// Null until they've started a pilot, so the game can show them how to begin.
-	const { save } = backInGame(readPilotSave(pilot), Date.now());
+	const { save } = backInGame(
+		pilot ? readPilotSave(pilot) : newPilot(startingShipOf(id)),
+		Date.now()
+	);
 	return {
 		id,
 		name: displayName,
@@ -54,7 +57,7 @@ function guestAccount({ id, displayName }: LocalGuest) {
 		name: displayName,
 		guest: true,
 		options: null,
-		pilot: readPilotSave(null),
+		pilot: newPilot(startingShipOf(id)),
 		player: null,
 		copies: false
 	};

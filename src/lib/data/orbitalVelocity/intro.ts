@@ -26,8 +26,8 @@ export const FIRST_JOB = offerOf({
 });
 
 /**
- * What a new pilot hears before anything else, in order. `{name}` is the pilot's name and
- * `{credits}` what they start with.
+ * What a new pilot hears before anything else, in order. `{name}` is the pilot's name,
+ * `{ship}` their ship and `{credits}` what they start with.
  */
 export const INTRO: IntroStep[] = [
 	{
@@ -41,7 +41,7 @@ export const INTRO: IntroStep[] = [
 	},
 	{
 		shows: 'ship',
-		says: 'That’s your Shuttlecraft, out there on the clamps. It’s had four owners, and three of them liked it. There’s no gun on it, so be nice to people.',
+		says: 'That’s your {ship}, out there on the clamps. It’s had four owners, and three of them liked it. There’s no gun on it, so be nice to people.',
 		choices: [
 			{ label: 'What happened to the fourth?', reply: 'Bought a bigger one. They all do.' },
 			{ label: 'What do I owe you?', reply: 'Nothing. It was taking up a dock.' }

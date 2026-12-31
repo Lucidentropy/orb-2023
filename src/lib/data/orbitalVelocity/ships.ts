@@ -346,6 +346,10 @@ export const escortsOf = (id: ShipClassId): ShipClass[] =>
 	Object.values(SHIPS).filter(({ escortOf }) => escortOf === id);
 
 export const STARTING_SHIP: ShipClassId = 'shuttle';
+export const STARTING_SHIPS: ShipClassId[] = [STARTING_SHIP, 'tide-hop', 'foldwing', 'clinker'];
+
+export const isStartingShip = (id: unknown): id is ShipClassId =>
+	STARTING_SHIPS.some((ship) => ship === id);
 
 export function isShipClass(id: unknown): id is ShipClassId {
 	return typeof id === 'string' && Object.hasOwn(SHIPS, id);

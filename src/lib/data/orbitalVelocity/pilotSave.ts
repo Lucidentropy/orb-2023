@@ -23,6 +23,7 @@ import type {
 	StoredShip,
 	TourComplaint
 } from '$lib/types/orbitalVelocity';
+import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
 import { NEW_CARDS, readCards } from './arcadian';
 import { NEW_CREW, readCrew } from './crew';
 import { FLEET, readShipName, withStored } from './hangar';
@@ -58,7 +59,7 @@ import { readInternals, readShipLoss } from './shipLoss';
 import { readSentence } from './prison';
 import { readEvents, readMissionEvents } from './storyEvents';
 import { readSpares, readStorage, storeRemoved } from './spares';
-import { flownStats, savedShipClass, SHIPS, STARTING_SHIP } from './ships';
+import { flownStats, savedShipClass, SHIPS, STARTING_SHIP, STARTING_SHIPS } from './ships';
 import { COMPLAINTS } from './tours';
 import { portNamed } from './tribute';
 import { readSignals } from './signals';
@@ -124,6 +125,16 @@ export const NEW_PILOT: PilotSave = {
 	sentence: null,
 	introduced: false
 };
+
+/** The ship a player starts in. It goes by their ID, so the page and the game server agree on it. */
+export const startingShipOf = (id: string): ShipClassId =>
+	STARTING_SHIPS[Math.floor(seededRandom(hashText(id))() * STARTING_SHIPS.length)];
+
+export const newPilot = (ship: ShipClassId): PilotSave => ({
+	...NEW_PILOT,
+	ship: { ...newShip(ship), outfits: NEW_PILOT.ship.outfits },
+	log: NEW_PILOT.log.map((entry) => ({ ...entry, ship }))
+});
 
 /** Reads a saved pilot. Anything missing, or no longer in the game, goes back to how pilots start. */
 export const readPilotSave = (value: unknown): PilotSave => readPilot(value).save;

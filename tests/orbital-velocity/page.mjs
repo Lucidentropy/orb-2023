@@ -8,7 +8,7 @@ const { default: Port } = await page('PortScreen.svelte');
 const { FlightMusic } = await page('flightMusic.svelte.ts');
 const { CreditCounter, shareCredits } = await page('creditCounter.svelte.ts');
 const { default: Outfitter } = await page('Outfitter.svelte');
-const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
+const { newPilot, newShip, NEW_PILOT, readPilotSave, startingShipOf } = await data('pilotSave');
 const { formatCredits } = await data('goods');
 const { sellsShip } = await data('prices');
 const { fitTabOf, fitTabsFor } = await data('outfitterTabs');
@@ -80,6 +80,14 @@ describe('Page loading and title screen', () => {
 		assert.match(body, /Pilot: Lee/);
 		assert.doesNotMatch(body, /Log in to start/);
 	});
+	test('a member without a pilot gets the ship that the game server will give them', async () => {
+		storage.reset();
+		for (const id of ['a', 'b', 'c', 'd']) {
+			storage.pilots.set(id, null);
+			const { account } = await visit({ id, displayName: 'Lee', flags: { OV_ACCESS: true } });
+			assert.deepEqual(account.pilot, newPilot(startingShipOf(id)));
+		}
+	});
 	test('a member without access sees the title screen but cannot start', async () => {
 		storage.reset();
 		for (const flags of [{}, { OV_PLAYER: true }, { OV_ACCESS: true, OV_PLAYER: false }]) {
@@ -102,7 +110,7 @@ describe('Page loading and title screen', () => {
 		storage.pilots.set('one', Promise.reject(new Error('test read failure')));
 		storage.options.set('one', { reducedMotion: true });
 		const { account } = await visit({ id: 'one', displayName: 'Pat' });
-		assert.deepEqual(account.pilot, { ...NEW_PILOT, introduced: true });
+		assert.deepEqual(account.pilot, { ...newPilot(startingShipOf('one')), introduced: true });
 		assert.deepEqual(account.options, { reducedMotion: true });
 		assert.deepEqual(storage.writes, []);
 	});

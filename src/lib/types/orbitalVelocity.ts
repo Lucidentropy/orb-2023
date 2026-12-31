@@ -360,7 +360,7 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'cosmetic'; wear: CosmeticId; on: boolean }
 	| { type: 'confetti' }
 	/** An admin starts as a new pilot, with nothing saved. Sent on connecting, before anything else. */
-	| { type: 'trial' }
+	| { type: 'trial'; ship: ShipClassId }
 	/**
 	 * At a shipyard: buys a ship and leaves the one the pilot flies there, flies one that was left
 	 * there and leaves the other in its place, or sells one that was left there.

@@ -6,7 +6,7 @@ import { setImmediate } from 'node:timers/promises';
 import { WebSocket } from 'ws';
 import { api, data, database, env, page, render, server, ship, storage } from './game.mjs';
 
-const { NEW_PILOT, readPilotSave } = await data('pilotSave');
+const { newPilot, NEW_PILOT, readPilotSave, startingShipOf } = await data('pilotSave');
 const { orbitalVelocity } = await server('orbitalVelocity');
 const { listPilotCopies, restorePilot } = await server('../admin/pilotCopies');
 const { LONGEST_COPY, openPilot, sealPilot } = await server('sealedCopies');
@@ -269,6 +269,7 @@ describe('Saving a pilot', () => {
 		const one = open();
 		await one.join();
 		assert.equal(storage.writes.length, 1);
+		assert.deepEqual(saved(), newPilot(startingShipOf(ID)));
 		await one.tell({ type: 'check' });
 		assert.equal(one.ready(), true);
 		await one.reconnect();
@@ -283,7 +284,10 @@ describe('Saving a pilot', () => {
 		const [guest, trial] = [open({ guest: true }), open({ rights: ['admin'] })];
 		for (const one of [guest, trial]) {
 			await one.join();
-			if (one === trial) await one.tell({ type: 'trial' });
+			if (one === trial) {
+				await one.tell({ type: 'trial', ship: 'clinker' });
+				assert.equal(one.sent.findLast(({ type }) => type === 'log').entries[0].ship, 'clinker');
+			}
 			await one.land('orb-station');
 			await one.tell({ type: 'check' });
 			assert.equal(one.ready(), true);

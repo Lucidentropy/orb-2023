@@ -7,7 +7,7 @@ import { RATINGS, TRIBUTE_DISCOUNT } from './law';
 import { MISSIONS } from './missions';
 import { JUMP_FUEL } from './outfits';
 import { RARE } from './rareGoods';
-import { SHIPS } from './ships';
+import { SHIPS, STARTING_SHIPS } from './ships';
 import { STAMP_JUMPS } from './stamps';
 import { TRIBUTE } from './tribute';
 
@@ -37,7 +37,12 @@ export interface ManualChapter {
 	topics?: { title: string; items: ManualStep[] }[];
 }
 
-const { cargo, passengers, fuel } = SHIPS.shuttle.specs;
+const { fuel } = SHIPS.shuttle.specs;
+const starters = STARTING_SHIPS.map((id) => SHIPS[id]);
+const starterNames = new Intl.ListFormat('en-US', { type: 'disjunction' }).format(
+	starters.map(({ name }) => name)
+);
+const rangeOf = (counts: number[]) => `${Math.min(...counts)} to ${Math.max(...counts)}`;
 
 export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 	{
@@ -56,7 +61,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 						{
 							title: 'Start small',
 							caption: 'Shuttlecraft · Orb Station',
-							text: 'Your Shuttlecraft is unarmed, with room for a few passengers and a small load. Make your first delivery from Orb Station, then decide what you want to save up for.'
+							text: 'Your first ship is unarmed, with room for a few passengers and a small load. Make your first delivery from Orb Station, then decide what you want to save up for.'
 						},
 						{
 							title: 'Trade up',
@@ -106,7 +111,9 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 				index: 'First flight',
 				title: 'Your first flight',
 				intro:
-					'You start at Orb Station with a used Shuttlecraft and ' +
+					'You start at Orb Station with a used ' +
+					starterNames +
+					', picked at random, and ' +
 					formatCredits(MARKET.startingCredits) +
 					". Take the dockmaster's coffee delivery to Orb Prime to learn the basics without leaving the Home system.",
 				lesson: {
@@ -137,11 +144,11 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 							{
 								title: 'Know your ship',
 								text:
-									'The Shuttlecraft carries ' +
-									cargo +
+									'Your first ship carries ' +
+									rangeOf(starters.map(({ specs }) => specs.cargo)) +
 									' tons and ' +
-									passengers +
-									' passengers. It has a nav computer and an area map. It starts unarmed.'
+									rangeOf(starters.map(({ specs }) => specs.passengers)) +
+									' passengers, depending on which one you get. It has a nav computer and an area map. It starts unarmed.'
 							}
 						]
 					},
@@ -742,7 +749,7 @@ export const ESCAPE_VELOCITY: { intro: string[]; groups: Comparison[] } = {
 				],
 				[
 					'The loop',
-					'Start in a Shuttlecraft, land, check the board, the market and the bar, and trade up. A jump takes a day and 100 fuel.'
+					'Start in a small shuttle, land, check the board, the market and the bar, and trade up. A jump takes a day and 100 fuel.'
 				],
 				[
 					'Prices and shops',
