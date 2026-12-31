@@ -11,6 +11,7 @@ const { Traffic } = await server('orbitalVelocityTraffic');
 const { readFight } = await logic('sharedFights');
 const { bootyOf } = await data('plunder');
 const { contrabandIn } = await data('scanners');
+const { workboatsFor } = await data('traffic');
 const { NpcCombat } = await page('npcCombat.ts');
 
 const START = Date.UTC(2026, 0, 2, 12);
@@ -64,6 +65,37 @@ describe('behavior classes', () => {
 		}
 		assert.ok(seen.size > 2);
 		for (const id of seen) assert.ok(id in BEHAVIOR_CLASSES, `${id}`);
+	});
+	test('port workboats keep coming on top of the other traffic, from port to port', (t) => {
+		let now = START;
+		t.mock.method(Date, 'now', () => now);
+		const system = { ...home, traffic: { ...home.traffic, most: 9, fleets: 0, pilots: 0 } };
+		const traffic = new Traffic(system, now);
+		const seen = new Map();
+		const counts = { boats: 0, others: 0 };
+		for (let i = 0; i < 9000; i++) {
+			now += 100;
+			moveObjects(system.objects, now);
+			const before = traffic.traders;
+			traffic.step(now, 0.1);
+			const boats = traffic.traders.filter(({ ship }) => SHIPS[ship.shipClass].portWorkboat);
+			for (const trader of boats) {
+				assert.equal(trader.behaviorClass, 'port-service');
+				assert.ok(!trader.ship.jumping);
+				seen.set(trader.id, trader.ship.shipClass);
+			}
+			for (const trader of before)
+				if (seen.has(trader.id) && !traffic.traders.includes(trader)) {
+					assert.equal(trader.plan.kind, 'wait');
+				}
+			counts.boats += boats.filter(({ plan }) => plan.kind !== 'wait').length / 9000;
+			counts.others += (traffic.traders.length - boats.length) / 9000;
+		}
+		assert.ok(counts.boats > 6 && counts.boats <= 9, `${counts.boats} workboats`);
+		assert.ok(counts.others > 3, `${counts.others} others`);
+		assert.ok(seen.size > 40, `${seen.size} workboats came`);
+		assert.ok(new Set(seen.values()).size >= 8);
+		assert.equal(workboatsFor(9, 0), 0);
 	});
 	test('a ship in a fight has the one the server gave it, and other players hear which', () => {
 		const combat = new NpcCombat();

@@ -16,7 +16,7 @@ const { cantBuyOutfit, cantBuyShip, LICENSES, sellsOutfit, sellsShip, shipPrice 
 	await data('prices');
 const shipData = await data('ships');
 const { SHIPS } = shipData;
-const { classOdds, DEFAULT_TRAFFIC, FLEETS, wildShare } = await data('traffic');
+const { classOdds, DEFAULT_TRAFFIC, FLEETS, wildShare, WORKBOATS } = await data('traffic');
 const { careerShips, CAREERS } = await data('careers');
 const { SHIP_PATHS } = await data('shipPaths');
 const { SHIP_KINDS } = await data('shipKinds');
@@ -85,6 +85,26 @@ test('Every ship has a place on its model for each gun and turret it can carry',
 		for (const kind of ['guns', 'turrets'])
 			assert.ok(hardpoints[kind].length >= specs[kind], `${id}: ${specs[kind]} ${kind}`);
 	}
+});
+
+test('Ten port workboats have unarmed animated A/B hulls at every detail level', () => {
+	const ids = Object.keys(SHIPS).filter((id) => SHIPS[id].portWorkboat);
+	assert.equal(ids.length, 10);
+	const odds = new Map(classOdds(DEFAULT_TRAFFIC, 1).map(([ship, weight]) => [ship.id, weight]));
+	checkMeshes(ids, (ship) => {
+		const { id, model, look, specs } = ship;
+		assert.ok(ship.npcOnly && ship.notSold, id);
+		assert.ok(['A', 'B'].includes(sizeClassOf(ship).letter), id);
+		assert.deepEqual([specs.guns, specs.turrets, specs.secondaries], [0, 0, 0], id);
+		const { parts, hardpoints, spinning, turning } = model.build(look.details);
+		assert.deepEqual(hardpoints, { guns: [], turrets: [] }, id);
+		if (ship.crew > 0) {
+			assert.ok(parts.filter((part) => part.color === 'glass' && part.clear).length >= 6, id);
+		}
+		assert.ok(spinning || turning || parts.some(({ light }) => light === 'blink' || light === 'blips'), id);
+		assert.ok(WORKBOATS[id] > 0, id);
+		assert.equal(odds.get(id), 0, id);
+	});
 });
 
 test('Sund ships have working drives, weapon seats and finite triangles at every detail level', () => {

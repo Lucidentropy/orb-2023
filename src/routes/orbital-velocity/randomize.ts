@@ -1,6 +1,7 @@
 import { startingShipLook } from '$lib/data/orbitalVelocity/ships';
 import { startingStationLook } from '$lib/data/orbitalVelocity/stations';
 import { stationCounts, stationLook } from '$lib/data/orbitalVelocity/stationTuning';
+import { workboatColors } from '$lib/data/orbitalVelocity/workboatPaint';
 import { randomNumbers, range } from '$lib/orbitalVelocity/randomLook';
 import type {
 	LinearColor,
@@ -39,8 +40,15 @@ export function randomStationLook(station: Station): StationLook {
 }
 
 /** Other colors and details for a ship. Its lights, wear and damage are left alone. */
-export function randomShipLook({ look, model }: ShipClass, random = Math.random): ShipLook {
+export function randomShipLook(
+	{ look, model, portWorkboat }: ShipClass,
+	random = Math.random
+): ShipLook {
 	const start = startingShipLook(model);
+	const partsOf = () =>
+		randomNumbers({ numbers: model.details, colors: {} }, start.details, random);
+	if (portWorkboat)
+		return { ...look, colors: workboatColors(start.colors, random), details: partsOf() };
 	const hue = range(0, 360, random);
 	const tint = range(0, 0.15, random);
 	const tints: Partial<Record<keyof ShipColors, number>> = {
@@ -58,8 +66,7 @@ export function randomShipLook({ look, model }: ShipClass, random = Math.random)
 			saturation,
 			lightness: range(0.8, 1.15, random)
 		});
-	const details = randomNumbers({ numbers: model.details, colors: {} }, start.details, random);
-	return { ...look, colors, details };
+	return { ...look, colors, details: partsOf() };
 }
 
 /** Another size, spin and axis. Its name, description, flags and place are left alone. */

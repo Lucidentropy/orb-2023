@@ -214,6 +214,7 @@ export function behaviorOf(
 ): BehaviorClassId {
 	if ((faction ?? ship.faction) === 'pirates') return 'raider';
 	if (ship.escortOf) return 'craft';
+	if (ship.portWorkboat) return 'port-service';
 	const luck = id === undefined ? 1 : (hashText(`behavior:${id}`) % 100) / 100;
 	if (ship.id in SHIP_GROUPS.smugglers.ships && luck < SMUGGLERS) return 'smuggler';
 	const grouped = BY_GROUP.find(([id]) => ship.id in SHIP_GROUPS[id].ships);

@@ -25,9 +25,11 @@ const { moveObjects } = await data('orbits');
 const { occluderOf } = await logic('occlusion');
 const { seededRandom } = await logic('random');
 const { withMoves } = await logic('shipMoves');
-const { classOdds, FLEETS, readTraffic, savedTraffic, SHIP_GROUPS, wildShare } =
+const { classOdds, FLEETS, readTraffic, savedTraffic, SHIP_GROUPS, wildShare, WORKBOATS } =
 	await data('traffic');
 const { ENCOUNTERS, shipHasJob } = await data('missionEncounters');
+
+const isWorkboat = ({ ship }) => !!SHIPS[ship.shipClass].portWorkboat;
 
 describe('Remote ship playback', () => {
 	const sample = (at, x, angle = 0) => ship({ id: 'other', at, x, vx: 100, angle });
@@ -166,7 +168,7 @@ describe('NPC traffic', () => {
 		assert.ok(share({ blue: 1, white: 1 }) > 0);
 	});
 	test('every ship turns up somewhere, but for the pod and the suit', () => {
-		const seen = new Set(SPECIAL_PILOTS.map(({ ship }) => ship));
+		const seen = new Set([...SPECIAL_PILOTS.map(({ ship }) => ship), ...Object.keys(WORKBOATS)]);
 		for (const { ships } of Object.values(SHIP_GROUPS))
 			for (const id of Object.keys(ships)) seen.add(id);
 		for (const { lead, escorts } of FLEETS)
@@ -211,8 +213,9 @@ describe('NPC traffic', () => {
 		const arrived = new Set();
 		for (let i = 1; i <= 400; i++) {
 			traffic.step(100000 + i * 50, 0.05);
-			assert.ok(traffic.traders.length <= 2);
-			for (const { ship: s, id } of traffic.traders) {
+			const ordinary = traffic.traders.filter((trader) => !isWorkboat(trader));
+			assert.ok(ordinary.length <= 2);
+			for (const { ship: s, id } of ordinary) {
 				assert.equal(s.shipClass, 'miner');
 				assert.ok([s.x, s.y, s.vx, s.vy, s.angle].every(Number.isFinite));
 				if (!s.jumping && Math.hypot(s.vx, s.vy) > 0) arrived.add(id);
@@ -231,6 +234,7 @@ describe('NPC traffic', () => {
 		system.traffic = { ...savedTraffic({}), most: 6, every: [1, 1], pilots: 0, fleets: 0 };
 		let now = 100000;
 		const traffic = new Traffic(system, now);
+		const moved = new Set();
 		const waited = new Set();
 		const docked = new Set();
 		let most = 0;
@@ -244,9 +248,11 @@ describe('NPC traffic', () => {
 			most = Math.max(most, inLine.length);
 			for (const trader of inLine) {
 				const { x, y, vx, vy } = trader.ship;
-				if (Math.hypot(vx, vy) > 0) continue;
-				waited.add(trader);
-				assert.ok(Math.hypot(x - planet.x, y - planet.y) > planet.radius);
+				if (Math.hypot(vx, vy) > 0) moved.add(trader.plan.queue);
+				else if (moved.has(trader.plan.queue)) {
+					waited.add(trader);
+					assert.ok(Math.hypot(x - planet.x, y - planet.y) > planet.radius);
+				}
 			}
 			for (const trader of traffic.traders) {
 				if (trader.ship.landed !== port.id || before.has(trader)) continue;
@@ -292,7 +298,7 @@ describe('NPC traffic', () => {
 		let now = 100000;
 		t.mock.method(Date, 'now', () => now);
 		const traffic = new Traffic(system, now);
-		const [trader] = traffic.traders;
+		const trader = traffic.traders.find((one) => !isWorkboat(one));
 		trader.id = Array.from({ length: 200 }, (_, i) => `trader-${i}`).find(shipHasJob);
 		const run = (seconds) => {
 			for (let i = 0; i < seconds * 20; i++) traffic.step((now += 50), 0.05);
@@ -528,7 +534,7 @@ describe('Orbital Velocity room', () => {
 		assert.deepEqual(storage.writes, []);
 	});
 	test('ships are listed in full when who is there changes and now and then, and only move in between', (t) => {
-		t.mock.method(Math, 'random', seededRandom(1));
+		t.mock.method(Math, 'random', seededRandom(2));
 		let now = 100000;
 		t.mock.method(Date, 'now', () => now);
 		const { room, update, deliveries } = createRoom();

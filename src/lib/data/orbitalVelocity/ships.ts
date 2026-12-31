@@ -1,3 +1,15 @@
+import {
+	PATCHBAY,
+	MARQUEE,
+	BINRUNNER,
+	CLEATHAND,
+	PALLET_MITE,
+	LIFT_SHOE,
+	FOAMWATCH,
+	WAYMARK,
+	DUSTSKIM,
+	UMBILICAL
+} from './portWorkboats';
 import { freelancer } from './freelancer';
 import { nightDial } from './nightDial';
 import { rockAuger } from './rockAuger';
@@ -161,6 +173,16 @@ function shipClass(design: ShipDesign): ShipClass {
 
 export const SHIPS: Record<ShipClassId, ShipClass> = {
 	shuttle: shipClass(SHUTTLE),
+	'patchbay': shipClass(PATCHBAY),
+	'marquee': shipClass(MARQUEE),
+	'binrunner': shipClass(BINRUNNER),
+	'cleathand': shipClass(CLEATHAND),
+	'pallet-mite': shipClass(PALLET_MITE),
+	'lift-shoe': shipClass(LIFT_SHOE),
+	'foamwatch': shipClass(FOAMWATCH),
+	'waymark': shipClass(WAYMARK),
+	'dustskim': shipClass(DUSTSKIM),
+	'umbilical': shipClass(UMBILICAL),
 	'tide-hop': shipClass(TIDE_HOP),
 	foldwing: shipClass(FOLDWING),
 	clinker: shipClass(CLINKER),

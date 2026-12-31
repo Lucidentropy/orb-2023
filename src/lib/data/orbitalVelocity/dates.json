@@ -1,6 +1,16 @@
 {
 	"ships": {
 		"shuttle": {"name":"Shuttlecraft","added":"2026-12-19T20:02:10Z","modified":"2026-12-30T13:38:32Z","print":"t89bu4"},
+		"patchbay": {"name":"Service barge","added":"2026-12-31T08:49:48Z","modified":"2026-12-31T21:38:59Z","print":"1m05ouu"},
+		"marquee": {"name":"Marquee","added":"2026-12-31T08:49:48Z","modified":"2026-12-31T21:38:59Z","print":"5n7c2j"},
+		"binrunner": {"name":"Refuse scow","added":"2026-12-31T08:49:48Z","modified":"2026-12-31T21:38:59Z","print":"7jq9oz"},
+		"cleathand": {"name":"Push tug","added":"2026-12-31T08:49:48Z","modified":"2026-12-31T21:38:59Z","print":"pkrp5v"},
+		"pallet-mite": {"name":"Pallet carrier","added":"2026-12-31T08:49:48Z","modified":"2026-12-31T21:38:59Z","print":"joduq2"},
+		"lift-shoe": {"name":"Dock loader","added":"2026-12-31T08:49:48Z","modified":"2026-12-31T21:38:59Z","print":"12ulpd8"},
+		"foamwatch": {"name":"Hazard tender","added":"2026-12-31T08:49:48Z","modified":"2026-12-31T21:38:59Z","print":"reqnvv"},
+		"waymark": {"name":"Waymark","added":"2026-12-31T08:49:48Z","modified":"2026-12-31T21:38:59Z","print":"1bg0kbr"},
+		"dustskim": {"name":"Debris sweeper","added":"2026-12-31T08:49:48Z","modified":"2026-12-31T21:38:59Z","print":"1djo6z7"},
+		"umbilical": {"name":"Umbilical","added":"2026-12-31T08:49:48Z","modified":"2026-12-31T21:38:59Z","print":"1ieushg"},
 		"tide-hop": {"name":"Tide Hop","added":"2026-12-31T02:12:39Z","modified":"2026-12-31T02:12:39Z","print":"w2i6ah"},
 		"foldwing": {"name":"Foldwing","added":"2026-12-31T02:12:39Z","modified":"2026-12-31T02:12:39Z","print":"axwvn6"},
 		"clinker": {"name":"Clinker","added":"2026-12-31T02:12:39Z","modified":"2026-12-31T02:12:39Z","print":"3lbohk"},

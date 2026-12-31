@@ -1,4 +1,114 @@
 {
+	"patchbay": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": false
+	},
+	"marquee": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": false
+	},
+	"binrunner": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": false
+	},
+	"cleathand": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": false
+	},
+	"pallet-mite": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": false
+	},
+	"lift-shoe": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": false
+	},
+	"foamwatch": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": false
+	},
+	"waymark": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": false
+	},
+	"dustskim": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": false
+	},
+	"umbilical": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": false
+	},
 	"freelancer": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,

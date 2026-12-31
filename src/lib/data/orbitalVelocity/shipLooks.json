@@ -1,4 +1,54 @@
 {
+	"patchbay": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.2
+	},
+	"marquee": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.06
+	},
+	"binrunner": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.4
+	},
+	"cleathand": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.3
+	},
+	"pallet-mite": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.22
+	},
+	"lift-shoe": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.25
+	},
+	"foamwatch": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.06
+	},
+	"waymark": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.14
+	},
+	"dustskim": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.35
+	},
+	"umbilical": {
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.12
+	},
 	"freelancer": {
 		"colors": {
 			"glass": [

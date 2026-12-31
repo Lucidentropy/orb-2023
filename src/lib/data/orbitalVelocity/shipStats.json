@@ -1,4 +1,74 @@
 {
+	"patchbay": {
+		"maxSpeed": 370,
+		"acceleration": 165,
+		"turnRate": 2.02,
+		"lean": 0.22,
+		"length": 70
+	},
+	"marquee": {
+		"maxSpeed": 315,
+		"acceleration": 105,
+		"turnRate": 1.37,
+		"lean": 0.12,
+		"length": 91
+	},
+	"binrunner": {
+		"maxSpeed": 300,
+		"acceleration": 115,
+		"turnRate": 1.42,
+		"lean": 0.13,
+		"length": 85
+	},
+	"cleathand": {
+		"maxSpeed": 340,
+		"acceleration": 178,
+		"turnRate": 1.84,
+		"lean": 0.19,
+		"length": 80
+	},
+	"pallet-mite": {
+		"maxSpeed": 290,
+		"acceleration": 125,
+		"turnRate": 2.1,
+		"lean": 0.13,
+		"length": 35
+	},
+	"lift-shoe": {
+		"maxSpeed": 280,
+		"acceleration": 141,
+		"turnRate": 1.87,
+		"lean": 0.15,
+		"length": 53
+	},
+	"foamwatch": {
+		"maxSpeed": 425,
+		"acceleration": 230,
+		"turnRate": 2.35,
+		"lean": 0.24,
+		"length": 82
+	},
+	"waymark": {
+		"maxSpeed": 410,
+		"acceleration": 183,
+		"turnRate": 2.28,
+		"lean": 0.33,
+		"length": 71
+	},
+	"dustskim": {
+		"maxSpeed": 330,
+		"acceleration": 147,
+		"turnRate": 1.97,
+		"lean": 0.22,
+		"length": 55
+	},
+	"umbilical": {
+		"maxSpeed": 330,
+		"acceleration": 132,
+		"turnRate": 1.44,
+		"lean": 0.15,
+		"length": 103
+	},
 	"freelancer": {
 		"maxSpeed": 745,
 		"acceleration": 490,

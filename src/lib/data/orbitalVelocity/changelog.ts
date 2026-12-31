@@ -23,6 +23,8 @@ export const CHANGELOG: Release[] = [
 			'The bottom of the landing screen says how many people are online. Click it to see who and where they are. Cargo, passengers and ammo are stacked there now to make room.',
 			'A ship’s own page in the Codex shows the same price as the shipyard. It used to leave out the weapons the ship comes with.',
 			'When a port gives you a discount, the shipyard and outfitter show the original price crossed out under yours.',
+			'Busy ports now have workboats going about their jobs: service barges, refuse scows, push tugs, dock loaders and more. They fly between a system’s ports all day, and no two look quite alike.',
+			'The ship catalog has a Randomize button that shows other looks a ship can turn up with.',
 			'Ships no longer offer to help with your shield while you’re cloaked, or while it recharges afterward.'
 		]
 	},

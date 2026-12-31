@@ -18,6 +18,16 @@ import type { LogEntry } from './ovLog';
 
 /** Every kind of ship. Each has an entry in `SHIPS`. */
 export type ShipClassId =
+	| 'patchbay'
+	| 'marquee'
+	| 'binrunner'
+	| 'cleathand'
+	| 'pallet-mite'
+	| 'lift-shoe'
+	| 'foamwatch'
+	| 'waymark'
+	| 'dustskim'
+	| 'umbilical'
 	| 'freelancer'
 	| 'night-dial'
 	| 'rock-auger'
@@ -3775,6 +3785,8 @@ export interface ShipClass {
 	notSold?: boolean;
 	/** Flown by NPCs only, as it's on no career's way up. That makes it `notSold` too, but it can be captured. */
 	npcOnly?: boolean;
+	/** A background craft that flies between a system's ports, on top of its traffic (`WORKBOATS`). */
+	portWorkboat?: boolean;
 	/** For ships that only one faction flies. */
 	faction?: FactionId;
 	/** What it counts for in a fight and toward a combat rating. Worked out from its tier if left out. */

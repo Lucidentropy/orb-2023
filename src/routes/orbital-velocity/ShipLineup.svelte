@@ -38,6 +38,7 @@
 	import { CAREER_ICONS } from './careerIcons';
 	import { isCalm } from './graphics';
 	import type { Cover } from './loadingScreen.svelte';
+	import { npcLook, type NpcLook } from './npcLooks';
 	import { Pinch } from './pinch';
 	import { saveCodexEdit } from './saveTuning';
 	import { SHEET_POSE } from './shipPoses';
@@ -419,6 +420,20 @@
 	let picked = $state<number | null>(null);
 	let full = $state(STAGES);
 	const fullText = $derived(full === STAGES ? 'Full' : full ? `${full}/${STAGES}` : 'Empty');
+	let variation = $state.raw<NpcLook | null>(null);
+
+	function randomize({ ship }: Slot) {
+		const painted = Object.values(FACTIONS).filter(({ liveries }) => liveries.length);
+		const owner = ship.faction
+			? FACTIONS[ship.faction]
+			: ship.flags.takesLivery
+				? painted[Math.floor(Math.random() * painted.length)]
+				: null;
+		const id = String(Math.floor(Math.random() * 1e9));
+		const { look, marking } = npcLook(ship, id, owner?.id);
+		variation = { look, marking: marking ?? owner?.color ?? null };
+	}
+
 	let dragging = $state(false);
 	/** Whether the picked ship is shown from the front next to a person. */
 	let measuring = $state(false);
@@ -441,6 +456,13 @@
 
 	const wide = $derived(width >= WIDE);
 	const slot = $derived(picked === null ? null : slots[picked]);
+	const varies = $derived(
+		!!slot &&
+			!slot.ship.special &&
+			(slot.ship.flags.takesLivery ||
+				slot.ship.flags.allowRandomPalette ||
+				!!Object.keys(slot.ship.model.details).length)
+	);
 	const facts = $derived(
 		slot
 			? [
@@ -536,6 +558,7 @@
 		if (picked === null) sheetZoom = goal.zoom;
 		picked = index;
 		full = STAGES;
+		variation = null;
 		draft = { ...notes[slots[index].ship.id] };
 		noteProblem = '';
 		speed = [0, 0];
@@ -583,6 +606,7 @@
 	function close() {
 		picked = null;
 		full = STAGES;
+		variation = null;
 		measuring = false;
 		goal = within({ ...goal, zoom: sheetZoom });
 		root.focus({ preventScroll: true });
@@ -854,7 +878,9 @@
 		};
 		const paint = {
 			accent: SHIP_ACCENTS.own,
-			faction: ship.faction ? FACTIONS[ship.faction].color : SHIP_ACCENTS.own
+			faction:
+				(id !== ship.id && variation?.marking) ||
+				(ship.faction ? FACTIONS[ship.faction].color : SHIP_ACCENTS.own)
 		};
 		ships!.viewTilt = tilt;
 		ships!.leaning = false;
@@ -903,9 +929,10 @@
 		if (!stage || !sheet) return;
 		if (turning === null) return ships?.keep(new Set());
 		const slot = slots[turning];
-		const id = full < STAGES ? `filled-${slot.ship.id}` : 'live';
+		const id = variation || full < STAGES ? `own-${slot.ship.id}` : 'live';
 		ships!.keep(new Set([id]));
-		if (full < STAGES) ships!.fill(id, full);
+		if (variation) ships!.dress(id, variation.look);
+		if (variation || full < STAGES) ships!.fill(id, full);
 		const scale = window.devicePixelRatio || 1;
 		const [w, h] = [Math.round(width * scale), Math.round(height * scale)];
 		if (screen.width !== w) screen.width = w;
@@ -1434,25 +1461,36 @@
 		</button>
 	{/if}
 
-	{#if slot?.ship.model.capacity && solid === picked}
-		<label
-			class="absolute z-10 flex w-64 -translate-x-1/2 items-center gap-3"
+	{#if slot && (slot.ship.model.capacity || varies) && solid === picked}
+		<div
+			class="absolute z-10 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-4"
 			style:left={wide ? `calc(50% - ${DETAILS / 2}px)` : '50%'}
 			style:bottom={wide ? (width >= ROOMY ? '2.5rem' : '7rem') : 'calc(40% + 4.5rem)'}
 			transition:fade={{ duration: isCalm() ? 0 : 100 }}
 		>
-			<span class="game-label">{HOLDS[slot.ship.model.capacity.of]}</span>
-			<input
-				class="min-w-0 flex-1 accent-orb-highlight"
-				type="range"
-				min="0"
-				max={STAGES}
-				step="1"
-				aria-valuetext={fullText}
-				bind:value={full}
-			/>
-			<span class="w-12 text-white tabular-nums" aria-hidden="true">{fullText}</span>
-		</label>
+			{#if slot.ship.model.capacity}
+				<label class="flex w-64 min-w-0 items-center gap-3">
+					<span class="game-label">{HOLDS[slot.ship.model.capacity.of]}</span>
+					<input
+						class="min-w-0 flex-1 accent-orb-highlight"
+						type="range"
+						min="0"
+						max={STAGES}
+						step="1"
+						aria-valuetext={fullText}
+						bind:value={full}
+					/>
+					<span class="w-12 text-white tabular-nums" aria-hidden="true">{fullText}</span>
+				</label>
+			{/if}
+			{#if varies}
+				<button
+					class="game-btn-secondary game-btn-small shrink-0"
+					title="Show another look this ship can have"
+					onclick={() => randomize(slot)}>Randomize</button
+				>
+			{/if}
+		</div>
 	{/if}
 
 	{#if measuring && slot && picked !== null}

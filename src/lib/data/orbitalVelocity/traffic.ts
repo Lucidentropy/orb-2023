@@ -76,9 +76,13 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	},
 	'port-services': {
 		name: 'Port services',
-		description:
-			'Lighters and shuttles that keep a port running, and the fishing boats that work around it.',
-		ships: { puffin: 3, lighter: 3, jitney: 1, handcart: 1 }
+		description: 'Lighters, shuttles and fishing boats that keep busy ports running.',
+		ships: {
+			puffin: 3,
+			lighter: 3,
+			jitney: 1,
+			handcart: 1
+		}
 	},
 	passengers: {
 		name: 'Passengers',
@@ -177,6 +181,28 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	}
 };
 
+export const WORKBOATS: Partial<Record<ShipClassId, number>> = {
+	patchbay: 0.8,
+	marquee: 0.45,
+	binrunner: 0.8,
+	cleathand: 0.85,
+	'pallet-mite': 0.85,
+	'lift-shoe': 0.65,
+	foamwatch: 0.35,
+	waymark: 0.55,
+	dustskim: 0.65,
+	umbilical: 0.64
+};
+
+export const WORKBOAT_NUMBERS = { share: 0.9, most: 10, perPort: 4 };
+
+export const workboatsFor = (most: number, ports: number): number =>
+	Math.min(
+		WORKBOAT_NUMBERS.most,
+		ports * WORKBOAT_NUMBERS.perPort,
+		Math.round(most * WORKBOAT_NUMBERS.share)
+	);
+
 export const TRAFFIC_NUMBERS: Record<'most' | 'fleets' | 'pilots', NumberControl> = {
 	most: { label: 'Most at once', min: 0, max: 40, step: 1 },
 	fleets: { label: 'Share of fleets', min: 0, max: 1, step: 0.01 },
@@ -190,8 +216,10 @@ export const WEIGHT: NumberControl = { label: 'Weight', min: 0, max: 10, step: 0
 export const SPECIALS_SYSTEM = 'sandbox';
 
 /** How common a class is where a system doesn't say so. Escorts never come alone. */
-export const usualWeight = ({ special, escortOf, tier }: ShipClass, specials = false) =>
-	escortOf || (special && !specials) ? 0 : 1 / tier;
+export const usualWeight = (
+	{ special, escortOf, tier, portWorkboat }: ShipClass,
+	specials = false
+) => (escortOf || portWorkboat || (special && !specials) ? 0 : 1 / tier);
 
 /** How much of the usual share of traffic each tier gets, from 1. */
 const TIER_SHARE = [1, 0.85, 0.65, 0.35, 0.15, 0.06];

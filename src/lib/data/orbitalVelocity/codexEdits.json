@@ -406,6 +406,36 @@
 		},
 		"slow-goods": {
 			"reference": "Saucer freighters from films"
+		},
+		"patchbay": {
+			"purpose": "Workboat"
+		},
+		"marquee": {
+			"purpose": "Workboat"
+		},
+		"binrunner": {
+			"purpose": "Workboat"
+		},
+		"cleathand": {
+			"purpose": "Workboat"
+		},
+		"pallet-mite": {
+			"purpose": "Workboat"
+		},
+		"lift-shoe": {
+			"purpose": "Workboat"
+		},
+		"foamwatch": {
+			"purpose": "Workboat"
+		},
+		"waymark": {
+			"purpose": "Workboat"
+		},
+		"dustskim": {
+			"purpose": "Workboat"
+		},
+		"umbilical": {
+			"purpose": "Workboat"
 		}
 	},
 	"pilot": {

@@ -33,7 +33,9 @@ import {
 	SHIP_GROUPS,
 	SPECIALS_SYSTEM,
 	TRADER_NAMES,
-	wildShare
+	wildShare,
+	WORKBOATS,
+	workboatsFor
 } from '$lib/data/orbitalVelocity/traffic';
 import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
 import { brake, fly } from '$lib/orbitalVelocity/flight';
@@ -123,6 +125,18 @@ const PASSING_STOPS = 2;
 /** How far ahead of the pilot who followed it a ship comes out, in pixels, and how many seconds. */
 const FOLLOWED_ROOM = 300;
 const FOLLOWED_SECONDS = 2;
+
+const WORKBOAT_EVERY: [number, number] = [1, 4];
+const WORKBOAT_LAUNCH: [number, number] = [0, 3];
+const WORKBOAT_UNITS: [number, number] = [2, 60];
+const ERRANDS = 0.6;
+const ERRAND: Rounds = {
+	go: 'around',
+	stops: [1, 3],
+	within: [0, 8000],
+	hops: [250, 900],
+	stay: [2, 6]
+};
 
 /** Room between the ships waiting for a port to come into view, in pixels. */
 const QUEUE_ROOM = 60;
@@ -260,6 +274,7 @@ function roomAt({ pilot, ship }: Trader, port: SystemObject): number {
 export class Traffic {
 	traders: Trader[] = [];
 	private nextAt: number;
+	private workboatAt: number;
 	/** Stays of travelling pilots that already had a ship here, by pilot and when they arrived. */
 	private visits = new Set<string>();
 	private raidAt: number;
@@ -274,6 +289,7 @@ export class Traffic {
 		private missing: (pilot: string) => boolean = () => false
 	) {
 		this.nextAt = now - HEAD_START * 1000;
+		this.workboatAt = this.nextAt;
 		this.raidAt = now + between(FIRST_RAID) * 1000;
 		this.transportAt = now - HEAD_START * 1000 + between(TRANSPORT_EVERY) * 1000;
 		for (let left = HEAD_START; left > 0; left -= STEP * 3) {
@@ -293,8 +309,18 @@ export class Traffic {
 		if (traffic) this.nextAt = Math.min(this.nextAt, now + traffic.every[1] * 1000);
 		if (traffic && now >= this.nextAt) {
 			this.nextAt = now + between(traffic.every) * 1000;
-			const groups = this.traders.filter(({ leader }) => !leader);
+			const groups = this.traders.filter(
+				({ leader, ship }) => !leader && !SHIPS[ship.shipClass].portWorkboat
+			);
 			if (groups.length < traffic.most) changed = this.arrive(now);
+		}
+		if (traffic && now >= this.workboatAt) {
+			this.workboatAt = now + between(WORKBOAT_EVERY) * 1000;
+			const out = this.traders.filter(
+				({ plan, ship }) => SHIPS[ship.shipClass].portWorkboat && plan.kind !== 'wait'
+			);
+			const wanted = workboatsFor(traffic.most, this.portsFor('patchbay').length);
+			if (out.length < wanted && this.launchWorkboat(now)) changed = true;
 		}
 		if (traffic && now >= this.raidAt) {
 			this.raidAt = now + between(RAID_EVERY) * 1000;
@@ -768,9 +794,10 @@ export class Traffic {
 	}
 
 	private arrive(now: number, given?: Arrival, came?: StarSystem): boolean {
+		const arrival = given ?? this.pickArrival();
 		const from = came && this.system.links.includes(came.id) ? came : pick(this.neighbors);
 		if (!from) return false;
-		const { ship, name, faction, pilot, fleet, behaviorClass } = given ?? this.pickArrival();
+		const { ship, name, faction, pilot, fleet, behaviorClass } = arrival;
 		const distance = jumpDistanceOf(newShip(ship));
 		const { maxSpeed, length } = SHIPS[ship].stats;
 		const lead = this.enter(from, ship, distance, now, {
@@ -816,6 +843,50 @@ export class Traffic {
 			);
 		});
 		return true;
+	}
+
+	private launchWorkboat(now: number): boolean {
+		const shipClass = pickByShare(Object.entries(WORKBOATS) as [ShipClassId, number][]);
+		if (!shipClass) return false;
+		const open = this.portsFor(shipClass).filter((port) => !occluderOf(port, this.system.objects));
+		const port = pick(open);
+		if (!port) return false;
+		const { name, stats } = SHIPS[shipClass];
+		const { x, y } = port;
+		const { vx, vy } = motionOf(port);
+		const angle = Math.random() * Math.PI * 2;
+		this.traders.push({
+			id: `${TRADER}${++count}`,
+			name: `${name} ${whole(WORKBOAT_UNITS)}`,
+			faction: this.pickFaction(),
+			behaviorClass: 'port-service',
+			routine: [],
+			legs: Math.random() < ERRANDS ? [ERRAND, DOCK] : [DOCK],
+			at: now,
+			cruise: stats.maxSpeed * CRUISE,
+			heading: angle,
+			ship: {
+				shipClass,
+				x,
+				y,
+				vx,
+				vy,
+				angle,
+				thrust: false,
+				boost: false,
+				retro: false,
+				landed: port.id,
+				jumping: false
+			},
+			plan: { kind: 'wait', port, until: now + between(WORKBOAT_LAUNCH) * 1000 }
+		});
+		return true;
+	}
+
+	private workboatPort({ ship }: Trader): SystemObject | undefined {
+		const ports = this.portsFor(ship.shipClass);
+		const away = ports.filter(({ x, y, radius }) => Math.hypot(x - ship.x, y - ship.y) > radius);
+		return pick(away.length ? away : ports);
 	}
 
 	/** Adds a ship that's coming out of hyperspace. */
@@ -1232,7 +1303,8 @@ export class Traffic {
 	): boolean {
 		const { shipClass } = trader.ship;
 		const { port: asked, until = 0 } = trader.meets ?? {};
-		const port = until > now ? asked : (to ?? this.pickPort(shipClass));
+		const work = SHIPS[shipClass].portWorkboat ? this.workboatPort(trader) : undefined;
+		const port = until > now ? asked : (to ?? work ?? this.pickPort(shipClass));
 		if (!port) return this.leave(trader);
 		const room = roomAt(trader, port);
 		trader.plan = {
@@ -1255,6 +1327,15 @@ export class Traffic {
 
 	/** Heads out to where it can jump from. Returns false if there's nowhere to go. */
 	private leave(trader: Trader, toward?: StarSystem): boolean {
+		if (SHIPS[trader.ship.shipClass].portWorkboat) {
+			if (trader.plan.kind === 'wait') return false;
+			const { x, y } = trader.ship;
+			const away = (port: SystemObject) => Math.hypot(port.x - x, port.y - y);
+			const [port] = this.portsFor(trader.ship.shipClass)
+				.filter((port) => !occluderOf(port, this.system.objects))
+				.sort((a, b) => away(a) - away(b));
+			return !!port && this.dock(trader, trader.at, DOCKED_SECONDS, port);
+		}
 		if (trader.staying) return this.linger(trader);
 		const to = toward ?? this.onward(trader);
 		if (!to) return false;

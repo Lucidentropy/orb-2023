@@ -1,4 +1,264 @@
 {
+	"patchbay": {
+		"color": [
+			0.12,
+			0.82,
+			1
+		],
+		"length": 0.85,
+		"life": 0.24,
+		"width": 1.18,
+		"endWidth": 0.62,
+		"falloff": 2.4,
+		"brightness": 1.25,
+		"heat": 0.85,
+		"flicker": 0.13,
+		"glow": 0.9,
+		"sparks": 5,
+		"sparkLife": 0.32,
+		"sparkSize": 1.2,
+		"sparkSpread": 0.1,
+		"sparkBrightness": 0.45,
+		"sparkColor": [
+			0.12,
+			0.82,
+			1
+		]
+	},
+	"marquee": {
+		"color": [
+			0.22,
+			0.6,
+			1
+		],
+		"length": 0.85,
+		"life": 0.24,
+		"width": 1.18,
+		"endWidth": 0.62,
+		"falloff": 2.4,
+		"brightness": 1.25,
+		"heat": 0.85,
+		"flicker": 0.13,
+		"glow": 0.9,
+		"sparks": 5,
+		"sparkLife": 0.32,
+		"sparkSize": 1.2,
+		"sparkSpread": 0.1,
+		"sparkBrightness": 0.45,
+		"sparkColor": [
+			0.22,
+			0.6,
+			1
+		]
+	},
+	"binrunner": {
+		"color": [
+			1,
+			0.45,
+			0.14
+		],
+		"length": 0.85,
+		"life": 0.24,
+		"width": 1.18,
+		"endWidth": 0.62,
+		"falloff": 2.4,
+		"brightness": 1.25,
+		"heat": 0.85,
+		"flicker": 0.13,
+		"glow": 0.9,
+		"sparks": 5,
+		"sparkLife": 0.32,
+		"sparkSize": 1.2,
+		"sparkSpread": 0.1,
+		"sparkBrightness": 0.45,
+		"sparkColor": [
+			1,
+			0.45,
+			0.14
+		]
+	},
+	"cleathand": {
+		"color": [
+			0.12,
+			0.82,
+			1
+		],
+		"length": 0.85,
+		"life": 0.24,
+		"width": 1.18,
+		"endWidth": 0.62,
+		"falloff": 2.4,
+		"brightness": 1.25,
+		"heat": 0.85,
+		"flicker": 0.13,
+		"glow": 0.9,
+		"sparks": 5,
+		"sparkLife": 0.32,
+		"sparkSize": 1.2,
+		"sparkSpread": 0.1,
+		"sparkBrightness": 0.45,
+		"sparkColor": [
+			0.12,
+			0.82,
+			1
+		]
+	},
+	"pallet-mite": {
+		"color": [
+			1,
+			0.45,
+			0.14
+		],
+		"length": 0.85,
+		"life": 0.24,
+		"width": 1.18,
+		"endWidth": 0.62,
+		"falloff": 2.4,
+		"brightness": 1.25,
+		"heat": 0.85,
+		"flicker": 0.13,
+		"glow": 0.9,
+		"sparks": 5,
+		"sparkLife": 0.32,
+		"sparkSize": 1.2,
+		"sparkSpread": 0.1,
+		"sparkBrightness": 0.45,
+		"sparkColor": [
+			1,
+			0.45,
+			0.14
+		]
+	},
+	"lift-shoe": {
+		"color": [
+			1,
+			0.45,
+			0.14
+		],
+		"length": 0.85,
+		"life": 0.24,
+		"width": 1.18,
+		"endWidth": 0.62,
+		"falloff": 2.4,
+		"brightness": 1.25,
+		"heat": 0.85,
+		"flicker": 0.13,
+		"glow": 0.9,
+		"sparks": 5,
+		"sparkLife": 0.32,
+		"sparkSize": 1.2,
+		"sparkSpread": 0.1,
+		"sparkBrightness": 0.45,
+		"sparkColor": [
+			1,
+			0.45,
+			0.14
+		]
+	},
+	"foamwatch": {
+		"color": [
+			1,
+			0.9,
+			0.72
+		],
+		"length": 0.85,
+		"life": 0.24,
+		"width": 1.18,
+		"endWidth": 0.62,
+		"falloff": 2.4,
+		"brightness": 1.25,
+		"heat": 0.85,
+		"flicker": 0.13,
+		"glow": 0.9,
+		"sparks": 5,
+		"sparkLife": 0.32,
+		"sparkSize": 1.2,
+		"sparkSpread": 0.1,
+		"sparkBrightness": 0.45,
+		"sparkColor": [
+			1,
+			0.9,
+			0.72
+		]
+	},
+	"waymark": {
+		"color": [
+			0.22,
+			0.6,
+			1
+		],
+		"length": 0.85,
+		"life": 0.24,
+		"width": 1.18,
+		"endWidth": 0.62,
+		"falloff": 2.4,
+		"brightness": 1.25,
+		"heat": 0.85,
+		"flicker": 0.13,
+		"glow": 0.9,
+		"sparks": 5,
+		"sparkLife": 0.32,
+		"sparkSize": 1.2,
+		"sparkSpread": 0.1,
+		"sparkBrightness": 0.45,
+		"sparkColor": [
+			0.22,
+			0.6,
+			1
+		]
+	},
+	"dustskim": {
+		"color": [
+			1,
+			0.9,
+			0.72
+		],
+		"length": 0.85,
+		"life": 0.24,
+		"width": 1.18,
+		"endWidth": 0.62,
+		"falloff": 2.4,
+		"brightness": 1.25,
+		"heat": 0.85,
+		"flicker": 0.13,
+		"glow": 0.9,
+		"sparks": 5,
+		"sparkLife": 0.32,
+		"sparkSize": 1.2,
+		"sparkSpread": 0.1,
+		"sparkBrightness": 0.45,
+		"sparkColor": [
+			1,
+			0.9,
+			0.72
+		]
+	},
+	"umbilical": {
+		"color": [
+			0.12,
+			0.82,
+			1
+		],
+		"length": 0.85,
+		"life": 0.24,
+		"width": 1.18,
+		"endWidth": 0.62,
+		"falloff": 2.4,
+		"brightness": 1.25,
+		"heat": 0.85,
+		"flicker": 0.13,
+		"glow": 0.9,
+		"sparks": 5,
+		"sparkLife": 0.32,
+		"sparkSize": 1.2,
+		"sparkSpread": 0.1,
+		"sparkBrightness": 0.45,
+		"sparkColor": [
+			0.12,
+			0.82,
+			1
+		]
+	},
 	"freelancer": {
 		"color": [
 			0.22,

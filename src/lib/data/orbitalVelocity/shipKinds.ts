@@ -4,6 +4,16 @@ import type { ShipPathId } from './shipPaths';
 /** The suggested paths each ship suits, the one it's mostly for first. Shipyards sort their ships by it. */
 export const SHIP_KINDS: Record<ShipClassId, readonly ShipPathId[]> = {
 	shuttle: ['trader', 'miner', 'bounty-hunter', 'smuggler', 'explorer', 'passengers'],
+	'patchbay': ['trader'],
+	'marquee': ['trader'],
+	'binrunner': ['trader'],
+	'cleathand': ['trader'],
+	'pallet-mite': ['trader'],
+	'lift-shoe': ['trader'],
+	'foamwatch': ['trader'],
+	'waymark': ['trader'],
+	'dustskim': ['trader'],
+	'umbilical': ['trader'],
 	'tide-hop': ['passengers', 'trader'],
 	foldwing: ['trader', 'explorer'],
 	clinker: ['trader', 'miner'],
