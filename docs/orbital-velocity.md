@@ -593,7 +593,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
     - `{"do": "class", "what": "cruise"}` has a ship of a behavior class jump in and go about its business. `rescue` and `guardian` come to the player.
     - `{"do": "spawn", "pilot": "captain-vesper"}` puts a named pilot in place for a test, without their usual behavior. They jump in 400 px off and wait there, and say their opener. `stance`, `arrival`, `distance`, `bearing` and `kit` change that. There's only one of each, so asking again brings them in anew. Hector always makes her usual visit instead.
     - `{"do": "spawn", "ship": "corvette", "faction": "blue", "count": 3, "stance": "ally", "arrival": "jump", "distance": 400, "bearing": 90, "kit": "siege"}`: `stance` is `attack`, `idle` or `ally`, `arrival` is `spawn`, `jump` or `random`, `bearing` is degrees clockwise from up (unused for `random`), `faction` can be null, and `kit` is a `KitId`. Everything but `do` can be left out.
-    - `{"do": "anomaly", "what": "whale"}` has an anomaly happen beside the ship: `whale`, `fold`, `lens`, `whirlpool`, `shatter`, `wake`, `echo` or `delorean`.
+    - `{"do": "anomaly", "what": "whale"}` has an anomaly happen beside the ship: `whale`, `fold`, `lens`, `whirlpool`, `shatter`, `wake`, `echo`, `delorean`, `prism`, `glass-flock`, `starfall`, `compass-drift`, `threadlight`, `pale-bloom`, `ghost-rings`, `star-stitch`, `far-thunder` or `moire-tide`.
     - `{"do": "kill"}` is Kill all. Add `"which": "one"` or `"half"` for the others.
     - For example, eight different ice giants: `{"commands": [{"do": "clear"}, {"do": "add", "things": [{"kind": "planet", "type": "iceGiant", "random": 1, "count": 8}]}]}`.
   - Edit system is off there, as it saves to the real systems.
@@ -1430,8 +1430,18 @@ Super rare things to see that change nothing in the game (`ANOMALIES` in `anomal
   - **Wake:** a V of ripples crosses the view behind something huge that never comes up.
   - **Echo:** the pilot's ship from three seconds ago follows them, see-through. It ends if they cloak or leave.
   - **DeLorean:** space shivers in one spot, a small car flashes in, speeds up for about a second and flashes out again. Its two tire tracks burn for some eight seconds more. Instruments only feel it until the car is gone (`FELT` in `distortion.ts`). With reduced motion the flashes and the bending are weaker.
+  - **Prism:** a slanted band crosses the view and splits starlight into colors.
+  - **Glass Flock:** nine see-through winged shapes bank together, bending what's behind them.
+  - **Starfall:** bright fragments fall side by side, with sparks and cooling trails.
+  - **Compass Drift:** hundreds of tiny needles turn together, as if in a magnetic field.
+  - **Threadlight:** three glowing threads braid and unwind.
+  - **Pale Bloom:** a pale seed opens into branching filaments, then sheds its tips.
+  - **Ghost Rings:** tilted rings turn around an empty center.
+  - **Star Stitch:** small lights draw a crooked constellation, which comes apart point by point.
+  - **Far Thunder:** lightning branches through a faint dust cloud.
+  - **Moiré Tide:** two sets of ripples cross, with bright knots where they meet.
 - **Scheduled ones** (`scheduled: true`) follow from the clock and aren't rolled for. The whale is the only one.
-- **To add one:** add its ID to `AnomalyId` and an entry to `ANOMALIES`. One that bends space gets a shader in `LOOKS` in `anomalyRenderer.ts`, made when it first happens, and a place in the drawing order in `GameCanvas.svelte`.
+- **To add one:** add its ID to `AnomalyId` and an entry to `ANOMALIES`. One that bends space gets a shader in `LOOKS` in `anomalyRenderer.ts` (the ten from Prism on are in `anomalyShaders.ts`), made when it first happens, and a place in the drawing order in `GameCanvas.svelte`.
 - In the Sandbox the server only starts them when called, with the buttons under Anomalies or `{"do": "anomaly", "what": "fold"}`.
 
 ### The whale

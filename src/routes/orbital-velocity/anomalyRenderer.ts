@@ -1,4 +1,5 @@
 import type { Anomaly, AnomalyId } from '$lib/types/orbitalVelocity';
+import { ANOMALY_FRAGMENT_HEAD as HEAD, DEEP_SPACE_LOOKS } from './anomalyShaders';
 import { compileInBackground } from './compileProgram';
 import { finishGpu, startGpu } from './gpuMeter';
 import { isCalm } from './graphics';
@@ -12,25 +13,6 @@ void main() {
 	vAt = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
 	gl_Position = vec4(uPlace.xy + vAt * uPlace.zw, 0.0, 1.0);
 }`;
-
-const HEAD = `#version 300 es
-precision highp float;
-in vec2 vAt;
-uniform sampler2D uBehind;
-uniform vec2 uView;
-/** Pixels of the view in half of the picture. */
-uniform float uUnit;
-/** 0 as it starts, 1 once it's gone. */
-uniform float uAge;
-uniform float uAngle;
-uniform float uStrength;
-out vec4 color;
-
-/** What's behind the picture, this far off in halves of it. */
-vec3 behind(vec2 off) {
-	return texture(uBehind, (gl_FragCoord.xy + off * uUnit) / uView).rgb;
-}
-`;
 
 /** A crease that crosses the picture. What's near it on one side is mirrored from the other. */
 const FOLD = `${HEAD}
@@ -378,7 +360,8 @@ const LOOKS: Record<Drawn, { fragment: string; reach: number }> = {
 	whirlpool: { fragment: WHIRLPOOL, reach: 650 },
 	shatter: { fragment: SHATTER, reach: 800 },
 	wake: { fragment: WAKE, reach: 1300 },
-	delorean: { fragment: DELOREAN, reach: 420 }
+	delorean: { fragment: DELOREAN, reach: 420 },
+	...DEEP_SPACE_LOOKS
 };
 const NAMES = ['uPlace', 'uBehind', 'uView', 'uUnit', 'uAge', 'uAngle', 'uStrength'];
 

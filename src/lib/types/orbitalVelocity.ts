@@ -5008,7 +5008,17 @@ export type AnomalyId =
 	| 'shatter'
 	| 'wake'
 	| 'echo'
-	| 'delorean';
+	| 'delorean'
+	| 'prism'
+	| 'glass-flock'
+	| 'starfall'
+	| 'compass-drift'
+	| 'threadlight'
+	| 'pale-bloom'
+	| 'ghost-rings'
+	| 'star-stitch'
+	| 'far-thunder'
+	| 'moire-tide';
 
 /** A rare thing to see, which changes nothing else in the game. */
 export type AnomalyKind = {

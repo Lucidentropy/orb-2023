@@ -62,6 +62,81 @@ export const ANOMALIES: Record<AnomalyId, AnomalyKind> = {
 		seconds: [12, 12],
 		away: [130, 220],
 		weight: 2
+	},
+	prism: {
+		name: 'Prism',
+		description: 'A slanted band splits starlight into a spectrum as it crosses the view',
+		seconds: [13, 18],
+		away: [80, 220],
+		weight: 2
+	},
+	'glass-flock': {
+		name: 'Glass Flock',
+		description: 'A flock of translucent shapes banks in unison, catching light along its edges',
+		seconds: [16, 23],
+		away: [100, 220],
+		weight: 2
+	},
+	starfall: {
+		name: 'Starfall',
+		description:
+			'Bright fragments fall in parallel, shedding sparks and leaving glowing trails that cool behind them',
+		seconds: [16, 22],
+		away: [70, 210],
+		weight: 2
+	},
+	'compass-drift': {
+		name: 'Compass Drift',
+		description:
+			'Hundreds of tiny needles turn together as an invisible magnetic field changes direction',
+		seconds: [18, 25],
+		away: [90, 210],
+		weight: 2
+	},
+	threadlight: {
+		name: 'Threadlight',
+		description: 'Three luminous threads braid across the dark and unwind from their ends',
+		seconds: [16, 23],
+		away: [90, 220],
+		weight: 2
+	},
+	'pale-bloom': {
+		name: 'Pale Bloom',
+		description: 'A pale seed opens into a fan of branching filaments, then sheds its outer tips',
+		seconds: [19, 27],
+		away: [140, 230],
+		weight: 2
+	},
+	'ghost-rings': {
+		name: 'Ghost Rings',
+		description:
+			'Tilted orbital rings turn slowly around an empty center and fade out of alignment',
+		seconds: [18, 25],
+		away: [130, 230],
+		weight: 2
+	},
+	'star-stitch': {
+		name: 'Star Stitch',
+		description:
+			'Small white lights draw a crooked constellation that unpicks itself point by point',
+		seconds: [18, 24],
+		away: [80, 220],
+		weight: 2
+	},
+	'far-thunder': {
+		name: 'Far Thunder',
+		description:
+			'Lightning branches through a faint dust cloud and leaves cooling seams in its wake',
+		seconds: [17, 24],
+		away: [100, 230],
+		weight: 2
+	},
+	'moire-tide': {
+		name: 'Moiré Tide',
+		description: 'Two ripples cross, leaving bright knots that move between their wavefronts',
+		seconds: [15, 21],
+		away: [90, 210],
+		weight: 2
 	}
 };
 

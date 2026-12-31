@@ -15,7 +15,8 @@ export const CHANGELOG: Release[] = [
 			'The Nutcracker is called the Blackjaw now, and it has a new look. It’s dark gray instead of green, with a smooth, curved shell and finer detail. It flies the same as before.',
 			'Report an issue keeps what you typed when you close it, so you can go and check something first. The button says Continue report until you send it or press Discard. Reloading the page still clears it.',
 			'Fly here and Fly there go all the way in one go. Over longer distances, the ship used to stop a little short and then fly the rest.',
-			'Equipment sells back for what you paid for it. If you bought it with a discount, that’s what you get back, instead of the full price. What you found, or already had before this update, still sells for its full price.'
+			'Equipment sells back for what you paid for it. If you bought it with a discount, that’s what you get back, instead of the full price. What you found, or already had before this update, still sells for its full price.',
+			'There are ten more kinds of anomalies to come across. They’re as rare as before, and still don’t do anything to you or your ship.'
 		]
 	},
 	{
