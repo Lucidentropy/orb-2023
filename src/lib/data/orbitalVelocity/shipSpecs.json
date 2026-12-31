@@ -2311,6 +2311,23 @@
 		"specialty": "valuables",
 		"specialtyRoom": 3
 	},
+	"cinnabar": {
+		"health": 170,
+		"healthRepair": 0,
+		"shield": 210,
+		"shieldRecharge": 5,
+		"cargo": 14,
+		"passengers": 3,
+		"fuel": 8,
+		"mass": 65,
+		"upgradeSpace": 32,
+		"guns": 2,
+		"turrets": 1,
+		"secondaries": 2,
+		"price": 455000,
+		"specialty": "equipment",
+		"specialtyRoom": 3
+	},
 	"gimcrack": {
 		"health": 900,
 		"healthRepair": 0,

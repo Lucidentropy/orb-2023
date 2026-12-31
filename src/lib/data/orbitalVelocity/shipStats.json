@@ -951,6 +951,13 @@
 		"lean": 0.4189,
 		"length": 112
 	},
+	"cinnabar": {
+		"maxSpeed": 670,
+		"acceleration": 380,
+		"turnRate": 2.75,
+		"lean": 0.32,
+		"length": 108
+	},
 	"gimcrack": {
 		"maxSpeed": 420,
 		"acceleration": 170,

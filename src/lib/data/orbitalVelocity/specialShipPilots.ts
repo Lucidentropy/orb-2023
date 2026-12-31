@@ -172,6 +172,19 @@ export const SPECIAL_SHIP_PILOTS: SpecialPilot[] = [
 		look: {}
 	},
 	{
+		id: 'bea-kiln',
+		helmet: {
+			id: 'rally',
+			colors: { shell: '#a45030', trim: '#d6b17e', visor: '#96d6df', suit: '#352b28' }
+		},
+		greeting: 'I can fly this route blindfolded. The ship reminds me of that every time I miss a turn.',
+		opener: '{player}, have you got a place to stop? My port spar has started singing again.',
+		name: 'Bea Kiln',
+		ship: 'cinnabar',
+		rarity: 'rare',
+		look: {}
+	},
+	{
 		id: 'number-nine',
 		helmet: {
 			id: 'riot',

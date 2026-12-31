@@ -69,6 +69,7 @@ Use Tune ship on the development server to fly these ships. Each of the first se
 | Piggyback | Orbital Transport from Estes | 139 | White carrier rocket, red twin fins and a dorsal return glider |
 | Blue Sound | Blue Noah from Space Carrier Blue Noah | 944 | Blue naval flight deck, yellow bow ducts and a deep red keel |
 | Rose Arc | Lovely Angel from Dirty Pair | 112 | Rose saucer, drooping wings, blue tips and a ventral pod |
+| Cinnabar | Nell from Battle Beyond the Stars | 108 | Rust-orange hull with twin low lobes, high open-frame wings and three drives in a triangle |
 
 Reprieve through Dawn Wheel share `campaignParts.ts`. The main shell uses one continuous skin per drum. Plates, vents and conduit clips are close-up geometry. Long Exposure rotates its three habitat arms together and Dawn Wheel rotates the forward wheel. Include both assemblies with `atRest` when measuring triangle counts.
 
@@ -124,7 +125,6 @@ Strong outlines, good fit, and different from what we already have.
 
 | Ship | From | Shape and color to keep | Class | Fit | Checked |
 | --- | --- | --- | --- | --- | --- |
-| Nell | *Battle Beyond the Stars*, 1980 | Rust-orange, organic hull with two raised, hunched wings; keep it abstract | Light | B | Yes |
 | X-Bomber | *Star Fleet*, 1980 | Tan-white, long neck, folding wings, blunt tail | Medium | A | Yes |
 | Spacehawk | *Terrahawks*, 1983 | Long gray hull with orange rings and a big engine block | Heavy | A | Yes |
 | Pirate ship | *The Ice Pirates*, 1984 | Boxy cross, blunt at every end | Light | A | Partly |

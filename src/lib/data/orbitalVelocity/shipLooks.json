@@ -490,6 +490,12 @@
 		"wear": 0.12,
 		"panelLines": 0.54
 	},
+	"cinnabar": {
+		"wear": 0.18,
+		"panelLines": 0.26,
+		"shine": 0.85,
+		"texture": 0.75
+	},
 	"gimcrack": {
 		"wear": 0.06,
 		"panelLines": 0.5,

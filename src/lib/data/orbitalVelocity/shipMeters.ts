@@ -85,6 +85,7 @@ export const SHIP_METERS: Record<ShipClassId, number> = {
 	piggyback: 62,
 	'blue-sound': 700,
 	'rose-arc': 42,
+	cinnabar: 48,
 	gimcrack: 120,
 	reprieve: 400,
 	'sun-streak': 75,

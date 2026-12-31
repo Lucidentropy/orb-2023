@@ -113,7 +113,7 @@ test('Special ships retain their paint and simplify with rotating hardware inclu
 		'reprieve', 'sun-streak', 'last-watch', 'skylark',
 		'long-exposure', 'cleft', 'driftwood', 'dawn-wheel',
 		'freelancer', 'night-dial', 'rock-auger', 'switchback', 'afterlight', 'red-kite',
-		'iron-squall', 'piggyback', 'blue-sound', 'rose-arc'
+		'iron-squall', 'piggyback', 'blue-sound', 'rose-arc', 'cinnabar'
 	], ({ special, flags, id, model, look }) => {
 		assert.equal(special, true, id);
 		assert.equal(flags.allowRandomPalette, false, id);

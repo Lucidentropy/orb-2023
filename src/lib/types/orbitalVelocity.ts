@@ -28,6 +28,7 @@ export type ShipClassId =
 	| 'piggyback'
 	| 'blue-sound'
 	| 'rose-arc'
+	| 'cinnabar'
 	| 'gimcrack'
 	| 'reprieve'
 	| 'sun-streak'

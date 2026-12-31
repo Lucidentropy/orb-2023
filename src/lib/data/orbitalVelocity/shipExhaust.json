@@ -2479,6 +2479,24 @@
 		"sparkBrightness": 0.55,
 		"sparkColor": [0.22, 0.6, 1]
 	},
+	"cinnabar": {
+		"color": [1, 0.55, 0.14],
+		"length": 2.15,
+		"life": 0.38,
+		"width": 1.32,
+		"endWidth": 0.65,
+		"falloff": 2.6,
+		"brightness": 1.45,
+		"heat": 1,
+		"flicker": 0.16,
+		"glow": 1,
+		"sparks": 22,
+		"sparkLife": 0.58,
+		"sparkSize": 1.5,
+		"sparkSpread": 0.12,
+		"sparkBrightness": 0.55,
+		"sparkColor": [1, 0.63, 0.21]
+	},
 	"gimcrack": {
 		"color": [1, 0.42, 0.75],
 		"length": 2.5,
