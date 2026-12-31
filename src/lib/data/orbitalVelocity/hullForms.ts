@@ -87,10 +87,12 @@ function shrunk(loop: Point[], share: number, dy = 0): Point[] {
 /**
  * A smooth body through a table of slices from the nose back. Each has its y, half its width, its
  * top, its waist, its underside, and how round it is: 1 is an ellipse and lower is boxier. One that
- * isn't on the middle line gets a twin on the other side. Angles are in degrees, 0 on the right at
- * the waist and 90 on top. `finer` is how many times more points it gets than usual.
+ * isn't on the middle line gets a twin on the other side, and `x` can depend on y to bend it
+ * sideways. Angles are in degrees, 0 on the right at the waist and 90 on top. `finer` is how many
+ * times more points it gets than usual.
  */
-export function form(table: number[][], x = 0, finer = 1) {
+export function form(table: number[][], x: number | ((y: number) => number) = 0, finer = 1) {
+	const middle = typeof x === 'number' ? () => x : x;
 	const rows = table.map((row) => [...row, 1].slice(0, 6));
 	const [front, back] = [rows[0][0], rows[rows.length - 1][0]];
 	const slopes = rows.map((_, i) => {
@@ -127,7 +129,7 @@ export function form(table: number[][], x = 0, finer = 1) {
 		const [c, s] = [Math.cos(angle * RADIANS), Math.sin(angle * RADIANS)];
 		const tall = s < 0 ? waist - under : top - waist;
 		return [
-			x + (Math.max(0, wide) + lift) * bent(c),
+			middle(y) + (Math.max(0, wide) + lift) * bent(c),
 			y,
 			waist + (Math.max(0, tall) + lift) * bent(s)
 		];

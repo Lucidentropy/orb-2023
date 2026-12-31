@@ -261,8 +261,9 @@
 		"wear": 0.25
 	},
 	"nutcracker": {
-		"panelLines": 0.5,
-		"wear": 0.2
+		"finish": 2,
+		"panelLines": 0.12,
+		"wear": 0.12
 	},
 	"truncheon": {
 		"panelLines": 0.5,

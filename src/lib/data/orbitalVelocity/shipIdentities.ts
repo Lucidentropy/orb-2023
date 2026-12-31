@@ -131,7 +131,7 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	crucible:
 		'A massive Harrow armored cruiser with a separate armored hull on each side to take the first hits, flat faces, thick plate and no wings.',
 	nutcracker:
-		'A heavy gray-green warship split at the bow into two tall, arched jaws full of guns, with ribbed galleries on their outer sides, a narrow waist, a blocky drive section and a small sensor tower with two ears.',
+		'A heavy dark gray warship under a smooth, curved shell, split at the bow into two tall, arched jaws full of guns, with ribbed galleries on their outer sides, a narrow waist, a blocky drive section and a small sensor tower with two ears.',
 	truncheon:
 		'A hunched gray patrol gunship: a bow of dark framed glass that hooks down to a low point, a blue and a thin red stripe behind it, a tall sensor block with a light bar on its back, a stern that thins to a boom and narrow wings that sweep back and droop.',
 	bellwether:
