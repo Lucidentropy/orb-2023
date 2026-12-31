@@ -9026,7 +9026,7 @@
 	/** Opens a panel in place, so nothing the server does can put the site's error page over the game. */
 	const titleLink = (screen: Screen) => ({
 		href: screenPath(screen),
-		action: async (event?: MouseEvent) => {
+		action: async (event?: MouseEvent | KeyboardEvent) => {
 			if (!event || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 			event.preventDefault();
 			if (await updated.check()) location.href = screenPath(screen);
@@ -9147,7 +9147,7 @@
 				{ label: 'Outfitting', ...pageItem('outfitting') },
 				{ label: 'Space objects', ...pageItem('objects') },
 				{ label: 'Helmets', ...pageItem('helmets') },
-				{ label: 'Codex', ...pageItem('codex') }
+				{ label: 'Codex', key: 'F1', ...pageItem('codex') }
 			]
 		},
 		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
@@ -9415,6 +9415,17 @@
 		event.stopPropagation();
 	}
 
+	/** F1 opens or closes the Codex from anywhere in the game, in place of the browser's own help. */
+	function onCodexKey(event: KeyboardEvent) {
+		if (event.key !== 'F1' || event.defaultPrevented) return;
+		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+		event.preventDefault();
+		if (event.repeat || eventShown || mapHeld || (!menuOpen && (intro || deathReport))) return;
+		if (panel === 'codex') press(() => (panel = null));
+		else if (started) press(() => openCodex());
+		else void titleLink('codex').action(event);
+	}
+
 	/** Clicking a button that then goes away, such as Set course here, leaves nothing in the map with the focus. */
 	function onWindowKey(event: KeyboardEvent) {
 		const { target } = event;
@@ -9422,6 +9433,7 @@
 		const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 		if (mapOpen && !panel && !eventShown && inGame && !typing && !event.defaultPrevented)
 			onMapKey(event);
+		if (inGame) onCodexKey(event);
 		onEscape(event);
 	}
 
@@ -12590,7 +12602,11 @@
 				title="How your ship is doing, its weapons, cargo and missions (C)"
 				onclick={() => press(() => toggleStatus('ship'))}>Status</button
 			>
-			<button class="game-btn-secondary" onclick={() => press(() => openCodex())}>Codex</button>
+			<button
+				class="game-btn-secondary"
+				title="Everything there is to look up about the game (F1)"
+				onclick={() => press(() => openCodex())}>Codex</button
+			>
 			{#if rights.test}
 				<button
 					class="game-btn-secondary game-tone-tester"

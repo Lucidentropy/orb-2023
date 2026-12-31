@@ -165,6 +165,7 @@
 					action: 'Open the radio, or click it in the panel with your credits.'
 				},
 				{ keys: ['H'], action: 'These controls.' },
+				{ keys: ['F1'], action: 'The Codex.' },
 				{ input: '1 to 9', action: 'In port, go to the place with that number.' },
 				{
 					keys: ['←', '→'],
