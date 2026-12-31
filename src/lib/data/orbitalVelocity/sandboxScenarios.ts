@@ -504,6 +504,23 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'resale',
+		group: 'In port',
+		label: 'Sell for what you paid',
+		about:
+			'Bastion likes you enough to take 12% off. Land, go to the outfitter, buy something to storage and sell it again. You get back exactly what you paid, however often you do it. The spare in your hold wasn’t bought, so it sells for its full price.',
+		commands: [
+			{ do: 'setting', faction: 'blue' },
+			{ do: 'pilot', credits: 1000000, standing: { blue: 100 }, spares: [{ id: 'laser' }] },
+			{
+				do: 'add',
+				view: false,
+				things: [{ kind: 'station', type: 'shipyard', name: 'Bastion yard', x: 700, y: 0 }]
+			},
+			{ do: 'player', ship: 'gunboat', ...START, angle: 90 }
+		]
+	},
+	{
 		id: 'bar-players',
 		group: 'In port',
 		label: 'Players in a bar',

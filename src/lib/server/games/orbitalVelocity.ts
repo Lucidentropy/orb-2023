@@ -55,6 +55,7 @@ import {
 } from '$lib/data/orbitalVelocity/crew';
 import { newCards, withHalfTheCards, withStrays } from '$lib/data/orbitalVelocity/arcadian';
 import { logged, sameUntil, withLog, withMissions } from '$lib/data/orbitalVelocity/captainsLog';
+import { dealsWithShip, lessDiscount, withoutLostDeals } from '$lib/data/orbitalVelocity/deals';
 import { DEEDS, isDone, withDeeds } from '$lib/data/orbitalVelocity/deeds';
 import {
 	bountyMail,
@@ -1074,6 +1075,7 @@ export const orbitalVelocity = {
 			quest,
 			spares,
 			storage,
+			deals,
 			languages,
 			notes,
 			talk,
@@ -1113,6 +1115,7 @@ export const orbitalVelocity = {
 			quest,
 			spares,
 			storage,
+			deals,
 			languages,
 			notes,
 			talk,
@@ -1249,7 +1252,10 @@ export const orbitalVelocity = {
 				account.tests
 			);
 			const over = questOver(reached);
-			const kept = withoutLost(before, over ? leaveQuestShip(reached) : reached);
+			const kept = withoutLostDeals(
+				before,
+				withoutLost(before, over ? leaveQuestShip(reached) : reached)
+			);
 			const save = withLog(before, kept, destroyed);
 			account.save = save;
 			account.changed = account.keeps;
@@ -2514,7 +2520,8 @@ export const orbitalVelocity = {
 				if (!isShipClass(shipClass) || SHIPS[shipClass].special) return;
 				if (fleetFull(save.hangar))
 					return refuse(id, `You can’t own more than ${FLEET.most} ships`);
-				const cost = Math.round(shipPrice(shipClass) * (1 - shipDiscountAt(port, save)));
+				const discount = shipDiscountAt(port, save);
+				const cost = lessDiscount(shipPrice(shipClass), discount);
 				const why =
 					cantBuyShip(port, SHIPS[shipClass], save.licenses, save.day) ??
 					cantCarry(save, newShip(shipClass)) ??
@@ -2525,6 +2532,7 @@ export const orbitalVelocity = {
 				next = {
 					...afterSwap(save, newShip(shipClass), at),
 					credits: afterPaying(save.credits, cost),
+					deals: dealsWithShip(save.deals, shipClass, discount),
 					record: counted(save.record, { shipsBought: 1, shipSpend: cost })
 				};
 			}
@@ -2965,7 +2973,7 @@ export const orbitalVelocity = {
 				room.send(id, { type: 'yours', ship: old });
 				return old;
 			}
-			if (!bill.cost && !bill.ship) return next;
+			if (!bill.cost && !bill.ship && bill.deals === save.deals) return next;
 			const spent = Math.max(0, bill.cost);
 			const at = portOf(previous)?.id;
 			const { shipClass } = next;
@@ -2975,6 +2983,7 @@ export const orbitalVelocity = {
 					? logged(save.log, { day: save.day, what: 'ship', at, ship: shipClass })
 					: save.log,
 				credits: afterPaying(save.credits, bill.cost),
+				deals: bill.deals,
 				record: counted(
 					save.record,
 					bill.ship ? { shipsBought: 1, shipSpend: spent } : { outfitSpend: spent }

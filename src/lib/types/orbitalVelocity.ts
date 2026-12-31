@@ -685,6 +685,7 @@ export type PilotHoldings = Pick<
 	| 'quest'
 	| 'spares'
 	| 'storage'
+	| 'deals'
 	| 'languages'
 	| 'notes'
 	| 'talk'
@@ -2732,6 +2733,8 @@ export interface PilotSave {
 	/** Equipment in the hold, and what the pilot has stored with outfitters. */
 	spares: Spare[];
 	storage: SpareStore[];
+	/** What the pilot paid for each of the outfits they own that they got for less than the full price, lowest first. */
+	deals: Partial<Record<OutfitId, number[]>>;
 	/**
 	 * How much of each language the pilot knows, from 0 to 100. Those they've never come across
 	 * aren't in it. Everyone knows Common.

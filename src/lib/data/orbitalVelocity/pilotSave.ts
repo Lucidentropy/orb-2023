@@ -32,6 +32,7 @@ import { CAREERS } from './careers';
 import { readLog } from './captainsLog';
 import { NO_COSMETICS, readCosmetics } from './cosmetics';
 import { readCountry } from './flags';
+import { readPaid } from './deals';
 import { readDeeds } from './deeds';
 import { isDissonant } from './dissonant';
 import { NOTHING_FOUND, readDissonant } from './dissonantSave';
@@ -101,6 +102,7 @@ export const NEW_PILOT: PilotSave = {
 	hangar: [],
 	spares: [],
 	storage: [],
+	deals: {},
 	languages: {},
 	notes: [],
 	talk: [],
@@ -178,6 +180,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		hangar: readHangar(value.hangar, removed),
 		spares: readSpares(value.spares),
 		storage: readStorage(value.storage, HOME_PORT),
+		deals: {},
 		languages: readLanguages(value.languages),
 		notes: readNotes(value.notes),
 		talk: readTalk(value.talk),
@@ -200,7 +203,8 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		// Pilots saved before there was an introduction don't need one.
 		introduced: value.introduced !== false
 	});
-	return { save: storeRemoved(save, removed, HOME_PORT), removed };
+	const stored = storeRemoved(save, removed, HOME_PORT);
+	return { save: { ...stored, deals: readPaid(value.deals, stored) }, removed };
 }
 
 function readLastPort(value: unknown): PilotSave['lastPort'] {

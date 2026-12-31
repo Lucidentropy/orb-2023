@@ -32,11 +32,11 @@ import { WEAPON_EDITIONS } from './weapons';
 
 /**
  * How shipyards and outfitters charge, after Escape Velocity: a new ship costs its price less a
- * quarter of what the old one and its upgrades cost, and outfits sell back for what they cost.
+ * quarter of what the old one and its upgrades cost. Outfits sell back for what the pilot paid
+ * (`deals.ts`).
  */
 export const SHOP = {
 	tradeIn: 0.25,
-	resale: 1,
 	/** The share of days a port has the things in stock that are right at its tech level. */
 	inStock: 0.6,
 	levels: 7
@@ -389,12 +389,6 @@ export const afterPaying = (credits: number, cost: number): number =>
 /** Whether a pilot can pay for something. */
 export const canPay = (credits: number, cost: number, { freeShops }: GameRules): boolean =>
 	freeShops || credits >= cost;
-
-/** Credits to change what a ship is fitted with. Below 0 when more is sold than bought. */
-export function refitCost(old: ShipFit, next: ShipFit, discount = 0): number {
-	const change = fitValue(next) - fitValue(old);
-	return Math.round(change > 0 ? change * (1 - discount) : change * SHOP.resale);
-}
 
 /** The outfits a fit has that another doesn't, each once, which are the ones being bought. */
 export function boughtIn(old: ShipFit, next: ShipFit): OutfitId[] {

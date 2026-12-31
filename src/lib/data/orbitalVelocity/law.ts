@@ -270,7 +270,7 @@ export const TRIBUTE_DISCOUNT = 0.15;
 
 /**
  * The share a port takes off its ships: for a rank or for paying tribute, whichever is more.
- * Equipment sells back at full price, so tribute doesn't make that cheaper.
+ * Tribute doesn't make equipment cheaper.
  */
 export const shipDiscountAt = (
 	port: SystemObject,

@@ -14,7 +14,8 @@ export const CHANGELOG: Release[] = [
 			'Three more small ships are in the Nomad class at tier 1, next to the Shuttlecraft. The Tide Hop takes 8 passengers and 9 t of cargo for 10,200 cr. The Foldwing takes 6 passengers and 8 t for 10,400 cr, and is the fastest of them. The Clinker takes 4 passengers and 11 t for 9,800 cr, has the most hull, and is the slowest. You’ll see other pilots flying them too.',
 			'The Nutcracker is called the Blackjaw now, and it has a new look. It’s dark gray instead of green, with a smooth, curved shell and finer detail. It flies the same as before.',
 			'Report an issue keeps what you typed when you close it, so you can go and check something first. The button says Continue report until you send it or press Discard. Reloading the page still clears it.',
-			'Fly here and Fly there go all the way in one go. Over longer distances, the ship used to stop a little short and then fly the rest.'
+			'Fly here and Fly there go all the way in one go. Over longer distances, the ship used to stop a little short and then fly the rest.',
+			'Equipment sells back for what you paid for it. If you bought it with a discount, that’s what you get back, instead of the full price. What you found, or already had before this update, still sells for its full price.'
 		]
 	},
 	{

@@ -13,7 +13,8 @@ const { gearOf } = await data('plunder');
 const { sellsOutfit } = await data('prices');
 const { ROAMERS, roamerAt } = await data('roamers');
 const { SHIPS } = await data('ships');
-const { changeSpares, spareResale } = await data('spares');
+const { resaleOf } = await data('deals');
+const { changeSpares } = await data('spares');
 const { SYSTEMS } = await data('systems/index');
 const { WEAPONS } = await data('weapons');
 const { packFlags } = await logic('sharedFights');
@@ -195,7 +196,7 @@ describe('Elite ships', () => {
 		assert.equal(fitted.ship.mounts[0], spare.id);
 		assert.equal(readPilot(fitted).save.ship.mounts[0], spare.id);
 		const sold = changeSpares(save, { do: 'sell', spare, from: 'hold' }, at);
-		assert.equal(sold.credits, save.credits + spareResale(spare));
+		assert.equal(sold.credits, save.credits + resaleOf({}, spare));
 	});
 	test('it stays put while it’s fought, even for one player, and moves on afterwards', async (t) => {
 		const { fly, got, tick, elite, home } = room(t, 'ann', 'far');

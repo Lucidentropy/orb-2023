@@ -7,7 +7,7 @@
 		spaceUsed
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
-	import { refitCost } from '$lib/data/orbitalVelocity/prices';
+	import { refitBill, resaleOf } from '$lib/data/orbitalVelocity/deals';
 	import { fitTabOf, type FitTab } from '$lib/data/orbitalVelocity/outfitterTabs';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import {
@@ -15,7 +15,6 @@
 		sameSpare,
 		spareName,
 		spareOn,
-		spareResale,
 		stacked,
 		storedAt
 	} from '$lib/data/orbitalVelocity/spares';
@@ -408,7 +407,7 @@
 
 	/** What they pay for what a change takes off the ship. */
 	const takeOff = (fit: ShipFit) =>
-		port ? `Sell for ${formatCredits(-refitCost(ship, fit))}` : 'Take off';
+		port ? `Sell for ${formatCredits(-refitBill(holdings.deals, ship, fit).cost)}` : 'Take off';
 	const canStore = (id: OutfitId) => stores && comesOff(OUTFITS[id]);
 
 	const listed = (what: Carried, places: number[]): SpaceMenuItem[] =>
@@ -493,7 +492,7 @@
 				action: () => change({ do: 'move', ...one })
 			},
 			{
-				label: `Sell for ${formatCredits(spareResale(one.spare))}`,
+				label: `Sell for ${formatCredits(resaleOf(holdings.deals, one.spare))}`,
 				action: () => change({ do: 'sell', ...one })
 			},
 			...look(id)
@@ -580,7 +579,7 @@
 				disabled={waiting}
 				onclick={() => change({ do: 'sell', spare: one, from })}
 			>
-				Sell for {formatCredits(spareResale(one))}
+				Sell for {formatCredits(resaleOf(holdings.deals, one))}
 			</button>
 		</div>
 	{:else if item}
@@ -620,7 +619,7 @@
 			{/if}
 			<button
 				class="game-btn-secondary game-btn-small"
-				title={why ?? (port ? 'Outfitters pay what it costs' : 'Take it off your ship')}
+				title={why ?? (port ? 'Outfitters give you what you paid for it' : 'Take it off your ship')}
 				disabled={!!why || waiting}
 				onclick={() => refit(fit)}
 			>

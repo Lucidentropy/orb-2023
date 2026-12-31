@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { resaleOf } from '$lib/data/orbitalVelocity/deals';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import { shipNameOf, whereStored } from '$lib/data/orbitalVelocity/hangar';
 	import { OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
@@ -10,7 +11,6 @@
 		MOST_SPARES,
 		spareName,
 		spareOn,
-		spareResale,
 		stacked,
 		storedAt,
 		storeName
@@ -194,7 +194,7 @@
 				action: () => change({ do: 'move', spare, from })
 			},
 			{
-				label: `Sell for ${formatCredits(spareResale(spare))}`,
+				label: `Sell for ${formatCredits(resaleOf(holdings.deals, spare))}`,
 				action: () => change({ do: 'sell', spare, from })
 			},
 			...look
@@ -360,7 +360,7 @@
 							disabled={waiting}
 							onclick={() => change({ do: 'sell', spare, from })}
 						>
-							Sell for {formatCredits(spareResale(spare))}
+							Sell for {formatCredits(resaleOf(holdings.deals, spare))}
 						</button>
 					</div>
 				{:else}

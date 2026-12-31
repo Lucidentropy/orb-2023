@@ -3,8 +3,9 @@ import { describe, mock, test } from 'node:test';
 import { data, page, server, ship } from './game.mjs';
 
 const { RATINGS, portFaction, shipDiscountAt, discountAt, TRIBUTE_DISCOUNT } = await data('law');
+const { refitBill } = await data('deals');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
-const { refitCost, swapCost, techOf } = await data('prices');
+const { swapCost, techOf } = await data('prices');
 const { SHIPS } = await data('ships');
 const { findSystem, SYSTEMS } = await data('systems/index');
 const { cantDemand, defendersOf, defenseOf, TRIBUTE, tributeOf, tributeRating, wavesOf } =
@@ -68,7 +69,7 @@ describe('Tribute', () => {
 		const refit = { ...save.ship, outfits: [] };
 		const back = { ...save, ship: refit };
 		assert.equal(discountAt(station, save.standing), 0);
-		assert.equal(billFor(back, save.ship, station).cost, refitCost(refit, save.ship));
+		assert.equal(billFor(back, save.ship, station).cost, refitBill({}, refit, save.ship).cost);
 	});
 	test('the server refuses planets and low ratings, and takes time for every wave', () => {
 		mock.timers.enable({ apis: ['Date'], now: 0 });

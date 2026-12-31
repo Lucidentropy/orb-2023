@@ -12,13 +12,14 @@ import type {
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { keptRounds } from './ammo';
+import { dealsWith, dealsWithout, fullPrice, lessDiscount, resaleOf } from './deals';
 import { cantCarry } from './hangar';
 import { formatCredits } from './goods';
 import { discountAt } from './law';
 import { isObject } from './lookTuning';
 import { roomFor } from './missions';
 import { hardpointsOf, OUTFITS, readFit, spareMass } from './outfits';
-import { afterPaying, canPay, cantBuyOutfit, SHOP } from './prices';
+import { afterPaying, canPay, cantBuyOutfit } from './prices';
 import { counted } from './record';
 import { findSystem } from './systems';
 import { WEAPON_EDITIONS } from './weapons';
@@ -33,13 +34,6 @@ export function spareName(spare: Spare): string {
 	const edition = editionOf(spare);
 	return edition ? `${edition.name} ${name.toLowerCase()}` : name;
 }
-
-const sparePrice = (spare: Spare): number =>
-	Math.round(OUTFITS[spare.id].price * (editionOf(spare)?.price ?? 1));
-
-/** What an outfitter gives for a spare. */
-export const spareResale = (spare: Spare): number =>
-	Math.round(OUTFITS[spare.id].price * (editionOf(spare)?.price ?? 1) * SHOP.resale);
 
 export const sameSpare = (a: Spare, b: Spare): boolean =>
 	a.id === b.id && (a.edition ?? null) === (b.edition ?? null);
@@ -140,7 +134,7 @@ export function buySpare(
 	const { licenses, day, standing, credits } = save;
 	const unsold = cantBuyOutfit(port, outfit, licenses, day, standing);
 	if (unsold) return `${outfit.name}: ${unsold.toLowerCase()}`;
-	const cost = Math.round(outfit.price * (1 - discountAt(port, standing)));
+	const cost = lessDiscount(outfit.price, discountAt(port, standing));
 	if (!canPay(credits, cost, rules))
 		return `Costs ${formatCredits(cost)}, and you have ${formatCredits(credits)}`;
 	const stored = put(save, { id }, 'port', { system, port: port.id });
@@ -148,6 +142,7 @@ export function buySpare(
 	return {
 		...stored,
 		credits: afterPaying(credits, cost),
+		deals: dealsWith(save.deals, id, cost),
 		record: counted(save.record, { outfitSpend: cost })
 	};
 }
@@ -180,7 +175,12 @@ export function changeSpares(
 	const taken = take(save, spare, from, at);
 	if (typeof taken === 'string') return taken;
 	if (change.do === 'move') return put(taken, spare, from === 'hold' ? 'port' : 'hold', at);
-	if (change.do === 'sell') return { ...taken, credits: taken.credits + spareResale(spare) };
+	if (change.do === 'sell')
+		return {
+			...taken,
+			credits: taken.credits + resaleOf(taken.deals, spare),
+			deals: dealsWithout(taken.deals, spare)
+		};
 	const { ship } = taken;
 	const { mount } = OUTFITS[spare.id];
 	if (!mount) {
@@ -232,7 +232,7 @@ export function storeRemoved(save: PilotSave, removed: Spare[], home: At): Pilot
 	if (!removed.length) return save;
 	const there = storedAt(save.storage, home.port);
 	const room = Math.max(0, MOST_SPARES - there.length);
-	const back = removed.slice(room).reduce((sum, spare) => sum + sparePrice(spare), 0);
+	const back = removed.slice(room).reduce((sum, spare) => sum + fullPrice(spare), 0);
 	return {
 		...save,
 		credits: save.credits + back,

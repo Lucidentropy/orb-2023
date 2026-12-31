@@ -3,6 +3,7 @@ import { GAMBLING, isStake, isTable, throwDice } from '$lib/data/orbitalVelocity
 import { hearOut, noteFrom, turnAt } from '$lib/data/orbitalVelocity/barLife';
 import { roundAt, withRound } from '$lib/data/orbitalVelocity/barRounds';
 import { crewAfterDay, crewBonus, plunderedCredits } from '$lib/data/orbitalVelocity/crew';
+import { dealsWithoutShip, dealsWithShip, refitBill } from '$lib/data/orbitalVelocity/deals';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { fishBuyerAt } from '$lib/data/orbitalVelocity/fishBuyers';
 import { FISHING } from '$lib/data/orbitalVelocity/fishing';
@@ -44,7 +45,6 @@ import {
 	licenseRefused,
 	LICENSE_TECH,
 	LICENSES,
-	refitCost,
 	swapCost,
 	techOf
 } from '$lib/data/orbitalVelocity/prices';
@@ -148,13 +148,14 @@ export function billFor(
 	save: PilotSave,
 	next: SavedShip,
 	port: SystemObject | null
-): { cost: number; ship: boolean; refused: string | null } {
+): { cost: number; ship: boolean; refused: string | null; deals: PilotSave['deals'] } {
 	const old = save.ship;
 	const swapped = next.shipClass !== old.shipClass;
 	if (swapped) {
 		const discount = port ? shipDiscountAt(port, save) : 0;
 		const refused = port ? cantBuyShip(port, SHIPS[next.shipClass], save.licenses, save.day) : null;
-		return { cost: swapCost(old, next.shipClass, discount), ship: true, refused };
+		const deals = dealsWithShip(dealsWithoutShip(save.deals, old), next.shipClass, discount);
+		return { cost: swapCost(old, next.shipClass, discount), ship: true, refused, deals };
 	}
 	const discount = port ? discountAt(port, save.standing) : 0;
 	const refused = port
@@ -165,7 +166,7 @@ export function billFor(
 				})
 				.find(Boolean) ?? null)
 		: null;
-	return { cost: refitCost(old, next, discount), ship: false, refused };
+	return { ...refitBill(save.deals, old, next, discount), ship: false, refused };
 }
 
 /** A pilot's save once a day has gone by: the ports that pay them tribute do, and so do their ranks. */

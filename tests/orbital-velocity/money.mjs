@@ -18,6 +18,7 @@ const { hasNoPort, isDesolate, sellsAmmo } = await data('desolate');
 const { fuelPrice, refuelOf, sellsFuel } = await data('fuel');
 const { projectPort, PROJECTS, setDeliveries } = await data('projects');
 const { SHIPS } = await data('ships');
+const { dealsWithout, lessDiscount, readPaid, withoutLostDeals } = await data('deals');
 const { storedAt } = await data('spares');
 const { TEST_SHIPS, testShipFit } = await data('testShips');
 const { factionOf } = await data('regions');
@@ -126,6 +127,94 @@ describe('Buying equipment to storage', () => {
 		assert.equal(rich.refused().length, 1);
 		const save = rich.saved();
 		assert.deepEqual([save.storage, save.credits], [[], 1e9]);
+	});
+});
+
+describe('Selling equipment back', () => {
+	calmly();
+	const item = Object.values(OUTFITS).find(
+		(one) => one.mount === 'gun' && !cantBuyOutfit(station, one, [], NEW_PILOT.day)
+	);
+	const less = lessDiscount(item.price, 0.05);
+	const buy = { do: 'buy', id: item.id };
+	const sell = { do: 'sell', spare: { id: item.id }, from: 'port' };
+	const stored = [{ system: 'home', port: station.id, spares: [{ id: item.id }] }];
+	const gunner = newShip('fighter');
+	const empty = { ...gunner, mounts: gunner.mounts.map(() => null), outfits: [] };
+	const [{ index }] = slotsFor(empty, item.id);
+	const fitWith = (id) => ({ mounts: empty.mounts.with(index, id), outfits: [] });
+
+	test('from storage it’s worth what was paid, whatever the standing is by then', async () => {
+		const { say, saved } = await join({ credits: item.price, standing: FRIENDS });
+		for (let i = 0; i < 3; i++) {
+			say('spares', buy);
+			say('spares', sell);
+		}
+		const save = saved();
+		assert.deepEqual([save.credits, save.deals], [item.price, {}]);
+
+		const later = await join({ credits: 0, storage: stored, deals: { [item.id]: [less] } });
+		later.say('spares', sell);
+		assert.equal(later.saved().credits, less);
+	});
+	test('off the ship it’s worth the same, also after waiting in storage', async () => {
+		const start = { credits: item.price, standing: FRIENDS, ship: empty };
+		const fitted = await join(start);
+		fitted.update('home', { landed: station.id, fit: fitWith(item.id) });
+		fitted.update('home', { landed: station.id, fit: fitWith(null) });
+		assert.equal(fitted.saved().credits, item.price);
+
+		const kept = await join(start);
+		kept.update('home', { landed: station.id, fit: fitWith(item.id) });
+		kept.say('spares', { do: 'stow', id: item.id, index, to: 'port' });
+		kept.say('spares', sell);
+		assert.equal(kept.saved().credits, item.price);
+	});
+	test('of two that cost different amounts, the cheaper one is sold first', async () => {
+		const { say, saved } = await join({ credits: less, standing: FRIENDS, storage: stored });
+		say('spares', buy);
+		say('spares', sell);
+		const save = saved();
+		assert.deepEqual([save.credits, save.deals], [less, {}]);
+	});
+	test('a ship bought for less has equipment that’s worth less too', async () => {
+		const armed = forSale.find((one) => partsOf(newShip(one.id)) > 0);
+		const price = worthOf(newShip(armed.id));
+		const { say, update, saved } = await join({ credits: price, standing: FRIENDS });
+		say('hangar', { keep: armed.id });
+		const { mounts, outfits } = newShip(armed.id);
+		const fit = { mounts: mounts.map(() => null), outfits: [] };
+		update('home', { landed: station.id, swap: 1, fit });
+		const parts = [...mounts, ...outfits].filter(Boolean);
+		const back = parts.reduce((sum, id) => sum + lessDiscount(OUTFITS[id].price, 0.05), 0);
+		const save = saved();
+		assert.deepEqual(save.ship.outfits, []);
+		assert.equal(save.credits, price - lessDiscount(price, 0.05) + back);
+		assert.deepEqual(save.deals, {});
+	});
+	test('what was paid is forgotten with equipment that’s lost or traded in', async () => {
+		const spares = [{ id: item.id }, { id: item.id }];
+		const owner = { ...NEW_PILOT, ship: bare, spares, deals: { [item.id]: [less] } };
+		assert.deepEqual(withoutLostDeals(owner, { ...owner, spares: spares.slice(1) }).deals, {});
+		assert.equal(withoutLostDeals(owner, { ...owner, credits: 5 }).deals, owner.deals);
+		assert.deepEqual(dealsWithout({ [item.id]: [1, 2] }, { id: item.id }), { [item.id]: [2] });
+
+		const { update, saved } = await join({
+			credits: asked,
+			ship: { ...empty, ...fitWith(item.id) },
+			deals: { [item.id]: [less] }
+		});
+		update('home', { landed: station.id, shipClass: bought.id });
+		const save = saved();
+		assert.deepEqual([save.ship.shipClass, save.deals], [bought.id, {}]);
+	});
+	test('a save can’t have more than the pilot owns, or prices that make no sense', () => {
+		const spares = [{ id: item.id }, { id: item.id }];
+		const paid = { [item.id]: [less, less, less, item.price, -1, 'x'], nothing: [1] };
+		assert.deepEqual(readPaid(paid, { ...NEW_PILOT, ship: bare, spares }), {
+			[item.id]: [less, less]
+		});
+		assert.deepEqual(readPilotSave({ ...NEW_PILOT, deals: undefined }).deals, {});
 	});
 });
 

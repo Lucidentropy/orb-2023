@@ -13,6 +13,7 @@
 	} from '$lib/data/orbitalVelocity/outfits';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
+	import { lessDiscount, refitBill } from '$lib/data/orbitalVelocity/deals';
 	import { discountAt } from '$lib/data/orbitalVelocity/law';
 	import { outfitIcon } from '$lib/data/orbitalVelocity/outfitIcons';
 	import { weaponPicture } from '$lib/data/orbitalVelocity/pictures';
@@ -24,11 +25,9 @@
 	import { comesOff, MOST_SPARES, storedAt } from '$lib/data/orbitalVelocity/spares';
 	import {
 		cantBuyOutfit,
-		fitValue,
 		LICENSES,
 		outfitLicense,
 		outfitTech,
-		refitCost,
 		sellsOutfit,
 		SHOP
 	} from '$lib/data/orbitalVelocity/prices';
@@ -430,22 +429,20 @@
 	let places = $derived.by<OutfitPlace[]>(() => {
 		if (!port || !item || owned) return [];
 		const outfit = item;
-		const price = Math.round(outfit.price * (1 - discount));
+		const price = lessDiscount(outfit.price, discount);
 		const priced = (index: number, name: string, fit: ShipFit): OutfitPlace => {
-			const cost = refitCost(ship, fit, discount);
-			const share = cost > 0 ? 1 - discount : 1;
+			const { cost } = refitBill(holdings.deals, ship, fit, discount);
 			const old = index < 0 ? null : ship.mounts[index];
-			const resale = outfit.price - (fitValue(fit) - fitValue(ship));
 			return {
 				index,
 				name,
 				holds: old && {
 					id: old,
 					name: mountName(ship, index)!,
-					resale: Math.round(resale * share)
+					resale: price - cost
 				},
 				next: fit,
-				price: Math.round(outfit.price * share),
+				price,
 				cost,
 				used: spaceUsed(fit),
 				cant: problem(outfit, index)
@@ -729,7 +726,9 @@
 {#snippet aboutSale()}
 	{sellers}
 	{#if license}You need the {LICENSES[license].name.toLowerCase()} to buy it.{/if}
-	<span class="mt-1.5 block">Outfitters pay what it costs when you sell it.</span>
+	<span class="mt-1.5 block">
+		It sells back for what you paid, or its full price if you didn’t buy it.
+	</span>
 	{#if item && !outfitClass(item)}
 		<span class="mt-1.5 block">It has no size, as it’s the same on every ship.</span>
 	{/if}
