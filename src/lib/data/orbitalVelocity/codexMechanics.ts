@@ -34,7 +34,7 @@ import { PRISON } from './prison';
 import { STANDINGS } from './record';
 import { SEARCH } from './searches';
 import { LOSS_SHARE, POD_INTERNALS, WRECKED_INTERNALS } from './shipLoss';
-import { LEAPS } from './shipCareers';
+import { LEAPS, NOMAD } from './shipCareers';
 import { SHIPS } from './ships';
 import { classLabel, SIZE_CLASSES } from './sizeClasses';
 import { SPECIAL } from './specialMissions';
@@ -247,7 +247,7 @@ const jumping = (): CodexEntry => ({
 		['A jump takes', 'One day and one jump of fuel'],
 		[
 			'Fuel',
-			'Sold at ports, but not on empty planets or at wrecked stations. The heavier your ship, the more it costs, and Passenger pilot ships pay nothing'
+			'Sold at ports, but not on empty planets or at wrecked stations. The heavier your ship, the more it costs, and Passenger pilot ships pay nothing. Nomad ships pay very little, and their tanks also refill by themselves'
 		],
 		[
 			'Freelancers',
@@ -310,7 +310,10 @@ const losing = (): CodexEntry => ({
 		'If that port has turned hostile you can pick the nearest friendly one. You keep your equipment and your missions, but the goods you had bought are gone. If you can’t pay the whole fee, it takes what you have. The insides work badly until you land.'
 	],
 	facts: [
-		['Costs', `${percent(LOSS_SHARE)} of what a ship like it sells for`],
+		[
+			'Costs',
+			`${percent(LOSS_SHARE)} of what a ship like it sells for, or ${percent(LOSS_SHARE * NOMAD.pays)} for Nomad class ships`
+		],
 		['Insides afterwards', `Work at ${percent(WRECKED_INTERNALS)}`],
 		['With an escape pod', `Work at ${percent(POD_INTERNALS)}`]
 	]
@@ -563,7 +566,10 @@ const fishing = (): CodexEntry => ({
 		['The line reaches', `${FISHING.range} m past your hull`],
 		['It snaps at', `${FISHING.snaps} m`],
 		['Nibbles before a bite', span(FISHING.nibbles)],
-		['Time to click', `${FISHING.bite} seconds`],
+		[
+			'Time to click',
+			`${FISHING.bite} seconds, or ${FISHING.bite * FISHING.nomad.bite} in Nomad class ships, where the waits are also ${percent(FISHING.nomad.waits)} as long`
+		],
 		['Fish in a ton', `${FISH_PER_TON}`]
 	]
 });

@@ -46,6 +46,7 @@
 	--game-captain: #9d9bff;
 	/* The same for an elite captain, whose ship is too much for one player. */
 	--game-elite: #ff86cf;
+	--game-gold: #f0c040;
 	/* A travelling one on the map: where they are, and where they're off to. */
 	--game-roamer: var(--game-captain);
 	/* Another player on the map, the same as on the radar. */

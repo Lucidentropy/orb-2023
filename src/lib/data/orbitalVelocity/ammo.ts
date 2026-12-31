@@ -1,5 +1,6 @@
 import type { SavedShip, ShipClassId, Weapon, WeaponId } from '$lib/types/orbitalVelocity';
 import { weaponsOn } from './outfits';
+import { isNomad, NOMAD } from './shipCareers';
 import { SHIPS } from './ships';
 import { WEAPONS } from './weapons';
 
@@ -261,6 +262,10 @@ export function spendRounds(ship: SavedShip, spent: unknown): SavedShip {
 	return roundsWith(ship, left);
 }
 
+/** What a round costs for a ship. Nomads pay a share. */
+export const roundPrice = (shipClass: ShipClassId, ammo: AmmoId): number =>
+	isNomad(shipClass) ? Math.ceil(AMMO[ammo].price * NOMAD.pays) : AMMO[ammo].price;
+
 /** What filling up one kind of ammunition, or every kind, costs, and the ship once it's done. */
 export function rearmOf(
 	ship: SavedShip,
@@ -276,7 +281,7 @@ export function rearmOf(
 		}
 		const missing = magazine.most - magazine.left;
 		rounds += missing;
-		cost += missing * AMMO[magazine.ammo].price;
+		cost += missing * roundPrice(ship.shipClass, magazine.ammo);
 	}
 	return { cost, rounds, ship: roundsWith(ship, left) };
 }

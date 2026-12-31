@@ -2,6 +2,7 @@
 	import {
 		AMMO,
 		rearmOf,
+		roundPrice,
 		suppliesOf,
 		supplyLevel,
 		type AmmoId
@@ -196,7 +197,7 @@
 									{/each}
 								</ul>
 								<p class="m-0 text-orb-muted">
-									{formatCredits(AMMO[ammo].price)} a round{each > 1
+									{formatCredits(roundPrice(ship.shipClass, ammo))} a round{each > 1
 										? ` · the rack shows one for every ${each}`
 										: ''}
 								</p>

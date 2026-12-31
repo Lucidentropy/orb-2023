@@ -103,6 +103,11 @@ export const isUnscannable = (shipClass: ShipClassId): boolean =>
 export const hasFullComplement = (shipClass: ShipClassId): boolean =>
 	SHIP_CAREERS[shipClass] === 'passengers';
 
+/** What a nomad pays of the usual price of fuel, ammunition and losing its ship, and the fuel its tanks gather each second. */
+export const NOMAD = { pays: 0.2, fuel: 2 };
+
+export const isNomad = (shipClass: ShipClassId): boolean => SHIP_CAREERS[shipClass] === 'nomad';
+
 /** Ships of a career up to this tier are for anyone with the money, with no license. */
 export const OPEN_TIERS = 3;
 

@@ -1,6 +1,7 @@
 import type { SavedShip, ShipClassId, SystemObject } from '$lib/types/orbitalVelocity';
 import { fuelCapacityOf, JUMP_FUEL } from './outfits';
 import { isDerelict } from './projects';
+import { isNomad, NOMAD } from './shipCareers';
 import { SHIPS } from './ships';
 
 /** What the lightest ships pay for a jump of fuel, how heavy they are, and how fast it goes up from there. */
@@ -13,11 +14,13 @@ export function sellsFuel(place: SystemObject): boolean {
 	return fuel === 'auto' ? !quiet || !!waystation : fuel === 'yes';
 }
 
-/** What a port charges for a jump of fuel, by how heavy the ship is. Passenger pilots don't pay. */
+/** What a port charges for a jump of fuel, by how heavy the ship is. Passenger pilots don't pay, and nomads pay a share. */
 export function fuelPrice(id: ShipClassId): number {
 	const { career, specs } = SHIPS[id];
 	if (career === 'passengers') return 0;
-	return Math.round((FUEL.least * Math.max(1, specs.mass / FUEL.mass) ** FUEL.rise) / 10) * 10;
+	const price =
+		Math.round((FUEL.least * Math.max(1, specs.mass / FUEL.mass) ** FUEL.rise) / 10) * 10;
+	return isNomad(id) ? Math.round(price * NOMAD.pays) : price;
 }
 
 /**

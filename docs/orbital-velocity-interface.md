@@ -64,6 +64,7 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 | Another player on the map | `--game-pilot` | `--game-radar-player` | `text-(--game-pilot)` |
 | A special captain's name, everywhere | `--game-captain` | `#9d9bff` | `text-(--game-captain)` |
 | An elite captain's name, everywhere | `--game-elite` | `#ff86cf` | `text-(--game-elite)` |
+| Gold stamps | `--game-gold` | `#f0c040` | `text-(--game-gold)` |
 | A ship's tier, 1 to 6: gray, white, green, blue, purple, orange | `--game-tier-1` to `--game-tier-6` | `#9d9d9d`, `#fff`, `#1eff00`, `#3d95ff`, `#b968ff`, `#ff8000` | `var(--game-tier-{tier})` |
 | Systems with a station that pays the pilot, on the map | `--game-tribute` | `#b36bff` | `text-(--game-tribute)` |
 | Tools only testers have | `--game-tester` | `#c77dff` | `game-tone-tester` |

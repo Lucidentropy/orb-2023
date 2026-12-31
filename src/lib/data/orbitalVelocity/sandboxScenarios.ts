@@ -176,6 +176,59 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'nomad-peace',
+		group: 'Careers',
+		subgroup: 'Nomad',
+		label: 'Hostiles leave Nomads alone',
+		about:
+			'You’re hostile to Bastion, in its own space, with a pirate raid on. Two of its Corvettes and three pirate Fighters are around your Puffin, and none of them come for you. Keep shooting one and its side fights back, while the other side still leaves you alone. To compare, start this test over and switch to a Light freighter.',
+		commands: [
+			{ do: 'setting', law: true, faction: 'blue', events: ['pirate-raid'] },
+			{ do: 'pilot', standing: { blue: -90 } },
+			{ do: 'player', ship: 'puffin', ...START },
+			{ do: 'spawn', ship: 'corvette', count: 2, faction: 'blue', stance: 'idle', bearing: 90, distance: 700 },
+			{ do: 'spawn', ship: 'fighter', count: 3, faction: 'pirates', stance: 'idle', bearing: 270, distance: 700 }
+		]
+	},
+	{
+		id: 'nomad-fuel',
+		group: 'Careers',
+		subgroup: 'Nomad',
+		label: 'Fuel that refills itself',
+		about:
+			'Your Shuttlecraft is nearly out of fuel. Watch the tank fill up by itself, a jump every 50 seconds, or land at the station and buy the rest for 10 cr a jump.',
+		commands: [
+			{ do: 'setting', rules: { freeShops: false } },
+			{ do: 'pilot', credits: 1000 },
+			stationAt('spaceport', 'Fuel stop', 700),
+			{ do: 'player', ship: 'shuttle', ...START, angle: 90 },
+			{ do: 'condition', fuel: 0.05 }
+		]
+	},
+	{
+		id: 'nomad-loss',
+		group: 'Careers',
+		subgroup: 'Nomad',
+		label: 'Lose a Nomad ship',
+		about:
+			'A destroyer is on its way to your Shuttlecraft, and you have 20,000 cr. Let it get you. The window says what the ship cost you, which is about 200 cr.',
+		commands: [
+			{ do: 'setting', rules: { freeLosses: false } },
+			{ do: 'pilot', credits: 20000 },
+			{ do: 'player', ship: 'shuttle', ...START },
+			{ do: 'spawn', ship: 'destroyer', faction: 'pirates', stance: 'attack', bearing: 0, distance: 1500 }
+		]
+	},
+	{
+		id: 'nomad-fishing',
+		group: 'Careers',
+		subgroup: 'Nomad',
+		label: 'Fishing in a Nomad ship',
+		about:
+			'Your Puffin has a fishing rig. Press X to cast toward the pointer. Something bites within 12 seconds, and then you have 2.6 seconds to click the bobber. In other ships the waits are twice as long, and you have 1.3 seconds.',
+		commands: [{ do: 'player', ship: 'puffin', outfits: ['fishing-rig'], ...START }]
+	},
+	{
 		id: 'class-bonuses',
 		group: 'Fighting',
 		label: 'Class bonus icons',

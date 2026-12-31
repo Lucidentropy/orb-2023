@@ -5,9 +5,11 @@ import type { EffectNow } from './ailments';
 import { BULK } from './bulkMissions';
 import { CREW_SEATS, MOST_SEATS } from './crew';
 import { FACTIONS } from './factions';
-import { EXPLORER_REACH, OUTFITS, ZONE_MAP_REACH } from './outfits';
+import { FISHING } from './fishing';
+import { EXPLORER_REACH, JUMP_FUEL, OUTFITS, ZONE_MAP_REACH } from './outfits';
 import { LICENSES } from './prices';
-import { LEAPS } from './shipCareers';
+import { LEAPS, NOMAD } from './shipCareers';
+import { LOSS_SHARE } from './shipLoss';
 import { SHIPS } from './ships';
 
 const TONE = '#a9e5ff';
@@ -27,6 +29,60 @@ export interface ClassBuff {
 
 /** Every class bonus that's in the game, in the order they're listed. */
 export const CLASS_BUFFS = {
+	'live-and-let-live': {
+		career: 'nomad',
+		name: 'Live and Let Live',
+		short: 'Pirates and other hostile ships leave you alone, as long as you do the same.',
+		about: () =>
+			'Pirates and the warships of factions that are hostile to you never attack you unprovoked, and those factions don’t send ships after you. That goes for raids and pirate space too. If you start a fight, others of that faction nearby can join in until it’s over. Ships that a mission or an encounter sends after you still come.',
+		shape:
+			'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM10.7 3.6a8.5 8.5 0 0 0-5.4 13.6l5.4-5.4zM13.3 3.6v8.2l5.4 5.4a8.5 8.5 0 0 0-5.4-13.6zM10.7 15.5l-3.6 3.6a8.5 8.5 0 0 0 3.6 1.3zM13.3 15.5v4.9a8.5 8.5 0 0 0 3.6-1.3z'
+	},
+	'pocket-change': {
+		career: 'nomad',
+		name: 'Pocket Change',
+		short: 'Fuel and ammunition cost next to nothing.',
+		about: () =>
+			`Fuel and ammunition cost you ${percent(NOMAD.pays)} of the usual price at every port that sells them. Fuel you buy from another ship still costs the full price.`,
+		shape:
+			'M9 2a7 7 0 1 1 0 14A7 7 0 0 1 9 2zM9 4.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM17.8 8.2A7 7 0 1 1 8.2 17.8a9 9 0 0 0 3.2-.3 4.5 4.5 0 1 0 6.1-6.1 9 9 0 0 0 .3-3.2z'
+	},
+	'no-big-deal': {
+		career: 'nomad',
+		name: 'No Big Deal',
+		short: 'Getting your ship back after losing it costs far less.',
+		about: () =>
+			`If your ship is destroyed, getting it back costs ${percent(LOSS_SHARE * NOMAD.pays)} of what a ship like it sells for, instead of ${percent(LOSS_SHARE)}. The goods in your hold are still lost.`,
+		shape:
+			'M12 2a10 10 0 1 1-9.5 6.9l2.4.8A7.5 7.5 0 1 0 12 4.5V8L6.5 4 12 0zM10.8 16.5L7 12.7l1.7-1.7 2.1 2.1 4.5-4.5 1.7 1.7z'
+	},
+	'slow-refill': {
+		career: 'nomad',
+		name: 'Slow Refill',
+		short: 'The tanks fill themselves up while you fly.',
+		about: () =>
+			`Your tanks gather a jump of fuel every ${JUMP_FUEL / NOMAD.fuel} seconds in space, until they’re full. Other ships only gather fuel by themselves when they don’t have enough for a jump, and more slowly. A Fuel scoop adds to it.`,
+		shape:
+			'M12 1c4 5.5 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7.5 7-13zM12 5.3c-2.7 3.7-4.5 6.2-4.5 8.7h9c0-2.5-1.8-5-4.5-8.7z'
+	},
+	'gone-fishing': {
+		career: 'nomad',
+		name: 'Gone Fishing',
+		short: 'Space fish bite sooner, and you have longer to click.',
+		about: () =>
+			`The waits before a nibble or a bite take ${percent(FISHING.nomad.waits)} of the usual time. Once something bites, you have ${FISHING.bite * FISHING.nomad.bite} seconds to click instead of ${FISHING.bite}. You still need a fishing rig.`,
+		shape:
+			'M1 12c3-5 7-7 11-7 3.5 0 6 2 7.5 4.5L23 6v12l-3.5-3.5C18 17 15.5 19 12 19c-4 0-8-2-11-7zM7 9.2a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM12 8c1.5 2.5 1.5 5.5 0 8h2c1.5-2.5 1.5-5.5 0-8z'
+	},
+	'scenic-route': {
+		career: 'nomad',
+		name: 'Scenic Route',
+		short: 'Earns a gold version of every stamp.',
+		about: () =>
+			'Being in a system with a stamp for its star, or landing at a station that has one, also gives you that stamp in gold. It works for stamps you already have, but you have to go there again. The gold ones show on the Stamps page and do nothing else.',
+		shape:
+			'M2 2h2.5a1.5 1.5 0 0 0 3 0h3a1.5 1.5 0 0 0 3 0h3a1.5 1.5 0 0 0 3 0H22v2.5a1.5 1.5 0 0 0 0 3v3a1.5 1.5 0 0 0 0 3v3a1.5 1.5 0 0 0 0 3V22h-2.5a1.5 1.5 0 0 0-3 0h-3a1.5 1.5 0 0 0-3 0h-3a1.5 1.5 0 0 0-3 0H2v-2.5a1.5 1.5 0 0 0 0-3v-3a1.5 1.5 0 0 0 0-3v-3a1.5 1.5 0 0 0 0-3zM12 6l-1.7 4H6l3.4 2.7L8 17l4-2.6 4 2.6-1.4-4.3L18 10h-4.3z'
+	},
 	'undesired-cargo': {
 		career: 'miner',
 		name: 'Undesired Cargo',

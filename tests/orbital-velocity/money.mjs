@@ -3,18 +3,20 @@ import { after, before, describe, mock, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { data, page, server, ship, storage } from './game.mjs';
 
-const { AMMO, magazinesOf } = await data('ammo');
+const { AMMO, magazinesOf, roundPrice } = await data('ammo');
 const { priceShift } = await data('conditions');
 const { FACTIONS } = await data('factions');
 const { GOODS, marketOf, raresAt, tradeAt } = await data('goods');
 const { RARE, RARE_GOODS } = await data('rareGoods');
+const { GAME_RULES } = await data('gameRules');
 const { hiresAt } = await data('hiredEscorts');
 const { FIRST_JOB } = await data('intro');
 const { cantTake, offerOf, taken } = await data('missions');
 const { canCarry, OUTFITS, readFit } = await data('outfits');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
-const { cantBuyOutfit, cantBuyShip, LICENSES, techOf } = await data('prices');
+const { cantBuyOutfit, cantBuyShip, LICENSES, shipPrice, techOf } = await data('prices');
 const { hasNoPort, isDesolate, sellsAmmo } = await data('desolate');
+const { costOfLoss, LOSS_SHARE } = await data('shipLoss');
 const { fuelPrice, refuelOf, sellsFuel } = await data('fuel');
 const { projectPort, PROJECTS, setDeliveries } = await data('projects');
 const { SHIPS } = await data('ships');
@@ -936,8 +938,8 @@ describe('Fines, bribes and hires', () => {
 describe('Fuel', () => {
 	const flying = (shipClass, fuel) => ({ ...newShip(shipClass), fuel });
 
-	test('costs more in a heavier ship, and nothing for passenger pilots', () => {
-		assert.equal(fuelPrice('shuttle'), 50);
+	test('costs more in a heavier ship, a fifth for nomads, and nothing for passenger pilots', () => {
+		assert.equal(fuelPrice('shuttle'), 10);
 		assert.ok(fuelPrice('courier') < fuelPrice('tanker'));
 		assert.ok(fuelPrice('tanker') < fuelPrice('spearhead'));
 		assert.ok(fuelPrice('spearhead') < 5000);
@@ -945,15 +947,15 @@ describe('Fuel', () => {
 	});
 
 	test('fills as much as the pilot can pay for, and never less than a jump', () => {
-		assert.deepEqual(refuelOf(flying('shuttle', 200), 1000), { fuel: 400, cost: 100, full: true });
-		assert.deepEqual(refuelOf(flying('shuttle', 200), 50), { fuel: 300, cost: 50, full: false });
+		assert.deepEqual(refuelOf(flying('shuttle', 200), 1000), { fuel: 400, cost: 20, full: true });
+		assert.deepEqual(refuelOf(flying('shuttle', 200), 10), { fuel: 300, cost: 10, full: false });
 		assert.deepEqual(refuelOf(flying('shuttle', 0), 0), { fuel: 100, cost: 0, full: false });
 		assert.deepEqual(refuelOf(flying('shuttle', 0), 0, true), { fuel: 400, cost: 0, full: true });
 	});
 
 	const landing = async (autoFuel) => {
 		const joined = await join({
-			credits: 120,
+			credits: 24,
 			landed: null,
 			ship: flying('shuttle', 100)
 		});
@@ -1002,13 +1004,26 @@ describe('Fuel', () => {
 	});
 
 	test('is only bought when asked for with auto off, and only in port', async () => {
-		assert.deepEqual(left((await landing(false)).saved()), [120, 100]);
+		assert.deepEqual(left((await landing(false)).saved()), [24, 100]);
 		const asked = await landing(false);
 		asked.say('refuel');
 		assert.deepEqual(left(asked.saved()), [0, 340]);
 		const away = await landing(false);
 		away.update('home', { landed: null, fuel: 100, autoFuel: false });
 		away.say('refuel');
-		assert.deepEqual(left(away.saved()), [120, 100]);
+		assert.deepEqual(left(away.saved()), [24, 100]);
+	});
+});
+
+describe('Nomads', () => {
+	test('pay a fifth for ammunition and for losing their ship', () => {
+		for (const [id, share] of [
+			['puffin', 0.2],
+			['corvette', 1]
+		]) {
+			assert.equal(roundPrice(id, 'missiles'), Math.ceil(AMMO.missiles.price * share));
+			const { fee } = costOfLoss({ credits: 1e9, cargo: {} }, id, GAME_RULES);
+			assert.equal(fee, Math.round(shipPrice(id) * LOSS_SHARE * share));
+		}
 	});
 });

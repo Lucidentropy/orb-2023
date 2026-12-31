@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
-	import { STAR_STAMPS, STAR_STAMP_IDS, STATION_STAMPS } from '$lib/data/orbitalVelocity/stamps';
+	import {
+		STAMP_IDS,
+		STAR_STAMPS,
+		STAR_STAMP_IDS,
+		STATION_STAMPS
+	} from '$lib/data/orbitalVelocity/stamps';
 	import type { PilotHoldings, StampId, StarStampKind } from '$lib/types/orbitalVelocity';
 	import StampView from './ui/StampView.svelte';
 
@@ -36,6 +41,12 @@
 </script>
 
 <div class="flex flex-col gap-6">
+	<p class="m-0 text-sm text-orb-muted">
+		<span class="text-(--game-gold)"
+			>Gold: {Object.keys(holdings.goldStamps).length} of {STAMP_IDS.length}</span
+		>. To get a stamp in gold, go there in a Nomad class ship. If you already have the stamp, go
+		back in one.
+	</p>
 	{#each PAGES as { heading, about, stamps } (heading)}
 		<section class="m-0 flex flex-col gap-3">
 			<div class="flex items-end gap-4">
@@ -51,13 +62,14 @@
 				{#each stamps as stamp (stamp.id)}
 					{@const day = holdings.stamps[stamp.id]}
 					{@const held = day !== undefined}
+					{@const gold = holdings.goldStamps[stamp.id]}
 					<li
 						class={[
 							'game-item m-0 flex flex-col items-center gap-2 text-center',
 							held && 'game-item-on'
 						]}
 					>
-						<StampView id={stamp.id} {held} class="w-24" />
+						<StampView id={stamp.id} {held} gold={gold !== undefined} class="w-24" />
 						<div class="flex flex-col gap-0.5">
 							{#if held || stamp.id.startsWith('star:')}
 								<div
@@ -73,6 +85,11 @@
 							</div>
 							{#if day}
 								<div class="text-sm leading-tight text-orb-subtle">{dateOf(day)}</div>
+							{/if}
+							{#if gold !== undefined}
+								<div class="text-sm leading-tight text-(--game-gold)">
+									Gold{gold ? `: ${dateOf(gold)}` : ''}
+								</div>
 							{/if}
 						</div>
 					</li>

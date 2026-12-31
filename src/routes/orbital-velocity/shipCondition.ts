@@ -27,6 +27,7 @@ import {
 import { burnEnergy, canBurn, rewardKill, sharesEnergy } from '$lib/orbitalVelocity/energy';
 import { coldHeat, flushHeat, warm, type Heat } from '$lib/orbitalVelocity/heat';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
+import { isNomad, NOMAD } from '$lib/data/orbitalVelocity/shipCareers';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { scoopRate } from '$lib/data/orbitalVelocity/stars';
 import type { AilmentKind, SandboxCondition, SavedShip, Weapon } from '$lib/types/orbitalVelocity';
@@ -118,7 +119,8 @@ export class Condition implements Toughness {
 		this.ebb = drain ? this.shield : Infinity;
 		const scooped = effectsOf(ship).fuelRegen * scoopRate(sunshine);
 		const leaked = LEAKS.fuel * ailing(this).leaking;
-		const gathered = scooped + gathers + (this.canJump ? 0 : TRICKLE);
+		const refills = isNomad(ship.shipClass) ? NOMAD.fuel : 0;
+		const gathered = scooped + gathers + refills + (this.canJump ? 0 : TRICKLE);
 		this.fuel = Math.max(0, Math.min(fuelCapacityOf(ship), this.fuel + (gathered - leaked) * dt));
 	}
 

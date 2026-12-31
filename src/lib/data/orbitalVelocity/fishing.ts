@@ -16,7 +16,9 @@ export const FISHING = {
 	/** Seconds there are to click once it bites. */
 	bite: 1.3,
 	/** The least time between two catches, in ms. */
-	gap: 2000
+	gap: 2000,
+	/** What a nomad's waits, and the seconds they have to click, are multiplied by. */
+	nomad: { waits: 0.5, bite: 2 }
 };
 
 /** How many space fish make a ton. */

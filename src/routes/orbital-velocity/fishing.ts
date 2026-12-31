@@ -42,6 +42,8 @@ interface Line {
 	nibbles: Nibble[];
 	/** When it bites, in seconds of floating. */
 	bites: number;
+	/** Seconds there are to click once it does. */
+	holds: number;
 	caught: boolean;
 }
 
@@ -72,18 +74,19 @@ export class Fishing {
 	}
 
 	/** Sends a bobber from a ship toward a place, or as far that way as the line goes. `hull` is half the ship's length. */
-	cast(ship: Spot, place: Spot, hull: number): void {
+	cast(ship: Spot, place: Spot, hull: number, nomad = false): void {
 		const { random } = this;
+		const pace = nomad ? FISHING.nomad : { waits: 1, bite: 1 };
 		const way = away(ship, place);
 		const far = Math.max(hull + FISHING.closest, Math.min(hull + FISHING.range, way.far));
 		const nibbles: Nibble[] = [];
 		const [least, most] = FISHING.nibbles;
 		const count = least + Math.floor(random() * (most - least + 1));
-		let at = between(random, FISHING.settles);
+		let at = between(random, FISHING.settles) * pace.waits;
 		for (let i = 0; i < count; i++) {
 			const how = WAYS[Math.floor(random() * WAYS.length)];
 			nibbles.push({ at, how, way: random() * Math.PI * 2 });
-			at += between(random, FISHING.between);
+			at += between(random, FISHING.between) * pace.waits;
 		}
 		this.line = {
 			phase: 'flying',
@@ -94,6 +97,7 @@ export class Fishing {
 			time: Math.max(FISHING.shortest, far / FISHING.speed),
 			nibbles,
 			bites: at,
+			holds: FISHING.bite * pace.bite,
 			caught: false
 		};
 	}
@@ -124,7 +128,7 @@ export class Fishing {
 			if (age >= line.time) this.turnTo('floating');
 			return null;
 		}
-		if (age < line.bites + FISHING.bite) return null;
+		if (age < line.bites + line.holds) return null;
 		this.turnTo('fading');
 		return 'missed';
 	}

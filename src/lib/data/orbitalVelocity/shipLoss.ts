@@ -8,6 +8,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { isObject } from './lookTuning';
 import { shipPrice } from './prices';
+import { isNomad, NOMAD } from './shipCareers';
 import { isShipClass } from './ships';
 
 /** How well the internals work once a ship that lost power or was destroyed is back, 0 to 1. Only a port mends them. */
@@ -23,6 +24,9 @@ export type LossCost = Pick<ShipLoss, 'fee' | 'tons'>;
 /** The share of what a ship like it costs that getting a destroyed one back takes. */
 export const LOSS_SHARE = 0.1;
 
+const lossShare = (shipClass: PilotSave['ship']['shipClass']): number =>
+	LOSS_SHARE * (isNomad(shipClass) ? NOMAD.pays : 1);
+
 /** What losing a ship takes from its pilot: a share of its price, as far as they can pay it, and the goods in its hold. A quest ship wasn't theirs to pay for. */
 export function costOfLoss(
 	{ credits, cargo, quest }: Pick<PilotSave, 'credits' | 'cargo'> & Partial<Pick<PilotSave, 'quest'>>,
@@ -31,7 +35,7 @@ export function costOfLoss(
 ): LossCost {
 	if (freeLosses) return { fee: 0, tons: 0 };
 	return {
-		fee: quest ? 0 : Math.min(credits, Math.round(shipPrice(shipClass) * LOSS_SHARE)),
+		fee: quest ? 0 : Math.min(credits, Math.round(shipPrice(shipClass) * lossShare(shipClass))),
 		tons: Object.values(cargo).reduce((sum, tons) => sum + (tons ?? 0), 0)
 	};
 }

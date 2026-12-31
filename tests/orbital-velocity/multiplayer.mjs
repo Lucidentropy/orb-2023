@@ -17,7 +17,8 @@ const { newShip, NEW_PILOT, readPilotSave } = await data('pilotSave');
 const { factionOf } = await data('regions');
 const { readShipName, renamed } = await data('hangar');
 const { cantBuyShip, shipPrice } = await data('prices');
-const { costOfLoss } = await data('shipLoss');
+const { costOfLoss, LOSS_SHARE } = await data('shipLoss');
+const { NOMAD } = await data('shipCareers');
 const { GAME_RULES, SANDBOX_RULES } = await data('gameRules');
 const { fuelCapacityOf, readFit } = await data('outfits');
 const { moveObjects } = await data('orbits');
@@ -744,7 +745,7 @@ describe('Orbital Velocity room', () => {
 				room.message(pilot, { type: 'record', event: 'lost', report });
 				update(pilot, { x: 400, y: 300 });
 			});
-			const fee = shipPrice('shuttle') / 10;
+			const fee = Math.round(shipPrice('shuttle') * LOSS_SHARE * NOMAD.pays);
 			const pod = internals === 0.7;
 			assert.deepEqual(save.loss, { pod, x: 400, y: 300, report, fee, tons: 5 });
 			assert.deepEqual([save.credits, save.cargo], [NEW_PILOT.credits - fee, {}]);

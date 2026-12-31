@@ -52,6 +52,17 @@ function open(player = {}) {
 }
 const saved = () => readPilotSave(storage.pilots.get(ID));
 
+describe('Gold stamps', () => {
+	test('are kept, and a pilot from before has none for where they’ve been', () => {
+		const { goldStamps, ...old } = { ...start, visited: ['home'] };
+		assert.deepEqual(readPilotSave(start).goldStamps, goldStamps);
+		assert.deepEqual(readPilotSave(old).goldStamps, {});
+		assert.ok(Object.keys(readPilotSave(old).stamps).length);
+		const odd = { 'star:nova': 7.5, 'star:cheese': 1, 'star:red': 'x', 'star:blue': -1 };
+		assert.deepEqual(readPilotSave({ ...old, goldStamps: odd }).goldStamps, { 'star:nova': 7 });
+	});
+});
+
 describe('A pilot opened on two servers', () => {
 	test('is only saved by the newest one, so a letter that was read stays read', async (t) => {
 		let now = Date.now();

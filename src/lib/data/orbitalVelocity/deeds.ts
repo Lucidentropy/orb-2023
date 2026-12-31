@@ -20,7 +20,7 @@ import { STANDING_LIMIT, STANDINGS } from './record';
 import { isStartingShip, SHIPS } from './ships';
 import { flyingOf, missionEscorts } from './hiredEscorts';
 import { sizeClassOf } from './sizeClasses';
-import { readStamps, withStamps } from './stamps';
+import { readStampDays, readStamps, withStamps } from './stamps';
 import { surveyedPlanet } from './survey';
 import { SYSTEMS } from './systems';
 
@@ -549,6 +549,7 @@ export function readDeeds(value: Record<string, unknown>, save: PilotSave): Pilo
 		visited: [...new Set(been)]
 	};
 	read.stamps = readStamps(value.stamps, read);
+	read.goldStamps = readStampDays(value.goldStamps);
 	const helmets = ALL_DEEDS.flatMap(({ id, helmet }): HelmetId[] =>
 		helmet && read.deeds.includes(id) ? [helmet] : []
 	);

@@ -72,7 +72,7 @@
 	} from '$lib/data/orbitalVelocity/crew';
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
-	import { hasUndesiredCargo, isUnscannable } from '$lib/data/orbitalVelocity/shipCareers';
+	import { hasUndesiredCargo, isNomad, isUnscannable } from '$lib/data/orbitalVelocity/shipCareers';
 	import { canTow, drawIn, GEAR_PACE, hulkMass, hulkName, salvageLeft, SALVAGE } from '$lib/data/orbitalVelocity/salvage';
 	import { crewOf, SHIP_ACCENTS, SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 	import { matchingPreset, PRESETS, RADAR_RANGE_ORDER } from '$lib/data/orbitalVelocity/options';
@@ -494,7 +494,7 @@
 	import { fullnessOf, mixFor } from '$lib/data/orbitalVelocity/capacity';
 	import { isVintage, MERCHANT, VINTAGE_FPS } from '$lib/data/orbitalVelocity/cosmetics';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
-	import { STAMP_IDS, stampName } from '$lib/data/orbitalVelocity/stamps';
+	import { stampNews } from '$lib/data/orbitalVelocity/stamps';
 	import { titled, TITLES } from '$lib/data/orbitalVelocity/titles';
 	import { crewHelmet, HELMETS, helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
@@ -811,6 +811,7 @@
 		surveys: saved.surveys,
 		artifacts: saved.artifacts,
 		stamps: saved.stamps,
+		goldStamps: saved.goldStamps,
 		licenses: saved.licenses,
 		dominated: saved.dominated,
 		hangar: saved.hangar,
@@ -2871,7 +2872,7 @@
 		const fighting = around.filter(([id]) => traders.has(id));
 		const staying = fighting.filter(([, ship]) => !ship.jumping);
 		const hostile = regionOf(system.id)?.hostile;
-		const unwanted = ignoredByPirates();
+		const unwanted = ignoredBy('pirates');
 		if (hostile && settled && !inHyperspace && !atTruce('pirates') && !unwanted)
 			combat.ambush(
 				staying,
@@ -4240,7 +4241,7 @@
 		if (!effectsOf(ownShip).fishing) return reply('Fishing needs a fishing rig, from an outfitter');
 		if (!fishFits({ ship: ownShip, ...holdings }))
 			return reply('There’s no room in the hold for a fish');
-		if (place) fishing.cast(me, place, lengthOf(me) / 2);
+		if (place) fishing.cast(me, place, lengthOf(me) / 2, isNomad(ownShip.shipClass));
 		else if (pad.active) castLine(aheadOf(me));
 		else casting = true;
 	}
@@ -6052,6 +6053,7 @@
 				surveys,
 				artifacts,
 				stamps,
+				goldStamps,
 				licenses,
 				dominated,
 				hangar,
@@ -6082,11 +6084,14 @@
 			const had = holdings.deeds;
 			const read = holdings.events[0];
 			earned = [...earned, ...deeds.filter((id) => !had.includes(id))];
-			const stamped = Object.keys(stamps) as StampId[];
-			newStamps = [
-				...newStamps,
-				...stamped.filter((id) => holdings.stamps[id] === undefined && !newStamps.includes(id))
+			const withAdded = (news: StampId[], now: PilotSave['stamps'], had: PilotSave['stamps']) => [
+				...news,
+				...(Object.keys(now) as StampId[]).filter(
+					(id) => had[id] === undefined && !news.includes(id)
+				)
 			];
+			newStamps = withAdded(newStamps, stamps, holdings.stamps);
+			newGold = withAdded(newGold, goldStamps, holdings.goldStamps);
 			holdings = {
 				credits,
 				cargo,
@@ -6099,6 +6104,7 @@
 				surveys,
 				artifacts,
 				stamps,
+				goldStamps,
 				licenses,
 				dominated,
 				hangar,
@@ -6848,9 +6854,11 @@
 		(faction === 'pirates' && pirateTruce(holdings.crew, ownShip.shipClass)) ||
 		(truces.get(faction) ?? 0) > time.now();
 
-	/** Whether pirates don't bother with the pilot's ship, which they do once it picks a fight with one. */
-	const ignoredByPirates = () =>
-		hasUndesiredCargo(ownShip.shipClass) && !combat.hasProvoked('pirates');
+	/** Whether a faction doesn't bother with the pilot's ship, which it does once the ship picks a fight with one of its own. */
+	const ignoredBy = (faction: FactionId) =>
+		(isNomad(ownShip.shipClass) ||
+			(faction === 'pirates' && hasUndesiredCargo(ownShip.shipClass))) &&
+		!combat.hasProvoked(faction);
 
 	/**
 	 * What the pilot's standing brings on them: warships of a faction that has them down as
@@ -6861,7 +6869,7 @@
 		if (!foe || inHyperspace || inArena || (sandbox && !sandboxNow?.law)) return;
 		const going = effectsIn(system.id, Date.now());
 		for (const faction of LAWFUL)
-			if (isHostileTo(holdings.standing, faction) && !atTruce(faction))
+			if (isHostileTo(holdings.standing, faction) && !atTruce(faction) && !ignoredBy(faction))
 				combat.ambush(
 					fighting,
 					{ ...foe, shipClass: me.shipClass },
@@ -6876,7 +6884,7 @@
 		const tempted = empty
 			? fighting.filter(([id, ship]) => !npcScanner(id, ship.shipClass, factions.get(id)))
 			: fighting;
-		const spared = friend || atTruce('pirates') || ignoredByPirates();
+		const spared = friend || atTruce('pirates') || ignoredBy('pirates');
 		if (!regionOf(system.id)?.hostile && !spared)
 			combat.ambush(
 				tempted,
@@ -6912,7 +6920,7 @@
 		if (finished && !unscannable && carrying(finished.faction))
 			sendToServer({ type: 'scanned', faction: finished.faction });
 		const rules = factionOf(system);
-		if (!pursuit && !pursued && rules && rules !== 'pirates' && !atTruce(rules)) {
+		if (!pursuit && !pursued && rules && rules !== 'pirates' && !atTruce(rules) && !ignoredBy(rules)) {
 			if (isHuntedBy(holdings.standing, rules) && visitTime > PURSUIT.wait)
 				pursuit = { faction: rules, at: 0 };
 		}
@@ -7427,13 +7435,13 @@
 	/** What the pilot has done and hasn't been told about, as a port's window would cover it. */
 	let earned = $state.raw<DeedId[]>([]);
 	let newStamps = $state.raw<StampId[]>([]);
+	let newGold = $state.raw<StampId[]>([]);
 
 	$effect(() => {
-		if (!newStamps.length || port || panel) return;
-		const count = Object.keys(holdings.stamps).length;
-		const names = newStamps.map(stampName).join(', ');
-		const text = `New ${newStamps.length > 1 ? 'stamps' : 'stamp'}: ${names}. You have ${count} of ${STAMP_IDS.length}`;
+		if (!(newStamps.length || newGold.length) || port || panel) return;
+		const text = stampNews(newStamps, newGold, holdings);
 		newStamps = [];
+		newGold = [];
 		untrack(() => notify(text));
 	});
 

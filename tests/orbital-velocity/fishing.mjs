@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { data, logic, page, server, ship, storage } from './game.mjs';
+import { close, data, logic, page, server, ship, storage } from './game.mjs';
 
 const { fishBuyerAt, FISH_PRICES } = await data('fishBuyers');
 const { FISH_PER_TON, FISHING } = await data('fishing');
@@ -18,8 +18,8 @@ const here = { x: 0, y: 0 };
 const HULL = 30;
 
 /** Casts a line and runs until something bites. Returns the seconds that took. */
-function untilBite(fishing, place = { x: 500, y: 0 }) {
-	fishing.cast(here, place, HULL);
+function untilBite(fishing, place = { x: 500, y: 0 }, nomad = false) {
+	fishing.cast(here, place, HULL, nomad);
 	let seconds = 0;
 	for (; !fishing.biting && seconds < 60; seconds += STEP) fishing.step(STEP, here, HULL);
 	assert.ok(fishing.biting);
@@ -38,6 +38,25 @@ describe('Casting a line', () => {
 			assert.ok(wait <= flight + FISHING.settles[1] + most * FISHING.between[1] + 0.1);
 		}
 		assert.ok(Math.max(...waits) - Math.min(...waits) > 2);
+	});
+	test('a nomad waits half as long and has twice the time to click', () => {
+		const flight = Math.max(FISHING.shortest, 500 / FISHING.speed);
+		const wait = (nomad) => untilBite(new Fishing(seededRandom(4)), undefined, nomad) - flight;
+		close(wait(true), wait(false) / 2, 0.05);
+		const held = (nomad) => {
+			const fishing = new Fishing(seededRandom(4));
+			untilBite(fishing, undefined, nomad);
+			let seconds = 0;
+			for (; fishing.biting; seconds += STEP) fishing.step(STEP, here, HULL);
+			return seconds;
+		};
+		close(held(false), FISHING.bite, 0.05);
+		close(held(true), FISHING.bite * 2, 0.05);
+	});
+	test('even the soonest catch takes longer than the server wants between two', () => {
+		const { shortest, settles, between, nibbles, nomad, gap } = FISHING;
+		const soonest = shortest + (settles[0] + between[0] * nibbles[0]) * nomad.waits;
+		assert.ok(soonest * 1000 > gap);
 	});
 	test('a click in time catches, and only once', () => {
 		const fishing = new Fishing(seededRandom(3));

@@ -84,19 +84,23 @@
 		id: StampId;
 		/** Whether the pilot has it. Without it there's only the space it goes in. */
 		held: boolean;
+		/** Whether they have it in gold, which is drawn instead. */
+		gold?: boolean;
 		class?: ClassValue;
 	}
 
-	let { id, held, class: extra = 'w-24' }: Props = $props();
+	let { id, held, gold = false, class: extra = 'w-24' }: Props = $props();
 
 	const uid = $props.id();
 	let star = $derived(id.startsWith('star:') ? (id.slice(5) as StarStampKind) : null);
 	let place = $derived(STATION_STAMPS.findIndex((stamp) => stamp.id === id));
 	let station = $derived(STATION_STAMPS[place]);
 	let diner = $derived(station?.stationClass === 'diner');
-	let [sky, ink] = $derived(
+	let [usual, ink] = $derived(
 		star ? STARS[star] : [diner ? '#1b2a55' : INKS[place % INKS.length], '#f3ead2']
 	);
+	let sky = $derived(gold ? '#4a3208' : usual);
+	let paper = $derived(gold ? '#f0c040' : '#efe6cf');
 </script>
 
 {#snippet ball(radius: number, x = 50, y = 50)}
@@ -206,7 +210,7 @@
 		</mask>
 		<clipPath id="{uid}-picture"><rect width="100" height="100" /></clipPath>
 		<g mask="url(#{uid}-edge)">
-			<rect width="120" height="150" fill="#efe6cf" />
+			<rect width="120" height="150" fill={paper} />
 			<rect x="10" y="10" width="100" height="130" fill={sky} />
 			<svg x="10" y="14" width="100" height="100" viewBox="0 0 100 100">
 				<g clip-path="url(#{uid}-picture)">
@@ -342,9 +346,9 @@
 					{/if}
 				</g>
 			</svg>
-			<path d="M10 116h100" stroke="#efe6cf" stroke-width="2" />
-			<text x="16" y="133" fill="#efe6cf" font-size="15" font-weight="700">ORB</text>
-			<text x="104" y="133" fill="#efe6cf" font-size="15" font-weight="700" text-anchor="end">
+			<path d="M10 116h100" stroke={paper} stroke-width="2" />
+			<text x="16" y="133" fill={paper} font-size="15" font-weight="700">ORB</text>
+			<text x="104" y="133" fill={paper} font-size="15" font-weight="700" text-anchor="end">
 				{station ? `${station.jumps} J` : '★'}
 			</text>
 			<g fill="none" stroke="#11131a" stroke-width="2" opacity="0.55">

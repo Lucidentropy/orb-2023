@@ -679,6 +679,7 @@ export type PilotHoldings = Pick<
 	| 'surveys'
 	| 'artifacts'
 	| 'stamps'
+	| 'goldStamps'
 	| 'licenses'
 	| 'dominated'
 	| 'hangar'
@@ -2722,6 +2723,8 @@ export interface PilotSave {
 	artifacts: ArtifactId[];
 	/** The stamps the pilot has, with the day they got each. 0 is from before there were stamps. */
 	stamps: Partial<Record<StampId, number>>;
+	/** The ones they also have in gold, from being there in a nomad's ship, with the day. */
+	goldStamps: Partial<Record<StampId, number>>;
 	/** The IDs of the hidden signals the pilot has already found, the latest ones. */
 	signals: string[];
 	/** The licenses the pilot holds. */

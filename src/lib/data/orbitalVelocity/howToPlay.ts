@@ -260,7 +260,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 									JUMP_FUEL +
 									' fuel and advances the calendar one day. The Shuttlecraft can make ' +
 									fuel +
-									' jumps on a full tank. An empty tank slowly gathers enough fuel for one jump.'
+									' jumps on a full tank, and like all Nomad ships it refills by itself as you fly. In other ships, an empty tank slowly gathers enough fuel for one jump.'
 							},
 							{
 								title: 'Long routes',
@@ -485,7 +485,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 								text:
 									'Discovering a new kind of star and visiting stations at least ' +
 									STAMP_JUMPS +
-									' jumps from Home can earn stamps. See Stamps and the Captain’s log in Ship status.'
+									' jumps from Home can earn stamps. In a Nomad ship you also get them in gold. See Stamps and the Captain’s log in Ship status.'
 							}
 						]
 					}

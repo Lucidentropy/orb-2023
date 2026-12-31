@@ -8,6 +8,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { isObject } from './lookTuning';
 import { REGIONS } from './regions';
+import { isNomad } from './shipCareers';
 import { starKind } from './stars';
 import { pathBetween, STARTING_SYSTEM, SYSTEMS, systemsWithin } from './systems';
 
@@ -154,14 +155,48 @@ export function stampsAt(system: string, landed: string | null): StampId[] {
 	return [...(starsIn.get(system) ?? []), ...(isStamp(port) ? [port] : [])];
 }
 
-/** A pilot's save with the stamps for where they are. */
+/** A pilot's save with the stamps for where they are, also in gold if they fly a nomad's ship. */
 export function withStamps(save: PilotSave): PilotSave {
-	const fresh = stampsAt(save.system, save.landed).filter((id) => !Object.hasOwn(save.stamps, id));
-	if (!fresh.length) return save;
-	return {
-		...save,
-		stamps: { ...save.stamps, ...Object.fromEntries(fresh.map((id) => [id, save.day])) }
+	const here = stampsAt(save.system, save.landed);
+	const added = (had: PilotSave['stamps']) => {
+		const fresh = here.filter((id) => !Object.hasOwn(had, id));
+		return fresh.length
+			? { ...had, ...Object.fromEntries(fresh.map((id) => [id, save.day])) }
+			: had;
 	};
+	const stamps = added(save.stamps);
+	const goldStamps = isNomad(save.ship.shipClass) ? added(save.goldStamps) : save.goldStamps;
+	if (stamps === save.stamps && goldStamps === save.goldStamps) return save;
+	return { ...save, stamps, goldStamps };
+}
+
+/** Tells a pilot about their new stamps and new gold ones in one line. */
+export function stampNews(
+	fresh: StampId[],
+	gold: StampId[],
+	{ stamps, goldStamps }: Pick<PilotSave, 'stamps' | 'goldStamps'>
+): string {
+	const listed = (kind: string, names: string[]) =>
+		names.length ? [`New ${kind}${names.length > 1 ? 's' : ''}: ${names.join(', ')}`] : [];
+	const count = `You have ${Object.keys(stamps).length} of ${STAMP_IDS.length}`;
+	return [
+		...listed(
+			'stamp',
+			fresh.map((id) => stampName(id) + (gold.includes(id) ? ' (gold too)' : ''))
+		),
+		...listed('gold stamp', gold.filter((id) => !fresh.includes(id)).map(stampName)),
+		gold.length ? `${count}, and ${Object.keys(goldStamps).length} in gold` : count
+	].join('. ');
+}
+
+/** Reads stamps, each with the day the pilot got it. */
+export function readStampDays(value: unknown): PilotSave['stamps'] {
+	const stamps: PilotSave['stamps'] = {};
+	if (isObject(value))
+		for (const [id, day] of Object.entries(value))
+			if (isStamp(id) && typeof day === 'number' && Number.isFinite(day) && day >= 0)
+				stamps[id] = Math.floor(day);
+	return stamps;
 }
 
 /** Reads the stamps in a save, with those for places the pilot is known to have been to. */
@@ -169,11 +204,7 @@ export function readStamps(
 	value: unknown,
 	{ visited, landed, lastPort }: Pick<PilotSave, 'visited' | 'landed' | 'lastPort'>
 ): PilotSave['stamps'] {
-	const stamps: PilotSave['stamps'] = {};
-	if (isObject(value))
-		for (const [id, day] of Object.entries(value))
-			if (isStamp(id) && typeof day === 'number' && Number.isFinite(day) && day >= 0)
-				stamps[id] = Math.floor(day);
+	const stamps = readStampDays(value);
 	const been = [
 		...visited.flatMap((system) => stampsAt(system, null)),
 		...stampsAt('', landed),

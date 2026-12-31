@@ -195,6 +195,7 @@ describe('Saved pilots and options', () => {
 				landed: null,
 				standing: {},
 				stamps: { 'star:yellow': 0 },
+				goldStamps: {},
 				log: [{ day: 1, what: 'begin' }],
 				introduced: true
 			});
@@ -449,6 +450,14 @@ describe('Ship condition', () => {
 		for (let i = 0; i < 1000; i++) c.step(1, ship);
 		assert.equal(c.canJump, true);
 		assert.equal(c.fuel, JUMP_FUEL);
+	});
+	test('a nomad’s tanks fill up by themselves', () => {
+		const ship = { ...newShip('shuttle'), fuel: JUMP_FUEL };
+		const c = new Condition(ship);
+		c.step(50, ship);
+		close(c.fuel, JUMP_FUEL * 2);
+		c.step(1e6, ship);
+		assert.equal(c.fuel, fuelCapacityOf(ship));
 	});
 	test('the afterburner burns the fuel jumps use, and stops at an empty tank', () => {
 		const c = new Condition({ ...newShip('scout'), fuel: AFTERBURNER.fuel * 2 });

@@ -27,7 +27,7 @@ export interface Career {
 	about: string;
 	/** What a pilot spends their time on. */
 	plays: string;
-	/** What only its ships are good at. These are a draft, and most aren't in the game yet. Nomads have none. */
+	/** What only its ships are good at. These are a draft, and most aren't in the game yet. */
 	edge?: string;
 	/** Whether the edge is in the game, so players can read about it. */
 	edgeBuilt?: true;
@@ -78,6 +78,8 @@ export const CAREERS: Career[] = [
 		name: 'Nomad',
 		about: 'Starter ships, and ships for pilots who only fly by their own rules',
 		plays: 'You begin here, and try things out until you find a class you like.',
+		edge: 'Hostile ships leave it alone, its tanks refill by themselves, and it costs very little to run or to lose. Fish bite sooner, and stamps come in gold too.',
+		edgeBuilt: true,
 		missions: {
 			open: [{ name: 'Fishing orders' }, { name: 'Big fish orders' }]
 		},

@@ -101,7 +101,7 @@ describe('Stars', () => {
 		assert.equal(sunshineAt([port], port.x, port.y), 0);
 	});
 	test('a scoop fills faster close to one, and works as before far away', () => {
-		const own = { ...newShip('shuttle'), outfits: ['fuel-scoop'] };
+		const own = { ...newShip('corvette'), outfits: ['fuel-scoop'] };
 		const filled = (sunshine) => {
 			const condition = new Condition(own);
 			condition.fuel = JUMP_FUEL;
@@ -289,7 +289,7 @@ describe('Effects of hits', () => {
 		const own = target();
 		afflict(own, { kind: 'emp', seconds: 4 });
 		const show = () =>
-			active.now({ shipClass: 'shuttle', ship: own, sunshine: 0, truces: [['blue', 30]] });
+			active.now({ shipClass: 'corvette', ship: own, sunshine: 0, truces: [['blue', 30]] });
 		assert.deepEqual(
 			show().map(({ id }) => id),
 			['emp', 'truce:blue']

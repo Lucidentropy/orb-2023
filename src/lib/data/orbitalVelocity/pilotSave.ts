@@ -97,6 +97,7 @@ export const NEW_PILOT: PilotSave = {
 	surveys: [],
 	artifacts: [],
 	stamps: Object.fromEntries(stampsAt(STARTING_SYSTEM.id, null).map((id) => [id, 1])),
+	goldStamps: Object.fromEntries(stampsAt(STARTING_SYSTEM.id, null).map((id) => [id, 1])),
 	signals: [],
 	licenses: [],
 	dominated: [],
@@ -179,6 +180,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 			: [],
 		artifacts: readArtifacts(value.artifacts),
 		stamps: {},
+		goldStamps: {},
 		signals: readSignals(value.signals),
 		licenses: Array.isArray(value.licenses) ? [...new Set(value.licenses.filter(isLicense))] : [],
 		dominated: Array.isArray(value.dominated)
