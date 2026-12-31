@@ -108,7 +108,8 @@
 			"purpose": "Fast armed trader"
 		},
 		"blockade-runner": {
-			"purpose": "Smuggler"
+			"purpose": "Smuggler",
+			"reference": "Pirate Valkyrie from EV Nova"
 		},
 		"corvette": {
 			"purpose": "Small escort warship"

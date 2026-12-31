@@ -212,7 +212,7 @@ export const BLOCKADE_RUNNER: ShipDesign = {
 	maker: 'nightjar',
 	tier: 4,
 	description:
-		'Near black, rated for cargo, and never where the patrol was told. Four engines for leaving early.',
+		'Near black, rated for cargo, and never where the patrol was told. Four engines for leaving early.\n\nYou notice a Valkyr by what’s missing. It has no company colors and no markings, and you can’t see in through the gold glass. Everyone in port knows what it’s for, and nobody asks.\n\nUnder the black it’s a light freighter that always flew like a racer, with twice the engines, a bigger hold and a gun on each side. Each one is built to order, and Ambrosia doesn’t keep a list of who has one. Even the gangs in the Gutter give it room. Some of them fly one, and the rest would rather not find out whose it is.',
 	model: {
 		colors: {
 			hull: [0.05, 0.054, 0.061],
