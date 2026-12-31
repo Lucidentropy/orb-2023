@@ -117,6 +117,8 @@
 		radio: FlightMusic;
 		/** Opens the radio. */
 		onmusic: () => void;
+		playing: number | undefined;
+		ononline: () => void;
 		ongift: () => void;
 		/** How loud the music in the bar is, 0 to 100. */
 		volume: number;
@@ -213,6 +215,8 @@
 		onheard,
 		radio,
 		onmusic,
+		playing,
+		ononline,
 		ongift,
 		volume,
 		onvolume,
@@ -610,7 +614,7 @@
 			Leaving now gives up your card game with {rival}
 		</p>
 	{/if}
-	<PortStats {ship} {holdings} {onmusic} {ongift} />
+	<PortStats {ship} {holdings} {playing} {ononline} {onmusic} {ongift} />
 {/snippet}
 {#snippet actions()}
 	{#if view === 'bar' && sorting}

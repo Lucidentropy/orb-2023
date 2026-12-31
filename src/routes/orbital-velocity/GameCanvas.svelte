@@ -1335,7 +1335,7 @@
 	$effect(() => {
 		if (started && status === 'open') sendToServer({ type: 'spot', spot: port && portSpot });
 	});
-	/** Everyone playing, for the list of pilots, the Pilot page, the map and the bar while any of them is open. */
+	/** Everyone playing, for the list of pilots, the Pilot page, the map and ports while any of them is open. */
 	let online = $state.raw<OnlinePilot[] | null>(null);
 	/** What the server last said about the elite ships, for the map. */
 	let elitesAway = $state.raw<ElitesAway>({});
@@ -1345,7 +1345,7 @@
 		panel === 'online' ||
 			(panel === 'status' && statusTab === 'pilot') ||
 			mapOpen ||
-			(!!port && portView === 'bar')
+			!!port
 	);
 	$effect(() => {
 		if (!started || !asksWho || status !== 'open') return;
@@ -12475,6 +12475,8 @@
 								onheard={(turn) => ask({ type: 'heard', turn })}
 								radio={music}
 								onmusic={() => press(() => togglePanel('music'))}
+								playing={status === 'open' ? online?.length : undefined}
+								ononline={() => press(() => togglePanel('online'))}
 								ongift={giftCredits}
 								volume={options.current.music}
 								onvolume={(music) => options.change({ music })}
@@ -12553,30 +12555,15 @@
 			{@render savingNotice(true)}
 		{/if}
 		<div class="game-text text-base text-orb-subtle">
-			{#if account && (port || menuOpen || trial)}
-				<div class="truncate text-white">
-					Pilot: {account.name}{trial ? ' (new player start, not saved)' : ''}
-				</div>
+			{#if account && trial}
+				<div class="truncate text-white">New player start, not saved</div>
 			{/if}
 			{#if sandbox}
 				{status === 'open'
 					? `${session ? `Sandbox session “${session}”` : 'Sandbox'}, not part of the game${timeNote}${players.length > 1 ? ` · ${players.length} players` : ''}`
 					: 'Sandbox, connecting…'}
-			{:else if !port && !menuOpen}
+			{:else if status === 'open' || (!port && !menuOpen)}
 				{timeNote.slice(3)}
-			{:else if status === 'open'}
-				<button
-					class="border-0 bg-transparent p-0 text-left text-base text-orb-subtle underline decoration-dotted underline-offset-4 hover:bg-transparent"
-					aria-pressed={panel === 'online'}
-					title="Everyone online and where they are (U)"
-					onclick={() => press(() => togglePanel('online'))}
-				>
-					{#if inHyperspace}
-						In hyperspace
-					{:else}
-						{pilots} {pilots === 1 ? 'pilot' : 'pilots'} in the {system.name} system{timeNote}
-					{/if}
-				</button>
 			{:else if status === 'connecting'}
 				Connecting…
 			{:else}

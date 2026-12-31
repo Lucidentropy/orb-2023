@@ -19,6 +19,8 @@ export const CHANGELOG: Release[] = [
 			'Slow Refill: Nomad ships gather a jump of fuel every 50 seconds as they fly, until their tanks are full.',
 			'Gone Fishing: in Nomad ships, the waits before a space fish bites are half as long, and you have 2.6 seconds to click instead of 1.3.',
 			'Scenic Route: stamps have a gold version now, for going there in a Nomad ship. You still get the normal one in any ship. For stamps you already have, go back in a Nomad ship to get the gold one.',
+			'Your name and the number of pilots in the system no longer show at the bottom left while you’re landed or in the menu. In flight, both are still in the panel under the radar.',
+			'The bottom of the landing screen says how many people are online. Click it to see who and where they are. Cargo, passengers and ammo are stacked there now to make room.',
 			'Ships no longer offer to help with your shield while you’re cloaked, or while it recharges afterward.'
 		]
 	},
