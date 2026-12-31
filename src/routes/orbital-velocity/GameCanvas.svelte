@@ -3260,6 +3260,7 @@
 		const rules = factionOf(system);
 		const cue = helpers.step(dt, {
 			free: out && !siege && (usual || helpers.summoned || !!helper),
+			cloaked: cloak.on,
 			foes: foes.map(({ faction }) => faction),
 			attacked: usual && foes.some(({ provoked }) => !provoked),
 			shield: most.shield ? condition.shield / most.shield : 1,

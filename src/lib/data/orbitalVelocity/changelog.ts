@@ -18,7 +18,8 @@ export const CHANGELOG: Release[] = [
 			'No Big Deal: getting a destroyed Nomad ship back costs 2% of what it sells for, instead of 10%.',
 			'Slow Refill: Nomad ships gather a jump of fuel every 50 seconds as they fly, until their tanks are full.',
 			'Gone Fishing: in Nomad ships, the waits before a space fish bites are half as long, and you have 2.6 seconds to click instead of 1.3.',
-			'Scenic Route: stamps have a gold version now, for going there in a Nomad ship. You still get the normal one in any ship. For stamps you already have, go back in a Nomad ship to get the gold one.'
+			'Scenic Route: stamps have a gold version now, for going there in a Nomad ship. You still get the normal one in any ship. For stamps you already have, go back in a Nomad ship to get the gold one.',
+			'Ships no longer offer to help with your shield while you’re cloaked, or while it recharges afterward.'
 		]
 	},
 	{

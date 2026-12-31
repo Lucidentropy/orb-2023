@@ -9,6 +9,7 @@ const { NpcCombat } = await page('npcCombat.ts');
 
 const fine = {
 	free: true,
+	cloaked: false,
 	foes: [],
 	attacked: false,
 	shield: 1,
@@ -101,6 +102,27 @@ describe('bringing supplies', () => {
 		assert.equal(how({ shield: 1 }), 'sorted');
 		assert.equal(how({}), 'away');
 		assert.equal(how({ foes: ['pirates'] }), 'fight');
+		assert.equal(how({ cloaked: true }), 'hidden');
+	});
+	test('leaves cloaked pilots alone, and their shield while it comes back', (t) => {
+		luck(t, 0.1);
+		const helpers = new Helpers();
+		const low = { shield: 0, around };
+		assert.equal(wait(helpers, 60, { ...low, dry: true, adrift: true, cloaked: true }), null);
+		assert.equal(wait(helpers, 10, low), null);
+		assert.equal(wait(helpers, 1, { around }), null);
+		assert.equal(wait(helpers, 1, low).what, 'shield');
+	});
+	test('still comes after a cloak for fuel, or a shield lost in a fight', (t) => {
+		luck(t, 0.1);
+		const low = { shield: 0, around };
+		const dry = new Helpers();
+		wait(dry, 1, { cloaked: true });
+		assert.equal(wait(dry, 1, { ...low, dry: true }).what, 'fuel');
+		const beaten = new Helpers();
+		wait(beaten, 1, { cloaked: true });
+		wait(beaten, 1, { shield: 0, foes: ['pirates'] });
+		assert.equal(wait(beaten, 1, low).what, 'shield');
 	});
 });
 

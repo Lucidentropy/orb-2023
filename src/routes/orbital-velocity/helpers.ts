@@ -13,6 +13,7 @@ export interface Bystander {
 export interface Plight {
 	/** Whether the pilot is out in space, where anyone could come to them. */
 	free: boolean;
+	cloaked: boolean;
 	/** The factions of those who are after the pilot, and whether one of them started it. */
 	foes: (FactionId | null)[];
 	attacked: boolean;
@@ -29,7 +30,7 @@ export interface Plight {
 	talking: boolean;
 }
 
-type LeaveReason = 'done' | 'sorted' | 'away' | 'ignored' | 'fight';
+type LeaveReason = 'done' | 'sorted' | 'away' | 'ignored' | 'fight' | 'hidden';
 
 export type HelpCue =
 	| { do: 'defend'; ids: string[] }
@@ -54,6 +55,8 @@ export class Helpers {
 	private talked = false;
 	/** Seconds since anyone was after the pilot. */
 	private quiet = Infinity;
+	/** Whether the shield is only down because the pilot was cloaked. */
+	private cloakedDown = false;
 	/** The warships that have been asked in this fight, and the ships that have passed on bringing supplies. */
 	private asked = new Set<string>();
 	private passed = new Set<string>();
@@ -97,6 +100,14 @@ export class Helpers {
 		if (!plight.free) return null;
 		if (this.sent === 'guardian') return this.bringGuardian();
 		const { foes, attacked } = plight;
+		if (plight.cloaked) {
+			this.cloakedDown = true;
+			this.guardianIn = null;
+			this.lostFor = 0;
+			this.quiet = foes.length ? 0 : this.quiet + dt;
+			return this.ship && !plight.talking ? this.leave('hidden') : null;
+		}
+		if (foes.length || plight.shield >= AID.shield) this.cloakedDown = false;
 		if (foes.length) {
 			if (attacked && this.quiet > GUARDIAN.over && this.guardianRest <= 0)
 				if (Math.random() < GUARDIAN.chance) this.guardianIn = between(GUARDIAN.wait);
@@ -141,7 +152,7 @@ export class Helpers {
 	}
 
 	private supplies({ dry, shield, hull, around, standing }: Plight): HelpCue | null {
-		if (!dry && shield >= AID.shield && hull >= AID.hull) {
+		if (!dry && (shield >= AID.shield || this.cloakedDown) && hull >= AID.hull) {
 			this.passed.clear();
 			return null;
 		}
