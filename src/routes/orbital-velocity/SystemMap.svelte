@@ -46,7 +46,7 @@
 	import { barAt } from '$lib/data/orbitalVelocity/bars';
 	import { STATIONS } from '$lib/data/orbitalVelocity/flightMusic';
 	import { nextStep, timeLeft } from '$lib/data/orbitalVelocity/missions';
-	import { hasBlackHole, isCloud, isSun } from '$lib/data/orbitalVelocity/phenomena';
+	import { hasBlackHole, isBlackHole, isCloud, isSun } from '$lib/data/orbitalVelocity/phenomena';
 	import { placesIn, textOf } from '$lib/data/orbitalVelocity/notes';
 	import { licenseMissing } from '$lib/data/orbitalVelocity/prices';
 	import { sellsFuel } from '$lib/data/orbitalVelocity/fuel';
@@ -84,6 +84,8 @@
 	import { keptInside, outlineOf } from './mapReach';
 	import HoverTip from './ui/HoverTip.svelte';
 	import PlaceIcon, { type Place } from './ui/PlaceIcon.svelte';
+	import TargetIcon, { iconOf } from './ui/TargetIcon.svelte';
+	import { placeColor } from './placeColor';
 
 	interface Props {
 		/** Where the ship is. */
@@ -231,24 +233,15 @@
 	/** IDs of the systems that new missions lead to, while they're being pointed out. */
 	let pointing = $state.raw<string[]>([]);
 
-	const PRICES_KEY = 'orbital-velocity:map-prices';
-	/** Whether each port lists what it buys and sells, which only traders want to read. */
-	let showPrices = $state(false);
+	/** ID of the port whose prices are shown, which only traders want to read. */
+	let pricesAt = $state('');
+	/** ID of the note that's shown in full. */
+	let noteOpen = $state('');
 	/** Only once mounted, as the server doesn't know the player's time zone. */
 	let clock = $state.raw<Intl.DateTimeFormat>();
 	onMount(() => {
 		clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-		showPrices = browserStorage().getItem(PRICES_KEY) === 'true';
 	});
-
-	function setPrices(on: boolean) {
-		showPrices = on;
-		try {
-			browserStorage().setItem(PRICES_KEY, String(on));
-		} catch {
-			// It only has to be switched on again next time.
-		}
-	}
 
 	untrack(() => (middle = { ...current.map }));
 
@@ -890,8 +883,6 @@
 		return `${bar.name}, playing ${station?.name}`;
 	}
 
-	const listed = (names: string[]) =>
-		names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0];
 	const isPort = (object: SystemObject) => object.landable && !object.gateway;
 
 	const nobodyAt = (port: SystemObject) => !isDerelict(port) && !servicesOf(port).length;
@@ -899,6 +890,57 @@
 	/** What a pilot who's been there knows a port has. */
 	const servicesOf = (port: SystemObject) =>
 		isDerelict(port) ? [] : SERVICES.filter(({ at }) => at(port));
+
+	interface Row {
+		object: SystemObject;
+		/** It goes around the planet above it. */
+		inner: boolean;
+		/** Width of its picture, in rem. */
+		size: number;
+	}
+
+	const PICTURES = { star: 3, station: 1.625, least: 1.125, most: 1.875 };
+
+	/** The stars first, then each planet with what goes around it, and the gates last. */
+	function rowsOf(system: StarSystem): Row[] {
+		const objects = listedIn(system);
+		const isMain = (object: SystemObject) => isSun(object) || isBlackHole(object);
+		const hostOf = (object: SystemObject) => {
+			const host = objects.find(({ id }) => id === object.orbit?.parent);
+			return host && !isMain(host) && !object.gateway ? host : undefined;
+		};
+		const largest = Math.max(
+			1,
+			...objects.filter((one) => one.kind === 'planet' && !isMain(one)).map(({ radius }) => radius)
+		);
+		const sizeOf = (object: SystemObject) => {
+			if (isMain(object)) return PICTURES.star;
+			if (object.kind !== 'planet') return PICTURES.station;
+			const share = Math.sqrt(object.radius / largest);
+			return PICTURES.least + (PICTURES.most - PICTURES.least) * share;
+		};
+		const around = (host: SystemObject): Row[] =>
+			objects
+				.filter((object) => hostOf(object) === host)
+				.flatMap((object) => [{ object, inner: true, size: sizeOf(object) }, ...around(object)]);
+		const rank = (object: SystemObject) => (isMain(object) ? 0 : object.gateway ? 2 : 1);
+		return objects
+			.filter((object) => !hostOf(object))
+			.toSorted((a, b) => rank(a) - rank(b))
+			.flatMap((object) => [{ object, inner: false, size: sizeOf(object) }, ...around(object)]);
+	}
+
+	/** Gates and wormholes have the color of their line on the map. */
+	function toneAt(object: SystemObject): string {
+		const gate =
+			object.gateway &&
+			gates.find(
+				({ network, from, to }) =>
+					[from, to].some(({ objects }) => objects.includes(object)) &&
+					!!object.adrift === (network === 'adrift')
+			);
+		return gate ? NETWORKS[gate.network].color : placeColor(object);
+	}
 
 	const LEVELS = {
 		low: { mark: '▼', name: 'Cheap', tone: 'text-(--game-course)' },
@@ -1255,9 +1297,6 @@
 	{@const happening = eventsOf(system)}
 	{@const visiting = roamersOf(system)}
 	{@const playing = pilotsOf(system)}
-	{@const ports = listedIn(system).filter(isPort)}
-	{@const ways = listedIn(system).filter(({ gateway }) => gateway)}
-	{@const others = listedIn(system).filter((object) => !isPort(object) && !object.gateway)}
 	<div
 		class="map-over game-frame absolute! top-2 right-2 z-10 max-h-[calc(100%-4rem)] w-96 max-w-[calc(100%-1rem)] text-sm"
 		role="region"
@@ -1267,9 +1306,22 @@
 		<div class="flex shrink-0 flex-col gap-2 p-3 pb-2">
 			<div class="flex items-start gap-2">
 				<div class="min-w-0 flex-1">
-					<p class="m-0 text-xl leading-tight text-white">{system.name}</p>
-					<p class="m-0 text-orb-muted">{note(system)}</p>
+					<p class="m-0 text-xl leading-tight text-white">
+						{system.name}
+						<span class="ml-1 text-sm text-orb-muted">{note(system)}</span>
+					</p>
 				</div>
+				{#if oncodex && (known(system) || live)}
+					<button
+						class={[
+							'game-btn-secondary game-btn-small game-btn-icon',
+							!known(system) && 'game-tone-admin'
+						]}
+						aria-label="Open in Codex"
+						title="Open in Codex"
+						onclick={() => oncodex(system)}>?</button
+					>
+				{/if}
 				<button
 					class="game-btn-secondary game-btn-small game-btn-icon"
 					aria-label="Close details"
@@ -1397,77 +1449,22 @@
 			{/each}
 
 			{#each notesOn(system) as { id, text } (id)}
-				<p class="m-0 line-clamp-3 shrink-0 text-white">✎ {text}</p>
+				<button
+					class="map-note shrink-0"
+					aria-expanded={noteOpen === id}
+					onclick={() => (noteOpen = noteOpen === id ? '' : id)}
+				>
+					<span class={noteOpen === id ? '' : 'truncate'}>✎ {text}</span>
+				</button>
 			{/each}
 
 			{#if !seen(system)}
 				<p class="m-0 text-orb-muted">Not explored yet.</p>
-			{:else if !known(system)}
-				<p class="m-0 text-orb-muted">
-					Not visited yet, so all you have is what your map shows. {ports.length
-						? ''
-						: 'There’s nowhere to land.'}
-				</p>
-				{@render contents(system, listedIn(system))}
 			{:else}
-				{#if ports.length}
-					{@render services(ports)}
-					<div class="flex items-center justify-between gap-2 border-t border-border-faint pt-2">
-						<p class="game-label m-0">Places to land</p>
-						{#if ports.some((port) => Object.keys(marketOf(port)).length)}
-							<Toggle
-								label="Market prices"
-								kind="switch"
-								checked={showPrices}
-								onchange={setPrices}
-							/>
-						{/if}
-					</div>
-					{#each ports.filter((port) => !nobodyAt(port)) as port (port.id)}
-						{@render landing(system, port)}
-					{/each}
-					{@const lonely = ports.filter(nobodyAt)}
-					{#if lonely.length}
-						<p class="m-0 text-orb-muted">
-							You can also set down on {listed(lonely.map(({ name }) => name))}, but there’s no
-							port.
-						</p>
-					{/if}
-				{:else}
-					<p class="m-0 text-orb-muted">Nowhere to land here.</p>
+				{#if !known(system)}
+					<p class="m-0 text-orb-muted">Not visited yet, so all you have is what your map shows.</p>
 				{/if}
-				{#if ways.length}
-					<p class="game-label m-0 border-t border-border-faint pt-2">Gates and wormholes</p>
-					{#each ways as way (way.id)}
-						{@const pass = passFor(way)}
-						<div>
-							<p class="m-0 text-white">{way.name}</p>
-							<p class="m-0 text-orb-muted">Leads to {leadsTo(way)}.</p>
-							{#if pass}
-								<p class={['m-0', opens(way) ? 'text-(--game-course)' : 'text-(--orb-warning)']}>
-									{opens(way) ? `Open to you with the ${pass.name}.` : `Takes the ${pass.name}.`}
-								</p>
-							{/if}
-						</div>
-					{/each}
-				{/if}
-				{#if others.length}
-					<p class="game-label m-0 border-t border-border-faint pt-2">
-						{ports.length || ways.length ? 'Also here' : 'What’s here'}
-					</p>
-					{@render contents(system, others)}
-				{:else if !ports.length && !ways.length}
-					<p class="m-0 text-orb-muted">Empty space.</p>
-				{/if}
-			{/if}
-			{#if oncodex && (known(system) || live)}
-				<button
-					class={[
-						'game-btn-secondary game-btn-small self-start',
-						!known(system) && 'game-tone-admin'
-					]}
-					onclick={() => oncodex(system)}>Open in Codex</button
-				>
+				{@render places(system)}
 			{/if}
 			{#if live && system.reference}
 				<p class="game-tone-admin m-0 border-t border-border-faint pt-2 text-orb-subtle">
@@ -1520,93 +1517,111 @@
 	</div>
 {/snippet}
 
-{#snippet contents(system: StarSystem, objects: SystemObject[])}
-	<ul class="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-1.5 p-0">
-		{#each objects as object (object.id)}
-			<li class="min-w-0 leading-tight">
-				<span class="block truncate text-orb-highlight" title={object.name}>{object.name}</span>
-				<span class="text-orb-subtle">{kindOf(object, system)}</span>
+{#snippet places(system: StarSystem)}
+	<ul class="map-places" aria-label="In this system">
+		{#each rowsOf(system) as { object, inner, size } (object.id)}
+			{@const offered = known(system) && isPort(object) ? servicesOf(object) : []}
+			{@const sells = offered.some(({ place }) => place === 'trade')}
+			{@const pass = object.gateway && passFor(object)}
+			{@const open = sells && pricesAt === object.id}
+			<li class={[inner && 'map-inner']}>
+				{#snippet row()}
+					<span class="map-picture" style:color={toneAt(object)}>
+						<span style:width="{size}rem"><TargetIcon icon={iconOf(object)} /></span>
+					</span>
+					<span class="min-w-0 flex-1">
+						<span
+							class={[
+								'map-place-name',
+								(isPort(object) && !(known(system) && nobodyAt(object))) || object.gateway
+									? 'text-white'
+									: 'text-orb-subtle'
+							]}>{object.name}</span
+						>
+						{#if object.gateway && known(system)}
+							<span class="block leading-tight text-orb-muted">To {leadsTo(object)}</span>
+							{#if pass}
+								<span
+									class={[
+										'block leading-tight',
+										opens(object) ? 'text-(--game-course)' : 'text-(--orb-warning)'
+									]}
+								>
+									{opens(object) ? `Open to you with the ${pass.name}` : `Takes the ${pass.name}`}
+								</span>
+							{/if}
+						{:else if isDerelict(object)}
+							<span class="block leading-tight text-orb-muted">Being rebuilt</span>
+						{/if}
+					</span>
+					{#if offered.length}
+						<span class="map-services">
+							{#each SERVICES as { place, label } (place)}
+								{#if offered.some((one) => one.place === place)}
+									<HoverTip class="flex">
+										<PlaceIcon {place} class="size-4.5" />
+										<span class="sr-only">{label}</span>
+										{#snippet tip()}
+											<span class="map-tip">
+												{label}{place === 'bar' ? `: ${barNote(object)}` : ''}
+											</span>
+										{/snippet}
+									</HoverTip>
+								{:else}
+									<span></span>
+								{/if}
+							{/each}
+						</span>
+					{/if}
+				{/snippet}
+				{#if sells}
+					<button
+						class="map-row"
+						aria-expanded={open}
+						onclick={() => (pricesAt = open ? '' : object.id)}>{@render row()}</button
+					>
+				{:else}
+					<div
+						class="map-row"
+						title={known(system) && isPort(object) && nobodyAt(object)
+							? `${kindOf(object, system)}. You can land, but there’s no port.`
+							: kindOf(object, system)}
+					>
+						{@render row()}
+					</div>
+				{/if}
+				{#if open}
+					{@render market(object)}
+				{/if}
 			</li>
 		{:else}
-			<li class="text-orb-muted">Empty space</li>
+			<li class="text-orb-muted">Empty space.</li>
 		{/each}
 	</ul>
 {/snippet}
 
-{#snippet services(ports: SystemObject[])}
-	<ul class="m-0 grid list-none grid-cols-6 p-0" aria-label="In this system">
-		{#each SERVICES as { place, label } (place)}
-			{@const having = ports.filter((port) => servicesOf(port).some((one) => one.place === place))}
-			<li>
-				<HoverTip
-					class={[
-						'flex flex-col items-center gap-1 text-center leading-tight',
-						having.length ? 'text-white' : 'text-orb-subtle opacity-35'
-					]}
-				>
-					<PlaceIcon {place} class="size-6" />
-					<span
-						>{label}{#if !having.length}<span class="sr-only">, none here</span>{/if}</span
-					>
-					{#snippet tip()}
-						<span class="map-tip">
-							{having.length
-								? having.map(({ name }) => name).join(', ')
-								: `No ${label.toLowerCase()} in this system`}
-						</span>
-					{/snippet}
-				</HoverTip>
-			</li>
-		{/each}
-	</ul>
-{/snippet}
-
-{#snippet landing(system: StarSystem, port: SystemObject)}
-	{@const offered = servicesOf(port)}
-	{@const market = prices[port.id]}
-	<section class="flex flex-col gap-1.5 pb-1">
-		<div class="flex items-center gap-3">
-			<p class="m-0 min-w-0 flex-1 leading-tight">
-				<span class="block truncate text-white" title={port.name}>{port.name}</span>
-				<span class="text-orb-subtle">
-					{kindOf(port, system)}{isDerelict(port) ? ', being rebuilt' : ''}
-				</span>
-			</p>
-			<span class="flex shrink-0 gap-2 text-orb-highlight">
-				{#each offered as { place, label } (place)}
-					<HoverTip class="flex">
-						<PlaceIcon {place} class="size-4.5" />
-						<span class="sr-only">{label}</span>
-						{#snippet tip()}
-							<span class="map-tip">
-								{label}{place === 'bar' ? `: ${barNote(port)}` : ''}
-							</span>
-						{/snippet}
-					</HoverTip>
-				{/each}
-			</span>
-		</div>
-		{#if showPrices && offered.some(({ place }) => place === 'trade')}
-			{#if market}
-				<table class="w-full border-collapse bg-black/40">
-					<tbody>
-						{#each market.prices as { good, level, price } (good)}
-							<tr class={LEVELS[level].tone}>
-								<td class="py-0.5 pl-2">{GOODS[good].name}</td>
-								<td class="w-6 py-0.5 text-center text-xs" title={LEVELS[level].name}>
-									{LEVELS[level].mark}<span class="sr-only">{LEVELS[level].name}</span>
-								</td>
-								<td class="py-0.5 pr-2 text-right tabular-nums">{formatCredits(price)}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-				<p class="m-0 text-orb-subtle">Prices seen {ago(market.at)}.</p>
-			{:else}
-				<p class="m-0 text-orb-muted">Land here to see its prices.</p>
-			{/if}
+{#snippet market(port: SystemObject)}
+	{@const seenMarket = prices[port.id]}
+	<div class="map-market">
+		{#if seenMarket}
+			<table class="w-full border-collapse bg-black/40">
+				<tbody>
+					{#each seenMarket.prices as { good, level, price } (good)}
+						<tr class={LEVELS[level].tone}>
+							<td class="py-0.5 pl-2">{GOODS[good].name}</td>
+							<td class="w-6 py-0.5 text-center text-xs" title={LEVELS[level].name}>
+								{LEVELS[level].mark}<span class="sr-only">{LEVELS[level].name}</span>
+							</td>
+							<td class="py-0.5 pr-2 text-right tabular-nums">{formatCredits(price)}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+			<p class="m-0 text-orb-subtle">Prices seen {ago(seenMarket.at)}.</p>
+		{:else}
+			<p class="m-0 text-orb-muted">Land here to see its prices.</p>
 		{/if}
-	</section>
+	</div>
 {/snippet}
 
 {#if live && showLive}
@@ -2188,6 +2203,113 @@
 		text-shadow:
 			0 0 4px black,
 			0 0 4px black;
+	}
+
+	.map-note,
+	button.map-row {
+		min-height: 0;
+		border: 0;
+		background: none;
+		letter-spacing: normal;
+		text-align: left;
+		text-transform: none;
+	}
+
+	.map-note {
+		display: flex;
+		width: 100%;
+		justify-content: flex-start;
+		padding: 0;
+		color: white;
+		font-size: inherit;
+	}
+
+	.map-places {
+		position: relative;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.map-places::before {
+		content: '';
+		position: absolute;
+		top: 1.5rem;
+		bottom: 1.25rem;
+		left: 1.5rem;
+		width: 1px;
+		background: linear-gradient(var(--orb-border-strong), var(--orb-border));
+	}
+
+	.map-row {
+		position: relative;
+		display: flex;
+		width: 100%;
+		min-height: 1.875rem;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 0.625rem;
+		padding: 0.125rem 0;
+	}
+
+	button.map-row:is(:hover, :focus-visible, [aria-expanded='true']) {
+		background: var(--game-lit);
+	}
+
+	.map-inner .map-row {
+		padding-left: 1.625rem;
+	}
+
+	.map-inner .map-row::before {
+		content: '';
+		position: absolute;
+		left: 1.5rem;
+		width: 0.75rem;
+		height: 1px;
+		background: var(--orb-border);
+	}
+
+	.map-picture {
+		position: relative;
+		display: flex;
+		width: 3rem;
+		flex: none;
+		justify-content: center;
+	}
+
+	.map-inner .map-picture {
+		width: 2.5rem;
+	}
+
+	.map-picture > span {
+		border-radius: 50%;
+		background: var(--orb-bg-deep);
+	}
+
+	.map-picture :global(svg) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+
+	.map-place-name {
+		display: block;
+		font-family: 'Saira Extra Condensed', var(--font-display);
+		font-size: 1.25rem;
+		font-weight: 700;
+		line-height: 1.1;
+	}
+
+	.map-services {
+		display: grid;
+		flex: none;
+		grid-template-columns: repeat(7, 1.125rem);
+		gap: 0.25rem;
+		color: var(--orb-highlight);
+	}
+
+	.map-market {
+		padding: 0.25rem 0 0.5rem 3.625rem;
 	}
 
 	.map-tip {

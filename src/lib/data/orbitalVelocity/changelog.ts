@@ -48,7 +48,8 @@ export const CHANGELOG: Release[] = [
 			'Helmets are pixel art everywhere now, like the ones in bars.',
 			'Headings and the open tab are gold in every window, and text is easier to read: names are blue, values are white and notes are gray.',
 			'The Codex sorts ships by class now, in a row with a column for every tier, so you can see what to save up for next. The icons beside a class are its bonuses, and its name opens its page. You can still sort by size.',
-			'The Codex knows where the rarer kinds of planets and stars are now. It used to say “Nowhere yet” for most of them.'
+			'The Codex knows where the rarer kinds of planets and stars are now. It used to say “Nowhere yet” for most of them.',
+			'The star map’s panel for a system is one list now: the star, its planets with their moons and stations under them, and the gates. Icons show what each port has. Click a port to see its prices, and a note to read all of it.'
 		]
 	},
 	{
