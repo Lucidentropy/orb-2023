@@ -78,7 +78,7 @@ export const CAREERS: Career[] = [
 		name: 'Nomad',
 		about: 'Starter ships, and ships for pilots who only fly by their own rules',
 		plays: 'You begin here, and try things out until you find a class you like.',
-		edge: 'Hostile ships leave it alone, its tanks refill by themselves, and it costs very little to run or to lose. Fish bite sooner, and stamps come in gold too.',
+		edge: 'Hostile ships leave it alone, its tanks refill by themselves, and it costs very little to run or to lose. It also earns the golden version of every stamp, the Nomad stamp.',
 		edgeBuilt: true,
 		missions: {
 			open: [{ name: 'Fishing orders' }, { name: 'Big fish orders' }]
@@ -223,7 +223,8 @@ export const CAREERS: Career[] = [
 		name: 'Patrol captain',
 		about: 'Police and military enforcement',
 		plays: 'You fly patrols and fight pirates for the faction that pays.',
-		edge: 'Stops and searches ships, and keeps a share of what it seizes.',
+		edge: 'Scans ships for contraband, and takes a bribe from those that have some.',
+		edgeBuilt: true,
 		missions: {
 			open: [{ name: 'Patrols', built: 'anyone' }, { name: 'Convoy guard' }],
 			high: [{ name: 'Moving seized cargo' }]
@@ -236,7 +237,9 @@ export const CAREERS: Career[] = [
 		name: 'Commander',
 		about: 'Large warships and heavy firepower',
 		plays: 'You hold the line in large battles.',
-		edge: 'Draws fire away from allies.',
+		edge: 'Deals more damage the longer it’s in combat.',
+		edgeBuilt: true,
+		planned: ['Draws fire away from allies.'],
 		missions: {
 			open: [{ name: 'Strikes', built: 'anyone' }],
 			high: [{ name: 'Fleet battles' }]
@@ -249,8 +252,9 @@ export const CAREERS: Career[] = [
 		name: 'Fleet captain',
 		about: 'Fleet support and command',
 		plays: 'You give the orders and your escorts do a lot of the shooting.',
-		edge: 'Leads far more escorts, and takes stations with them.',
-		planned: ['All its fighters and drones are better, and friendly ships nearby get a boost.'],
+		edge: 'Friendly ships near it get their shields back faster, and the fighters it loses are replaced while it flies.',
+		edgeBuilt: true,
+		planned: ['Leads far more escorts, and takes stations with them.', 'All its fighters and drones are better.'],
 		missions: {
 			open: [{ name: 'Blockades' }],
 			high: [{ name: 'Station sieges' }, { name: 'Campaigns' }]

@@ -182,10 +182,10 @@ export function stampNews(
 	return [
 		...listed(
 			'stamp',
-			fresh.map((id) => stampName(id) + (gold.includes(id) ? ' (gold too)' : ''))
+			fresh.map((id) => stampName(id) + (gold.includes(id) ? ' (Nomad too)' : ''))
 		),
-		...listed('gold stamp', gold.filter((id) => !fresh.includes(id)).map(stampName)),
-		gold.length ? `${count}, and ${Object.keys(goldStamps).length} in gold` : count
+		...listed('Nomad stamp', gold.filter((id) => !fresh.includes(id)).map(stampName)),
+		gold.length ? `${count}, and ${Object.keys(goldStamps).length} Nomad` : count
 	].join('. ');
 }
 

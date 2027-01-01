@@ -49,6 +49,13 @@ export const CHANGELOG: Release[] = [
 			'Headings and the open tab are gold in every window, and text is easier to read: names are blue, values are white and notes are gray.',
 			'The Codex sorts ships by class now, in a row with a column for every tier, so you can see what to save up for next. The icons beside a class are its bonuses, and its name opens its page. You can still sort by size.',
 			'The Codex knows where the rarer kinds of planets and stars are now. It used to say “Nowhere yet” for most of them.',
+			'Only the Puffin can fish now, and its gear is built in, so you don’t need a fishing rig. If you had one, it’s gone and you got your credits back. The Gone Fishing bonus is gone too.',
+			'Pocket Change and No Big Deal are one Nomad bonus now, called Small Expenses. It does the same as the two did. Scenic Route is called Nomad Stamp now, and so are the golden stamps it gives you.',
+			'Patrol captain class ships have a new bonus, Shakedown. They have a contraband scanner built in, and some civilian ships have contraband aboard. Scan one, hail it, and it pays you to forget what you saw. Each ship pays once.',
+			'Commander class ships have a new bonus, Battle Hardened. You deal 5% more damage for every 10 seconds in combat, up to 50%. It’s gone 15 seconds after the last hit.',
+			'Fleet captain class ships have two new bonuses. With Flagship, friendly ships near you get their shields back faster, other players included. With Fresh Wings, a fighter you lose is replaced after 45 seconds.',
+			'On every other ship that carries fighters or drones, the ones you lose are gone until you land. They used to be replaced right away.',
+			'What each class bonus does is explained in a sentence now, and the bonuses line up in the shipyard.',
 			'The star map’s panel for a system is one list now: the star, its planets with their moons and stations under them, and the gates. Icons show what each port has. Click a port to see its prices, and a note to read all of it.'
 		]
 	},

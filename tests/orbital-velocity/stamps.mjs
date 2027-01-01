@@ -70,10 +70,10 @@ describe('Stamps', () => {
 		const count = `You have 2 of ${STAMP_IDS.length}`;
 		const told = (fresh, gold) => stampNews(fresh, gold, held);
 		assert.equal(told(['star:blue'], []), `New stamp: Blue star. ${count}`);
-		assert.equal(told([], ['star:blue']), `New gold stamp: Blue star. ${count}, and 1 in gold`);
+		assert.equal(told([], ['star:blue']), `New Nomad stamp: Blue star. ${count}, and 1 Nomad`);
 		assert.equal(
 			told(['star:blue'], ['star:blue']),
-			`New stamp: Blue star (gold too). ${count}, and 1 in gold`
+			`New stamp: Blue star (Nomad too). ${count}, and 1 Nomad`
 		);
 	});
 	test('a save keeps them, and one from before gets those for where it has been', () => {

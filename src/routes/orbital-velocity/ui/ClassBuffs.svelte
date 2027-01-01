@@ -15,7 +15,13 @@
 </script>
 
 {#if buffs.length}
-	<ul class={['m-0 flex list-none flex-wrap gap-y-2 p-0', iconsOnly ? 'gap-x-2' : 'gap-x-5']} aria-label="Class bonuses">
+	<ul
+		class={[
+			'm-0 list-none gap-y-2 p-0',
+			iconsOnly ? 'flex flex-wrap gap-x-2' : 'grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-3'
+		]}
+		aria-label="Class bonuses"
+	>
 		{#each buffs as { id, name, about, shape, tone } (id)}
 			<li class="m-0">
 				<HoverTip reachable class="inline-flex">

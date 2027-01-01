@@ -443,7 +443,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 							{
 								title: 'Try fishing',
 								input: ['X'],
-								text: 'Fit a fishing rig, cast toward the pointer and click the bobber when it’s pulled. Look for fish buyers in port.'
+								text: 'Fly a Puffin, which has the gear built in. Cast toward the pointer and click the bobber when it’s pulled. Look for fish buyers in port.'
 							}
 						]
 					}
@@ -493,7 +493,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 								text:
 									'Discovering a new kind of star and visiting stations at least ' +
 									STAMP_JUMPS +
-									' jumps from Home can earn stamps. In a Nomad ship you also get them in gold. See Stamps and the Captain’s log in Ship status.'
+									' jumps from Home can earn stamps. In a Nomad class ship you also earn the golden version, the Nomad stamp. See Stamps and the Captain’s log in Ship status.'
 							}
 						]
 					}

@@ -943,7 +943,7 @@ export const azimuth: ShipDesign = design(
 	'meridian',
 	3,
 	'Spikes',
-	'A very fast, very expensive way to move one person and a small parcel. There are no guns on it and nowhere to put any. People ask what’s in the parcel, but they have to catch it first.',
+	'A very fast, very expensive way to move one person and a small parcel. There are no guns on it and nowhere to put any. Its Azimuth grade Jump engines were built for it and are on no other ship, which is how it goes three systems in one jump. People ask what’s in the parcel, but they have to catch it first.',
 	(k, e) => {
 		const { parts, finish } = k;
 		const { parts: cabin, centerHull } = cabinParts();

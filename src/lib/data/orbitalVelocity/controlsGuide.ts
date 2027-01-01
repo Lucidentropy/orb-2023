@@ -102,7 +102,7 @@ export const KEY_CONTROLS: ControlGroup<KeyControl>[] = [
 				action: 'slot5',
 				name: 'Fighters or drones',
 				about:
-					'Launches your fighters or drones. Once they’re out, tap it to call them in close or send them out again, and hold it to dock them.'
+					'Launches your fighters or drones. Once they’re out, tap it to call them in close or send them out again, and hold it to dock them. Any you lose are gone until you land, except on Fleet captain class ships.'
 			},
 			{
 				action: 'craft',
@@ -141,7 +141,7 @@ export const KEY_CONTROLS: ControlGroup<KeyControl>[] = [
 				action: 'fish',
 				name: 'Cast a line',
 				about:
-					'Casts a fishing line toward the mouse, if you have a fishing rig fitted. From the ring, you click where to cast it. Click the bobber when something drags it off.'
+					'Casts a fishing line toward the mouse. Only the Puffin has the gear for it. From the ring, you click where to cast it. Click the bobber when something drags it off.'
 			}
 		]
 	},

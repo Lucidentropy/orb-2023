@@ -114,6 +114,24 @@ export const NOMAD = { pays: 0.2, fuel: 2 };
 
 export const isNomad = (shipClass: ShipClassId): boolean => SHIP_CAREERS[shipClass] === 'nomad';
 
+/** A commander's extra damage: what it gains each so many seconds in combat, the most, and how long without a hit ends it. */
+export const HARDENED = { step: 0.05, every: 10, most: 0.5, rests: 15 };
+
+/** How far from a fleet captain friendly ships are helped, in pixels, and the share of their full shield they get each second. */
+export const FLAGSHIP = { reach: 1500, shield: 0.015 };
+
+/** Seconds a fleet captain takes to replace a fighter. */
+export const FRESH_WINGS = { seconds: 45 };
+
+export const isPatrolCaptain = (shipClass: ShipClassId): boolean =>
+	SHIP_CAREERS[shipClass] === 'patrol-captain';
+
+export const isCommander = (shipClass: ShipClassId): boolean =>
+	SHIP_CAREERS[shipClass] === 'commander';
+
+export const isFleetCaptain = (shipClass: ShipClassId): boolean =>
+	SHIP_CAREERS[shipClass] === 'fleet-captain';
+
 export const isResilient = (shipClass: ShipClassId): boolean =>
 	SHIP_CAREERS[shipClass] === 'explorer';
 

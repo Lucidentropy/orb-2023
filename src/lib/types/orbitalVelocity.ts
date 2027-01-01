@@ -534,6 +534,8 @@ export type OvDealing =
 	| { type: 'round' }
 	/** Pays a ship that's attacking to leave, or a ship nobody is playing for fuel or repairs. */
 	| { type: 'pay'; ship: string; shipClass: ShipClassId; faction?: FactionId | null; why: PayReason }
+	/** Takes a bribe from a ship with contraband aboard, as a patrol captain. */
+	| { type: 'shakedown'; ship: string; shipClass: ShipClassId; faction?: FactionId | null }
 	/** The pilot made a ship hand over its cargo. */
 	| { type: 'robbed'; faction?: FactionId | null }
 	/** Demands tribute from a port, says its defenders are beaten, or lets it go again. */
@@ -571,6 +573,8 @@ export type OvShipMessage = {
 	autoAmmo?: boolean;
 	/** Rounds fired from each hardpoint since the last update, by its index. */
 	spent?: number[];
+	/** How many of the ship's fighters or drones are lost, if it can carry any. */
+	craftLost?: number;
 	/** A tester's change of ship that isn't a purchase. */
 	gratis?: boolean;
 	/** The pilot lost their ship and has come back at a port, maybe from another system. */
@@ -1225,6 +1229,8 @@ export type OvOutcome =
 	| { type: 'caught'; kept: boolean }
 	/** A ship took the pilot's money for something. */
 	| { type: 'paid'; ship: string; why: PayReason; cost: number }
+	/** A ship paid a patrol captain to forget what's in its hold. */
+	| { type: 'bribed'; ship: string; credits: number }
 	/** A port's answer to a demand for tribute: it sends its defenders, gives in, or is let go. */
 	| { type: 'tribute'; port: string; step: 'defended' | 'won' | 'released' }
 	/** A throw of the dice in a bar, with what's on top of each, from 1 to 6. */
@@ -2284,7 +2290,6 @@ export type OutfitId =
 	| 'ore-pinger'
 	| 'cargo-scoop'
 	| 'bulk-scoop'
-	| 'fishing-rig'
 	| 'gas-scoop'
 	| 'signal-filter'
 	| 'boarding-crew'
@@ -2379,8 +2384,6 @@ export interface OutfitEffects {
 	scoop?: number;
 	/** The ship takes in gas from this many pixels off its hull as it flies through a cloud. */
 	gasScoop?: number;
-	/** X casts a line to fish in space. */
-	fishing?: boolean;
 	/** The share of a system's sensor interference this takes away, 0 to 1. */
 	clearsInterference?: number;
 	/** Added to the chance of capturing a boarded ship, where 0.1 is ten points more. */
@@ -2642,6 +2645,8 @@ export interface SavedShip extends ShipFit {
 	fuel?: number;
 	/** Rounds left on each hardpoint, by its index. Null, or left out, is full. */
 	rounds?: (number | null)[];
+	/** How many of its fighters or drones it has lost since it last landed. Left out means none. */
+	craftLost?: number;
 }
 
 /** A ship the pilot owns and isn't flying, at the shipyard where they left it. */
@@ -4972,6 +4977,8 @@ export interface ShipSpawn {
 	kit?: KitId;
 	/** How they behave, if not as others of their class do. */
 	behaviorClass?: BehaviorClassId;
+	/** Whether they're all civilians with contraband hidden aboard. */
+	illicit?: boolean;
 	/** The ID of one of `SPECIAL_PILOTS`, who comes alone in their own ship. */
 	pilot?: string;
 }

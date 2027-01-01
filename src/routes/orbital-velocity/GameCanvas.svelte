@@ -72,7 +72,20 @@
 	} from '$lib/data/orbitalVelocity/crew';
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
-	import { hasUndesiredCargo, isMiningShip, isNomad, isResilient, isUnscannable } from '$lib/data/orbitalVelocity/shipCareers';
+	import {
+		FLAGSHIP,
+		hasUndesiredCargo,
+		isCommander,
+		isFleetCaptain,
+		isMiningShip,
+		isNomad,
+		isPatrolCaptain,
+		isResilient,
+		isUnscannable
+	} from '$lib/data/orbitalVelocity/shipCareers';
+	import { withCraftLost } from '$lib/data/orbitalVelocity/craftLost';
+	import { contrabandOf, hushedCargo, SHAKEDOWN, shakedownPay } from '$lib/data/orbitalVelocity/shakedown';
+	import { BattleHardened } from '$lib/orbitalVelocity/battleHardened';
 	import { canTow, drawIn, GEAR_PACE, hulkMass, hulkName, salvageLeft, SALVAGE } from '$lib/data/orbitalVelocity/salvage';
 	import { crewOf, SHIP_ACCENTS, SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 	import { matchingPreset, PRESETS, RADAR_RANGE_ORDER } from '$lib/data/orbitalVelocity/options';
@@ -367,7 +380,7 @@
 	import { drawBeacon, drawTorch } from './shotDrawing';
 	import { Shots, type ShotHit } from './shots';
 	import { Fishing } from './fishing';
-	import { FISHING } from '$lib/data/orbitalVelocity/fishing';
+	import { canFish, FISHING } from '$lib/data/orbitalVelocity/fishing';
 	import { BACK_ENTRY, onBackEntry } from './backEntry';
 	import { BeaconField } from './beacons';
 	import { SignalTracker } from './signals';
@@ -513,7 +526,7 @@
 	import { isFlightAction, SLOT_ACTIONS } from '$lib/data/orbitalVelocity/keyBindings';
 	import { type Crate, crateName, Crates, crateText } from './crates';
 	import { PatrolScans } from './patrolScans';
-	import { contrabandIn, npcScanner } from '$lib/data/orbitalVelocity/scanners';
+	import { npcScanner } from '$lib/data/orbitalVelocity/scanners';
 	import { contrabandFound, isSuspect } from '$lib/data/orbitalVelocity/patrols';
 	import { TargetScan } from './targetScan';
 	import { ENCOUNTERS, JOB_CALLS, shipHasJob } from '$lib/data/orbitalVelocity/missionEncounters';
@@ -1333,6 +1346,7 @@
 			const next = active.now({
 				shipClass: ownShip.shipClass,
 				ship: condition,
+				hardened: hardened.bonus,
 				sunshine: effectsOf(ownShip).fuelRegen ? sunshine : 0,
 				truces: [...truces].flatMap(([faction, until]) =>
 					until > at ? [[faction, (until - at) / 1000]] : []
@@ -1493,6 +1507,9 @@
 	const NEXT_CRATE = 900;
 	const scans = new PatrolScans();
 	const targetScan = new TargetScan();
+	const hardened = new BattleHardened();
+	/** Ships that have paid the pilot to forget what's in their hold. */
+	const bribedBy = new Set<string>();
 	/** Contraband found on ships here, by ship. */
 	const smugglers = new Map<string, NonNullable<ReturnType<typeof contrabandFound>>>();
 	let lastPatrol: string | undefined;
@@ -1733,6 +1750,7 @@
 		return trader && { ...trader, faction: factions.get(id) };
 	};
 	combat.isTraffic = (id) => trafficIds.has(id);
+	combat.shunned = (faction) => faction === 'pirates' || isHostileTo(holdings.standing, faction);
 	/** How much of each other ship shows, shrinking to 0 as it docks. */
 	const docking = new Map<string, number>();
 	const sizeOf = (id: string) => (docking.get(id) ?? 1) * combat.scaleOf(id);
@@ -3061,9 +3079,23 @@
 			);
 		stepLaw(dt, staying, settled);
 		scanTarget(dt);
+		const craftChange = combat.takeCraftChange();
+		if (craftChange) ownShip = withCraftLost(ownShip, (ownShip.craftLost ?? 0) + craftChange);
+		combat.captains = [
+			...others,
+			...(gone || condition.derelict ? [] : [[myId, me] as [string, ShipState]])
+		].flatMap(([id, { shipClass, landed, jumping, x, y }]) =>
+			isFleetCaptain(shipClass) && !landed && !jumping && !fallen.has(id) ? [{ id, x, y }] : []
+		);
 		combat.carry(
 			settled && !condition.derelict && !combat.spectated
-				? { id: myId, ship: me, name: nameOf(myId), target: targetShip }
+				? {
+						id: myId,
+						ship: me,
+						name: nameOf(myId),
+						target: targetShip,
+						lost: ownShip.craftLost
+					}
 				: null
 		);
 		combat.formation = options.current.formation;
@@ -4255,6 +4287,7 @@
 				}
 				// Blasts and near misses light less of the shield than a square hit.
 				const { shield, health, breach } = condition;
+				if (!quiet) hardened.hit();
 				const on = condition.hit(weapon, share, ownShip, zoneOf(me, x, y));
 				damageLog.hit(
 					sourceOf(hit.by),
@@ -4292,11 +4325,19 @@
 				? { on: 'shield' as const, provoked: false }
 				: hit.by && (weapon.pullsShips || !combat.isEscort(hit.by))
 					? combat.splashed(hit.ship, struck, weapon, share, hit.by, zoneOf(struck, x, y))
-					: combat.struck(hit.ship, struck, weapon, share, inReach(), zoneOf(struck, x, y));
+					: combat.struck(
+							hit.ship,
+							struck,
+							weapon,
+							own ? share * (1 + hardened.bonus) : share,
+							inReach(),
+							zoneOf(struck, x, y)
+						);
 			if (weapon.push) combat.throwBack(hit.ship, hit.angle, weapon.push);
 			if (weapon.pullsShips && !hit.by) combat.pull(hit.ship, me, (weapon.tractor ?? 0) * share);
 			if (quiet) continue;
 			if (own) sawFight();
+			if (own && traders.has(hit.ship)) hardened.hit();
 			if (result.on === 'shield')
 				ships.hitShield(hit.ship, struck, x - struck.x, y - struck.y, 0.5 + share / 2, weapon);
 			showImpact(effects, hit, result.on);
@@ -4373,7 +4414,14 @@
 	function deployCraft() {
 		if (port || jump) return;
 		if (condition.derelict) return reply(NO_POWER);
-		if (!combat.deploy()) reply('No hangar on this ship');
+		const done = combat.deploy();
+		if (!done) reply('No hangar on this ship');
+		else if (done === 'empty') {
+			const next = combat.craftNow()?.next ?? null;
+			reply(
+				`${craftName} all lost. ${next === null ? 'Land to get new ones' : `The next one is ready in ${Math.ceil(next)} s`}`
+			);
+		}
 	}
 
 	/** The planet a probe aimed at a place in the system would come down on, the targeted one first. */
@@ -4431,10 +4479,11 @@
 		casting = false;
 		if (port || jump) return;
 		if (condition.derelict) return reply(NO_POWER);
-		if (!effectsOf(ownShip).fishing) return reply('Fishing needs a fishing rig, from an outfitter');
+		if (!canFish(ownShip.shipClass))
+			return reply(`Only the ${SHIPS.puffin.name} can fish. It has the gear built in`);
 		if (!fishFits({ ship: ownShip, ...holdings }))
 			return reply('There’s no room in the hold for a fish');
-		if (place) fishing.cast(me, place, lengthOf(me) / 2, isNomad(ownShip.shipClass));
+		if (place) fishing.cast(me, place, lengthOf(me) / 2);
 		else if (pad.active) castLine(aheadOf(me));
 		else casting = true;
 	}
@@ -5204,7 +5253,7 @@
 			const past = effectsOf(ownShip).probes && planetNear(place.x, place.y);
 			if (past)
 				items.push({ label: `Send probe to ${past.name}`, action: () => launchProbe(past, place) });
-			if (effectsOf(ownShip).fishing)
+			if (canFish(ownShip.shipClass))
 				items.push({ label: 'Cast line here', action: () => castLine(place) });
 			if (!beacon) items.push({ label: 'Leave a message here', action: () => writeBeacon(place) });
 			sections.push({ title: 'Open space', items });
@@ -5609,7 +5658,7 @@
 			aboard.push({ label: 'Vent heat', icon: RADIAL_ICONS.vent, action: flushCoolant });
 		if (fitted.probes)
 			aboard.push({ label: 'Survey probe', icon: RADIAL_ICONS.probe, action: () => probeAhead(at) });
-		if (fitted.fishing)
+		if (canFish(ownShip.shipClass))
 			aboard.push({
 				label: 'Cast line',
 				icon: RADIAL_ICONS.fish,
@@ -6575,6 +6624,7 @@
 					: 'There’s no room in the hold for the fish'
 			);
 		else if (data.type === 'paid') paidShip(data);
+		else if (data.type === 'bribed') bribedShip(data);
 		else if (data.type === 'taught') taught(data);
 		else if (data.type === 'spoke') spoke(data);
 		else if (data.type === 'tribute') tributeNews(data);
@@ -6646,6 +6696,14 @@
 				: 'Their crew patches the worst of the hull';
 		if (hail?.id === id) hail = { ...hail, note, options: shipOptions(id) };
 		else notify(note);
+	}
+
+	/** A ship paid the pilot to forget what's in its hold. */
+	function bribedShip({ ship: id, credits }: Extract<OvOutcome, { type: 'bribed' }>) {
+		bribedBy.add(id);
+		const note = `They send over ${formatCredits(credits)}, and you never saw a thing`;
+		if (hail?.id === id) hail = { ...hail, note, options: shipOptions(id) };
+		else notify(`${nameOf(id)} sent over ${formatCredits(credits)}`);
 	}
 
 	/** A port's answer to a demand for tribute. */
@@ -7002,6 +7060,17 @@
 				note: 'None of it is cheap',
 				action: () => showPanel('merchant')
 			});
+		if (canBribe(id, ship))
+			options.unshift({
+				label: `Take a bribe · ${formatCredits(shakedownPay(ship.shipClass))}`,
+				icon: 'valuables',
+				note:
+					Math.hypot(ship.x - me.x, ship.y - me.y) > SHAKEDOWN.reach
+						? 'You have to be closer'
+						: 'You forget what’s in their hold',
+				title: 'They pay you to forget about the contraband, and fly on. Each ship pays once.',
+				action: () => ask({ type: 'shakedown', ship: id, shipClass: ship.shipClass, faction })
+			});
 		const player = playerOf(traders.get(id)?.pilot);
 		if (player && !cardInvites.some((one) => one.opponent === player.id && one.until > Date.now()))
 			options.unshift({
@@ -7163,7 +7232,7 @@
 
 	const contrabandOn = (id: string, ship: ShipState) =>
 		smugglers.get(id) ??
-		contrabandIn(bootyOf(id, ship.shipClass, factions.get(id)).cargo, factionOf(system));
+		contrabandOf(id, ship.shipClass, factions.get(id), factionOf(system));
 
 	/** Whether the pilot can go through a ship's hold with a contraband scanner. */
 	const canSearch = (id: string) =>
@@ -7186,7 +7255,11 @@
 		const found = contrabandFound(patrol, id, shipClass, faction, factionOf(system));
 		if (found) {
 			smugglers.set(id, found);
-			notify(`${nameOf(id)} is carrying contraband: ${cargoLine(found)}`);
+			notify(
+				`${nameOf(id)} is carrying contraband: ${cargoLine(found)}${
+					canBribe(id, ship) ? `. Hail it (${keyName('hail')}) to take a bribe` : ''
+				}`
+			);
 		}
 		if (patrol && isSuspect(shipClass, faction) && !patrol.searched?.includes(id))
 			sendToServer({ type: 'mission', patrol: patrol.id, searched: id, shipClass, faction });
@@ -7198,8 +7271,21 @@
 		const progress = targetScan.progress(id);
 		if (!progress) return 'Get closer to scan its hold';
 		if (progress < 1) return `Scanning its hold: ${Math.floor(progress * 100)}%`;
+		if (bribedBy.has(id)) return 'Paid you to forget its hold';
 		return contrabandOn(id, ship) ? 'Contraband aboard' : 'Nothing illegal aboard';
 	}
+
+	/** Whether a ship has something in its hold, found by a scan, that it would pay a patrol captain to forget. */
+	const canBribe = (id: string, { shipClass }: ShipState) =>
+		isPatrolCaptain(ownShip.shipClass) &&
+		canSearch(id) &&
+		targetScan.progress(id) === 1 &&
+		!bribedBy.has(id) &&
+		!traders.get(id)?.pilot &&
+		!combat.questOf(id) &&
+		!combat.isCraft(id) &&
+		!combat.isHostile(id) &&
+		!!hushedCargo(id, shipClass, factions.get(id), factionOf(system));
 
 	/** Leaves some of a ship's cargo drifting where it blew up, whoever destroyed it. */
 	function spillCargo(id: string) {
@@ -8055,6 +8141,7 @@
 		scans.clear();
 		targetScan.clear();
 		smugglers.clear();
+		hardened.clear();
 		npcCloaks.clear();
 		outOfTouch.clear();
 		pings.clear();
@@ -8800,7 +8887,12 @@
 	function repair(rounds: SavedShip['rounds'] | null = magazine.left, internals = 1) {
 		condition.restore(ownShip, internals);
 		abilities.reset();
-		if (internals === 1) malfunctions.clear();
+		hardened.clear();
+		if (internals === 1) {
+			malfunctions.clear();
+			combat.restockCraft();
+			ownShip = withCraftLost(ownShip, 0);
+		}
 		const left = rounds?.some((count) => count !== null) ? rounds : undefined;
 		if (rounds === null) spentRounds = [];
 		if (left || ownShip.rounds) {
@@ -10003,8 +10095,12 @@
 			drain,
 			gathers: lost
 				? JUMP_FUEL / (resilient ? DISSONANT.resilient : DISSONANT).fuelSeconds
-				: 0
+				: 0,
+			led: combat.captains.some(
+				({ id, x, y }) => id !== myId && Math.hypot(x - me.x, y - me.y) < FLAGSHIP.reach
+			)
 		});
+		hardened.step(dt, isCommander(ownShip.shipClass) && !condition.derelict && !inHyperspace);
 		const hurt = health - condition.health;
 		if (drain) damageLog.accident('Cause unknown', shield - condition.shield, 0);
 		if (!death) damageLog.lingering(kind, hurt + condition.breach - breach);
@@ -11170,6 +11266,7 @@
 					autoFuel: options.current.autoFuel,
 					autoAmmo: options.current.autoAmmo,
 					spent,
+					...(wingOf(ownShip.shipClass).most ? { craftLost: ownShip.craftLost ?? 0 } : {}),
 					...(gratis ? { gratis } : {}),
 					...(cameBack ? { returned: true } : {}),
 					...(shipSwap ? { swap: shipSwap } : {}),
@@ -13083,7 +13180,7 @@
 			{#if effectsOf(ownShip).coolantFlush}
 				<button class="game-btn-secondary" onclick={() => press(flushCoolant)}>Cool</button>
 			{/if}
-			{#if effectsOf(ownShip).fishing}
+			{#if canFish(ownShip.shipClass)}
 				<button class="game-btn-secondary" onclick={() => press(() => castLine())}>Cast</button>
 			{/if}
 			<button class="game-btn-secondary" onclick={() => press(sendPing)}>Ping</button>

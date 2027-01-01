@@ -166,11 +166,18 @@
 			key={pad.active ? '' : keyOn(CRAFT)}
 			shape="craft"
 			label={craft.doing === 'docked' ? `${label} ${kind}` : label}
-			{note}
+			note={craft.next !== null
+				? `Next in ${Math.ceil(craft.next)} s`
+				: craft.most
+					? note
+					: 'All lost'}
+			spent={!craft.most}
 			count={craft.doing === 'docked' ? `×${craft.most}` : `${craft.out}/${craft.most}`}
 			title="Your {kind}: launch them, call them close, or hold to dock them{inBrackets(
 				keyOn(CRAFT)
-			)}"
+			)}{craft.lost
+				? `. ${craft.lost} lost${craft.next === null ? ' until you land' : ''}`
+				: ''}"
 			onclick={(event) => tapped(event, CRAFT)}
 			{@attach pressed(CRAFT)}
 		/>

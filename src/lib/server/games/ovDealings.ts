@@ -6,7 +6,7 @@ import { crewAfterDay, crewBonus, plunderedCredits } from '$lib/data/orbitalVelo
 import { dealsWithoutShip, dealsWithShip, refitBill } from '$lib/data/orbitalVelocity/deals';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { fishBuyerAt } from '$lib/data/orbitalVelocity/fishBuyers';
-import { FISHING } from '$lib/data/orbitalVelocity/fishing';
+import { canFish, FISHING } from '$lib/data/orbitalVelocity/fishing';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
 import {
 	contrabandFor,
@@ -35,6 +35,7 @@ import {
 import { fishFits, roomFor } from '$lib/data/orbitalVelocity/missions';
 import { bootyOf, cratesOf, gearOf, PLUNDER } from '$lib/data/orbitalVelocity/plunder';
 import { withRockFind } from '$lib/data/orbitalVelocity/rockFinds';
+import { hushedCargo, SHAKEDOWN, shakedownPay } from '$lib/data/orbitalVelocity/shakedown';
 import { MOST_SPARES, spareName } from '$lib/data/orbitalVelocity/spares';
 import {
 	afterPaying,
@@ -57,7 +58,7 @@ import {
 import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { effectsOf, OUTFITS, spareMass } from '$lib/data/orbitalVelocity/outfits';
 import { counted, feltBy } from '$lib/data/orbitalVelocity/record';
-import { isUnscannable } from '$lib/data/orbitalVelocity/shipCareers';
+import { isPatrolCaptain, isUnscannable } from '$lib/data/orbitalVelocity/shipCareers';
 import { isShipClass, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { canWear, COSMETICS, isCosmetic, withWorn } from '$lib/data/orbitalVelocity/cosmetics';
 import { cantDemand, TRIBUTE, tributeDue, wavesOf } from '$lib/data/orbitalVelocity/tribute';
@@ -70,6 +71,7 @@ import type {
 	OrbitalVelocityServerMessage,
 	PilotSave,
 	SavedShip,
+	ShipClassId,
 	StarSystem,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
@@ -86,6 +88,7 @@ const DEALINGS = [
 	'sell-fish',
 	'round',
 	'pay',
+	'shakedown',
 	'robbed',
 	'tribute',
 	'met',
@@ -113,6 +116,8 @@ const GAP = {
 };
 /** The most tons one crate or one load put overboard can be. */
 const MOST_SCOOP = 60;
+/** How many ships that paid a bribe are remembered. */
+const MOST_BRIBED = 20_000;
 
 const factionOf = (value: unknown): FactionId | null =>
 	typeof value === 'string' && Object.hasOwn(FACTIONS, value) ? (value as FactionId) : null;
@@ -135,6 +140,19 @@ export interface DealingRoom {
 	/** Sets cargo from a pilot's hold adrift behind their ship. */
 	jettison(id: string, good: GoodId, loads: number[]): void;
 	empty(ship: string): void;
+	/**
+	 * A ship nobody is playing that's out flying with a pilot, and who runs the system. In the Sandbox
+	 * only the pilot's game knows its class. Null for named pilots and ships that aren't there.
+	 */
+	shipBy(
+		id: string,
+		ship: unknown
+	): {
+		rules: FactionId | null;
+		distance: number;
+		shipClass?: ShipClassId;
+		faction?: FactionId | null;
+	} | null;
 	/** Fails missions whose cargo was taken off a pilot. */
 	seize(id: string, missions: Mission[]): void;
 	/** A crate adrift where the pilot is. */
@@ -197,6 +215,8 @@ export class Dealings {
 	private talked = new Map<string, Set<string>>();
 	/** The port each pilot is fighting for tribute, and since when. */
 	private sieges = new Map<string, { port: string; at: number }>();
+	/** Ships that have paid a patrol captain. None does twice, whoever asks. */
+	private bribed = new Set<string>();
 
 	constructor(private room: DealingRoom) {}
 
@@ -234,6 +254,8 @@ export class Dealings {
 				return this.round(id, save);
 			case 'pay':
 				return this.pay(id, save, update);
+			case 'shakedown':
+				return this.shakedown(id, save, update);
 			case 'robbed':
 				return this.robbed(id, save, factionOf(update.faction));
 			case 'tribute':
@@ -508,7 +530,7 @@ export class Dealings {
 
 	private fish(id: string, save: PilotSave): void {
 		const place = this.room.placeOf(id);
-		if (!place?.system || place.port || !effectsOf(save.ship).fishing) return;
+		if (!place?.system || place.port || !canFish(save.ship.shipClass)) return;
 		if (!this.room.due(id, 'fish', FISHING.gap)) return;
 		const kept = fishFits(save);
 		const record = counted(save.record, { fishCaught: 1 });
@@ -568,6 +590,26 @@ export class Dealings {
 			record: why === 'bribe' ? counted(save.record, { bribesPaid: paid }) : save.record
 		});
 		this.room.send(id, { type: 'paid', ship, why, cost });
+	}
+
+	/** A ship with contraband aboard pays a patrol captain to forget about it. */
+	private shakedown(id: string, save: PilotSave, update: Record<string, unknown>): void {
+		const { ship } = update;
+		if (typeof ship !== 'string' || ship.length > 64) return;
+		if (!isPatrolCaptain(save.ship.shipClass) || !this.room.due(id, 'shakedown', GAP.pay)) return;
+		const there = this.room.shipBy(id, ship);
+		const shipClass = there?.shipClass ?? update.shipClass;
+		if (!there || !isShipClass(shipClass)) return;
+		const faction = there.shipClass ? there.faction : factionOf(update.faction);
+		if (!hushedCargo(ship, shipClass, faction, there.rules)) return;
+		if (this.bribed.has(ship)) return this.room.refuse(id, 'They’ve already paid, and won’t again');
+		if (there.distance > SHAKEDOWN.reach)
+			return this.room.refuse(id, 'Get closer to them to take the money');
+		if (this.bribed.size >= MOST_BRIBED) this.bribed.delete(this.bribed.values().next().value!);
+		this.bribed.add(ship);
+		const credits = shakedownPay(shipClass);
+		this.room.keep(id, { ...save, credits: save.credits + credits });
+		this.room.send(id, { type: 'bribed', ship, credits });
 	}
 
 	private robbed(id: string, save: PilotSave, faction: FactionId | null): void {

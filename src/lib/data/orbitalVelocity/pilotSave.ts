@@ -35,6 +35,8 @@ import { readLog } from './captainsLog';
 import { NO_COSMETICS, readCosmetics } from './cosmetics';
 import { readCountry } from './flags';
 import { readPaid } from './deals';
+import { readCraftLost, withCraftLost } from './craftLost';
+import { withoutRetired } from './retiredGear';
 import { readDeeds } from './deeds';
 import { isDissonant } from './dissonant';
 import { NOTHING_FOUND, readDissonant } from './dissonantSave';
@@ -142,9 +144,10 @@ export const newPilot = (ship: ShipClassId): PilotSave => ({
 /** Reads a saved pilot. Anything missing, or no longer in the game, goes back to how pilots start. */
 export const readPilotSave = (value: unknown): PilotSave => readPilot(value).save;
 
-/** The same, with the equipment that no longer fits their ships and went into storage. */
-export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] } {
-	if (!isObject(value)) return { save: NEW_PILOT, removed: [] };
+/** The same, with the equipment that no longer fits their ships and went into storage, and what they got back for any that left the game. */
+export function readPilot(saved: unknown): { save: PilotSave; removed: Spare[]; refund: number } {
+	if (!isObject(saved)) return { save: NEW_PILOT, removed: [], refund: 0 };
+	const { value, refund } = withoutRetired(saved);
 	const removed: Spare[] = [];
 	const system = findSystem(value.system) ?? STARTING_SYSTEM;
 	const port = system.objects.find(({ id, landable }) => landable && id === value.landed);
@@ -220,7 +223,8 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		introduced: value.introduced !== false
 	});
 	const stored = storeRemoved(save, removed, HOME_PORT);
-	return { save: { ...stored, deals: readPaid(value.deals, stored) }, removed };
+	const deals = readPaid(value.deals, stored);
+	return { save: { ...stored, credits: stored.credits + refund, deals }, removed, refund };
 }
 
 function readLastPort(value: unknown): PilotSave['lastPort'] {
@@ -487,7 +491,7 @@ function readShip(value: unknown, removed: Spare[]): SavedShip {
 		ship.fuel = Math.max(0, Math.min(fuelCapacityOf(ship), fuel));
 	const rounds = left.length ? undefined : readRounds(ship, value.rounds);
 	if (rounds) ship.rounds = rounds;
-	return ship;
+	return withCraftLost(ship, readCraftLost(value.craftLost));
 }
 
 function readQuest(value: unknown, removed: Spare[]): QuestFlight | null {

@@ -555,9 +555,9 @@ const fishing = (): CodexEntry => ({
 	id: 'fishing',
 	name: 'Space fishing',
 	group: 'Making money',
-	shows: 'fishing-rig',
 	description: 'Cast a bobber on a line, wait for a bite, and click at the right moment.',
 	text: [
+		`The ${SHIPS.puffin.name} is the only ship that can fish. Its gear is built in, so there’s nothing to buy. X casts toward the pointer, and so does Cast line here in the right-click menu.`,
 		'Something usually has a look at the bobber first. Wait for the real bite.',
 		'Space fish aren’t fish. They’re what’s left of some very simple machines that were built to make more of themselves, and never stopped. Nobody remembers who made them or what for. By now they’re everywhere, and thickest of all on water worlds.',
 		'There’s no bait either. The bobber is a beacon, and it repeats one particular algorithm that they can’t leave alone. Nobody is sure what it says to them.',
@@ -568,10 +568,7 @@ const fishing = (): CodexEntry => ({
 		['The line reaches', `${FISHING.range} m past your hull`],
 		['It snaps at', `${FISHING.snaps} m`],
 		['Nibbles before a bite', span(FISHING.nibbles)],
-		[
-			'Time to click',
-			`${FISHING.bite} seconds, or ${FISHING.bite * FISHING.nomad.bite} in Nomad class ships, where the waits are also ${percent(FISHING.nomad.waits)} as long`
-		],
+		['Time to click', `${FISHING.bite} seconds`],
 		['Fish in a ton', `${FISH_PER_TON}`]
 	]
 });

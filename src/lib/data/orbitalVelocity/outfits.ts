@@ -29,7 +29,7 @@ import { SHIPS } from './ships';
 import { JUMP_DISTANCE } from './space';
 import { regionOf } from './regions';
 import { SHIP_ARMS } from './shipArms';
-import { isMiningShip } from './shipCareers';
+import { isMiningShip, isPatrolCaptain } from './shipCareers';
 import { armedCount, tierArms } from './tierArms';
 import { WEAPON_EDITIONS, WEAPONS, withEdition } from './weapons';
 
@@ -1605,18 +1605,6 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { gasScoop: 90 }
 	},
-	'fishing-rig': {
-		id: 'fishing-rig',
-		group: 'tools',
-		name: 'Fishing rig',
-		description:
-			'Casts a bobber on a long line with X, or Cast line here in the right-click menu. Wait for something to pull it under, then click the bobber before it lets go. The bobber is a beacon, and its signal is what draws space fish in. In some bars there’s someone who buys them for the nanoroe inside.',
-		mass: 1,
-		price: 3000,
-		mount: null,
-		weapon: null,
-		effects: { fishing: true }
-	},
 	'signal-filter': {
 		id: 'signal-filter',
 		group: 'electronics',
@@ -2440,12 +2428,11 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		pingRest: 1,
 		pingOre: false,
 		scoop: 0,
-		fishing: false,
 		gasScoop: 0,
 		clearsInterference: 0,
 		boarding: 0,
 		scanCargo: false,
-		scanContraband: false,
+		scanContraband: !!ship.shipClass && isPatrolCaptain(ship.shipClass),
 		jam: {} as Jamming,
 		inertialess: false,
 		runningJump: false,
@@ -2490,7 +2477,6 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.pingRest *= effects.pingRest ?? 1;
 		all.pingOre ||= effects.pingOre ?? false;
 		all.scoop = Math.max(all.scoop, effects.scoop ?? 0);
-		all.fishing ||= effects.fishing ?? false;
 		all.gasScoop = Math.max(all.gasScoop, effects.gasScoop ?? 0);
 		all.clearsInterference = Math.max(all.clearsInterference, effects.clearsInterference ?? 0);
 		all.boarding += effects.boarding ?? 0;

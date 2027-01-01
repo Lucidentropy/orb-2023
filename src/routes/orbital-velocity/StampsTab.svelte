@@ -43,9 +43,9 @@
 <div class="flex flex-col gap-6">
 	<p class="m-0 text-sm text-orb-muted">
 		<span class="text-(--game-gold)"
-			>Gold: {Object.keys(holdings.goldStamps).length} of {STAMP_IDS.length}</span
-		>. To get a stamp in gold, go there in a Nomad class ship. If you already have the stamp, go
-		back in one.
+			>Nomad stamps: {Object.keys(holdings.goldStamps).length} of {STAMP_IDS.length}</span
+		>. The Nomad stamp is the golden version of a stamp. To earn it, go there in a Nomad class ship.
+		If you already have the normal one, go back in one.
 	</p>
 	{#each PAGES as { heading, about, stamps } (heading)}
 		<section class="m-0 flex flex-col gap-3">
@@ -88,7 +88,7 @@
 							{/if}
 							{#if gold !== undefined}
 								<div class="text-sm leading-tight text-(--game-gold)">
-									Gold{gold ? `: ${dateOf(gold)}` : ''}
+									Nomad stamp{gold ? `: ${dateOf(gold)}` : ''}
 								</div>
 							{/if}
 						</div>

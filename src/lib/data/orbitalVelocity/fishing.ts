@@ -1,3 +1,5 @@
+import type { ShipClassId } from '$lib/types/orbitalVelocity';
+
 /** Fishing in space: a bobber on a line, and a click at the right moment. */
 export const FISHING = {
 	/** How far past the ship's own hull a line reaches, in pixels, and the closest a bobber settles. */
@@ -16,10 +18,11 @@ export const FISHING = {
 	/** Seconds there are to click once it bites. */
 	bite: 1.3,
 	/** The least time between two catches, in ms. */
-	gap: 2000,
-	/** What a nomad's waits, and the seconds they have to click, are multiplied by. */
-	nomad: { waits: 0.5, bite: 2 }
+	gap: 2000
 };
+
+/** Whether a ship has fishing gear, which is built in and can't be bought. */
+export const canFish = (shipClass: ShipClassId): boolean => shipClass === 'puffin';
 
 /** How many space fish make a ton. */
 export const FISH_PER_TON = 10;

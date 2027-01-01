@@ -13,6 +13,9 @@ import {
 	weaponsOn,
 	type MountedWeapon
 } from '$lib/data/orbitalVelocity/outfits';
+import { MOST_CRAFT } from '$lib/data/orbitalVelocity/craftLost';
+import { hasStash } from '$lib/data/orbitalVelocity/shakedown';
+import { FLAGSHIP, FRESH_WINGS, isFleetCaptain } from '$lib/data/orbitalVelocity/shipCareers';
 import { SHIP_KINDS } from '$lib/data/orbitalVelocity/shipKinds';
 import { SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 import { SPECIAL_PILOTS, type SpecialPilot } from '$lib/data/orbitalVelocity/specialPilots';
@@ -137,7 +140,7 @@ const RECHARGED = 0.65;
 const STANDOFF = 1.4;
 /** Pixels of carrier length for each drone it has out at once, and the most it has out. */
 const DRONE_EVERY = 110;
-const MOST_DRONES = 10;
+const MOST_DRONES = MOST_CRAFT;
 /** Seconds between two drones leaving a carrier, and how fast they leave it, in pixels per second. */
 const LAUNCH_GAP = 0.35;
 const LAUNCH_SPEED = 320;
@@ -356,6 +359,8 @@ interface Fighter extends Toughness {
 	taken: number;
 	/** Whether it's a wreck that another player's browser said was breaking up. */
 	lostElsewhere: boolean;
+	/** Whether a craft already counts as lost to the player. */
+	missed?: boolean;
 }
 
 /** What a hit did to a ship: which part took it, and whether that made the ship turn on the player. */
@@ -431,13 +436,19 @@ interface Escort extends Hangar {
 	quiet: number;
 	/** Whether the player is away, so it only takes back the craft that are still out. */
 	away: boolean;
+	/** How many of its craft were gone when `carry` last said. */
+	lost: number;
 }
 
 /** What the player's own craft are up to, and how many are out of how many there are. */
 export interface CraftNow {
 	doing: 'docked' | 'out' | 'close' | 'docking';
 	out: number;
+	/** Those the ship still has, out or docked. */
 	most: number;
+	lost: number;
+	/** Seconds until a lost one is replaced, or null while none will be. */
+	next: number | null;
 	fighters: boolean;
 }
 
@@ -671,6 +682,12 @@ export class NpcCombat {
 	/** How much of the way between two places is through that gas, 0 to 1. */
 	gasBetween: (one: Spot, other: Spot) => number = () => 1;
 	private feudsAt = 0;
+	/** The fleet captains that are out flying, whose friends nearby recover faster, and factions they don't help. */
+	captains: { id: string; x: number; y: number }[] = [];
+	shunned: (faction: FactionId) => boolean = () => false;
+	/** How many more of the player's craft are lost than `carry` last said, and seconds into replacing one. */
+	private craftChange = 0;
+	private fresh = 0;
 	/** The other players who can be fought just now. */
 	players = new Map<string, Foe>();
 	/** What each other player's browser last said it runs. */
@@ -849,7 +866,16 @@ export class NpcCombat {
 	 * Tells it about the player's ship each frame, so that one that can carry craft launches them
 	 * while hostile ships are close and calls them back once it's quiet. Null while the player is away.
 	 */
-	carry(player: { id: string; ship: ShipState; name: string; target: string | null } | null): void {
+	carry(
+		player: {
+			id: string;
+			ship: ShipState;
+			name: string;
+			target: string | null;
+			/** How many of its craft the ship has lost. */
+			lost?: number;
+		} | null
+	): void {
 		if (player && this.escort && this.escort.shipClass !== player.ship.shipClass) this.disband();
 		if (!player || !wingOf(player.ship.shipClass).most) {
 			this.recall();
@@ -857,10 +883,10 @@ export class NpcCombat {
 			if (this.escort && !this.craftOf(this.escort).some((one) => !isDown(one))) this.escort = null;
 			return;
 		}
-		const { id, ship, name, target } = player;
+		const { id, ship, name, target, lost = 0 } = player;
 		const { escort } = this;
 		if (escort?.id === id && escort.shipClass === ship.shipClass)
-			Object.assign(escort, { ship, name, target, away: false });
+			Object.assign(escort, { ship, name, target, lost, away: false });
 		else
 			this.escort = {
 				id,
@@ -875,17 +901,19 @@ export class NpcCombat {
 				close: false,
 				kept: false,
 				quiet: 0,
-				away: false
+				away: false,
+				lost
 			};
 	}
 
 	/**
 	 * Launches the player's craft by hand, to stay out until called back, or calls them back if
-	 * they're out. Returns what it did, or null when the player's ship has no hangar.
+	 * they're out. Returns what it did, 'empty' with none left, or null when the player's ship has no hangar.
 	 */
-	deploy(): 'launched' | 'recalled' | null {
+	deploy(): 'launched' | 'recalled' | 'empty' | null {
 		const escort = this.escort;
 		if (!escort || escort.away) return null;
+		if (!this.craftLeft(escort)) return 'empty';
 		if (escort.out) {
 			this.recall();
 			escort.kept = true;
@@ -908,10 +936,55 @@ export class NpcCombat {
 	craftNow(): CraftNow | null {
 		const escort = this.escort;
 		if (!escort) return null;
-		const { most, fighters } = wingOf(escort.shipClass);
+		const { fighters } = wingOf(escort.shipClass);
+		const most = this.craftLeft(escort);
+		const lost = this.craftLost(escort);
+		const next =
+			lost && isFleetCaptain(escort.shipClass)
+				? Math.max(0, FRESH_WINGS.seconds - this.fresh)
+				: null;
 		const out = this.craftOf(escort).filter((one) => !isDown(one)).length;
-		const doing = escort.out ? (escort.close ? 'close' : 'out') : out ? 'docking' : 'docked';
-		return { doing, out, most, fighters };
+		const sent = escort.close ? 'close' : 'out';
+		const doing = escort.out && most ? sent : out ? 'docking' : 'docked';
+		return { doing, out, most, lost, next, fighters };
+	}
+
+	/** How many more craft the player has lost since this was last asked, or below 0 for any that were replaced. */
+	takeCraftChange(): number {
+		const change = this.craftChange;
+		this.craftChange = 0;
+		if (this.escort) this.escort.lost += change;
+		return change;
+	}
+
+	/** Gives the player's ship all its craft again, as landing does. */
+	restockCraft(): void {
+		this.craftChange = 0;
+		if (this.escort) this.escort.lost = 0;
+	}
+
+	private craftLost({ shipClass, lost }: Escort): number {
+		return Math.max(0, Math.min(wingOf(shipClass).most, lost + this.craftChange));
+	}
+
+	private craftLeft(escort: Escort): number {
+		return wingOf(escort.shipClass).most - this.craftLost(escort);
+	}
+
+	/** Counts one of the player's craft as lost, once. */
+	private miss(fighter: Fighter): void {
+		if (!fighter.carrier || fighter.carrier !== this.escort?.id || fighter.missed) return;
+		fighter.missed = true;
+		this.craftChange++;
+	}
+
+	/** Replaces a fleet captain's lost craft, one at a time. */
+	private replaceCraft(escort: Escort, dt: number): void {
+		if (!this.craftLost(escort) || !isFleetCaptain(escort.shipClass)) this.fresh = 0;
+		else if (!escort.away && !escort.ship.landed) this.fresh += dt;
+		if (this.fresh < FRESH_WINGS.seconds) return;
+		this.fresh = 0;
+		this.craftChange--;
 	}
 
 	/** Takes the player's craft away with the ship they came from, once the player flies another. */
@@ -919,6 +992,7 @@ export class NpcCombat {
 		for (const craft of this.craftOf(this.escort!))
 			Object.assign(craft, { mood: 'gone', flown: null, pilot: null, docking: null });
 		Object.assign(this.escort!, { out: false, held: false, close: false });
+		this.craftChange = this.fresh = 0;
 	}
 
 	/** Calls the player's craft back to their carrier. */
@@ -1430,6 +1504,7 @@ export class NpcCombat {
 	destroyed(id: string): void {
 		const fighter = this.fighters.get(id);
 		if (!fighter || fighter.mood === 'gone') return;
+		this.miss(fighter);
 		Object.assign(fighter, { mood: 'gone', flown: null, pilot: null });
 		this.tally.destroyed++;
 		if (fighter.wingmate) this.lost.add(fighter.wingmate);
@@ -1492,16 +1567,33 @@ export class NpcCombat {
 	}
 
 	/** What a ship recovers by. A tough one gets back as much as others do, which is less of all it takes. */
-	private mendingOf(fighter: Fighter): ShipSpecs {
+	private mendingOf(fighter: Fighter, at?: ShipState | null): ShipSpecs {
 		const { specs } = SHIPS[fighter.shipClass];
 		if (fighter.broken) return { ...specs, shieldRecharge: 0, healthRepair: 0 };
 		const toughness = this.toughnessOf(fighter);
-		if (toughness === 1) return specs;
+		const led = !!at && this.isLed(fighter, at);
+		if (toughness === 1 && !led) return specs;
 		return {
 			...specs,
-			shieldRecharge: specs.shieldRecharge / toughness,
+			shieldRecharge:
+				specs.shieldRecharge / toughness + (led ? specs.shield * FLAGSHIP.shield : 0),
 			healthRepair: specs.healthRepair / toughness
 		};
+	}
+
+	/** Whether a ship is close to a fleet captain who is on its side. */
+	private isLed(fighter: Fighter, { x, y }: ShipState): boolean {
+		if (!this.captains.length || isDown(fighter)) return false;
+		if (!fighter.friendly) {
+			const faction = this.infoOf(fighter)?.faction;
+			if (isEnemy(fighter) || (faction && this.shunned(faction))) return false;
+		}
+		return this.captains.some(
+			(captain) =>
+				captain.id !== fighter.id &&
+				!fighter.foes.has(captain.id) &&
+				Math.hypot(captain.x - x, captain.y - y) < FLAGSHIP.reach
+		);
 	}
 
 	/** Has a ship say something, unless it spoke a moment ago. Returns whether it did. */
@@ -1535,6 +1627,7 @@ export class NpcCombat {
 		if (fighter.mood === 'wrecked') return true;
 		if (!isDerelict(fighter)) return false;
 		if (fighter.mood !== 'derelict') {
+			this.miss(fighter);
 			fighter.info = this.infoOf(fighter);
 			fighter.flown ??= { ...state, landed: null, jumping: false };
 			Object.assign(fighter.flown, { thrust: false, boost: false, retro: false });
@@ -2050,7 +2143,12 @@ export class NpcCombat {
 		for (const one of craft)
 			if (one.mood === 'returning' && one.docking === null && one.flown)
 				this.engage(one, one.flown, 'fighting');
-		if (craft.length >= most) return false;
+		const { escort } = this;
+		const full =
+			escort && carrier === escort
+				? craft.filter((one) => !isDown(one)).length >= this.craftLeft(escort)
+				: craft.length >= most;
+		if (full) return false;
 		carrier.nextLaunch = this.time + LAUNCH_GAP * (fighters ? 1.6 : 1);
 		const n = ++carrier.launched;
 		const usual = kinds
@@ -2095,7 +2193,8 @@ export class NpcCombat {
 			bay,
 			born: this.time,
 			patience: Infinity,
-			friendly
+			friendly,
+			missed: false
 		});
 		this.engage(drone, state, 'fighting');
 		this.events.push({ kind: 'launched', id, ship: drone.flown! });
@@ -2107,6 +2206,7 @@ export class NpcCombat {
 		const escort = this.escort;
 		if (!escort) return;
 		const { ship } = escort;
+		this.replaceCraft(escort, dt);
 		const near = ships.some(([id, state]) => {
 			const fighter = this.fighters.get(id);
 			return (
@@ -2120,7 +2220,7 @@ export class NpcCombat {
 		if (escort.quiet > ESCORT_CALM) escort.kept = false;
 		const away = !present || !!ship.landed || ship.jumping;
 		if (escort.out && (away || (!escort.held && escort.quiet > ESCORT_CALM))) this.recall();
-		else if (!escort.out && near && !away && !escort.kept) {
+		else if (!escort.out && near && !away && !escort.kept && this.craftLeft(escort)) {
 			escort.out = true;
 			const { fighters } = wingOf(escort.shipClass);
 			this.events.push({ kind: 'escort', out: true, fighters });
@@ -2586,7 +2686,7 @@ export class NpcCombat {
 				hits.push(...this.replay(fighter, remote, dt, here, player, rocks, renderer));
 				continue;
 			}
-			recover(fighter, this.mendingOf(fighter), dt);
+			recover(fighter, this.mendingOf(fighter, fighter.flown ?? here.get(id)), dt);
 			if (fighter.wingmate) this.mind(fighter);
 			const burned = !isDown(fighter) && fighter.mood !== 'gone' && isDerelict(fighter);
 			const drifting = burned && (fighter.flown ?? here.get(id));
@@ -3025,7 +3125,8 @@ export class NpcCombat {
 			bearing,
 			kit,
 			pilot,
-			behaviorClass
+			behaviorClass,
+			illicit
 		}: ShipSpawn,
 		near: ShipState
 	): void {
@@ -3056,6 +3157,7 @@ export class NpcCombat {
 			}
 			const [ox, oy] = [Math.sin(angle), -Math.cos(angle)];
 			const speed = arrival === 'jump' && stance !== 'idle' ? ARRIVAL : 0;
+			while (illicit && !hasStash(`spawned-${this.tag}-${this.spawned + 1}`)) this.spawned++;
 			const id = `spawned-${this.tag}-${++this.spawned}`;
 			const fighter = this.fighter(id, ship, faction ?? undefined, kit, behaviorClass);
 			Object.assign(fighter, {

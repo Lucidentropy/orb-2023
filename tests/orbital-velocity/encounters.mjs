@@ -289,7 +289,7 @@ describe('Effects of hits', () => {
 		const own = target();
 		afflict(own, { kind: 'emp', seconds: 4 });
 		const show = () =>
-			active.now({ shipClass: 'corvette', ship: own, sunshine: 0, truces: [['blue', 30]] });
+			active.now({ shipClass: 'picket', ship: own, sunshine: 0, truces: [['blue', 30]] });
 		assert.deepEqual(
 			show().map(({ id }) => id),
 			['emp', 'truce:blue']

@@ -39,6 +39,7 @@ The Sandbox's Tests tab (`/orbital-velocity/test`) sets up a scene for each mech
 | `systems.mjs`     | Map references, pathfinding, generated systems, orbits, object editing, asteroid placement and mesh integrity     |
 | `combat.mjs`      | Collisions, breakup, weapon tuning, turret state, reloads, hit ordering, beams, bombs and homing                  |
 | `fights.mjs`      | Ships that burn out, captured mission ships, who's shot at while the player is hidden, and fighters docking       |
+| `passives.mjs`    | Shakedown, Battle Hardened, Flagship, Fresh Wings, lost fighters, and refunds for old fishing rigs                |
 | `behavior.mjs`    | Behavior classes: that every ship has one, what each does on its way through a system, and reading them from others |
 | `helpers.mjs`     | Ships that help: who does and when, patrols for lost pilots, captains who protect them, and going back afterward  |
 | `multiplayer.mjs` | Remote interpolation, NPC traffic, room updates, travel, refitting and save behavior                              |

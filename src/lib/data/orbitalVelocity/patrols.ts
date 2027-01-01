@@ -1,8 +1,9 @@
 import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
 import type { FactionId, GoodId, Mission, ShipClassId } from '$lib/types/orbitalVelocity';
 import { GOOD_IDS } from './goods';
-import { bootyOf, type Booty } from './plunder';
+import type { Booty } from './plunder';
 import { contrabandIn } from './scanners';
+import { contrabandOf } from './shakedown';
 import { SHIPS } from './ships';
 import { temperamentOf } from './temperaments';
 
@@ -59,7 +60,7 @@ export function contrabandFound(
 	faction: FactionId | null | undefined,
 	rules: FactionId | null | undefined
 ): Booty['cargo'] {
-	const own = contrabandIn(bootyOf(ship, shipClass, faction).cargo, rules);
+	const own = contrabandOf(ship, shipClass, faction, rules);
 	if (own || !patrol?.patrol || !isSuspect(shipClass, faction)) return own;
 	const before = patrol.searched ?? [];
 	if (before.includes(ship) || before.length + 1 < patrol.patrol.searches) return null;

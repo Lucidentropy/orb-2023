@@ -106,6 +106,7 @@ import {
 	withoutRoom
 } from '$lib/data/orbitalVelocity/missions';
 import { STORY_STEPS } from '$lib/data/orbitalVelocity/missionStories';
+import { craftReported, withCraftLost } from '$lib/data/orbitalVelocity/craftLost';
 import { contrabandFound, isSuspect } from '$lib/data/orbitalVelocity/patrols';
 import { bountyFor } from '$lib/data/orbitalVelocity/elites';
 import { moveObjects } from '$lib/data/orbitalVelocity/orbits';
@@ -1345,6 +1346,17 @@ export const orbitalVelocity = {
 			restyled(id) {
 				const system = pilots.get(id)?.system;
 				if (system) changed.add(system);
+			},
+			shipBy(id, which) {
+				const { system, ship } = pilots.get(id) ?? {};
+				if (!system || !ship || ship.landed || ship.jumping || typeof which !== 'string') return null;
+				const rules = factionOf(system);
+				const trader = tradersIn(system).find((trader) => trader.id === which);
+				if (!trader) return inSandbox ? { rules, distance: 0 } : null;
+				if (trader.pilot) return null;
+				const { shipClass, x, y } = trader.ship;
+				const distance = Math.hypot(x - ship.x, y - ship.y);
+				return { rules, distance, shipClass, faction: trader.faction ?? null };
 			},
 			jettison: putOverboard,
 			empty,
@@ -2693,6 +2705,7 @@ export const orbitalVelocity = {
 			if (sandbox) return keepEscorts(player.id, account, sandbox.pilot);
 			let save = newPilot(startingShipOf(player.id));
 			let removed: Spare[] = [];
+			let refund = 0;
 			let left = false;
 			let inArena = false;
 			let bounty: ReceivedLetter | null = null;
@@ -2700,12 +2713,12 @@ export const orbitalVelocity = {
 				if (!player.guest) {
 					while (writing.has(player.id)) await writing.get(player.id);
 					const saved = await claimGameSave(player.id, SLUG, account.claim);
-					if (saved !== null) ({ save, removed } = readPilot(saved));
+					if (saved !== null) ({ save, removed, refund } = readPilot(saved));
 					inArena = save.quest?.mission === null;
 					({ save, left } = backInGame(save, Date.now()));
 					account.keeps = true;
 					account.unsavedSince = null;
-					account.changed = left || removed.length > 0;
+					account.changed = left || removed.length > 0 || refund > 0;
 					if (saved === null) await startPilot(player.id, account, save);
 					else keepCopy(player.id, account);
 					if (save.introduced) bounty = await claimBounties(player.id, account, save);
@@ -2718,6 +2731,7 @@ export const orbitalVelocity = {
 				save = newPilot(account.trial);
 				account.keeps = account.changed = false;
 				removed = [];
+				refund = 0;
 				bounty = null;
 				left = false;
 			}
@@ -2732,6 +2746,15 @@ export const orbitalVelocity = {
 			room.send(player.id, { type: 'escorts', escorts: save.escorts });
 			if (removed.length)
 				tell(player.id, { done: [], failed: [], notes: [], asides: [removedNote(removed)] });
+			if (refund)
+				tell(player.id, {
+					done: [],
+					failed: [],
+					notes: [],
+					asides: [
+						`Only the Puffin can fish now, with gear that’s built in. Your fishing rigs are gone, and you got ${formatCredits(refund)} back for them`
+					]
+				});
 			if (bounty)
 				tell(player.id, { done: [], failed: [], notes: [], asides: [bountyNote(bounty)] });
 			if (!left) return;
@@ -2941,6 +2964,7 @@ export const orbitalVelocity = {
 			const { save } = account;
 			if (!save) return;
 			const { landed } = ship;
+			if (landed) own = withCraftLost(own, 0);
 			const at = system?.id ?? save.system;
 			if (own === save.ship && save.system === at && save.landed === landed) return;
 			const lastPort =
@@ -2975,7 +2999,7 @@ export const orbitalVelocity = {
 			const refitted = fit && !same ? { ...own, ...fit } : own;
 			const kept = refitted === own ? own : { ...refitted, rounds: keptRounds(own, refitted) };
 			if (!kept.rounds) delete kept.rounds;
-			const fitted = spendRounds(kept, update.spent);
+			const fitted = craftReported(spendRounds(kept, update.spent), update.craftLost);
 			const { fuel } = update;
 			if (typeof fuel !== 'number' || !Number.isFinite(fuel)) return fitted;
 			const left = Math.round(Math.max(0, Math.min(fuelCapacityOf(fitted), fuel)));

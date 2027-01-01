@@ -342,7 +342,6 @@ const SYSTEMS_DO: {
 	pingRest: (share) => does(`You wait ${percent(1 - share)} less between pings.`),
 	pingOre: () => does('Your pings mark the rocks that have something in them.'),
 	scoop: (reach) => does(`Pulls in what falls out of the rocks you break, from ${reach} m away.`),
-	fishing: () => does('Lets you fish in space.'),
 	gasScoop: (reach) => does(`Takes in the gas you fly through, within ${reach} m of your hull.`),
 	clearsInterference: (share) => does(`Takes away ${percent(share)} of the static on your radar.`),
 	boarding: (share) =>

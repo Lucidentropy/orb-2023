@@ -226,7 +226,6 @@ const ROWS: {
 			notes: said({ scoop: reach })
 		}
 	],
-	fishing: inWords('Cast a line', 'Press X'),
 	gasScoop: (reach) => [
 		{
 			label: 'Takes in gas from',

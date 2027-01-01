@@ -456,17 +456,88 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		id: 'nomad-fishing',
 		group: 'Careers',
 		subgroup: 'Nomad',
-		label: 'Fishing in a Nomad ship',
+		label: 'Fishing in the Puffin',
 		about:
-			'Your Puffin has a fishing rig. Press X to cast toward the pointer. Something bites within 12 seconds, and then you have 2.6 seconds to click the bobber. In other ships the waits are twice as long, and you have 1.3 seconds.',
-		commands: [{ do: 'player', ship: 'puffin', outfits: ['fishing-rig'], ...START }]
+			'Your Puffin has fishing gear built in. Press X to cast toward the pointer. Something bites within half a minute, and then you have 1.3 seconds to click the bobber. Switch to any other ship, and X says that only the Puffin can fish.',
+		commands: [{ do: 'player', ship: 'puffin', ...START }]
+	},
+	{
+		id: 'shakedown',
+		group: 'Careers',
+		subgroup: 'Patrol captain',
+		label: 'Shakedown',
+		about:
+			'You fly a Corvette with no scanner fitted. The Light freighter ahead has contraband aboard. Target it and stay close for 4 seconds, then hail it and press 1 to take a bribe of 800 cr. It only pays once.',
+		commands: [
+			{ do: 'pilot', credits: 1000 },
+			{ do: 'player', ship: 'corvette', ...START },
+			{
+				do: 'spawn',
+				ship: 'light-freighter',
+				faction: null,
+				stance: 'idle',
+				bearing: 0,
+				distance: 250,
+				illicit: true
+			}
+		]
+	},
+	{
+		id: 'battle-hardened',
+		group: 'Careers',
+		subgroup: 'Commander',
+		label: 'Battle Hardened',
+		about:
+			'You fly a Blackjaw, with a pirate Hinterland to fight that lasts a minute or so. The number on the Battle Hardened icon beside the radar goes up by 5% every 10 seconds while you keep hitting it or being hit, up to 50%. Stop for 15 seconds and it goes back to 0.',
+		commands: [
+			{ do: 'player', ship: 'nutcracker', ...START },
+			{ do: 'spawn', ship: 'hinterland', faction: 'pirates', stance: 'idle', bearing: 0, distance: 500 }
+		]
+	},
+	{
+		id: 'flagship',
+		group: 'Careers',
+		subgroup: 'Fleet captain',
+		label: 'Flagship',
+		about:
+			'You fly a Crucible with two Destroyers on your side, and a pirate one on the way. Target one of yours once it’s been hit, and its shield comes back faster while you’re within 1,500 pixels than when you fly off.',
+		commands: [
+			{ do: 'player', ship: 'crucible', ...START },
+			{ do: 'spawn', ship: 'destroyer', stance: 'ally', faction: null, bearing: 0, distance: 400, count: 2 },
+			{ do: 'spawn', ship: 'destroyer', faction: 'pirates', stance: 'attack', bearing: 0, distance: 1500 }
+		]
+	},
+	{
+		id: 'fresh-wings',
+		group: 'Careers',
+		subgroup: 'Fleet captain',
+		label: 'Fresh Wings',
+		about:
+			'You fly a Dreadnought, and its fighters go after eight pirate Heavy fighters. Once one of yours is shot down, the tile for them counts down to the next one, which takes 45 seconds.',
+		commands: [
+			{ do: 'player', ship: 'dreadnought', ...START },
+			{ do: 'spawn', ship: 'heavy-fighter', faction: 'pirates', stance: 'attack', bearing: 0, distance: 1200, count: 8 }
+		]
+	},
+	{
+		id: 'craft-lost',
+		group: 'Careers',
+		subgroup: 'Fleet captain',
+		label: 'Lost drones on other ships',
+		about:
+			'You fly a Cruiser, which isn’t a Fleet captain ship, with three pirate Heavy fighters after you. Any of its drones that get shot down stay lost. Once one is gone, land at the station and take off again to have them all back.',
+		commands: [
+			stationAt('spaceport', 'Hangar stop', -700),
+			{ do: 'player', ship: 'cruiser', ...START },
+			{ do: 'spawn', ship: 'heavy-fighter', faction: 'pirates', stance: 'attack', bearing: 0, distance: 1200, count: 3 }
+		]
 	},
 	{
 		id: 'class-bonuses',
 		group: 'Fighting',
 		label: 'Class bonus icons',
 		about:
-			'You fly a Fighter, which has two class bonuses. Their icons are beside the radar and never run out. Point at one to read what it does. Disable the Shuttlecraft to see Kill recharge fill your energy, and switch to a ship of another class to see its icons.',
+			'You fly a Fighter, which has two class bonuses. Their icons are beside the radar and never run out. Point at one to read what it does. Disable the Shuttlecraft to see Kill Recharge fill your energy, and switch to a ship of another class to see its icons.',
 		commands: [
 			{ do: 'player', ship: 'fighter', ...START },
 			{ do: 'spawn', ship: 'shuttle', faction: 'pirates', stance: 'idle', bearing: 0, distance: 400 }

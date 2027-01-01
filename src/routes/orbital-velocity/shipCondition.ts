@@ -27,7 +27,7 @@ import {
 import { burnEnergy, canBurn, rewardKill, sharesEnergy } from '$lib/orbitalVelocity/energy';
 import { coldHeat, flushHeat, warm, type Heat } from '$lib/orbitalVelocity/heat';
 import { freshStrain, type ShieldStrain } from '$lib/orbitalVelocity/shieldStrain';
-import { isNomad, NOMAD } from '$lib/data/orbitalVelocity/shipCareers';
+import { FLAGSHIP, isNomad, NOMAD } from '$lib/data/orbitalVelocity/shipCareers';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { scoopRate } from '$lib/data/orbitalVelocity/stars';
 import type { AilmentKind, SandboxCondition, SavedShip, Weapon } from '$lib/types/orbitalVelocity';
@@ -97,16 +97,18 @@ export class Condition implements Toughness {
 	/**
 	 * Moves it on by `dt` seconds, with this much `sunshine` for a scoop to work with. In dissonant
 	 * space the shield loses a share of what's full each second, its `drain`, and nothing brings any back.
+	 * A ship that's `led` has a fleet captain close by.
 	 */
 	step(
 		dt: number,
 		ship: SavedShip,
 		sunshine = 0,
-		{ drain = 0, gathers = 0 }: { drain?: number; gathers?: number } = {}
+		{ drain = 0, gathers = 0, led = false }: { drain?: number; gathers?: number; led?: boolean } = {}
 	): void {
 		const { crew } = this;
 		const most = toughnessOf(ship);
 		most.shieldRecharge *= 1 + crew.shields;
+		if (led) most.shieldRecharge += most.shield * FLAGSHIP.shield;
 		most.healthRepair += (most.health * crew.hull) / 60;
 		this.hull = most.health;
 		this.mass = massOf(ship);

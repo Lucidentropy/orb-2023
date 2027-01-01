@@ -16,14 +16,20 @@ interface Circumstances {
 	sunshine: number;
 	/** Factions that leave the pilot alone for a while, with the seconds left. */
 	truces: [FactionId, number][];
+	/** The share of extra damage a commander deals. */
+	hardened?: number;
 }
 
 /** Lists what's affecting the own ship, its class's bonuses first, and remembers how long each thing had when it set in. */
 export class ActiveEffects {
 	private full = new Map<string, number>();
 
-	now({ shipClass, ship, sunshine, truces }: Circumstances): EffectNow[] {
-		const effects: EffectNow[] = classBuffs(shipClass);
+	now({ shipClass, ship, sunshine, truces, hardened = 0 }: Circumstances): EffectNow[] {
+		const effects: EffectNow[] = classBuffs(shipClass).map((effect) =>
+			effect.id === 'class:battle-hardened'
+				? { ...effect, note: `+${Math.round(hardened * 100)}%` }
+				: effect
+		);
 		const timed = (left: number) => (left > 0 ? left : null);
 		for (const kind of Object.keys(ship.ailments) as AilmentKind[]) {
 			const { left, level } = ship.ailments[kind]!;

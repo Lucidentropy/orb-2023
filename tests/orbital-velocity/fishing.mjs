@@ -18,8 +18,8 @@ const here = { x: 0, y: 0 };
 const HULL = 30;
 
 /** Casts a line and runs until something bites. Returns the seconds that took. */
-function untilBite(fishing, place = { x: 500, y: 0 }, nomad = false) {
-	fishing.cast(here, place, HULL, nomad);
+function untilBite(fishing, place = { x: 500, y: 0 }) {
+	fishing.cast(here, place, HULL);
 	let seconds = 0;
 	for (; !fishing.biting && seconds < 60; seconds += STEP) fishing.step(STEP, here, HULL);
 	assert.ok(fishing.biting);
@@ -39,23 +39,9 @@ describe('Casting a line', () => {
 		}
 		assert.ok(Math.max(...waits) - Math.min(...waits) > 2);
 	});
-	test('a nomad waits half as long and has twice the time to click', () => {
-		const flight = Math.max(FISHING.shortest, 500 / FISHING.speed);
-		const wait = (nomad) => untilBite(new Fishing(seededRandom(4)), undefined, nomad) - flight;
-		close(wait(true), wait(false) / 2, 0.05);
-		const held = (nomad) => {
-			const fishing = new Fishing(seededRandom(4));
-			untilBite(fishing, undefined, nomad);
-			let seconds = 0;
-			for (; fishing.biting; seconds += STEP) fishing.step(STEP, here, HULL);
-			return seconds;
-		};
-		close(held(false), FISHING.bite, 0.05);
-		close(held(true), FISHING.bite * 2, 0.05);
-	});
 	test('even the soonest catch takes longer than the server wants between two', () => {
-		const { shortest, settles, between, nibbles, nomad, gap } = FISHING;
-		const soonest = shortest + (settles[0] + between[0] * nibbles[0]) * nomad.waits;
+		const { shortest, settles, between, nibbles, gap } = FISHING;
+		const soonest = shortest + settles[0] + between[0] * nibbles[0];
 		assert.ok(soonest * 1000 > gap);
 	});
 	test('a click in time catches, and only once', () => {
@@ -127,11 +113,11 @@ describe('Space fish', () => {
 		assert.equal(readPilotSave({}).fish, 0);
 		assert.equal(readPilotSave({ fish: -2 }).fish, 0);
 	});
-	test('come aboard only in flight, with a rig, one at a time', async () => {
+	test('come aboard only in flight, in the Puffin, one at a time', async () => {
 		const pilot = { id: 'one', name: 'One', connected: true, guest: false, rights: [] };
-		const join = async (outfits) => {
+		const join = async (shipClass) => {
 			storage.reset();
-			const save = load({ introduced: true, ship: { ...newShip(STARTING_SHIP), outfits } });
+			const save = load({ introduced: true, ship: newShip(shipClass) });
 			storage.pilots.set(pilot.id, save);
 			const sent = [];
 			const room = orbitalVelocity.createRoom({
@@ -144,7 +130,7 @@ describe('Space fish', () => {
 				room.message(pilot, {
 					type: 'ship',
 					system: save.system,
-					...ship({ shipClass: STARTING_SHIP, landed })
+					...ship({ shipClass, landed })
 				});
 			fly(save.landed);
 			return {
@@ -154,19 +140,19 @@ describe('Space fish', () => {
 				caught: () => sent.filter(({ type }) => type === 'caught')
 			};
 		};
-		const rigged = await join(['fishing-rig']);
-		rigged.fish();
-		assert.equal(rigged.caught().length, 0);
-		rigged.fly(null);
-		rigged.fish();
-		rigged.fish();
-		assert.deepEqual(rigged.caught(), [{ type: 'caught', kept: true }]);
-		assert.equal(rigged.sent.findLast(({ type }) => type === 'pilot').fish, 1);
+		const puffin = await join('puffin');
+		puffin.fish();
+		assert.equal(puffin.caught().length, 0);
+		puffin.fly(null);
+		puffin.fish();
+		puffin.fish();
+		assert.deepEqual(puffin.caught(), [{ type: 'caught', kept: true }]);
+		assert.equal(puffin.sent.findLast(({ type }) => type === 'pilot').fish, 1);
 
-		const bare = await join([]);
-		bare.fly(null);
-		bare.fish();
-		assert.equal(bare.caught().length, 0);
+		const other = await join('shuttle');
+		other.fly(null);
+		other.fish();
+		assert.equal(other.caught().length, 0);
 	});
 });
 

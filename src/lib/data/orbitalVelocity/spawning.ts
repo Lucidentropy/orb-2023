@@ -71,7 +71,7 @@ function readCommand(value: unknown): SpawnCommand | string {
 		return { do: 'kill', which: which.id };
 	}
 	if (value.do !== 'spawn') return '"do" has to be "spawn" or "kill"';
-	const { bearing, kit, pilot, behaviorClass } = value;
+	const { bearing, kit, pilot, behaviorClass, illicit } = value;
 	const named = pilot === undefined ? SPAWN_DEFAULTS : spawnOfPilot(String(pilot), value);
 	if (!named)
 		return `No pilot "${pilot}". Pilots: ${SPECIAL_PILOTS.map(({ id }) => id).join(', ')}`;
@@ -105,6 +105,7 @@ function readCommand(value: unknown): SpawnCommand | string {
 		bearing,
 		kit,
 		...(behaviorClass !== undefined && { behaviorClass: behaviorClass as BehaviorClassId }),
+		...(illicit === true && { illicit }),
 		...(pilot !== undefined && { pilot: String(pilot) })
 	};
 }
