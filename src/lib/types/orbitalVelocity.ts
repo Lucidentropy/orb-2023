@@ -3170,6 +3170,7 @@ export interface IntroStep {
 	says: string;
 	/** A quieter line under it. */
 	note?: string;
+	keys?: { actions: KeyAction[]; does: string }[];
 	choices: IntroChoice[];
 }
 
@@ -3871,7 +3872,71 @@ export interface GameOptions {
 	autoAmmo: boolean;
 	/** Whether ships that nobody is playing may hail the pilot or say hello. */
 	comms: boolean;
+	keys: KeyBindings;
+	padButtons: PadBindings;
 }
+
+/** What a key can be set to do. */
+export type KeyAction =
+	| 'thrust'
+	| 'left'
+	| 'right'
+	| 'reverse'
+	| 'boost'
+	| 'fire'
+	| 'slot1'
+	| 'slot2'
+	| 'slot3'
+	| 'slot4'
+	| 'slot5'
+	| 'craft'
+	| 'vent'
+	| 'cloak'
+	| 'ping'
+	| 'probe'
+	| 'fish'
+	| 'ring'
+	| 'land'
+	| 'map'
+	| 'jump'
+	| 'next'
+	| 'hostile'
+	| 'targets'
+	| 'hail'
+	| 'board'
+	| 'order'
+	| 'escorts'
+	| 'status'
+	| 'missions'
+	| 'online'
+	| 'radio'
+	| 'options'
+	| 'controls'
+	| 'codex';
+
+/** The two keys an action can have. Each is an event's `key`, in lower case, with `Shift+` before it if needed. */
+export type KeyPair = [string | null, string | null];
+
+/** The keys of the actions that the player changed. */
+export type KeyBindings = Partial<Record<KeyAction, KeyPair>>;
+
+/** A controller's buttons that can trade places. */
+export type PadChoice =
+	| 'a'
+	| 'b'
+	| 'x'
+	| 'y'
+	| 'lb'
+	| 'rb'
+	| 'lt'
+	| 'rt'
+	| 'view'
+	| 'menu'
+	| 'l3'
+	| 'r3';
+
+/** The button that now does what each of these did, for those the player changed. */
+export type PadBindings = Partial<Record<PadChoice, PadChoice>>;
 
 /** How far the radar looks: by the ship's speed, or always close by or as far as it can. */
 export type RadarRange = 'auto' | 'close' | 'wide';
@@ -3900,6 +3965,8 @@ export type GraphicsQuality = Omit<
 	| 'music'
 	| 'crowd'
 	| 'comms'
+	| 'keys'
+	| 'padButtons'
 >;
 
 /** What the space behind a system looks like. The same settings always give the same sky. */

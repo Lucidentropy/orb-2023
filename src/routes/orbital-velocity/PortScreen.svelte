@@ -72,6 +72,7 @@
 	import PortScene from './PortScene.svelte';
 	import PortStats from './PortStats.svelte';
 	import PostOffice from './PostOffice.svelte';
+	import Key from './ui/Key.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import HoverTip from './ui/HoverTip.svelte';
 	import Missions from './Missions.svelte';
@@ -635,7 +636,7 @@
 	{:else}
 		<button class="game-btn-primary" onclick={onleave}>
 			{port.kind === 'station' ? 'Undock' : 'Take off'}
-			<kbd class="game-key">L</kbd>
+			<Key action="land" />
 		</button>
 	{/if}
 {/snippet}

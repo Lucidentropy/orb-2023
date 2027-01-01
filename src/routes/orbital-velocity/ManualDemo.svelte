@@ -3,6 +3,7 @@
 	import type { ManualChapter } from '$lib/data/orbitalVelocity/howToPlay';
 	import { shipPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { speedText } from '$lib/orbitalVelocity/units';
+	import { inputNames, keyProse } from './controls.svelte';
 	import { isCalm } from './graphics';
 	import { CLIPS } from './manualClips';
 	import type { ManualStage } from './manualScenes';
@@ -219,12 +220,12 @@
 	<div class="instruction" class:overview={lesson.scene === 'overview'}>
 		{#if current.input}
 			<div class="flex flex-wrap gap-1">
-				{#each current.input as key, index (index)}
+				{#each inputNames(current.input) as key, index (index)}
 					<kbd class="game-key">{key}</kbd>
 				{/each}
 			</div>
 		{/if}
-		<p class="m-0">{current.text}</p>
+		<p class="m-0">{keyProse(current.text)}</p>
 	</div>
 </figure>
 

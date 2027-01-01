@@ -18,6 +18,8 @@
 	import type { EscortOrder, FormationId, Mission, SavedEscort } from '$lib/types/orbitalVelocity';
 	import FormationPicker from './FormationPicker.svelte';
 	import type { EscortNow } from './npcCombat';
+	import Key from './ui/Key.svelte';
+	import { keyName } from './controls.svelte';
 	import Blocks from './ui/Blocks.svelte';
 	import HelmetView from './ui/HelmetView.svelte';
 	import StatusIcon, { type StatusIconId } from './ui/StatusIcon.svelte';
@@ -117,8 +119,8 @@
 				{/each}
 			</ul>
 			<p class="m-0 text-sm text-orb-muted">
-				<kbd class="game-key">E</kbd> changes their orders in flight, and
-				<kbd class="game-key">T</kbd> sends them after your target.
+				<Key action="order" unset="A key you can set in Options" /> changes their orders in flight, and
+				<Key action="escorts" unset="another" /> sends them after your target.
 			</p>
 		</section>
 	{/if}
@@ -164,8 +166,8 @@
 			<p class="m-0 text-sm text-orb-muted">
 				{#if mission.tow}
 					Attach the tow line or let go of it by right-clicking the ship, or with
-					<kbd class="game-key">B</kbd> while it’s your target. If the ship is destroyed, the mission
-					is over.
+					<Key action="board" unset="a key you can set in Options" /> while it’s your target. If the ship
+					is destroyed, the mission is over.
 				{:else}
 					They fly with you until the mission ends. Lose one, or leave one behind without power, and
 					it’s over.
@@ -178,7 +180,7 @@
 		{#if !escorts.length}
 			<p class="m-0 text-orb-muted">
 				Nobody flies with you. Hire pilots in a port's bar, or capture a ship without power by
-				boarding it (B).
+				boarding it{keyName('board') && ` (${keyName('board')})`}.
 			</p>
 		{/if}
 		{#if escorts.length}

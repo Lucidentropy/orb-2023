@@ -7,7 +7,8 @@ import {
 } from '$lib/orbitalVelocity/shieldStrain';
 import { distanceText, speedText } from '$lib/orbitalVelocity/units';
 import type { RadarRange } from '$lib/types/orbitalVelocity';
-import { pad, padName } from './gamepad.svelte';
+import { keyName } from './controls.svelte';
+import { flightName, pad } from './gamepad.svelte';
 import { garbleText, writeApart, type Garbling } from './garble';
 import { nameColor, type Known } from './names';
 import { drawTopView, drawWire } from './wireframe';
@@ -566,7 +567,7 @@ export function drawCourse(
 		);
 	} else {
 		line('No course set', 24, ink, 17);
-		line(pad.active ? `${padName('view')} for the map` : 'M for the map', 44, highlight, 14);
+		line(mapHint(), 44, highlight, 14);
 	}
 	if (fuel) drawMeters(ctx, [fuel], { x, y: y + COURSE_HEIGHT, width }, palette);
 	ctx.restore();
@@ -838,12 +839,7 @@ export function drawTarget(
 		ctx.textAlign = 'center';
 		ctx.fillStyle = highlight;
 		ctx.font = `14px ${letters}`;
-		ctx.fillText(
-			pad.active ? `${padName('x')} for the next one` : 'Click or Tab to pick one',
-			middle,
-			y + height / 2 + 12,
-			inner
-		);
+		ctx.fillText(nextHint(), middle, y + height / 2 + 12, inner);
 		ctx.restore();
 		return height;
 	}
@@ -1262,3 +1258,14 @@ export function drawOwnShip(
 /** A number in the few characters there are beside a picture: 850, 12.4k. */
 const short = (value: number) =>
 	value < 10000 ? `${Math.round(value)}` : `${(value / 1000).toFixed(1)}k`;
+
+function mapHint(): string {
+	const key = pad.active ? flightName('view') : keyName('map');
+	return key ? `${key} for the map` : 'Click for the map';
+}
+
+function nextHint(): string {
+	if (pad.active) return `${flightName('x')} for the next one`;
+	const key = keyName('next');
+	return key ? `Click or ${key} to pick one` : 'Click to pick one';
+}

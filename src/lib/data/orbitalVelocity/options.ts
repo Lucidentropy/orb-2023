@@ -1,6 +1,8 @@
 import type { GameOptions, GraphicsQuality, RadarRange } from '$lib/types/orbitalVelocity';
 import { STATIONS } from './flightMusic';
 import { isDiscipline, isFormation } from './formations';
+import { readKeys } from './keyBindings';
+import { readPadBindings } from './padBindings';
 import { isAllowed, type NumberControl } from './tuning';
 
 export type LevelKey =
@@ -82,7 +84,9 @@ export const DEFAULT_OPTIONS: GameOptions = {
 	discipline: 0.85,
 	autoFuel: true,
 	autoAmmo: false,
-	comms: true
+	comms: true,
+	keys: {},
+	padButtons: {}
 };
 
 const percent = (label: string, min: number, max: number): NumberControl => ({
@@ -141,7 +145,7 @@ const oneOf = (choices: Choice[]) => (value: unknown) =>
 const level = (key: LevelKey) => (value: unknown) => isAllowed(LEVELS[key], value);
 const flag = (value: unknown) => typeof value === 'boolean';
 
-const CHECKS: Record<keyof GameOptions, (value: unknown) => boolean> = {
+const CHECKS: Record<Exclude<keyof GameOptions, 'keys' | 'padButtons'>, (value: unknown) => boolean> = {
 	resolution: level('resolution'),
 	pixelLimit: oneOf(PIXEL_LIMITS),
 	nebula: level('nebula'),
@@ -194,5 +198,6 @@ export function readOptions(value: unknown): GameOptions {
 	);
 	const preset = matching.length === 1 ? matching[0].quality : null;
 	const crowd = 'music' in fine ? { crowd: fine.music as number } : null;
-	return { ...DEFAULT_OPTIONS, ...preset, ...crowd, ...fine };
+	const controls = { keys: readKeys(given.keys), padButtons: readPadBindings(given.padButtons) };
+	return { ...DEFAULT_OPTIONS, ...preset, ...crowd, ...fine, ...controls };
 }

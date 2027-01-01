@@ -1,19 +1,18 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { isKeyFor } from './controls.svelte';
 	import { toneClass } from './ui/tone';
 	import { fitted, placeAt, placesFor, RING, spotOf, wedge, type RadialItem } from './radialMenu';
 
 	interface Props {
 		items: RadialItem[];
-		/** The key that opened it. Letting go of it uses what's pointed at. */
-		key: string;
-		/** Whether that key is still down. */
+		/** Whether the key that opened it is still down. Letting go of it uses what's pointed at. */
 		held: boolean;
 		/** Also called before an item's action. */
 		onclose: () => void;
 	}
 
-	let { items, key, held, onclose }: Props = $props();
+	let { items, held, onclose }: Props = $props();
 
 	/** Milliseconds after which letting go of the key uses what's pointed at or closes the menu. */
 	const HOLD_MS = 300;
@@ -79,7 +78,7 @@
 	function onkeydown(event: KeyboardEvent) {
 		if (typing(event) || event.ctrlKey || event.altKey || event.metaKey) return;
 		const number = Number(/^(?:Digit|Numpad)([1-8])$/.exec(event.code)?.[1] ?? 0);
-		const again = event.key.toLowerCase() === key;
+		const again = isKeyFor(event, 'ring');
 		if (!number && !again && event.key !== 'Escape') return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -101,7 +100,7 @@
 	}
 
 	function onkeyup(event: KeyboardEvent) {
-		if (event.key.toLowerCase() === key) letGo();
+		if (isKeyFor(event, 'ring')) letGo();
 	}
 
 	/** What opened it is let go. */

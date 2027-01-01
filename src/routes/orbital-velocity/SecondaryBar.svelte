@@ -17,7 +17,9 @@
 <script lang="ts">
 	import type { CraftNow } from './npcCombat';
 	import SlotTile from './ui/SlotTile.svelte';
-	import { pad, padName } from './gamepad.svelte';
+	import { SLOT_ACTIONS } from '$lib/data/orbitalVelocity/keyBindings';
+	import { keyName } from './controls.svelte';
+	import { flightName, pad } from './gamepad.svelte';
 
 	interface Props {
 		slots: SlotNow[];
@@ -35,7 +37,9 @@
 	const CRAFT = 4;
 	/** Where each slot is on a controller's D-pad. */
 	const ON_PAD = ['↑', '→', '↓', '←'];
-	let withRb = $derived(pad.sticks ? '' : `${padName('rb')} `);
+	let withRb = $derived(pad.sticks ? '' : `${flightName('rb')} `);
+	const keyOn = (slot: number) => keyName(SLOT_ACTIONS[slot]);
+	const inBrackets = (key: string) => (key ? ` (${key})` : '');
 	const ORDERS: Record<CraftNow['doing'], [label: string, note: string]> = {
 		docked: ['Launch', ''],
 		out: ['Recall', 'Hold to dock'],
@@ -81,13 +85,13 @@
 >
 	{#if gear !== null}
 		<SlotTile
-			key="Space"
+			key={keyName('fire')}
 			shape="claw"
 			tone={gear ? 'var(--orb-warning)' : undefined}
 			label="Salvage gear"
 			note={gear ? 'On' : 'Off'}
 			spent={!gear}
-			title="Salvage gear: {gear ? 'on' : 'off'} (Space)"
+			title="Salvage gear: {gear ? 'on' : 'off'}{inBrackets(keyName('fire'))}"
 			aria-pressed={gear}
 			onmousedown={keepsFocus}
 			onclick={ongear}
@@ -95,7 +99,7 @@
 	{/if}
 	{#each slots as { label, shape, tone, left, ready, auto }, slot (slot)}
 		<SlotTile
-			key={pad.active ? withRb + ON_PAD[slot] : slot + 1}
+			key={pad.active ? withRb + ON_PAD[slot] : keyOn(slot)}
 			{shape}
 			{label}
 			{tone}
@@ -103,7 +107,7 @@
 			note={auto === undefined ? '' : auto ? 'Auto' : 'Off'}
 			count={shape ? String(left) : ''}
 			spent={!!shape && (!left || auto === false)}
-			title={shape ? `${label}: ${left} left (${slot + 1})` : `Slot ${slot + 1} is empty`}
+			title={shape ? `${label}: ${left} left${inBrackets(keyOn(slot))}` : `Slot ${slot + 1} is empty`}
 			onclick={(event) => tapped(event, slot)}
 			{@attach pressed(slot)}
 		/>
@@ -112,12 +116,14 @@
 		{@const [label, note] = ORDERS[craft.doing]}
 		{@const kind = craft.fighters ? 'fighters' : 'drones'}
 		<SlotTile
-			key={pad.active ? '' : CRAFT + 1}
+			key={pad.active ? '' : keyOn(CRAFT)}
 			shape="craft"
 			label={craft.doing === 'docked' ? `${label} ${kind}` : label}
 			{note}
 			count={craft.doing === 'docked' ? String(craft.most) : `${craft.out}/${craft.most}`}
-			title="Your {kind}: launch them, call them close, or hold to dock them (5)"
+			title="Your {kind}: launch them, call them close, or hold to dock them{inBrackets(
+				keyOn(CRAFT)
+			)}"
 			onclick={(event) => tapped(event, CRAFT)}
 			{@attach pressed(CRAFT)}
 		/>

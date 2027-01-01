@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+	import Key from './ui/Key.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Segmented from './ui/Segmented.svelte';
 	import Toggle from './ui/Toggle.svelte';
@@ -2124,7 +2125,7 @@
 			<button class="game-btn-secondary" onclick={() => onroute([])}>Clear course</button>
 		{/if}
 		<button class="game-btn-primary" disabled={!route.length || !locked} onclick={onjump}>
-			Jump <kbd class="game-key">J</kbd>
+			Jump <Key action="jump" />
 		</button>
 	{/snippet}
 </GameWindow>

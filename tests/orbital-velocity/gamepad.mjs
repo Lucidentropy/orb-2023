@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
-import { page } from './game.mjs';
+import { data, page } from './game.mjs';
 
 const { readPad } = await page('gamepad.svelte.ts');
 const { PadDriver } = await page('padDriver.ts');
+const { withButton, readPadBindings } = await data('padBindings');
 const { nextBox } = await page('padFocus.ts');
 
 const MIDDLE = { x: 0, y: 0 };
 
-let mode, front, keys, said, stick, goes, sticks, likeKeys, driver, now;
+let mode, front, keys, said, stick, goes, sticks, bindings, likeKeys, driver, now;
 
 const note =
 	(name) =>
@@ -27,12 +28,13 @@ function heard() {
 
 beforeEach(() => {
 	[mode, front, said, stick, now] = ['fly', '', [], null, 1000];
-	[sticks, likeKeys] = [true, false];
+	[sticks, bindings, likeKeys] = [true, {}, false];
 	keys = { left: false, right: false, thrust: false, reverse: false, fire: false, boost: false };
 	driver = new PadDriver({
 		mode: () => mode,
 		front: () => front,
 		sticks: () => sticks,
+		bindings: () => bindings,
 		keys,
 		steer: (to, go) => ([stick, goes] = [to, go]),
 		likeKeys: () => likeKeys,
@@ -292,5 +294,31 @@ describe('What’s next in a direction', () => {
 		const [wide, small] = [box(0, 0, 600), box(500, 200)];
 		assert.equal(nextBox(wide, [small], 'down'), 0);
 		assert.equal(nextBox(small, [wide], 'up'), 0);
+	});
+});
+
+describe('Moving the buttons', () => {
+	test('a moved button counts in flight, and not in a window', () => {
+		bindings = withButton({}, 'rt', 'a').changes;
+		hold(['a']);
+		assert.equal(keys.fire, true);
+		hold();
+		assert.deepEqual(heard(), []);
+		mode = 'menu';
+		hold();
+		hold(['a']);
+		hold();
+		assert.deepEqual(heard(), ['choose']);
+	});
+
+	test('two buttons trade places, and back again', () => {
+		const { changes, swapped } = withButton({}, 'rt', 'a');
+		assert.deepEqual([changes, swapped], [{ a: 'rt', rt: 'a' }, 'a']);
+		assert.deepEqual(withButton(changes, 'rt', 'rt').changes, {});
+	});
+
+	test('saved buttons only count if each still does one thing', () => {
+		assert.deepEqual(readPadBindings({ a: 'b' }), {});
+		assert.deepEqual(readPadBindings({ a: 'up', x: 'y', y: 'x' }), { x: 'y', y: 'x' });
 	});
 });

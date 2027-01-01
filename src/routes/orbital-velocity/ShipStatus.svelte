@@ -64,6 +64,7 @@
 	import CargoTab from './CargoTab.svelte';
 	import CrewTab from './CrewTab.svelte';
 	import EscortList from './EscortList.svelte';
+	import { padWords } from './gamepad.svelte';
 	import LogTab from './LogTab.svelte';
 	import MissionLog from './MissionLog.svelte';
 	import NotesTab from './NotesTab.svelte';
@@ -262,13 +263,13 @@
 		<button
 			class="game-btn-secondary game-btn-icon max-sm:hidden!"
 			aria-label="Options"
-			title="Options (O)"
+			title={padWords('Options (O)')}
 			onclick={onoptions}><StatusIcon icon="equipment" /></button
 		>
 		<button
 			class="game-btn-secondary game-btn-icon max-sm:hidden!"
 			aria-label="Controls"
-			title="Controls (H)"
+			title={padWords('Controls (H)')}
 			onclick={oncontrols}><StatusIcon icon="controls" /></button
 		>
 	{/snippet}

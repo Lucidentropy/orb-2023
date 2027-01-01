@@ -7,6 +7,7 @@
 	import type { IntroChoice, SavedShip, ShipClass } from '$lib/types/orbitalVelocity';
 	import GameWindow from './ui/GameWindow.svelte';
 	import HelmetView from './ui/HelmetView.svelte';
+	import Key from './ui/Key.svelte';
 
 	interface Props {
 		/** The pilot's name. */
@@ -106,6 +107,18 @@
 			<div class="flex flex-col gap-3 empty:hidden" aria-live="polite">
 				{#if now.note}
 					<p class="m-0 max-w-prose text-orb-muted">{now.note}</p>
+				{/if}
+				{#if now.keys}
+					<dl class="game-facts max-w-prose">
+						{#each now.keys as { actions, does } (does)}
+							<dt class="flex gap-1 self-start">
+								{#each actions as action (action)}
+									<Key {action} unset="No key" />
+								{/each}
+							</dt>
+							<dd>{does}</dd>
+						{/each}
+					</dl>
 				{/if}
 				{#if facts.length}
 					<dl class="game-facts">

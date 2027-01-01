@@ -305,7 +305,7 @@ The site's classes (`btn-*`, `tab`, `field-*`, `badge-*`, `orb-card`) and `Modal
 ## Behavior
 
 - **Esc** closes whatever is in front, one layer at a time: a panel, the map, then the menu. In port it takes off.
-- **Every action has a key**, shown on its button with `game-key`, and listed in `GameControls.svelte`.
+- **Every action has a key**, shown on its button with `game-key`, and listed in `controlsGuide.ts`. Players can change their keys, so never write one into the page: use `Key.svelte`, `keyName`, or `padWords` for a hint that names the usual key.
 - **Selected, pressed and focused** each look the same everywhere: selected is a lit fill with a bright edge, or solid blue with dark text on tiles and buttons, hover is a fainter fill with white text, or one shade lighter on what's already solid blue, focus is a 1px bright outline. State is never shown by color alone, since the edge or fill changes too.
 - **Settings apply as they change.** Player options have no Save button, only Reset. Tools that write game data do have Save, and say "Not saved" until it's pressed.
 - **Disabled** controls are 45% see-through and say why nearby, in muted text ("Needs 12 t of space").

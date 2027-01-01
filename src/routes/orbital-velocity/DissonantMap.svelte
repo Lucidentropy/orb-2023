@@ -14,6 +14,7 @@
 	import CourseName from './CourseName.svelte';
 	import { sectorColor } from './dissonance';
 	import { isCalm } from './graphics';
+	import Key from './ui/Key.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 
 	interface Props {
@@ -224,7 +225,7 @@
 			disabled={!course || !canPick(course.id, current.id, now, calm)}
 			onclick={onjump}
 		>
-			Jump <kbd class="game-key">J</kbd>
+			Jump <Key action="jump" />
 		</button>
 	{/snippet}
 </GameWindow>

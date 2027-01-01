@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { CodexPage, CodexPart } from '$lib/data/orbitalVelocity/codexLinks';
+	import { keyProse } from './controls.svelte';
 
 	interface Props {
 		parts: CodexPart[];
@@ -22,8 +23,9 @@
 </script>
 
 {#each pieces as { text, to, after }, at (at)}{#if to}<span class="whitespace-nowrap"
-			><button class="link" type="button" onclick={() => onopen(to)}>{text}</button>{after}</span
-		>{:else}{text}{/if}{/each}
+			><button class="link" type="button" onclick={() => onopen(to)}>{keyProse(text)}</button
+			>{after}</span
+		>{:else}{keyProse(text)}{/if}{/each}
 
 <style>
 	.link {

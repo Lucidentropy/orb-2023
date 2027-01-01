@@ -203,6 +203,7 @@
 		FactionId,
 		Gateway,
 		FireMode,
+		KeyAction,
 		LinearColor,
 		MarketPrice,
 		Mission,
@@ -294,7 +295,7 @@
 	import { colorLeft, shipLightAt } from './lighting';
 	import MainMenu from './MainMenu.svelte';
 	import OnlinePilots from './OnlinePilots.svelte';
-	import OptionsPanel from './OptionsPanel.svelte';
+	import OptionsPanel, { type OptionsTab } from './OptionsPanel.svelte';
 	import { FlightMusic } from './flightMusic.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import Late from './ui/Late.svelte';
@@ -485,6 +486,7 @@
 	} from '$lib/data/orbitalVelocity/tribute';
 	import { Cloak, hasCloak, NpcCloaks } from './cloak';
 	import { jammingText, npcJamming } from '$lib/data/orbitalVelocity/jamming';
+	import { isFlightAction, SLOT_ACTIONS } from '$lib/data/orbitalVelocity/keyBindings';
 	import { type Crate, crateName, Crates, crateText } from './crates';
 	import { PatrolScans } from './patrolScans';
 	import { contrabandIn, npcScanner } from '$lib/data/orbitalVelocity/scanners';
@@ -509,7 +511,7 @@
 	import { setRoamers } from '$lib/data/orbitalVelocity/roamers';
 	import { ImpactFlares, showImpact } from './impacts';
 	import { DefenseTurrets } from './defenseTurrets';
-	import GameControls from './GameControls.svelte';
+	import { actionFor, actionInWindow, controls, keyName } from './controls.svelte';
 	import HowToPlay from './HowToPlay.svelte';
 	import type { Hail, HailOption, Loot } from './HailWindow.svelte';
 	import { reportDraft } from './reportDraft.svelte';
@@ -1572,7 +1574,9 @@
 		return {
 			text,
 			state: 'online',
-			about: `${text} in the ${system.name} system. Everyone online and where they are (U)`
+			about: padWords(
+				`${text} in the ${system.name} system. Everyone online and where they are (U)`
+			)
 		};
 	});
 	const RANGE_TITLES = {
@@ -1604,25 +1608,25 @@
 	let hudTitles = $derived.by((): Partial<Record<HudPart, string>> => {
 		if (inHyperspace || intro) return {};
 		return {
-			bars: 'How your ship is doing (C)',
-			music: `Radio · ${music.track.title} by ${music.track.artist} (Shift+M)`,
+			bars: padWords('How your ship is doing (C)'),
+			music: `Radio · ${music.track.title} by ${music.track.artist}${padWords(' (Shift+M)')}`,
 			performance: options.current.metrics
 				? 'Hide the performance numbers'
 				: 'Show the performance numbers',
 			pilot: 'Your pilot',
 			pilots: pilotCount.about,
-			own: 'How your ship is doing (C), or right-click to flip it',
+			own: padWords('How your ship is doing (C), or right-click to flip it'),
 			...(sandbox
 				? {}
 				: {
 						system: 'Look this system up in the Codex',
-						course: 'Open the map (M), or right-click to jump'
+						course: padWords('Open the map (M), or right-click to jump')
 					}),
 			...(port
 				? {}
 				: {
 						radar: 'Open a map of this system',
-						target: 'Pick a target (K), or right-click for what you can do with it'
+						target: padWords('Pick a target (K), or right-click for what you can do with it')
 					})
 		};
 	});
@@ -1694,18 +1698,8 @@
 		jumping: false
 	};
 
-	const KEYS: Record<string, keyof typeof keys> = {
-		ArrowLeft: 'left',
-		a: 'left',
-		ArrowRight: 'right',
-		d: 'right',
-		ArrowUp: 'thrust',
-		w: 'thrust',
-		ArrowDown: 'reverse',
-		s: 'reverse',
-		' ': 'fire',
-		z: 'boost'
-	};
+	/** What each key that's down was pressed for, by its place, as Shift can change what it's called. */
+	const heldFor = new Map<string, KeyAction>();
 
 	type ViewSize = 'small' | 'screen' | 'full';
 	let viewSize = $derived<ViewSize>(full ? 'full' : small ? 'small' : 'screen');
@@ -2038,6 +2032,7 @@
 
 	function releaseKeys() {
 		for (const key of Object.keys(keys) as (keyof typeof keys)[]) keys[key] = false;
+		heldFor.clear();
 		slotsHeld.length = slotsTapped.length = 0;
 		if (craftHeld) clearTimeout(craftHeld);
 		craftHeld = null;
@@ -5375,7 +5370,7 @@
 				options.change({ shipFlipped: !options.current.shipFlipped }, false)
 			);
 		if (part === 'performance' && event.type === 'contextmenu')
-			return offerOne(event, 'Performance', 'Options', () => togglePanel('options'));
+			return offerOne(event, 'Performance', 'Options', () => showOptions('graphics'));
 		press(() => {
 			if (part === 'system' && !inArena)
 				openCodex(isDissonant(system.id) ? undefined : { tab: 'systems', id: system.id });
@@ -7123,7 +7118,7 @@
 	function toggleCloak() {
 		if (cloak.on) return dropCloak('Cloak off');
 		cloak.toggle();
-		reply('Cloaking. Firing drops it, and it runs until you press F again');
+		reply(`Cloaking. Firing drops it, and it runs until you press ${keyName('cloak')} again`);
 	}
 
 	/** Runs the cloak: it burns fuel or shield as it goes, and whoever was after the ship loses it. */
@@ -9069,6 +9064,14 @@
 		panel = 'codex';
 	}
 
+	/** The tab that Options opens on. Controls has its own address, so it's a panel of its own. */
+	let optionsTab = $state<Exclude<OptionsTab, 'controls'>>('graphics');
+
+	function showOptions(tab: OptionsTab) {
+		if (tab !== 'controls') optionsTab = tab;
+		panel = tab === 'controls' ? 'controls' : 'options';
+	}
+
 	function showPanel(which: NonNullable<typeof panel>) {
 		if (started) closeMenu();
 		togglePanel(which);
@@ -9167,7 +9170,7 @@
 			? [
 					{
 						label: 'Map',
-						key: 'M',
+						key: keyName('map') || undefined,
 						disabled: inHyperspace || sandbox || inArena,
 						action: () => {
 							closeMenu();
@@ -9187,18 +9190,25 @@
 					}
 				]
 			: []),
-		{ label: 'Options', key: 'O', ...screenItem('options') },
-		...(started ? [{ label: 'Radio', key: 'Shift+M', action: () => showPanel('music') }] : []),
+		{ label: 'Options', key: keyName('options') || undefined, ...screenItem('options') },
+		...(started
+			? [
+					{
+						label: 'Radio',
+						key: keyName('radio') || undefined,
+						action: () => showPanel('music')
+					}
+				]
+			: []),
 		{
 			label: 'Star guides',
 			items: [
 				{ label: 'How to Play', ...pageItem('how-to-play') },
-				{ label: 'Controls', key: 'H', ...screenItem('controls') },
 				{ label: 'Ship catalog', ...pageItem('ship-catalog') },
 				{ label: 'Outfitting', ...pageItem('outfitting') },
 				{ label: 'Space objects', ...pageItem('objects') },
 				{ label: 'Helmets', ...pageItem('helmets') },
-				{ label: 'Codex', key: 'F1', ...pageItem('codex') }
+				{ label: 'Codex', key: keyName('codex') || undefined, ...pageItem('codex') }
 			]
 		},
 		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
@@ -9405,71 +9415,75 @@
 		focusGame();
 	}
 
+	/** What each key does once, as it's pressed. Those for flying and the secondaries are held instead. */
+	const commands: Partial<Record<KeyAction, () => void>> = {
+		// Taking off is only for the port's main page, so it can't happen by accident in the others.
+		land: () => portView === 'port' && askOrLand(),
+		map: toggleMap,
+		jump: startJump,
+		hail: () => (panel === 'hail' ? (panel = null) : hailTarget()),
+		board: boardOrPull,
+		cloak: fadeOut,
+		craft: deployCraft,
+		order: nextEscortOrder,
+		ping: sendPing,
+		escorts: sendEscorts,
+		probe: probeAhead,
+		fish: () => castLine(pointer ? toSystem(pointer.x, pointer.y) : undefined),
+		vent: flushCoolant,
+		ring: () => openRadial(true),
+		next: selectNext,
+		hostile: targetHostile,
+		targets: openTargets,
+		status: () => toggleStatus('ship'),
+		missions: () => toggleStatus('missions'),
+		online: () => togglePanel('online'),
+		radio: () => togglePanel('music'),
+		options: () => togglePanel('options'),
+		controls: () => togglePanel('controls')
+	};
+	/** These work while the pilot can't do anything else. */
+	const ALWAYS: KeyAction[] = ['status', 'missions', 'online', 'radio', 'options', 'controls'];
+	const STOP_ONWARD: KeyAction[] = ['board', 'craft', 'targets', 'probe', 'ring', 'fish', 'hail'];
+
 	/** Shift+Tab still leaves the game, and Tab reaches the port's buttons while landed. */
 	function onCommand(event: KeyboardEvent): boolean {
 		if (intro) return false;
 		if (event.ctrlKey || event.altKey || event.metaKey) return false;
 		if (mapHeld) return true;
-		if (event.shiftKey) {
-			if (event.key.toLowerCase() !== 'm') return false;
-			event.preventDefault();
-			if (!event.repeat) togglePanel('music');
-			return true;
-		}
-		const commands: Record<string, () => void> = {
-			// Taking off is only for the port's main page, so it can't happen by accident in the others.
-			l: () => portView === 'port' && askOrLand(),
-			m: toggleMap,
-			j: startJump,
-			y: () => (panel === 'hail' ? (panel = null) : hailTarget()),
-			b: boardOrPull,
-			f: fadeOut,
-			g: deployCraft,
-			e: nextEscortOrder,
-			r: sendPing,
-			t: sendEscorts,
-			p: probeAhead,
-			x: () => castLine(pointer ? toSystem(pointer.x, pointer.y) : undefined),
-			v: flushCoolant,
-			q: () => openRadial(true),
-			n: targetHostile,
-			k: openTargets,
-			c: () => toggleStatus('ship'),
-			i: () => toggleStatus('missions'),
-			u: () => togglePanel('online'),
-			o: () => togglePanel('options'),
-			h: () => togglePanel('controls')
-		};
-		if (!port) commands.tab = selectNext;
-		const action = commands[event.key.toLowerCase()];
-		if (!action || (locked && !'ciuoh'.includes(event.key))) return false;
+		const action = actionFor(event);
+		if (!action || (port && (action === 'next' || event.key === 'Tab'))) return false;
+		const command = commands[action];
+		if (!command || (locked && !ALWAYS.includes(action))) return false;
 		event.preventDefault();
 		if (event.repeat) return true;
-		if ('bgkpqxy'.includes(event.key.toLowerCase())) stopOnward();
-		action();
+		if (STOP_ONWARD.includes(action)) stopOnward();
+		command();
 		return true;
 	}
 
-	/** C closes the status window from inside it too, and I goes to its missions or closes it there. */
+	/** The key for the status window closes it from inside it too, and the one for missions goes to them or closes it there. */
 	function onStatusKey(event: KeyboardEvent) {
-		const key = event.key.toLowerCase();
-		if ((key !== 'c' && key !== 'i') || event.target instanceof HTMLInputElement) return;
-		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.repeat) return;
+		const action = actionInWindow(event);
+		if (action !== 'status' && action !== 'missions') return;
+		if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
 		event.preventDefault();
 		event.stopPropagation();
-		press(() => (key === 'c' ? (panel = null) : toggleStatus('missions')));
+		press(() => (action === 'status' ? (panel = null) : toggleStatus('missions')));
 	}
 
 	/** The map has the focus while it's open, so it takes the keys that close it. */
 	function onMapKey(event: KeyboardEvent) {
-		if (!/^[mj]$/i.test(event.key) || !onCommand(event)) return;
+		const action = actionInWindow(event);
+		if (!action || !['map', 'jump', 'radio'].includes(action) || !onCommand(event)) return;
 		event.stopPropagation();
 	}
 
-	/** F1 opens or closes the Codex from anywhere in the game, in place of the browser's own help. */
+	/** Opens or closes the Codex from anywhere in the game. F1 does it in place of the browser's own help. */
 	function onCodexKey(event: KeyboardEvent) {
-		if (event.key !== 'F1' || event.defaultPrevented) return;
-		if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+		if (event.defaultPrevented) return;
+		if ((event.target === canvas ? actionFor(event) : actionInWindow(event)) !== 'codex') return;
+		if (event.ctrlKey || event.altKey || event.metaKey) return;
 		event.preventDefault();
 		if (event.repeat || eventShown || mapHeld || (!menuOpen && (intro || deathReport))) return;
 		if (panel === 'codex') press(() => (panel = null));
@@ -9488,24 +9502,34 @@
 		onEscape(event);
 	}
 
-	/** 1 to 4 for the secondaries and 5 for the ship's craft, along the top or on the number pad. */
-	function onSlotKey(event: KeyboardEvent, down: boolean): boolean {
-		const slot = Number(/^(?:Digit|Numpad)([1-5])$/.exec(event.code)?.[1] ?? 0) - 1;
-		if (slot < 0 || (down && (event.ctrlKey || event.altKey || event.metaKey))) return false;
+	function onKey(event: KeyboardEvent, down: boolean) {
+		const place = event.code || event.key;
+		if (!down) return letGo(event, place);
+		const action = actionFor(event);
+		const slot = action ? SLOT_ACTIONS.indexOf(action) : -1;
+		if (action && slot >= 0) {
+			if (event.ctrlKey || event.altKey || event.metaKey) return;
+			event.preventDefault();
+			if (event.repeat) return;
+			heldFor.set(place, action);
+			pressSlot(slot, true);
+			return;
+		}
+		if (onCommand(event) || !action || !isFlightAction(action)) return;
 		event.preventDefault();
-		if (!event.repeat) pressSlot(slot, down);
-		return true;
+		heldFor.set(place, action);
+		if (action !== 'fire') takeOver();
+		if (action === 'fire' && !event.repeat) gearPressed = true;
+		keys[action] = true;
 	}
 
-	function onKey(event: KeyboardEvent, down: boolean) {
-		if (onSlotKey(event, down)) return;
-		if (down && onCommand(event)) return;
-		const key = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
-		if (!key) return;
+	function letGo(event: KeyboardEvent, place: string) {
+		const action = heldFor.get(place);
+		if (!action) return;
+		heldFor.delete(place);
 		event.preventDefault();
-		if (down && key !== 'fire') takeOver();
-		if (down && key === 'fire' && !event.repeat) gearPressed = true;
-		keys[key] = down;
+		if (isFlightAction(action)) keys[action] = false;
+		else pressSlot(SLOT_ACTIONS.indexOf(action), false);
 	}
 
 	/** What A does in flight: whatever can be done with the target, or else landing. */
@@ -9562,6 +9586,7 @@
 	const padDriver = new PadDriver({
 		mode: padMode,
 		sticks: () => pad.sticks,
+		bindings: () => controls.pad,
 		front: () => [panel, portView, menuOpen, mapOpen, eventShown?.id, !!spaceMenu].join(),
 		keys,
 		steer: (to, go) => ([stick, stickGoes] = [to, go]),
@@ -11938,13 +11963,13 @@
 				/>
 			{/snippet}
 		{/if}
-		{#if options.current.metrics && frameStats && !menuOpen && !localMapOpen && !targetsOpen && panel !== 'options'}
+		{#if options.current.metrics && frameStats && !menuOpen && !localMapOpen && !targetsOpen && panel !== 'options' && panel !== 'controls'}
 			{@const row = hudBoxes.find(({ part }) => part === 'performance')}
 			{#if row}
 				<PerformanceWindow
 					stats={frameStats}
 					at={{ right: hudRight + HUD_GAP, top: row.y, bottom: floorOf() + 8 }}
-					onoptions={() => togglePanel('options')}
+					onoptions={() => showOptions('graphics')}
 				/>
 			{/if}
 		{/if}
@@ -11961,7 +11986,7 @@
 			<SpaceMenu {...spaceMenu} onclose={closeSpaceMenu} />
 		{/if}
 		{#if radial && !port}
-			<RadialMenu bind:this={radialMenu} {...radial} key="q" onclose={closeRadial} />
+			<RadialMenu bind:this={radialMenu} {...radial} onclose={closeRadial} />
 		{/if}
 	</div>
 	<div
@@ -12018,9 +12043,7 @@
 				</svg>
 			</button>
 		{/if}
-		{#if panel === 'controls'}
-			<GameControls onclose={() => press(() => togglePanel('controls'))} />
-		{:else if panel === 'how-to-play'}
+		{#if panel === 'how-to-play'}
 			<HowToPlay onclose={() => press(() => togglePanel('how-to-play'))} />
 		{:else if panel === 'codex'}
 			{#key codexStart}
@@ -12247,13 +12270,15 @@
 					/>
 				{/snippet}
 			</Late>
-		{:else if panel === 'options'}
+		{:else if panel === 'options' || panel === 'controls'}
 			<OptionsPanel
 				{options}
+				tab={panel === 'controls' ? 'controls' : optionsTab}
+				ontab={showOptions}
 				stats={loading === null ? frameStats : null}
 				copiesOf={account?.copies && !trial && !sandbox ? account.id : null}
 				onrelease={focusGame}
-				onclose={() => press(() => togglePanel('options'))}
+				onclose={() => press(() => (panel = null))}
 			/>
 		{:else if panel === 'ship'}
 			{#if rights.edit}
@@ -12662,12 +12687,12 @@
 			<button
 				class="game-btn-secondary"
 				aria-pressed={panel === 'status'}
-				title="How your ship is doing, its weapons, cargo and missions (C)"
+				title={padWords('How your ship is doing, its weapons, cargo and missions (C)')}
 				onclick={() => press(() => toggleStatus('ship'))}>Status</button
 			>
 			<button
 				class="game-btn-secondary"
-				title="Everything there is to look up about the game (F1)"
+				title={padWords('Everything there is to look up about the game (F1)')}
 				onclick={() => press(() => openCodex())}>Codex</button
 			>
 			{#if rights.test}
@@ -12699,7 +12724,7 @@
 			class="absolute inset-0 z-35 bg-(--game-scrim)"
 			style:bottom={boxed ? `${barHeight}px` : null}
 		>
-			<RadialMenu bind:this={radialMenu} {...radial} key="q" onclose={closeRadial} />
+			<RadialMenu bind:this={radialMenu} {...radial} onclose={closeRadial} />
 		</div>
 	{/if}
 	{#if eventShown}

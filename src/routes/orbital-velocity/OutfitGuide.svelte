@@ -8,6 +8,7 @@
 	import { damageRate, rangeOf } from '$lib/data/orbitalVelocity/weapons';
 	import { toHex } from '$lib/orbitalVelocity/colors';
 	import type { Weapon } from '$lib/types/orbitalVelocity';
+	import { keyProse } from './controls.svelte';
 	import { isCalm } from './graphics';
 	import { drawOutfitPoster } from './outfitPoster';
 	import { OutfitRange } from './outfitRange';
@@ -390,7 +391,7 @@
 			{#each groups as { group, name, entries: items } (group)}
 				<section class={['group', wide && 'beside']} style:--label="{LABEL}px" aria-label={name}>
 					<div class={['heading', !wide && 'flex items-baseline gap-2 pb-1']}>
-						<h3 class={['m-0 text-white', layout.tile >= 80 ? 'text-base' : 'text-sm']}>
+						<h3 class={['m-0 text-(--game-heading)', layout.tile >= 80 ? 'text-base' : 'text-sm']}>
 							{name}
 							<span class="text-sm font-normal text-orb-muted tabular-nums">{items.length}</span>
 						</h3>
@@ -469,7 +470,7 @@
 				<EntryDetails
 					name={entry.outfit.name}
 					tags={entry.tags}
-					description={entry.outfit.description}
+					description={keyProse(entry.outfit.description)}
 					facts={entry.facts}
 				>
 					{#if gauges.length}<Gauges {gauges} />{/if}

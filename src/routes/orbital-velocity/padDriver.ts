@@ -1,3 +1,5 @@
+import { PAD_CHOICES, buttonFor } from '$lib/data/orbitalVelocity/padBindings';
+import type { PadBindings } from '$lib/types/orbitalVelocity';
 import type { PadButton, PadState, Stick } from './gamepad.svelte';
 
 /**
@@ -50,6 +52,8 @@ export interface PadGame {
 	/** Changes whenever something else is in front, so a press meant for one doesn't reach the next. */
 	front: () => string;
 	keys: Record<FlightKey, boolean>;
+	/** The buttons the player moved, which only count in flight. */
+	bindings: () => PadBindings;
 	/** Without sticks the D-pad flies the ship, and RB is held for what else it does. */
 	sticks: () => boolean;
 	/** Where the left stick or D-pad points in flight, or null. With `go` the ship flies there too. */
@@ -116,8 +120,9 @@ export class PadDriver {
 
 	constructor(private game: PadGame) {}
 
-	step(state: PadState, now: number): void {
+	step(given: PadState, now: number): void {
 		const { game } = this;
+		const state = game.mode() === 'menu' ? given : moved(given, game.bindings());
 		const { left, right } = state;
 		const seconds = Math.min(0.1, (now - this.last) / 1000);
 		this.last = now;
@@ -262,6 +267,13 @@ export class PadDriver {
 			this.game.menu.move(direction);
 		}
 	}
+}
+
+/** Every button as the one whose place it has taken. */
+function moved(state: PadState, bindings: PadBindings): PadState {
+	const down = new Set<PadButton>(DIRECTIONS.filter((one) => state.down.has(one)));
+	for (const job of PAD_CHOICES) if (state.down.has(buttonFor(bindings, job))) down.add(job);
+	return { ...state, down };
 }
 
 function dpadOf(down: ReadonlySet<PadButton>): Stick | null {

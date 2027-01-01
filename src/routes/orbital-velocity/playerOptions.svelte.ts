@@ -1,6 +1,7 @@
 import { DEFAULT_OPTIONS, PRESETS, readOptions } from '$lib/data/orbitalVelocity/options';
 import type { GameOptions } from '$lib/types/orbitalVelocity';
 import { browserStorage } from './browserStorage';
+import { useControls } from './controls.svelte';
 import { deviceWantsLight, graphics } from './graphics';
 
 const STORAGE_KEY = 'orbital-velocity-options';
@@ -67,6 +68,7 @@ export class PlayerOptions {
 	private apply(options: GameOptions): void {
 		this.current = options;
 		Object.assign(graphics, options);
+		useControls(options);
 	}
 
 	private stored(): Stored {

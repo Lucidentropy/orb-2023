@@ -68,6 +68,7 @@ The Sandbox's Tests tab (`/orbital-velocity/test`) sets up a scene for each mech
 | `bulk.mjs`        | Freight barons: holds, prices and pay per trip, and the contracts only they can take                              |
 | `smuggling.mjs`   | Smuggling jobs: where they go, pay, deadlines and warnings, and ships that patrols and customs can’t scan         |
 | `debris.mjs`      | Crates adrift: what ships leave, sharing them between players, tractor beams, breakups others see, escape pods      |
+| `controls.mjs`    | Keys that players choose: what's allowed, one job per key, Shift, and the names in hints                       |
 | `gamepad.mjs`     | The controller: what each button does in each mode, what's held when a window opens, and which control is next |
 | `radial.mjs`      | The radial menu: which place is pointed at, and what goes under More when a ring is full                             |
 | `beacons.mjs`     | Message beacons: allowed text, limits, storage, who can remove one, who sees them and reading them out            |

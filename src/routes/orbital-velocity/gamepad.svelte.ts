@@ -1,3 +1,7 @@
+import { buttonFor, isPadChoice } from '$lib/data/orbitalVelocity/padBindings';
+import type { PadChoice } from '$lib/types/orbitalVelocity';
+import { controls, keyWords } from './controls.svelte';
+
 /** The buttons in the order that browsers give them in, for controllers with the standard layout. */
 export const BUTTONS = [
 	'a',
@@ -79,6 +83,9 @@ export const pad = $state({ active: false, sony: false, sticks: false });
 export const padName = (button: PadButton): string =>
 	(pad.sony && SONY_NAMES[button]) || NAMES[button];
 
+/** The name of the button that the player has for what this one does to begin with. */
+export const flightName = (button: PadButton): string => padName(buttonFor(controls.pad, button));
+
 /** The button that does what each key does, and whether it has to be held for that. */
 const KEY_BUTTONS: Record<string, [button: PadButton, hold?: boolean]> = {
 	L: ['a'],
@@ -98,26 +105,16 @@ const WITH_RB: Partial<Record<PadButton, PadButton>> = { l3: 'b', r3: 'x' };
 /** What to press for a button, which takes two on a controller without sticks for some. */
 function toPress(button: PadButton): string {
 	const other = !pad.sticks && WITH_RB[button];
-	return other ? `${padName('rb')} + ${padName(other)}` : padName(button);
+	return other ? `${flightName('rb')} + ${flightName(other)}` : flightName(button);
 }
 
-const KEY_NAMES = Object.keys(KEY_BUTTONS).join('|');
-const IN_BRACKETS = new RegExp(`\\((${KEY_NAMES})\\)`, 'g');
-const TO_PRESS = new RegExp(`\\b(P|p)ress (${KEY_NAMES})\\b`, 'g');
-
-/** Names the controller's buttons in a hint instead of the keys, while a controller is in use. */
+/** Names the player's own keys in a hint, or the controller's buttons while one is in use. */
 export function padWords(text: string): string {
-	if (!pad.active) return text;
-	return text
-		.replace(IN_BRACKETS, (_, key: string) => {
-			const [button, hold] = KEY_BUTTONS[key];
-			return `(${hold ? 'hold ' : ''}${toPress(button)})`;
-		})
-		.replace(TO_PRESS, (_, p: string, key: string) => {
-			const [button, hold] = KEY_BUTTONS[key];
-			const verb = p === 'P' ? (hold ? 'Hold' : 'Press') : hold ? 'hold' : 'press';
-			return `${verb} ${toPress(button)}`;
-		});
+	return keyWords(text, (key) => {
+		if (!pad.active || !Object.hasOwn(KEY_BUTTONS, key)) return undefined;
+		const [button, hold] = KEY_BUTTONS[key];
+		return { name: toPress(button), hold };
+	});
 }
 
 function readStick(x = 0, y = 0): Stick {
@@ -143,6 +140,33 @@ const isUsed = ({ left, right, down }: PadState) =>
 
 const connected = () =>
 	[...navigator.getGamepads()].filter((one): one is Gamepad => one?.mapping === 'standard');
+
+/** Gets the next button that's pressed, or null for the D-pad. Until it's let go the game gets nothing. */
+let asked: ((button: PadChoice | null) => void) | null = null;
+/** Whether every button has been let go since the last one counted. */
+let letGo = true;
+
+/** Waits for a button to be pressed. Returns what stops waiting. */
+export function askForButton(onpress: (button: PadChoice | null) => void): () => void {
+	asked = onpress;
+	letGo = false;
+	return () => {
+		if (asked === onpress) asked = null;
+	};
+}
+
+/** Whether what's pressed is for whoever asked for a button, rather than the game. */
+function answers({ down }: PadState): boolean {
+	if (!down.size) letGo = true;
+	else if (letGo && asked) {
+		const [button] = down;
+		const answer = asked;
+		asked = null;
+		letGo = false;
+		answer(isPadChoice(button) ? button : null);
+	}
+	return !!asked || !letGo;
+}
 
 /**
  * Calls `onframe` for every frame while a controller is connected. Without the focus it's as if nobody
@@ -175,7 +199,7 @@ export function watchPad(onframe: (state: PadState, now: number) => void): () =>
 			pad.active = true;
 			pad.sony = /054c|playstation|dualshock|dualsense/i.test(current.one.id);
 		}
-		onframe(current.state, now);
+		onframe(answers(current.state) ? RESTING : current.state, now);
 	}
 
 	const start = () => (frame ||= requestAnimationFrame(loop));

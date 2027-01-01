@@ -6,6 +6,7 @@
 		FOUR_X,
 		type ManualStep
 	} from '$lib/data/orbitalVelocity/howToPlay';
+	import { inputNames, keyProse } from './controls.svelte';
 	import ManualDemo from './ManualDemo.svelte';
 	import type { ManualStage } from './manualScenes';
 	import ShipPaths from './ShipPaths.svelte';
@@ -52,13 +53,13 @@
 			<span>{item.title}</span>
 			{#if item.input}
 				<span class="flex flex-wrap gap-1">
-					{#each item.input as key (key)}
+					{#each inputNames(item.input) as key, index (index)}
 						<kbd class="game-key">{key}</kbd>
 					{/each}
 				</span>
 			{/if}
 		</dt>
-		<dd>{item.text}</dd>
+		<dd>{keyProse(item.text)}</dd>
 	</div>
 {/snippet}
 

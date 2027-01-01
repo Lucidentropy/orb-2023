@@ -47,6 +47,7 @@
 		SystemObject,
 		Weapon
 	} from '$lib/types/orbitalVelocity';
+	import { keyProse } from './controls.svelte';
 	import CodexRange from './CodexRange.svelte';
 	import FitShip from './FitShip.svelte';
 	import OutfitPurchase, { STORAGE, type OutfitPlace } from './OutfitPurchase.svelte';
@@ -1026,11 +1027,13 @@
 					<p
 						class={['full m-0 shrink-0 text-orb-highlight', (squeeze || low.current) && 'text-sm']}
 					>
-						{item.description}
+						{keyProse(item.description)}
 					</p>
 					<HoverTip reachable class="short min-w-0 shrink-0">
-						<button type="button" class="tipped block w-full truncate">{item.description}</button>
-						{#snippet tip()}<span class="tag-tip">{item.description}</span>{/snippet}
+						<button type="button" class="tipped block w-full truncate"
+							>{keyProse(item.description)}</button
+						>
+						{#snippet tip()}<span class="tag-tip">{keyProse(item.description)}</span>{/snippet}
 					</HoverTip>
 					<div bind:this={lists} class={['lists', big && 'big', squeeze && 'close']}>
 						{#if rows.length}

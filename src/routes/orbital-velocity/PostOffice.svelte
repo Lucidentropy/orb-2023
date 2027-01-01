@@ -4,6 +4,7 @@
 	import { letterOf } from '$lib/data/orbitalVelocity/mail';
 	import { letterNoteId } from '$lib/data/orbitalVelocity/notes';
 	import type { BarNote, MailId, ReceivedLetter } from '$lib/types/orbitalVelocity';
+	import { keyProse } from './controls.svelte';
 	import MailIcon from './ui/MailIcon.svelte';
 	import WriteDown from './ui/WriteDown.svelte';
 
@@ -105,7 +106,7 @@
 					>
 						<span class="flex flex-col gap-3">
 							{#each text as paragraph (paragraph)}
-								<span>{paragraph}</span>
+								<span>{keyProse(paragraph)}</span>
 							{/each}
 						</span>
 					</WriteDown>
