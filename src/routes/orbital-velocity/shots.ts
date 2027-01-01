@@ -380,6 +380,25 @@ export class Shots {
 		return this.shots.filter(({ weapon, dud }) => !dud && (weapon.acceleration || weapon.blast));
 	}
 
+	/** Shows a blast of `weapon` that does nothing. */
+	pulse({ x, y }: Place, weapon: Weapon, blast: number): void {
+		const seconds = boomSeconds(blast);
+		this.booms.push({ x, y, weapon, blast, left: seconds, seconds, seed: Math.random() });
+	}
+
+	/** Throws whatever it has in the air away from a place, and out of aim. */
+	shove(from: Place, reach: number, push: number): void {
+		for (const shot of this.shots) {
+			const far = away(from, shot) || 1;
+			if (far > reach || shot.weapon.guidance === 'drone') continue;
+			const [ux, uy] = [(shot.x - from.x) / far, (shot.y - from.y) / far];
+			const pace = Math.max(push, Math.hypot(shot.vx, shot.vy));
+			[shot.vx, shot.vy] = [ux * pace, uy * pace];
+			shot.angle = Math.atan2(ux, -uy);
+			shot.target = null;
+		}
+	}
+
 	/** How many shots are in the air. */
 	get inFlight(): number {
 		return this.shots.length;
@@ -665,7 +684,8 @@ export class Shots {
 				const held = hauls && this.heldBy(weapon);
 				this.aims[index] = held ? shortestTurn(ship.angle, bearing(from, held)) : (toward ?? 0);
 				// Bombs, mines and drones are let go, so there's nothing to line up.
-				const dropped = weapon.guidance === 'bomb' || weapon.guidance === 'drone';
+				const dropped =
+					weapon.guidance === 'bomb' || weapon.guidance === 'drone' || weapon.around;
 				if (this.careful && !hauls && !weapon.auto && !dropped && toward === null)
 					aimed = this.linedUp(from, ship.angle, weapon);
 				if (mines && this.mining) aimed = this.facesRock(from, ship.angle, weapon, rocks);
@@ -689,7 +709,7 @@ export class Shots {
 			salvo.wait -= dt;
 			while (salvo.wait <= 0 && salvo.next < salvo.count) {
 				this.launch(salvo.mounted, ship, place, rocks, salvo.next++, salvo.count);
-				salvo.wait += Math.max(gap, 0.01);
+				salvo.wait += gap;
 			}
 			return salvo.next < salvo.count;
 		});
@@ -742,7 +762,7 @@ export class Shots {
 				this.beams.push({ ...beam, index, barrel, stray });
 				continue;
 			}
-			// Bombs drift off at most of the ship's speed. Rockets and missiles start slow and speed up.
+			// Bombs are let go rather than thrown. Rockets and missiles start slow and speed up.
 			const bomb = weapon.guidance === 'bomb';
 			const { swirl } = weapon;
 			const kick = bomb
@@ -754,10 +774,9 @@ export class Shots {
 						: weapon.speed;
 			// Thrown out to one side or the other, to curve back in once its motor lights.
 			const aside = swirl ? (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 1.1) : 0;
-			const keep = bomb ? 0.8 : 1;
 			// Pellets don't all leave at quite the same speed, so they string out.
 			const pace = kick * (weapon.pellets ? 0.85 + Math.random() * 0.3 : 1);
-			const shot = this.add(weapon, start, angle + aside, ship.vx * keep, ship.vy * keep, pace);
+			const shot = this.add(weapon, start, angle + aside, ship.vx, ship.vy, pace);
 			if (mounted.guard) shot.guard = true;
 		}
 	}
@@ -975,7 +994,7 @@ export class Shots {
 		this.booms.push(boom);
 		this.fresh.push(boom);
 		const share = (edge: number) =>
-			power * Math.max(0.2, 1 - Math.max(0, edge) / Math.max(blast, 1));
+			power * (weapon.around ? 1 : Math.max(0.2, 1 - Math.max(0, edge) / Math.max(blast, 1)));
 		for (const rock of rocks.within(x, y, blast)) {
 			const far = away(rock, shot) || 1;
 			const part = share(far - rock.radius);
@@ -1292,14 +1311,14 @@ export class Shots {
 		if (weapon.guidance === 'drone') return this.tend(shot, dt, hits);
 		if (weapon.acceleration) this.steer(shot, dt, rocks);
 		if (weapon.guidance === 'bomb') {
-			const drag = Math.exp(-dt * (weapon.shot === 'mine' ? 1.6 : 0.6));
+			const drag = Math.exp(-dt * (weapon.shot === 'mine' ? 1.6 : 0.15));
 			shot.vx *= drag;
 			shot.vy *= drag;
 			shot.x += shot.vx * dt;
 			shot.y += shot.vy * dt;
 			shot.left -= dt;
 			// Armed after a moment, so it doesn't go off on the ship that dropped it.
-			const armed = shot.age > 0.6;
+			const armed = shot.age > 0.6 && !weapon.around;
 			const fuse = weapon.fuse ?? (weapon.blast ?? 0) * 0.4;
 			const near =
 				armed &&
@@ -1314,6 +1333,7 @@ export class Shots {
 		shot.x += shot.vx * dt;
 		shot.y += shot.vy * dt;
 		shot.left -= dt;
+		if (shot.age < (weapon.arms ?? 0)) return true;
 		const from = { x, y };
 		// Something coming the other way that it runs into. Missiles pass each other by, unless they're made to stop one.
 		const passes = !!weapon.acceleration && !weapon.seeker?.shots;

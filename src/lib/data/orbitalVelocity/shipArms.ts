@@ -24,16 +24,6 @@ export interface ShipArms {
 export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	scout: { gun: ['laser'] },
 	courier: { gun: ['laser'], turret: ['point-defense'], secondary: ['repair-bot-bay'] },
-	fighter: { gun: ['pulse-laser'], secondary: ['dart-launcher', 'rocket-pod'] },
-	'heavy-fighter': {
-		gun: ['autocannon'],
-		secondary: ['missile-launcher', 'rocket-pod', 'repair-bot-bay']
-	},
-	gunboat: {
-		gun: ['rotary-cannon'],
-		turret: ['autocannon-turret'],
-		secondary: ['rocket-pod', 'hornet-pod', 'mine-layer']
-	},
 	miner: {
 		gun: ['mining-laser'],
 		turret: ['mining-turret'],
@@ -240,17 +230,7 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	},
 	jitney: { gun: ['laser'], turret: ['point-defense'], secondary: ['repair-bot-bay'] },
 	handcart: { gun: ['laser'], secondary: ['mine-layer'] },
-	doorstop: { gun: ['autocannon'], secondary: ['rocket-pod', 'mine-layer'] },
-	zenith: {
-		gun: ['pulse-laser'],
-		secondary: ['dart-launcher', 'hornet-pod', 'interceptor-launcher', 'repair-bot-bay']
-	},
 	picket: { gun: ['pulse-laser'], secondary: ['dart-launcher', 'repair-bot-bay'] },
-	sledge: {
-		gun: ['autocannon'],
-		turret: ['autocannon-turret'],
-		secondary: ['torpedo-tube', 'bomb-rack', 'rocket-pod']
-	},
 	transit: {
 		gun: ['pulse-laser'],
 		turret: ['autocannon-turret'],

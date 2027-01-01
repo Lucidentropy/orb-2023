@@ -8,6 +8,7 @@
 		supplyLevel,
 		type AmmoId
 	} from '$lib/data/orbitalVelocity/ammo';
+	import { kitOf } from '$lib/data/orbitalVelocity/fighterKits';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import {
 		guardOf,
@@ -22,6 +23,7 @@
 	import { damageRate, rangeOf } from '$lib/data/orbitalVelocity/weapons';
 	import type { FireMode, SavedShip } from '$lib/types/orbitalVelocity';
 	import { drawsPower } from './npcWeapons';
+	import AbilityList from './AbilityList.svelte';
 	import { keyName } from './controls.svelte';
 	import AmmoIcon from './ui/AmmoIcon.svelte';
 	import Segmented from './ui/Segmented.svelte';
@@ -43,17 +45,20 @@
 
 	let { ship, rounds, modes, onmode, credits, landed, onrearm, diagram }: Props = $props();
 
+	let kit = $derived(kitOf(ship.shipClass));
 	let mining = $derived(isMiningShip(ship.shipClass));
 	let aside = $derived(minesBesideGuns(ship));
 	let guard = $derived(guardOf(ship.shipClass));
 	let fitted = $derived(weaponsOn(ship));
 	let hardpoints = $derived(
-		hardpointsOf(ship.shipClass).map((hardpoint, index) => ({
-			...hardpoint,
-			index,
-			name: mountName(ship, index),
-			weapon: fitted.find((mounted) => mounted.index === index)?.weapon ?? null
-		}))
+		hardpointsOf(ship.shipClass)
+			.map((hardpoint, index) => ({
+				...hardpoint,
+				index,
+				name: mountName(ship, index),
+				weapon: fitted.find((mounted) => mounted.index === index)?.weapon ?? null
+			}))
+			.filter(({ mount }) => !kit || mount !== 'secondary')
 	);
 	type Mounted = (typeof hardpoints)[number];
 
@@ -229,6 +234,10 @@
 		</div>
 
 		<section class="m-0 flex min-w-0 flex-col gap-3 lg:overflow-y-auto lg:pr-2">
+			{#if kit}
+				<h3 class="game-heading m-0">Keys</h3>
+				<AbilityList {kit} />
+			{/if}
 			<h3 class="game-heading m-0">Hardpoints</h3>
 			<ul bind:this={list} class="hardpoints m-0 grid list-none gap-2 p-0">
 				{#each hardpoints as hardpoint (hardpoint.index)}

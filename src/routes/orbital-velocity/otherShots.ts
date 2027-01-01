@@ -137,6 +137,11 @@ export class OtherShots {
 		for (const { shots } of this.gunners.values()) shots.addShots(stage, cx, cy);
 	}
 
+	/** Throws the shots near a place away from it. */
+	shove(from: { x: number; y: number }, reach: number, push: number): void {
+		for (const { shots } of this.gunners.values()) shots.shove(from, reach, push);
+	}
+
 	keep(ids: Set<string>): void {
 		for (const id of this.gunners.keys()) if (!ids.has(id)) this.gunners.delete(id);
 	}

@@ -6,11 +6,19 @@
 		label: string;
 		shape: SlotShape | null;
 		tone?: string;
-		left: number;
+		/** Null for what doesn't run out. */
+		left: number | null;
 		/** How far along it is to being ready again, 0 to 1. */
 		ready: number;
 		/** For those that fire by themselves: whether they may. */
 		auto?: boolean;
+		/** For what's switched on and off: whether it's on. */
+		on?: boolean;
+		note?: string;
+		/** It can't be used just now. */
+		spent?: boolean;
+		/** What it does, for its tooltip. */
+		about?: string;
 	}
 </script>
 
@@ -26,7 +34,8 @@
 		dead?: boolean;
 		/** Whether the tiles flicker and break up while it's dead. */
 		glitches?: boolean;
-		slots: SlotNow[];
+		/** By key, with null for keys that do nothing on this ship. */
+		slots: (SlotNow | null)[];
 		/** The ship's own fighters or drones, or null where it has none. */
 		craft: CraftNow | null;
 		/** Whether the ship's salvage gear is on, or null where Space fires guns instead. */
@@ -118,20 +127,37 @@
 			onclick={ongear}
 		/>
 	{/if}
-	{#each slots as { label, shape, tone, left, ready, auto }, slot (slot)}
-		<SlotTile
-			key={pad.active ? withRb + ON_PAD[slot] : keyOn(slot)}
-			{shape}
-			{label}
-			{tone}
-			{ready}
-			note={auto === undefined ? '' : auto ? 'Auto' : 'Off'}
-			count={shape ? `×${left}` : ''}
-			spent={!!shape && (!left || auto === false)}
-			title={shape ? `${label}: ${left} left${inBrackets(keyOn(slot))}` : `Slot ${slot + 1} is empty`}
-			onclick={(event) => tapped(event, slot)}
-			{@attach pressed(slot)}
-		/>
+	{#each slots as one, slot (slot)}
+		{#if one}
+			{@const { label, shape, tone, left, ready, auto, on, about } = one}
+			<SlotTile
+				key={pad.active ? (ON_PAD[slot] ? withRb + ON_PAD[slot] : '') : keyOn(slot)}
+				{shape}
+				{label}
+				{tone}
+				{ready}
+				note={one.note ??
+					(on === undefined
+						? auto === undefined
+							? ''
+							: auto
+								? 'Auto'
+								: 'Off'
+						: on
+							? 'On'
+							: 'Off')}
+				count={shape && left !== null ? `×${left}` : ''}
+				spent={one.spent ?? (!!shape && (left === 0 || auto === false))}
+				title={about
+					? `${label}${inBrackets(keyOn(slot))}: ${about}`
+					: shape
+						? `${label}: ${left} left${inBrackets(keyOn(slot))}`
+						: `Slot ${slot + 1} is empty`}
+				aria-pressed={on}
+				onclick={(event) => tapped(event, slot)}
+				{@attach pressed(slot)}
+			/>
+		{/if}
 	{/each}
 	{#if craft}
 		{@const [label, note] = ORDERS[craft.doing]}

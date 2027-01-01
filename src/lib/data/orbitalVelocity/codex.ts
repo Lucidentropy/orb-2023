@@ -54,6 +54,7 @@ import { RELATIONS } from './law';
 import { SHIP_MAKERS } from './makers';
 import { OBJECT_SCIENCE } from './objectScience';
 import { outfitIcon } from './outfitIcons';
+import { kitOf, keysOf } from './fighterKits';
 import { isGunOnMiner, MOUNTS, OUTFIT_GROUPS, OUTFITS, WEAPON_GROUPS } from './outfits';
 import { isBlackHole, isSun, PHENOMENA } from './phenomena';
 import { shipPrice } from './prices';
@@ -576,7 +577,7 @@ export function codexSections({
 										['Built in', 'Defense turret'] as [string, string]
 									]
 								: []),
-							['Secondaries', String(specs.secondaries)],
+							...(kitOf(id) ? keysOf(kitOf(id)!) : [['Secondaries', String(specs.secondaries)] as [string, string]]),
 							[
 								'Retro thrusters',
 								flags.hasRetroThrusters ? 'Built in' : flags.canUseRetroThrusters ? 'Can fit' : 'No'

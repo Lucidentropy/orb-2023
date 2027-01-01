@@ -23,10 +23,14 @@ export type WeaponUse =
 	| 'rocket'
 	| 'missile'
 	| 'torpedo'
-	| 'bomb';
+	| 'bomb'
+	| 'burst'
+	| 'decoy';
 
 export function useOf(weapon: Weapon): WeaponUse {
 	if (weapon.auto || weapon.turret?.intercepts) return 'defense';
+	if (weapon.id === 'decoy') return 'decoy';
+	if (weapon.around && weapon.damage.hull) return 'burst';
 	if (weapon.salvage) return 'mining';
 	if ((weapon.rocks ?? 1) > 2 || weapon.turret?.targets === 'rocks') return 'mining';
 	if (weapon.repairs) return 'bots';
@@ -38,7 +42,7 @@ export function useOf(weapon: Weapon): WeaponUse {
 	if (weapon.guidance === 'missile') return 'missile';
 	if (weapon.guidance === 'rocket') return 'rocket';
 	if (weapon.type === 'emp' || weapon.stall) return 'ion';
-	if (weapon.pellets) return 'scatter';
+	if (weapon.pellets || weapon.salvo?.fan) return 'scatter';
 	if (weapon.guidance === 'beam') return 'beam';
 	return weapon.reload <= 0.3 ? 'rapid' : 'heavy';
 }
@@ -102,6 +106,8 @@ const TORPEDO_GAP: [number, number] = [4, 9];
 /** The same between mines or bombs, and between repair bots. */
 const DROP_GAP: [number, number] = [3, 8];
 const BOT_GAP: [number, number] = [3, 6];
+/** The same between uses of what a fighter's pilot only gets once. */
+const ONCE_GAP: [number, number] = [25, 45];
 
 /** Dropped weapons that last longer than this many seconds are mines, laid while the target is within `MINE_REACH` px. */
 const MINE_LIFE = 20;
@@ -167,6 +173,7 @@ export class Magazine {
 
 	private costOf(weapon: Weapon): number {
 		if (!this.energy) return drawsPower(weapon) ? powerOf(weapon) : 0;
+		if (weapon.energy !== undefined) return weapon.energy;
 		const free = LAUNCHED.has(weapon.guidance) || weapon.auto || weapon.turret?.intercepts;
 		return free || roundsFor(weapon, this.length) !== null ? 0 : powerOf(weapon) * ENERGY.shot;
 	}
@@ -309,11 +316,14 @@ export class WeaponSense {
 	/** Notices what fired since last time, uses up its rounds or power, and spaces out launchers. */
 	watch(shots: Shots, weapons: MountedWeapon[], time: number, dt: number, rate = 1): void {
 		for (const index of this.magazine.watch(shots, weapons, dt, rate)) {
-			const use = useOf(weapons.find((mounted) => mounted.index === index)!.weapon);
+			const { weapon } = weapons.find((mounted) => mounted.index === index)!;
+			const use = useOf(weapon);
 			if (use === 'missile') this.holds[index] = time + between(MISSILE_GAP);
 			if (use === 'torpedo') this.holds[index] = time + between(TORPEDO_GAP);
 			if (use === 'bomb') this.holds[index] = time + between(DROP_GAP);
 			if (use === 'bots') this.holds[index] = time + between(BOT_GAP);
+			if (use === 'burst' || (weapon.push && use === 'push'))
+				this.holds[index] = time + between(ONCE_GAP);
 		}
 	}
 
@@ -369,6 +379,10 @@ export class WeaponSense {
 				return share < 0.35 || (share < 0.85 && (seen.time + this.offset) % BURST < BURST_ON);
 			case 'scatter':
 				return share < 0.45;
+			case 'burst':
+				return share < 0.35;
+			case 'decoy':
+				return false;
 			case 'ion':
 				return share < 0.85 && seen.shield > 0.2;
 			case 'rocket':

@@ -436,6 +436,9 @@
 		},
 		"umbilical": {
 			"purpose": "Workboat"
+		},
+		"bobcat": {
+			"purpose": "tandem-seat fleet interceptor"
 		}
 	},
 	"pilot": {

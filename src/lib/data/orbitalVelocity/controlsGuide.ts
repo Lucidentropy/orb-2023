@@ -35,7 +35,7 @@ export const KEY_CONTROLS: ControlGroup<KeyControl>[] = [
 				action: 'reverse',
 				name: 'Turn around or brake',
 				about:
-					'Turns against the way you’re drifting, ready to slow down. With retro thrusters or an inertialess drive it brakes instead.'
+					'Turns against the way you’re drifting, ready to slow down. With retro thrusters or an inertialess drive it brakes instead, and a fighter thrusts backwards.'
 			},
 			{
 				action: 'boost',
@@ -273,7 +273,7 @@ export const PAD_CONTROLS: ControlGroup<PadControl>[] = [
 				job: 'lb',
 				name: 'Turn around or brake',
 				about:
-					'Turns against the way you’re drifting, ready to slow down. With retro thrusters or an inertialess drive it brakes instead.'
+					'Turns against the way you’re drifting, ready to slow down. With retro thrusters or an inertialess drive it brakes instead, and a fighter thrusts backwards.'
 			},
 			{ job: 'rb', name: 'Afterburner', about: 'Hold it to burn the afterburner.' },
 			{ job: 'rt', name: 'Fire', about: 'Hold it to fire your guns, turrets and tools.' },

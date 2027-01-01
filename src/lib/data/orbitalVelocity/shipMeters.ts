@@ -23,6 +23,8 @@ export const SHIP_METERS: Record<ShipClassId, number> = {
 	scout: 20,
 	courier: 26,
 	fighter: 19,
+	bobcat: 19,
+	kraken: 25,
 	'heavy-fighter': 25,
 	gunboat: 24,
 	miner: 45,

@@ -20,6 +20,8 @@ export const SHIP_KINDS: Record<ShipClassId, readonly ShipPathId[]> = {
 	scout: ['explorer'],
 	courier: ['trader', 'smuggler'],
 	fighter: ['bounty-hunter'],
+	bobcat: ['bounty-hunter'],
+	kraken: ['bounty-hunter', 'smuggler'],
 	'heavy-fighter': ['bounty-hunter'],
 	gunboat: ['bounty-hunter'],
 	miner: ['miner'],

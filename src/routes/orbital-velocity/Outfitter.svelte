@@ -50,6 +50,8 @@
 	import { keyProse } from './controls.svelte';
 	import CodexRange from './CodexRange.svelte';
 	import FitShip from './FitShip.svelte';
+	import AbilityList from './AbilityList.svelte';
+	import { kitOf } from '$lib/data/orbitalVelocity/fighterKits';
 	import OutfitPurchase, { STORAGE, type OutfitPlace } from './OutfitPurchase.svelte';
 	import {
 		amount,
@@ -188,6 +190,7 @@
 	let slot = $state(-1);
 
 	let hardpoints = $derived(namedHardpoints(ship.shipClass));
+	let kit = $derived(kitOf(ship.shipClass));
 	let space = $derived(spaceOf(ship.shipClass, ship));
 	let used = $derived(spaceUsed(ship));
 
@@ -820,7 +823,12 @@
 
 <div class="flex min-h-0 flex-1 flex-col gap-3 pb-4 max-xl:overflow-y-auto max-sm:px-4 sm:px-5">
 	<PlaceTabs tabs={parts} bind:tab={() => part, open} label="Outfitter" icon={partIcon} />
-	{#if fitTab}
+	{#if fitTab && kit && fitTab.mounts.includes('secondary')}
+		<div class="mx-auto flex w-full max-w-2xl flex-col gap-3 xl:overflow-y-auto">
+			<p class="m-0">What the keys do on a fighter is part of the ship, so it can’t be changed.</p>
+			<AbilityList {kit} />
+		</div>
+	{:else if fitTab}
 		<FitShip
 			tab={fitTab}
 			tabs={fitTabs}

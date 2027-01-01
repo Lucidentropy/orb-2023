@@ -131,6 +131,7 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 			'blockade-runner': 1,
 			zenith: 1,
 			sledge: 1,
+			kraken: 0.5,
 			sextant: 1
 		},
 		fleets: ['heavy-fighter', 'corvette']
@@ -143,6 +144,7 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 			destroyer: 2,
 			gunboat: 2,
 			fighter: 2,
+			bobcat: 1,
 			truncheon: 3,
 			chandler: 2,
 			warden: 2,

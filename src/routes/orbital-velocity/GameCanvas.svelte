@@ -101,6 +101,7 @@
 		weaponsOn,
 		type MountedWeapon
 	} from '$lib/data/orbitalVelocity/outfits';
+	import { abilityAt, kitOf } from '$lib/data/orbitalVelocity/fighterKits';
 	import { rangeOf, WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 	import {
 		emptySandbox,
@@ -501,6 +502,13 @@
 		wavesOf
 	} from '$lib/data/orbitalVelocity/tribute';
 	import { Cloak, hasCloak, NpcCloaks } from './cloak';
+	import {
+		ABILITY_RESERVE,
+		FighterAbilities,
+		HOLD_FOR_MINE,
+		KIT_BOOST,
+		ROCKET
+	} from './fighterAbilities';
 	import { jammingText, npcJamming } from '$lib/data/orbitalVelocity/jamming';
 	import { isFlightAction, SLOT_ACTIONS } from '$lib/data/orbitalVelocity/keyBindings';
 	import { type Crate, crateName, Crates, crateText } from './crates';
@@ -526,6 +534,7 @@
 	import { setSharedEdits } from '$lib/data/orbitalVelocity/gameEdits';
 	import { setRoamers } from '$lib/data/orbitalVelocity/roamers';
 	import { ImpactFlares, showImpact } from './impacts';
+	import { drawPortal } from './shotDrawing';
 	import { DefenseTurrets } from './defenseTurrets';
 	import { actionFor, actionInWindow, controls, keyName } from './controls.svelte';
 	import HowToPlay from './HowToPlay.svelte';
@@ -1254,6 +1263,10 @@
 			mount === 'secondary' ? [index] : []
 		)
 	);
+	let kit = $derived(kitOf(ownShip.shipClass));
+	const abilities = new FighterAbilities();
+	/** Until a bomb's key counts as held, which lays a mine instead. */
+	let bombHeld: ReturnType<typeof setTimeout> | null = null;
 	/** Which of them have their key down, and which were pressed since the last frame. */
 	const slotsHeld: boolean[] = [];
 	const slotsTapped: boolean[] = [];
@@ -1266,7 +1279,7 @@
 	/** What the internals count as for the text on those tiles while the ship has no power. */
 	const DEAD_TEXT = 0.5;
 	/** How the secondaries and the ship's craft are doing, for their tiles. */
-	let slotsNow = $state.raw<SlotNow[]>([]);
+	let slotsNow = $state.raw<(SlotNow | null)[]>([]);
 	let craftNow = $state.raw<CraftNow | null>(null);
 	let slotsHeight = $state(0);
 	let slotsDead = $state(false);
@@ -1293,12 +1306,16 @@
 		!port &&
 			!inHyperspace &&
 			!menuOpen &&
-			(gearShip || minesAside || secondaries.length > 0 || !!wingOf(shipClass).most)
+			(gearShip || minesAside || !!kit || secondaries.length > 0 || !!wingOf(shipClass).most)
 	);
 	$effect(() => {
 		if (!slotsShown) return;
 		const take = () => {
-			slotsNow = secondaries.map(slotNow);
+			slotsNow = kit
+				? abilities.tiles(cloak.on, condition.shield, (outfit) =>
+						shots.readyOf(ownShip.mounts.indexOf(outfit), WEAPONS[OUTFITS[outfit].weapon!])
+					)
+				: secondaries.map(slotNow);
 			craftNow = combat.craftNow();
 			slotsDead = condition.derelict;
 		};
@@ -2078,7 +2095,8 @@
 		heldFor.clear();
 		slotsHeld.length = slotsTapped.length = 0;
 		if (craftHeld) clearTimeout(craftHeld);
-		craftHeld = null;
+		if (bombHeld) clearTimeout(bombHeld);
+		craftHeld = bombHeld = null;
 		held = null;
 	}
 
@@ -2582,6 +2600,7 @@
 
 	/** A number key or its tile goes down or up. Holding one goes on firing. */
 	function pressSlot(slot: number, down: boolean) {
+		if (kit) return pressAbility(slot, down);
 		if (slot === CRAFT_SLOT) return pressCraft(down);
 		if (!down) {
 			slotsHeld[slot] = false;
@@ -2604,6 +2623,81 @@
 			return reply(`Out of ${AMMO[ammo].name.toLowerCase()}. Ports sell more`);
 		if (mounted.weapon.repairs && !worn()) return reply('Nothing for a repair bot to fix');
 		slotsHeld[slot] = slotsTapped[slot] = true;
+	}
+
+	/** What a fighter's number keys do, which its class decides. */
+	function pressAbility(slot: number, down: boolean) {
+		if (!kit) return;
+		const ability = abilityAt(kit)[slot];
+		if (ability === 'bomb') return pressBomb(down);
+		if (!down || !ability || port || jump || death) return;
+		if (condition.derelict) return reply(NO_POWER);
+		switch (ability) {
+			case 'fan':
+				abilities.fan = !abilities.fan;
+				return reply(abilities.fan ? 'Multi-fire on' : 'Multi-fire off');
+			case 'cloak':
+				return toggleCloak();
+			case 'antiwarp':
+				abilities.antiwarp = !abilities.antiwarp;
+				return reply(abilities.antiwarp ? 'Antiwarp on. Nobody near you can jump' : 'Antiwarp off');
+			case 'rocket':
+				if (abilities.lightRocket()) autopilot = null;
+				else if (!abilities.rocketing) reply('Out of rockets for now');
+				return;
+			case 'portal':
+				return usePortal();
+			default:
+				if (abilities.left(ability)) abilities.ask(ability);
+				else reply(`The ${ability} isn’t ready yet`);
+		}
+	}
+
+	/** A tap lets go of a bomb, and holding the key lays a mine. */
+	function pressBomb(down: boolean) {
+		if (!kit?.bomb || !kit.mine) return;
+		const { bomb, mine } = kit;
+		if (!down) {
+			if (!bombHeld) return;
+			clearTimeout(bombHeld);
+			bombHeld = null;
+			return askFor(bomb);
+		}
+		if (port || jump || death || bombHeld) return;
+		if (condition.derelict) return reply(NO_POWER);
+		bombHeld = setTimeout(() => {
+			bombHeld = null;
+			askFor(mine);
+		}, HOLD_FOR_MINE);
+	}
+
+	function askFor(outfit: keyof typeof OUTFITS & keyof typeof WEAPONS) {
+		if (condition.shield < (WEAPONS[outfit].energy ?? 0)) return reply('Not enough energy');
+		abilities.ask(outfit);
+	}
+
+	function usePortal() {
+		const portal = abilities.usePortal(me);
+		if (!portal) return reply('The portal isn’t ready yet');
+		shots.pulse(me, WEAPONS.antiwarp, 80);
+		if (portal === 'marked') return reply('Portal open. Press again to come back here');
+		autopilot = null;
+		follow = null;
+		Object.assign(me, { x: portal.x, y: portal.y });
+		shots.pulse(me, WEAPONS.antiwarp, 110);
+	}
+
+	/** Takes a fighter's abilities on, and lets go of whatever the ship has no energy for. */
+	function stepAbilities(dt: number) {
+		abilities.fit(kit);
+		if (!kit) return;
+		abilities.step(dt);
+		if (port || jump || condition.derelict) return abilities.leave();
+		const low = condition.shield <= toughnessOf(ownShip).shield * ABILITY_RESERVE;
+		if (abilities.antiwarp && low) {
+			abilities.antiwarp = false;
+			notify('Out of energy, and the antiwarp field drops');
+		}
 	}
 
 	/** Launches the ship's craft. Once they're out, a tap calls them close or sends them out again, and holding docks them. */
@@ -2833,6 +2927,7 @@
 				ships.covers(ship, x - ship.x, y - ship.y, shieldUp(id, ship))
 			)?.[0] ?? null;
 		const launches = (index: number) => {
+			if (kit) return abilities.launches(ownShip.mounts[index] ?? undefined, firing);
 			const slot = secondaries.indexOf(index);
 			return !!(slotsHeld[slot] || slotsTapped[slot]);
 		};
@@ -2846,11 +2941,13 @@
 						? ({ weapon }: MountedWeapon) => weapon.shot === 'mining' || !!weapon.mends
 						: firing,
 			secondaries: launches,
-			allows: ({ weapon }: MountedWeapon) => !(weapon.repairs && fixed),
+			allows: ({ weapon, mount }: MountedWeapon) =>
+				!(weapon.repairs && fixed) && !(kit && abilities.fan && mount === 'gun'),
 			loaded: (mounted: MountedWeapon) => !!cycler || magazine.loaded(mounted)
 		};
 		const launching = weapons.some(
-			({ weapon, index }) => weapon.secondary && !weapon.repairs && launches(index)
+			({ weapon, index }) =>
+				weapon.secondary && !weapon.repairs && weapon.id !== 'decoy' && launches(index)
 		);
 		if (firing || launching) leftAloneUntil = 0;
 		if (cloak.on && (firing || launching)) dropCloak('Firing gives you away');
@@ -2860,8 +2957,19 @@
 		);
 		slotsTapped.length = 0;
 		if (!cycler) {
-			for (const index of magazine.watch(shots, weapons, dt, heat.power * (1 + bonus('power'))))
+			for (const index of magazine.watch(shots, weapons, dt, heat.power * (1 + bonus('power')))) {
 				if (magazine.roundsOf(index)) spentRounds[index] = (spentRounds[index] ?? 0) + 1;
+				const weapon = kit && weapons.find((one) => one.index === index)?.weapon;
+				if (!weapon) continue;
+				abilities.fired(weapon.id, me);
+				if (weapon.kick) {
+					me.vx -= Math.sin(me.angle) * weapon.kick;
+					me.vy += Math.cos(me.angle) * weapon.kick;
+				}
+				if (!weapon.push) continue;
+				combat.shove(me, weapon.blast ?? 0, weapon.push);
+				otherShots.shove(me, weapon.blast ?? 0, weapon.push);
+			}
 			warmByFiring(condition.heat, magazine.drawn);
 			for (const index of magazine.emptied())
 				notify(`The ${(mountName(ownShip, index) ?? 'weapon').toLowerCase()} is out of rounds`);
@@ -2909,6 +3017,10 @@
 							ships.covers(me, x - me.x, y - me.y, condition.shield > 0)
 					};
 		fightable = !!foe;
+		if (foe && abilities.decoy) {
+			const { x, y, vx, vy, angle } = abilities.decoy.ship;
+			Object.assign(foe, { x, y, vx, vy, angle });
+		}
 		const settled = jump ? null : foe;
 		if (others.length)
 			showHits(
@@ -3823,7 +3935,11 @@
 				press(key, down) {
 					if (key === 'boost' && down && !keys.boost) boost();
 					if (key in keys) keys[key as keyof typeof keys] = down;
-					else slotsHeld[Number(key) - 1] = down;
+					else {
+						const slot = Number(key) - 1;
+						if (kit && down !== !!slotsHeld[slot]) pressAbility(slot, down);
+						slotsHeld[slot] = down;
+					}
 				},
 				release: releaseKeys,
 				respawn,
@@ -4147,6 +4263,10 @@
 					health - condition.health + condition.breach - breach,
 					hit.by
 				);
+				if (weapon.push) {
+					me.vx += Math.sin(hit.angle) * weapon.push;
+					me.vy -= Math.cos(hit.angle) * weapon.push;
+				}
 				if (!quiet && cloak.on && effectsOf(ownShip).cloak?.breaksOnHit)
 					dropCloak('The hit knocks the cloak off');
 				if (quiet) continue;
@@ -4173,6 +4293,7 @@
 				: hit.by && (weapon.pullsShips || !combat.isEscort(hit.by))
 					? combat.splashed(hit.ship, struck, weapon, share, hit.by, zoneOf(struck, x, y))
 					: combat.struck(hit.ship, struck, weapon, share, inReach(), zoneOf(struck, x, y));
+			if (weapon.push) combat.throwBack(hit.ship, hit.angle, weapon.push);
 			if (weapon.pullsShips && !hit.by) combat.pull(hit.ship, me, (weapon.tractor ?? 0) * share);
 			if (quiet) continue;
 			if (own) sawFight();
@@ -5472,6 +5593,12 @@
 				}))
 			}
 		];
+		if (kit && pad.active)
+			aboard.push({
+				label: abilities.portal ? 'Back through the portal' : 'Open a portal',
+				icon: RADIAL_ICONS.vent,
+				action: usePortal
+			});
 		if (gameRules.allFade || fitted.fade || fitted.cloak)
 			aboard.push({
 				label: !fitted.cloak ? 'Fade' : cloak.on ? 'Drop cloak' : 'Cloak',
@@ -7280,7 +7407,7 @@
 	function toggleCloak() {
 		if (cloak.on) return dropCloak('Cloak off');
 		cloak.toggle();
-		reply(`Cloaking. Firing drops it, and it runs until you press ${keyName('cloak')} again`);
+		reply(`Cloaking. Firing drops it, and it runs until you press ${keyName(kit ? SLOT_ACTIONS[1] : 'cloak')} again`);
 	}
 
 	/** Runs the cloak: it burns fuel or shield as it goes, and whoever was after the ship loses it. */
@@ -7292,10 +7419,16 @@
 		if (device.fuel && condition.fuel <= 0) return dropCloak('Out of fuel, and the cloak drops');
 		if (device.dropsShield) condition.shield = 0;
 		else if (device.shield) {
-			condition.shield -= toughnessOf(ownShip).shield * device.shield * dt;
-			if (condition.shield <= 0) {
-				condition.shield = 0;
-				dropCloak('The shroud has run the shield flat, and drops');
+			const full = toughnessOf(ownShip).shield;
+			condition.shield -= full * device.shield * dt;
+			if (onEnergy()) condition.rest = Math.max(condition.rest ?? 0, 0.5);
+			if (condition.shield <= (kit ? full * ABILITY_RESERVE : 0)) {
+				condition.shield = Math.max(0, condition.shield);
+				dropCloak(
+					kit
+						? 'Out of energy, and the cloak drops'
+						: 'The shroud has run the shield flat, and drops'
+				);
 			}
 		}
 	}
@@ -8666,6 +8799,7 @@
 	 */
 	function repair(rounds: SavedShip['rounds'] | null = magazine.left, internals = 1) {
 		condition.restore(ownShip, internals);
+		abilities.reset();
 		if (internals === 1) malfunctions.clear();
 		const left = rounds?.some((count) => count !== null) ? rounds : undefined;
 		if (rounds === null) spentRounds = [];
@@ -9881,6 +10015,7 @@
 		malfunction(dt);
 		if (fade.step(dt)) combat.forget();
 		stepCloak(dt);
+		stepAbilities(dt);
 		watchFollowJump();
 		watchOnward();
 		if (jump) {
@@ -9948,20 +10083,20 @@
 		const straight = hasRetros || inertialess;
 		const quirks = { brakes: straight, dampeners: inertiaDampeners, inertialess };
 		stepPerils(dt, { acceleration, maxSpeed, turnRate, ...quirks });
-		const chaseReverse = !!chaseFrame && !hasRetros;
-		const reverseThrust = chaseReverse && keys.reverse && !keys.thrust && !boosting;
+		const backsUp = (!!chaseFrame && !hasRetros) || (!!kit && !straight);
+		const reverseThrust = backsUp && keys.reverse && !keys.thrust && !boosting;
 		const slowing =
-			!chaseReverse && straight && keys.reverse && !keys.thrust && brake(me, acceleration, dt);
+			!backsUp && straight && keys.reverse && !keys.thrust && brake(me, acceleration, dt);
 		me.retro = hasRetros && slowing;
 		const turning = !!stick || keys.left || keys.right;
-		if (!chaseReverse && keys.reverse && !straight && !turning && Math.hypot(me.vx, me.vy) > 1) {
+		if (!backsUp && keys.reverse && !straight && !turning && Math.hypot(me.vx, me.vy) > 1) {
 			const retro = Math.atan2(-me.vx, me.vy);
 			const turn = shortestTurn(me.angle, retro);
 			me.angle += Math.sign(turn) * Math.min(Math.abs(turn), turnRate * dt);
 		}
 		const led = !!leadTo && lead(me, flown, leadTo, dt, inertialess);
-		me.thrust = keys.thrust || going || led || boosting;
-		me.boost = boosting;
+		me.thrust = keys.thrust || going || led || boosting || abilities.rocketing;
+		me.boost = boosting || abilities.rocketing;
 		stepFollow(dt, flown);
 		if (jump) return;
 		if (autopilot) {
@@ -10005,7 +10140,11 @@
 			me.vx *= kept;
 			me.vy *= kept;
 		}
-		const push = me.boost ? AFTERBURNER : { acceleration: 1, speed: 1 };
+		const push = abilities.rocketing
+			? ROCKET
+			: me.boost
+				? { ...AFTERBURNER, ...(kit && { acceleration: KIT_BOOST }) }
+				: { acceleration: 1, speed: 1 };
 		const before = chaseFrame && { x: me.x, y: me.y };
 		fly(me, acceleration * push.acceleration, maxSpeed * push.speed, dt, reverseThrust);
 		const speed = Math.hypot(me.vx, me.vy);
@@ -11280,6 +11419,16 @@
 				const { sun } = shipLightAt(system, pose.x, pose.y);
 				zoomed(() => whales?.draw(pose, sun, cx, cy, wide, tall));
 			}
+			const { decoy } = abilities;
+			if (decoy && !inHyperspace && !inPort) {
+				const { ship, left } = decoy;
+				const light = shipLightAt(system, ship.x, ship.y);
+				zoomed(() => {
+					stage.translate(cx + ship.x, cy + ship.y);
+					stage.alpha = 0.8 * Math.min(1, left);
+					ships.draw('decoy', ship, 0, 0, ownPaint(), light);
+				});
+			}
 			const past = anomaly?.id === 'echo' && wake[0]?.at <= time.now() - ECHO_DELAY * 1000;
 			if (past) {
 				const { ship } = wake[0];
@@ -11695,6 +11844,7 @@
 				shots.addShots(stage, cx, cy);
 				combat.addShots(stage, cx, cy);
 				otherShots.addShots(stage, cx, cy);
+				if (abilities.portal) drawPortal(stage.lights, cx, cy, abilities.portal);
 				flares.draw(stage.lights, cx, cy);
 				wrecks.addLights(stage, cx, cy);
 				for (const [id, ship] of [[myId, me] as const, ...shown]) {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		isBuiltIn,
 		mountName,
 		MOUNTS,
 		OUTFITS,
@@ -424,7 +425,7 @@
 	/** What can be done with something on the ship: on a hardpoint, or inside. */
 	function menuFor(id: OutfitId, index?: number): SpaceMenuItem[] {
 		const fit = index === undefined ? without(ship, id) : mounted(ship, index, null);
-		if (index === undefined && cantRemove(ship, holdings, id)) return look(id);
+		if ((index === undefined || isBuiltIn(id)) && cantRemove(ship, holdings, id)) return look(id);
 		const moves =
 			index === undefined
 				? []
@@ -585,12 +586,13 @@
 	{:else if item}
 		{@const { id, mount } = item}
 		{@const index = mount ? slot : undefined}
-		{@const why = mount ? null : cantRemove(ship, holdings, id)}
+		{@const fixed = isBuiltIn(id)}
+		{@const why = mount && !fixed ? null : cantRemove(ship, holdings, id)}
 		{@const fit = index === undefined ? without(ship, id) : mounted(ship, index, null)}
 		{#if why}<p class="m-0 text-(--orb-warning)">{why}.</p>{/if}
 		{#if moving}<p class="m-0 text-white">Now pick where it goes.</p>{/if}
 		<div class="flex flex-wrap gap-1.5">
-			{#if mount && slotsFor(ship, id).length > 1}
+			{#if mount && !fixed && slotsFor(ship, id).length > 1}
 				<button
 					class="game-btn-secondary game-btn-small"
 					aria-pressed={moving}

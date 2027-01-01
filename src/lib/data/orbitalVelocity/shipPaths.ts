@@ -97,7 +97,7 @@ export const SHIP_PATHS: ShipPath[] = [
 		ships: [
 			['shuttle', 'No guns, so leave the bounties alone and do deliveries first.'],
 			['doorstop', 'Cheap, with two guns and thick armor. Good for pirates who fly alone.'],
-			['gunboat', 'Tougher, and its turret covers you while you turn around.'],
+			['gunboat', 'Tougher, with bombs that stun and a field that keeps your bounty from jumping away.'],
 			['corvette', 'A small warship that can take on a group.'],
 			['destroyer', 'Long guns up front and turrets for everything else.'],
 			['cruiser', 'Turrets all over, so it doesn’t matter much which way it’s pointing.']

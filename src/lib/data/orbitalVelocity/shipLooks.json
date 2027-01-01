@@ -85,6 +85,11 @@
 		"finish": 2,
 		"panelLines": 0.12
 	},
+	"bobcat": {
+		"finish": 1,
+		"wear": 0.13,
+		"panelLines": 0.32
+	},
 	"heavy-fighter": {
 		"panelLines": 0.3
 	},
@@ -254,6 +259,10 @@
 		"texture": 0.5,
 		"panelLines": 0,
 		"wear": 0
+	},
+	"kraken": {
+		"panelLines": 0.55,
+		"wear": 0.12
 	},
 	"zenith": {
 		"panelLines": 0.55,

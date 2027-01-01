@@ -52,7 +52,9 @@
 		shipNameOf,
 		whereStored
 	} from '$lib/data/orbitalVelocity/hangar';
+	import { kitOf } from '$lib/data/orbitalVelocity/fighterKits';
 	import { OUTFITS } from '$lib/data/orbitalVelocity/outfits';
+	import AbilityList from './AbilityList.svelte';
 	import { PICTURES } from '$lib/data/orbitalVelocity/pictures';
 	import { shipDiscountAt } from '$lib/data/orbitalVelocity/law';
 	import { apartWith } from '$lib/data/orbitalVelocity/systems';
@@ -969,7 +971,12 @@
 						{@render section('protecting', 'Protection', protecting)}
 						{#snippet arming()}
 							<Gauges gauges={weapons} />
-							<p class="m-0 text-orb-muted">Secondaries: {ship.specs.secondaries}</p>
+							{@const kit = kitOf(ship.id)}
+							{#if kit}
+								<AbilityList {kit} />
+							{:else}
+								<p class="m-0 text-orb-muted">Secondaries: {ship.specs.secondaries}</p>
+							{/if}
 						{/snippet}
 						{@render section('arming', 'Weapons', arming)}
 						{#snippet holding()}

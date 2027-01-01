@@ -626,6 +626,7 @@ interface Motion {
 	at: number;
 	heading: number;
 	throttle: number;
+	wingSweep: number;
 	/** -1 is a full left turn, 1 a full right one. */
 	lean: number;
 	/** One per engine, for the shape they were made for. */
@@ -1442,12 +1443,13 @@ export class ShipRenderer {
 	}
 
 	/** Eases a ship's engines and roll. Both follow from its updates, so other players' ships get them too. */
-	private move(id: string, ship: ShipState, turnRate: number): Motion {
+	private move(id: string, ship: ShipState, { turnRate, maxSpeed }: ShipClass['stats']): Motion {
 		const now = performance.now();
 		const motion = this.motions.get(id) ?? {
 			at: now,
 			heading: ship.angle,
 			throttle: 0,
+			wingSweep: 0,
 			lean: 0,
 			hits: [],
 			spots: [],
@@ -1471,6 +1473,9 @@ export class ShipRenderer {
 			const time = lit ? LIGHT_TIME : THROTTLE_TIME;
 			motion.throttle += ((burning ? 1 : 0) - motion.throttle) * ease(time);
 			motion.lean += (Math.max(-1, Math.min(1, turning)) - motion.lean) * ease(LEAN_TIME);
+			const speedShare = Math.hypot(ship.vx, ship.vy) / maxSpeed;
+			const sweep = ship.landed ? 0 : Math.max(0, Math.min(1, (speedShare - 0.35) / 0.55));
+			motion.wingSweep += (sweep - motion.wingSweep) * ease(0.65);
 			motion.at = now;
 			motion.heading = ship.angle;
 		}
@@ -1538,7 +1543,7 @@ export class ShipRenderer {
 		const fancy = this.worn.get(id)?.exhaust;
 		const styles = fancy ? this.fancyFor(shipClass, fancy) : this.stylesFor(shipClass);
 		const { exhaust } = styles;
-		const motion = this.move(id, ship, stats.turnRate);
+		const motion = this.move(id, ship, stats);
 		if (motion.trailsFor !== shape) {
 			motion.trails = shape.engines.map(() => new Trail(styles.trail));
 			motion.retros = (shape.retros ?? []).map(() => new Trail(RETRO_TRAIL));
@@ -1747,7 +1752,7 @@ export class ShipRenderer {
 		heading = this.drawnHeading(ship.angle)
 	): [number, number] {
 		const { stats } = this.ships[ship.shipClass];
-		const { lean } = this.move(id, ship, stats.turnRate);
+		const { lean } = this.move(id, ship, stats);
 		this.setRotation(heading, this.rolls && !this.wrecks.has(id) ? lean * stats.lean : 0, view);
 		const [px, py, pz] = this.place([x, y, z]);
 		const half = stats.length / 2;
@@ -1807,7 +1812,7 @@ export class ShipRenderer {
 		const built = this.builtYet(id, shipClass);
 		if (!built) return;
 		const { look, shape } = built;
-		const motion = this.move(id, ship, stats.turnRate);
+		const motion = this.move(id, ship, stats);
 		const wreck = this.wrecks.get(id);
 		if (wreck?.shown === 0) return;
 		const pieces = wreck?.loose ? this.piecesOfBuilt(built, shipClass) : null;
@@ -1945,9 +1950,11 @@ export class ShipRenderer {
 				const seconds = isCalm() || !powered ? 0 : performance.now() / 1000;
 				gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
 				gl.bindVertexArray(turners.mesh.vertices);
-				shape.turning!.forEach(({ at, speed }, i) => {
+				shape.turning!.forEach(({ at, speed, sweep }, i) => {
 					const from = turners.ends[i - 1] ?? 0;
-					gl.uniform3f(this.uniforms['hull.uTurn'], ...at, (seconds * speed) % (Math.PI * 2));
+					const angle =
+						speed === undefined ? motion.wingSweep * sweep : (seconds * speed) % (Math.PI * 2);
+					gl.uniform3f(this.uniforms['hull.uTurn'], ...at, angle);
 					this.drawMesh(turners.mesh, from, turners.ends[i] - from);
 				});
 				gl.uniform3f(this.uniforms['hull.uTurn'], 0, 0, 0);

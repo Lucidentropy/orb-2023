@@ -520,6 +520,8 @@ const NEEDS_MENDING = 0.97;
 const SCRAMBLED_AIM = 0.3;
 
 const LAUNCHES = new Set(['rocket', 'missile', 'torpedo', 'bomb']);
+/** The heaviest ship, in tons, that a repel throws back at full speed. */
+const THROWN_MASS = 60;
 
 /** The share of a carrier's craft that guard it, with point defense, rather than attack. */
 const GUARDS = 0.25;
@@ -3414,6 +3416,20 @@ export class NpcCombat {
 		return { on: shield > 0 ? 'shield' : 'hull', provoked: false };
 	}
 
+	/** Throws the shots near a place away from it. */
+	shove(from: { x: number; y: number }, reach: number, push: number): void {
+		for (const { shots } of this.fighters.values()) shots.shove(from, reach, push);
+	}
+
+	/** Throws a ship that's run here off its course toward `angle`. A heavy one hardly moves. */
+	throwBack(id: string, angle: number, push: number): void {
+		const fighter = this.fighters.get(id);
+		if (!fighter?.flown || fighter.remote) return;
+		const speed = push * Math.min(1, THROWN_MASS / fighter.mass);
+		fighter.flown.vx += Math.sin(angle) * speed;
+		fighter.flown.vy -= Math.cos(angle) * speed;
+	}
+
 	/** What the player's side did to ships that others run, since this was last asked. */
 	takeHits(): FightHit[] {
 		const { hits } = this;
@@ -3430,6 +3446,11 @@ export class NpcCombat {
 		const zone = hit.zone ?? undefined;
 		if (from) this.splashed(id, fighter.flown, weapon, share, from, zone);
 		else this.struck(id, fighter.flown, weapon, share, around, zone, by);
+		const thrower = weapon.push && !from && around.find(([other]) => other === by)?.[1];
+		if (weapon.push && thrower) {
+			const { x, y } = fighter.flown;
+			this.throwBack(id, Math.atan2(x - thrower.x, thrower.y - y), weapon.push);
+		}
 		const puller = weapon.pullsShips && !from && around.find(([other]) => other === by)?.[1];
 		if (puller) this.pull(id, puller, (weapon.tractor ?? 0) * share);
 	}

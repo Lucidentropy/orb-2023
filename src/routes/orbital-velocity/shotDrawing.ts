@@ -9,6 +9,7 @@ import type { Stage } from './stage';
 type ShotStage = Pick<Stage, 'lights' | 'blasts' | 'shotModels'>;
 
 const WHITE: LinearColor = [1, 1, 1];
+const PORTAL: LinearColor = [0.45, 0.35, 1];
 const AMBER: LinearColor = [1, 0.5, 0.08];
 const TORCH: LinearColor = [0.3, 0.75, 1];
 const STEEL: LinearColor = [0.55, 0.55, 0.6];
@@ -328,6 +329,26 @@ function drawBody(stage: ShotStage, cx: number, cy: number, shot: DrawnShot): vo
 }
 
 /** Adds one beam, where the middle of the system is at (`cx`, `cy`). `seconds` only keeps things moving. */
+/** The way back that a fighter's pilot left open, which shrinks as it runs out. */
+export function drawPortal(
+	lights: Lights,
+	cx: number,
+	cy: number,
+	{ x, y, left }: { x: number; y: number; left: number }
+): void {
+	const size = 16 + Math.min(1, left / 90) * 14;
+	const [px, py] = [cx + x, cy + y];
+	const turn = left * 2.4;
+	lights.glow(px, py, size * 1.5, PORTAL, 0.35);
+	lights.ring(px, py, size, PORTAL, 1);
+	lights.ring(px, py, size * (0.45 + 0.1 * Math.sin(left * 5)), PORTAL, 0.6);
+	for (let arm = 0; arm < 3; arm++) {
+		const at = turn + (arm * Math.PI * 2) / 3;
+		const [ax, ay] = [Math.cos(at) * size, Math.sin(at) * size];
+		lights.add('soft', px + ax * 0.45, py + ay * 0.45, px + ax, py + ay, 3, PORTAL, 0.9);
+	}
+}
+
 /** An amber light going around on a ship that's at work. */
 export function drawBeacon(lights: Lights, x: number, y: number, way: number): void {
 	const toward = Math.max(0, Math.sin(way)) ** 4;

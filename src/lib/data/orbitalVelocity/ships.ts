@@ -10,6 +10,8 @@ import {
 	DUSTSKIM,
 	UMBILICAL
 } from './portWorkboats';
+import { BOBCAT } from './bobcat';
+import { kraken } from './kraken';
 import { freelancer } from './freelancer';
 import { nightDial } from './nightDial';
 import { rockAuger } from './rockAuger';
@@ -189,6 +191,8 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	scout: shipClass(SCOUT),
 	courier: shipClass(COURIER),
 	fighter: shipClass(FIGHTER),
+	bobcat: shipClass(BOBCAT),
+	kraken: shipClass(kraken),
 	'heavy-fighter': shipClass(HEAVY_FIGHTER),
 	gunboat: shipClass(GUNBOAT),
 	miner: shipClass(MINER),

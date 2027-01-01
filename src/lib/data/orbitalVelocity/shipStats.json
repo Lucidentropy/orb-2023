@@ -119,23 +119,37 @@
 		"length": 70
 	},
 	"fighter": {
-		"maxSpeed": 860,
-		"acceleration": 600,
-		"turnRate": 5.1487,
+		"maxSpeed": 960,
+		"acceleration": 710,
+		"turnRate": 3.6,
+		"lean": 1.1,
+		"length": 50
+	},
+	"kraken": {
+		"maxSpeed": 690,
+		"acceleration": 460,
+		"turnRate": 3.3,
+		"lean": 0.8,
+		"length": 64
+	},
+	"bobcat": {
+		"maxSpeed": 690,
+		"acceleration": 510,
+		"turnRate": 3.6,
 		"lean": 1.1,
 		"length": 50
 	},
 	"heavy-fighter": {
-		"maxSpeed": 700,
-		"acceleration": 460,
-		"turnRate": 3.4907,
+		"maxSpeed": 780,
+		"acceleration": 520,
+		"turnRate": 3.3,
 		"lean": 0.75,
 		"length": 60
 	},
 	"gunboat": {
-		"maxSpeed": 600,
-		"acceleration": 360,
-		"turnRate": 2.9671,
+		"maxSpeed": 780,
+		"acceleration": 490,
+		"turnRate": 3.2,
 		"lean": 0.7,
 		"length": 64
 	},
@@ -434,9 +448,9 @@
 		"length": 74
 	},
 	"doorstop": {
-		"maxSpeed": 480,
-		"acceleration": 340,
-		"turnRate": 3.3161,
+		"maxSpeed": 600,
+		"acceleration": 330,
+		"turnRate": 3.1,
 		"lean": 0.7,
 		"length": 40
 	},
@@ -448,9 +462,9 @@
 		"length": 46
 	},
 	"zenith": {
-		"maxSpeed": 960,
-		"acceleration": 660,
-		"turnRate": 2.8798,
+		"maxSpeed": 870,
+		"acceleration": 620,
+		"turnRate": 3.4,
 		"lean": 0.9,
 		"length": 60
 	},
@@ -462,9 +476,9 @@
 		"length": 42
 	},
 	"sledge": {
-		"maxSpeed": 460,
-		"acceleration": 240,
-		"turnRate": 1.9199,
+		"maxSpeed": 540,
+		"acceleration": 285,
+		"turnRate": 3.1,
 		"lean": 0.5,
 		"length": 88
 	},

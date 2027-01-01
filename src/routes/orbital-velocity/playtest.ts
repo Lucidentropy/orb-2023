@@ -15,7 +15,7 @@ const CLOSE_IN = 260;
 const PAST_RANGE = 150;
 
 const KEYS = ['left', 'right', 'thrust', 'reverse', 'fire', 'boost'] as const;
-export type PlaytestKey = (typeof KEYS)[number] | '1' | '2' | '3' | '4';
+export type PlaytestKey = (typeof KEYS)[number] | '1' | '2' | '3' | '4' | '5';
 
 /** A place that moves. */
 interface Mover {
@@ -195,7 +195,7 @@ export function playtest(game: PlaytestGame) {
 			await game.begin();
 			const down = [keys].flat();
 			const unknown = down.find(
-				(key) => !([...KEYS, '1', '2', '3', '4'] as string[]).includes(key)
+				(key) => !([...KEYS, '1', '2', '3', '4', '5'] as string[]).includes(key)
 			);
 			if (unknown) throw new Error(`No key "${unknown}"`);
 			const result = await time

@@ -110,6 +110,8 @@ export type ShipClassId =
 	| 'scout'
 	| 'courier'
 	| 'fighter'
+	| 'bobcat'
+	| 'kraken'
 	| 'light-freighter'
 	| 'heavy-fighter'
 	| 'kestrel'
@@ -1587,8 +1589,9 @@ export interface ShipShape {
 	centerHull?: ModelPart[];
 	/** Parts that turn around the ship's long axis, and how fast, in radians per second. */
 	spinning?: { parts: ModelPart[]; speed: number };
-	/** Parts that turn flat on the deck, like a radar: around a line straight up through `at`, in radians per second. */
-	turning?: { parts: ModelPart[]; at: [number, number]; speed: number }[];
+	/** Parts that turn flat on the deck around a line straight up through their pivot. */
+	turning?: ({ parts: ModelPart[]; at: [number, number] } &
+		({ speed: number; sweep?: never } | { speed?: never; sweep: number }))[];
 	/** Arms that reach for the wreck its salvage arms work on. */
 	arms?: ShipArm[];
 	/** Rollers that turn while its gear is on, around a line across the ship through `at` (y, z), in radians per second. */
@@ -1648,6 +1651,18 @@ export interface Hardpoint {
 }
 
 export type WeaponId =
+	| 'yellow-bolt'
+	| 'blue-bolt'
+	| 'blue-fan'
+	| 'slow-bomb'
+	| 'fast-bomb'
+	| 'emp-bomb'
+	| 'cockpit-mine'
+	| 'cockpit-emp-mine'
+	| 'burst'
+	| 'repel'
+	| 'antiwarp'
+	| 'decoy'
 	| 'laser'
 	| 'pulse-laser'
 	| 'heavy-laser'
@@ -2085,6 +2100,16 @@ export interface Weapon {
 	/** More colors for shots that have several, after `color`. */
 	colors?: LinearColor[];
 	sting?: ShieldSting;
+	/** What a shot takes out of a fighter's bar, where that isn't by its damage. */
+	energy?: number;
+	/** Pixels per second it throws a small ship away at. */
+	push?: number;
+	/** Pixels per second that firing it throws its own ship back at. */
+	kick?: number;
+	/** Seconds after it's fired before it can hit anything. */
+	arms?: number;
+	/** Goes off around the ship, so there's nothing to aim. */
+	around?: boolean;
 }
 
 /** How one kind of damage shows, and what it's called. */
@@ -2125,6 +2150,18 @@ export interface WeaponEdition {
 }
 
 export type OutfitId =
+	| 'yellow-bolt'
+	| 'blue-bolt'
+	| 'blue-fan'
+	| 'slow-bomb'
+	| 'fast-bomb'
+	| 'emp-bomb'
+	| 'cockpit-mine'
+	| 'cockpit-emp-mine'
+	| 'burst'
+	| 'repel'
+	| 'antiwarp'
+	| 'decoy'
 	| 'laser'
 	| 'laser-turret'
 	| 'point-defense'

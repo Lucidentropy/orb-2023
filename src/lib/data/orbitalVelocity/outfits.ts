@@ -22,6 +22,7 @@ import type {
 	WeaponEditionId
 } from '$lib/types/orbitalVelocity';
 import { ROCK_HITS } from './asteroids';
+import { FIGHTER_KITS, KIT_SHIPS, kitLaunchers, kitOf } from './fighterKits';
 import { jamTogether } from './jamming';
 import { isObject } from './lookTuning';
 import { SHIPS } from './ships';
@@ -68,6 +69,13 @@ export function mapReach(ship: SavedShip, systemId: string): number {
 	const reach = region && zoneMaps.includes(region) ? Math.max(ZONE_MAP_REACH, charts) : charts;
 	return SHIPS[ship.shipClass].career === 'explorer' ? Math.max(EXPLORER_REACH, reach + 1) : reach;
 }
+
+/** The fighters that something is built into. */
+const shipsWith = (outfit: OutfitId): ShipClassId[] =>
+	KIT_SHIPS.filter((id) => {
+		const kit = FIGHTER_KITS[id]!;
+		return kit.bolt === outfit || kitLaunchers(kit).some((one) => one === outfit);
+	});
 
 /** The classes whose ships can carry a cloak. */
 const CLOAK_CAREERS: CareerId[] = [
@@ -1803,6 +1811,174 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		mount: null,
 		weapon: null,
 		effects: { passengers: 200 }
+	},
+	'yellow-bolt': {
+		id: 'yellow-bolt',
+		group: 'guns',
+		name: 'Yellow bullets',
+		description:
+			'The gun built into light fighters. Every bullet costs energy, out of the same bar as the shield.',
+		mass: 0,
+		price: 0,
+		mount: 'gun',
+		weapon: 'yellow-bolt',
+		onlyOn: shipsWith('yellow-bolt'),
+		notSold: true,
+		effects: {}
+	},
+	'blue-bolt': {
+		id: 'blue-bolt',
+		group: 'guns',
+		name: 'Blue bullets',
+		description:
+			'The gun built into the harder-hitting fighters. A third more damage a bullet than the yellow ones, and a third more energy.',
+		mass: 0,
+		price: 0,
+		mount: 'gun',
+		weapon: 'blue-bolt',
+		onlyOn: shipsWith('blue-bolt'),
+		notSold: true,
+		effects: {}
+	},
+	'blue-fan': {
+		id: 'blue-fan',
+		group: 'launchers',
+		name: 'Multi-fire',
+		description:
+			'Three blue bullets in a fan, in place of two ahead.',
+		mass: 0,
+		price: 0,
+		mount: 'secondary',
+		weapon: 'blue-fan',
+		onlyOn: shipsWith('blue-fan'),
+		notSold: true,
+		effects: {}
+	},
+	'slow-bomb': {
+		id: 'slow-bomb',
+		group: 'launchers',
+		name: 'Heavy bomb',
+		description:
+			'A big bomb that takes its time getting there.',
+		mass: 0,
+		price: 0,
+		mount: 'secondary',
+		weapon: 'slow-bomb',
+		onlyOn: shipsWith('slow-bomb'),
+		notSold: true,
+		effects: {}
+	},
+	'fast-bomb': {
+		id: 'fast-bomb',
+		group: 'launchers',
+		name: 'Fast bomb',
+		description:
+			'A bomb that leaves about three times as fast as the usual ones.',
+		mass: 0,
+		price: 0,
+		mount: 'secondary',
+		weapon: 'fast-bomb',
+		onlyOn: shipsWith('fast-bomb'),
+		notSold: true,
+		effects: {}
+	},
+	'emp-bomb': {
+		id: 'emp-bomb',
+		group: 'launchers',
+		name: 'EMP bomb',
+		description:
+			'Does little damage, and stops whatever it hits from getting energy back for a few seconds.',
+		mass: 0,
+		price: 0,
+		mount: 'secondary',
+		weapon: 'emp-bomb',
+		onlyOn: shipsWith('emp-bomb'),
+		notSold: true,
+		effects: {}
+	},
+	'cockpit-mine': {
+		id: 'cockpit-mine',
+		group: 'launchers',
+		name: 'Fighter mine',
+		description:
+			'Stays where it’s dropped and goes off beside whatever comes near.',
+		mass: 0,
+		price: 0,
+		mount: 'secondary',
+		weapon: 'cockpit-mine',
+		onlyOn: shipsWith('cockpit-mine'),
+		notSold: true,
+		effects: {}
+	},
+	'cockpit-emp-mine': {
+		id: 'cockpit-emp-mine',
+		group: 'launchers',
+		name: 'Fighter EMP mine',
+		description:
+			'Stays where it’s dropped, and stops whatever sets it off from getting energy back for a few seconds.',
+		mass: 0,
+		price: 0,
+		mount: 'secondary',
+		weapon: 'cockpit-emp-mine',
+		onlyOn: shipsWith('cockpit-emp-mine'),
+		notSold: true,
+		effects: {}
+	},
+	burst: {
+		id: 'burst',
+		group: 'launchers',
+		name: 'Burst',
+		description:
+			'A ring of bullets in every direction.',
+		mass: 0,
+		price: 0,
+		mount: 'secondary',
+		weapon: 'burst',
+		onlyOn: shipsWith('burst'),
+		notSold: true,
+		effects: {}
+	},
+	repel: {
+		id: 'repel',
+		group: 'launchers',
+		name: 'Repel',
+		description:
+			'Shoves ships, bullets and missiles away.',
+		mass: 0,
+		price: 0,
+		mount: 'secondary',
+		weapon: 'repel',
+		onlyOn: shipsWith('repel'),
+		notSold: true,
+		effects: {}
+	},
+	antiwarp: {
+		id: 'antiwarp',
+		group: 'launchers',
+		name: 'Antiwarp field',
+		description:
+			'Keeps every ship nearby out of hyperspace.',
+		mass: 0,
+		price: 0,
+		mount: 'secondary',
+		weapon: 'antiwarp',
+		onlyOn: shipsWith('antiwarp'),
+		notSold: true,
+		effects: {}
+	},
+	decoy: {
+		id: 'decoy',
+		group: 'launchers',
+		name: 'Decoy',
+		description:
+			'A copy of the ship that draws fire for a few seconds.',
+		mass: 0,
+		price: 0,
+		mount: 'secondary',
+		weapon: 'decoy',
+		onlyOn: shipsWith('decoy'),
+		notSold: true,
+		effects: {}
 	}
 };
 
@@ -1897,6 +2073,16 @@ export function hardpointsOf(id: ShipClassId): Hardpoint[] {
 		...turrets.slice(0, specs.turrets).map((at): Hardpoint => ({ mount: 'turret', at, size })),
 		...heavy.map((place): Hardpoint => ({ mount: 'heavy', ...place }))
 	];
+	const kit = kitOf(id);
+	if (kit) {
+		const nose = Math.max(...list.map(({ at }) => at[1]));
+		for (const gun of list) gun.outfit = kit.bolt;
+		for (const outfit of kitLaunchers(kit)) {
+			const { around, guidance } = WEAPONS[outfit];
+			const y = around ? 0 : guidance === 'bomb' ? -0.5 : nose;
+			list.push({ mount: 'secondary', at: [0, y, 0], size, outfit });
+		}
+	}
 	// Secondaries are inside the hull, and leave it from beside its other weapons.
 	const outlets = list.length ? list.map(({ at }) => at) : [[0, 0, 0] as Hardpoint['at']];
 	for (let i = 0; i < specs.secondaries; i++)
@@ -1967,8 +2153,15 @@ export function weaponsOn({
 	mounts,
 	editions
 }: Pick<SavedShip, 'shipClass' | 'mounts' | 'editions'>): MountedWeapon[] {
+	const kit = kitOf(shipClass);
 	const guard = guardOf(shipClass);
 	const fitted = hardpointsOf(shipClass).flatMap((hardpoint, index): MountedWeapon[] => {
+		if (kit && hardpoint.outfit) {
+			const weapon = WEAPONS[OUTFITS[hardpoint.outfit].weapon!];
+			const shots = hardpoint.mount === 'gun' || weapon.id === 'blue-fan';
+			const { reload, boltSpeed: speed } = kit;
+			return [{ ...hardpoint, index, weapon: shots ? { ...weapon, reload, speed } : weapon }];
+		}
 		const outfit = mounts[index];
 		const weapon = outfit && OUTFITS[outfit].weapon;
 		if (!weapon) return [];
@@ -2045,6 +2238,12 @@ const SLOW_TURN_RATE = 0.7;
 /** Slow ships with at least this many turrets give one up for a tractor turret if they have no place free. */
 const SPARES_A_TURRET = 8;
 
+/** Whether something is part of a fighter, which doesn't come off. */
+export const isBuiltIn = (id: OutfitId): boolean => shipsWith(id).length > 0;
+
+const builtIn = (id: ShipClassId): (OutfitId | null)[] | null =>
+	kitOf(id) ? hardpointsOf(id).map(({ outfit }) => outfit ?? null) : null;
+
 /**
  * What a ship of a class comes with: its main battery, and as much as its tier and role give it
  * (`tierArms`), as far as there's room. One with weapons of its own (`SHIP_ARMS`) carries those,
@@ -2052,6 +2251,8 @@ const SPARES_A_TURRET = 8;
  * turret if it has a place and room left for it, or in place of its cheapest one if it has many.
  */
 export function stockFit(id: ShipClassId): ShipFit {
+	const fixed = builtIn(id);
+	if (fixed) return { mounts: fixed, outfits: [] };
 	const ship = SHIPS[id];
 	const { upgradeSpace } = ship.specs;
 	const left = { gun: 0, turret: 0, heavy: 0, secondary: 0 };
@@ -2121,6 +2322,8 @@ export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 	const hardpoints = hardpointsOf(id);
 	const given: unknown[] = value.mounts;
 	if (given.length > hardpoints.length) return null;
+	const fixed = builtIn(id);
+	if (fixed?.some((outfit, i) => given[i] !== outfit)) return null;
 	const mounts: (OutfitId | null)[] = [];
 	for (const [i, { mount }] of hardpoints.entries()) {
 		const outfit = given[i] ?? null;
@@ -2176,7 +2379,7 @@ export function salvageFit(id: ShipClassId, value: unknown): { fit: ShipFit; lef
 	};
 	const hardpoints = hardpointsOf(id);
 	const left: Spare[] = [];
-	let fit: ShipFit = { mounts: hardpoints.map(() => null), outfits: [] };
+	let fit: ShipFit = { mounts: builtIn(id) ?? hardpoints.map(() => null), outfits: [] };
 	const withPiece = ({ id: outfit, edition }: Spare, slot: number | null): ShipFit | null => {
 		const { mount } = OUTFITS[outfit];
 		if (!mount) return readFit(id, { ...fit, outfits: [...fit.outfits, outfit] });
@@ -2196,6 +2399,15 @@ export function salvageFit(id: ShipClassId, value: unknown): { fit: ShipFit; lef
 	}
 	return { fit, left };
 }
+
+/** The cloak built into a fighter, which runs on its energy. */
+const KIT_CLOAK: CloakEffect = {
+	fuel: 0,
+	shield: 0.045,
+	fade: 0.7,
+	dropsShield: false,
+	breaksOnHit: false
+};
 
 /** Everything a ship's outfits do, added up, with what its class has built in. */
 export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required<OutfitEffects> {
@@ -2220,7 +2432,9 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		autoJump: false,
 		fade: false,
 		probes: 0,
-		cloak: null as CloakEffect | null,
+		cloak: (ship.shipClass && kitOf(ship.shipClass)?.special === 'cloak'
+			? KIT_CLOAK
+			: null) as CloakEffect | null,
 		seesCloaked: false,
 		pingPower: 0,
 		pingRest: 1,

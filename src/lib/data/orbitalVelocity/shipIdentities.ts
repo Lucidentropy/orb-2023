@@ -16,11 +16,11 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	courier:
 		'A plain, practical delivery ship: a blunt cab with a wide windscreen and two headlights, a square hold behind it, and a long row of parcel lockers built into each side with one mismatched orange door. No wings and no fins.',
 	fighter:
-		'A compact navy dogfighter: two big engine pods, sharp forward-swept wings and a single bubble canopy, aggressive and purposeful.',
+		'The fastest navy dogfighter: two engine pods nearly as big as the rest of it, a third engine on its back, stubby forward-swept wings with a gun on each tip and a needle of a nose. All engine and no armor.',
 	'heavy-fighter':
-		'A brutish twin-boom fighter, the cockpit wedged between two fat engines that each have a cannon barrel running straight through its middle.',
+		'A brutish twin-boom fighter, the cockpit wedged between two fat engines that each have three barrels through the middle, the outer two turned out to fire a fan. A blue coil glows behind the seat.',
 	gunboat:
-		'A wide, curved flying wing with a gun pod on each tip and a turret ring on its back, low and menacing like a manta ray.',
+		'A wide flying wing with a gun pod on each tip, a bomb tube for a nose and a violet light held in five claws on its back, which keeps others from jumping. Racks of mines sit beside the engines.',
 	miner:
 		'An industrial grinder with a ship attached: a huge toothed intake drum up front, hoppers and gravel tanks behind, dusty and dented work paint.',
 	'light-freighter':
@@ -105,15 +105,17 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 	handcart:
 		'A cab, a bare spine and six plain cargo boxes clamped along it: about as simple as a working ship gets.',
 	doorstop:
-		'A thick, flat wedge of armor plate with a single seat buried in it and no wings, heavy and stubborn.',
+		'A small, stubborn bomber: a thick wedge of armor plate with a single seat buried in it, a bomb tube for a nose, short thick wings with two big bombs on each, and mines racked at the stern.',
 	azimuth:
 		'A hyper fast, expensive courier: smooth pale shells with gold edges over a dark teardrop cabin, closed but for one tiny window over the nose, with a round parcel door like a safe’s and an open waist where gold coils show inside a cage of spars. Arched struts hold it between two engine nacelles, each with a gold-tipped cone in its intake, a lit grille on both flanks, gold coils in the open and a stack of cooling rings. No wings and no fins.',
 	zenith:
-		'A Burch interceptor built like the sun it’s named after: a round drive lying flat in the middle, glowing rose and gold under two rows of swept blades, in a housing of separate armor plates with cooling rays fanned around the stern. Two long horns in lengths of armor curve forward to a gun on each tip, and a small capsule with a wraparound visor of dark panes hangs between them with two more guns under it. One big engine and two small ones. No wings and no fins.',
+		'A Burch interceptor built like the sun it’s named after: a round drive lying flat in the middle, glowing rose and gold under two rows of swept blades, in a housing of separate armor plates with cooling rays fanned around the stern. Two long horns in lengths of armor curve forward to a gun on each tip, and a small capsule with a wraparound visor of dark panes hangs between them with a small coil behind it. Each horn ends in three barrels. One big engine and two small ones. No wings and no fins.',
 	picket:
 		'A small carrier fighter from the same family as the Kestrel: a dark steel pod with a red slit down each side, a ribbed collar, two folding wings that reach forward to a long gun on each tip, and a pair of short fins leaning back over one big engine.',
 	sledge:
-		'A slab-sided Harrow bomber built around two launch tubes as long as itself, flat armored faces and no wings, slow and unbothered.',
+		'A slab-sided Harrow bomber that holds two launch rails as long as itself in ten jointed legs, like a spider with its catch. Flat armored faces, a drum of launch tubes on its back and no wings, slow and unbothered.',
+	kraken:
+		'A dark, faceted infiltrator shaped like a squid swimming nose first: a long arrowhead of a body split by one gun, swept plates at its sides and four jointed arms trailing around the engines, lit by thin violet lines. Quiet, patient and a little wrong.',
 	transit:
 		'A small, quick passenger ship: a round white cabin with five big windows a side, an open truss behind it, and wings that bend down at the ends, painted red and blue with a gun on each tip.',
 	sextant:

@@ -2,6 +2,7 @@ import { design } from './catalogKit';
 import { barrel, hose, LIT, near, nearBoth } from './hullForms';
 import type { Span } from './kitParts';
 import { framesOf, platedHull, smoothed } from './platedHull';
+import { fanBarrels, repelCoil } from './fighterGear';
 import { block, MIRROR } from './shipParts';
 import { beam, blend, solid, type More, type Paint, type Point } from './solidParts';
 
@@ -142,7 +143,7 @@ export const zenith = design(
 	'meridian',
 	3,
 	'Bells',
-	'A drive laid flat like a sun, with four guns and a seat bolted to the front of it. It gets to a fight before anyone else, then needs a wide turn to come back.',
+	'A drive laid flat like a sun, with two horns of guns and a seat bolted to the front of it. It gets to a fight before anyone else, then needs a wide turn to come back.',
 	(k, e) => {
 		const { parts, box, link, battery, finish } = k;
 		const capsule = platedHull(CAPSULE, 0.5, false);
@@ -499,8 +500,14 @@ export const zenith = design(
 			)
 		);
 
-		battery(0.112, 0.985, 0, 0.012);
-		battery(0.05, 0.63, -0.075, 0.011);
+		parts.push(
+			...fanBarrels([0.124, 0.79, 0], 0.17, 0.0125, 0.3, 'otherCrates'),
+			horn.band('plating', [0.72, 0.795], 0.011),
+			horn.band('trim', [0.79, 0.798], 0.013, near),
+			...repelCoil([0.318, 0.02, 0.094], 0.056),
+			...repelCoil([0, 0.13, 0.082], 0.036)
+		);
+		battery(0.112, 0.985, 0, 0.014);
 		return finish(
 			e,
 			[

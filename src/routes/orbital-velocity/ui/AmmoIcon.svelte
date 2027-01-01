@@ -2,7 +2,35 @@
 	import type { AmmoShape } from '$lib/data/orbitalVelocity/ammo';
 
 	/** Each shape on a 24 by 24 grid, pointing up. */
-	export const SHAPES: Record<AmmoShape | 'power' | 'craft' | 'claw', string> = {
+	export const SHAPES: Record<
+		| AmmoShape
+		| 'power'
+		| 'craft'
+		| 'claw'
+		| 'burst'
+		| 'fan'
+		| 'cloak'
+		| 'antiwarp'
+		| 'repel'
+		| 'decoy'
+		| 'boost'
+		| 'portal',
+		string
+	> = {
+		burst:
+			'M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM11 1h2v5h-2zM11 18h2v5h-2zM1 11h5v2H1zM18 11h5v2h-5zM4.9 3.5l3.6 3.6-1.4 1.4-3.6-3.6zM19.1 3.5l1.4 1.4-3.6 3.6-1.4-1.4zM7.1 15.5l1.4 1.4-3.6 3.6-1.4-1.4zM16.9 15.5l3.6 3.6-1.4 1.4-3.6-3.6z',
+		fan: 'M11 1h2v9h-2zM2.2 4.6l1.7-1 5.3 7.6-1.7 1zM21.8 4.6l-1.7-1-5.3 7.6 1.7 1zM9 14h6v8H9z',
+		cloak:
+			'M12 4c5 0 9 4 11 8-2 4-6 8-11 8S3 16 1 12c2-4 6-8 11-8zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM20 2l2 2L4 22l-2-2z',
+		antiwarp:
+			'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM8 7.5l4 3 4-3v3l-2.5 1.5L16 13.5v3l-4-3-4 3v-3l2.5-1.5L8 10.500z',
+		repel:
+			'M12 9.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zM12 1l3.500 4.500h-7zM12 23l3.500-4.500h-7zM1 12l4.500-3.500v7zM23 12l-4.500-3.500v7z',
+		decoy:
+			'M9 1l2 7 6 4v3l-6-1.500-.5 4.500 2.500 2v1H5v-1l2.500-2L7 13.500 1 15v-3l6-4zM17 5l1.500 5 4.500 3v2l-4-1-2-2.500-3-2zM18 16l2 4h-4z',
+		boost: 'M12 1l6 8h-4v4h-4V9H6zM10 15h4v3h-4zM10.500 20h3v3h-3z',
+		portal:
+			'M12 1c5 0 8 5 8 11s-3 11-8 11-8-5-8-11S7 1 12 1zM12 4c-3 0-5 3.500-5 8s2 8 5 8 5-3.500 5-8-2-8-5-8zM12 7.500c1.500 0 2.500 2 2.500 4.500s-1 4.500-2.500 4.500-2.500-2-2.500-4.500 1-4.500 2.500-4.500z',
 		rocket: 'M12 2l3 5v9h-6V7zM9 12l-3 5h3zM15 12l3 5h-3zM10.5 18h3L12 22z',
 		missile:
 			'M12 1l2 4v13h-4V5zM10 7L6.5 10.5H10zM14 7l3.5 3.5H14zM10 14l-4 4.5h4zM14 14l4 4.5h-4zM10.5 20h3v2.5h-3z',

@@ -1,4 +1,5 @@
 import type { ShipFit, TestShip } from '$lib/types/orbitalVelocity';
+import { kitOf } from './fighterKits';
 import { hardpointsOf, readFit, stockFit } from './outfits';
 
 /** One ship for each way to play, picked by testers with Change ship. Each has to fit in its ship's outfit space, or it can't be picked. */
@@ -8,8 +9,7 @@ export const TEST_SHIPS: TestShip[] = [
 		name: 'Fighter',
 		purpose: 'Small, quick and all guns, for dogfights and flying up close.',
 		shipClass: 'fighter',
-		gun: ['pulse-laser', 'autocannon'],
-		outfits: ['extra-racking', 'vectored-thrusters', 'engine-tune', 'shield-booster']
+		outfits: ['vectored-thrusters', 'engine-tune', 'shield-booster']
 	},
 	{
 		id: 'bounty-hunter',
@@ -148,7 +148,7 @@ export const TEST_SHIPS: TestShip[] = [
 export function testShipFit(test: TestShip): ShipFit | null {
 	const used = { gun: 0, turret: 0, heavy: 0, secondary: 0 };
 	const stock = stockFit(test.shipClass).mounts;
-	const mounts = hardpointsOf(test.shipClass).map(({ mount, outfit }, index) => {
+	const mounts = kitOf(test.shipClass) ? stock : hardpointsOf(test.shipClass).map(({ mount, outfit }, index) => {
 		const list = test[mount];
 		if (!list && mount === 'secondary') return stock[index];
 		if (!list) return mount === 'heavy' ? (outfit ?? null) : null;

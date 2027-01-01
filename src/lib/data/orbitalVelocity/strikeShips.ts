@@ -1,5 +1,16 @@
-import { barrel, blade, dressed, drum, form, hose, near, nearBoth, tailFin } from './hullForms';
-import { block, engineType, FINS, GLASS, MIRROR, pair, WINGS, type ShipDesign } from './shipParts';
+import { antiwarpMast, bombTube, fanBarrels, mineRack, repelCoil } from './fighterGear';
+import { barrel, blade, drum, form, hose, near, nearBoth, tailFin } from './hullForms';
+import {
+	block,
+	engineType,
+	FINS,
+	GLASS,
+	lathe,
+	MIRROR,
+	pair,
+	WINGS,
+	type ShipDesign
+} from './shipParts';
 import { blend } from './solidParts';
 import { prismHull, stationAt, type Station } from './prismHull';
 import { yard } from './sund';
@@ -17,13 +28,13 @@ const FIGHTER_BODY: Station[] = [
 ];
 /** Each of the two big engines, an octagon with its intake well forward. */
 const FIGHTER_ENGINE: Station[] = [
-	[0.16, 0.05, 0.05, -0.064, 0.4],
-	[0.1, 0.078, 0.074, -0.084, 0.42],
-	[-0.2, 0.09, 0.086, -0.092, 0.44],
-	[-0.66, 0.09, 0.086, -0.092, 0.44],
-	[-0.8, 0.078, 0.074, -0.082, 0.44]
+	[0.24, 0.072, 0.07, -0.08, 0.42],
+	[0.14, 0.104, 0.098, -0.106, 0.42],
+	[-0.18, 0.118, 0.11, -0.114, 0.44],
+	[-0.62, 0.118, 0.11, -0.114, 0.44],
+	[-0.8, 0.098, 0.092, -0.098, 0.44]
 ];
-const ENGINE_X = 0.165;
+const ENGINE_X = 0.196;
 
 /**
  * A canopy of framed glass on a deck at height `z`: from `y` back `long`, `wide` to each side and
@@ -116,8 +127,10 @@ export const FIGHTER: ShipDesign = {
 	name: 'Fighter',
 	maker: 'corran',
 	tier: 3,
-	description: 'Two big engines, forward-swept wings and one seat.',
+	description:
+		'Three engines with a seat on the front. Nothing else in the class keeps up with it, and it has given up nearly everything else to make that so.',
 	model: {
+		colors: { windows: [1, 0.5, 0.14] },
 		details: {
 			engine: engineType('Drums'),
 			wings: { label: 'Wingspan', min: 0.8, max: 1.4, step: 0.05, start: 1 },
@@ -128,7 +141,7 @@ export const FIGHTER: ShipDesign = {
 			const { parts, box, link, finish } = k;
 			const body = prismHull(FIGHTER_BODY);
 			const pod = prismHull(FIGHTER_ENGINE, ENGINE_X);
-			const tip = 0.72 * wings;
+			const tip = 0.56 * wings;
 			const seat = 10 / 50;
 			const deck = stationAt(FIGHTER_BODY, 0.42)[2];
 
@@ -137,13 +150,13 @@ export const FIGHTER: ShipDesign = {
 				...platedWing(
 					{
 						front: [
-							[ENGINE_X + 0.07, -0.22, -0.03],
-							[blend(ENGINE_X, tip, 0.5), -0.06, -0.03],
+							[ENGINE_X + 0.09, -0.2, -0.03],
+							[blend(ENGINE_X + 0.09, tip, 0.5), -0.06, -0.03],
 							[tip, 0.1, -0.028]
 						],
 						back: [
-							[ENGINE_X + 0.07, -0.66, -0.03],
-							[blend(ENGINE_X, tip, 0.5), -0.42, -0.03],
+							[ENGINE_X + 0.09, -0.6, -0.03],
+							[blend(ENGINE_X + 0.09, tip, 0.5), -0.34, -0.03],
 							[tip, -0.18, -0.028]
 						],
 						thick: [0.034, 0.014]
@@ -240,21 +253,36 @@ export const FIGHTER: ShipDesign = {
 
 			const mouth = prismHull(
 				[
-					[0.163, 0.042, 0.04, -0.054, 0.42],
-					[0.12, 0.042, 0.04, -0.054, 0.42]
+					[0.243, 0.06, 0.058, -0.068, 0.42],
+					[0.2, 0.06, 0.058, -0.068, 0.42]
 				],
 				ENGINE_X
 			);
 			parts.push(
 				...pod.body('hull'),
 				...[0, 1, 2, 3, 4, 5, 6, 7].map((face) =>
-					pod.panel('plating', [0.106, 0.156], face, [0.06, 0.94], 0.004)
+					pod.panel('plating', [0.146, 0.234], face, [0.06, 0.94], 0.004)
 				),
 				...mouth.body('nozzles'),
-				...[-0.032, -0.012, 0.008, 0.028].map((z) =>
-					block('trim', [ENGINE_X, 0.161, z - 0.005], [0.076, 0.012, 0.005], nearBoth)
+				...[-0.044, -0.022, 0, 0.022, 0.044].map((z) =>
+					block('trim', [ENGINE_X, 0.241, z - 0.005], [0.11, 0.012, 0.005], nearBoth)
 				),
-				block('plating', [ENGINE_X, 0.16, -0.007], [0.01, 0.024, 0.09], MIRROR),
+				block('plating', [ENGINE_X, 0.245, -0.005], [0.012, 0.03, 0.126], MIRROR),
+				lathe(
+					'trim',
+					[ENGINE_X, -0.005],
+					[
+						[0.2, 0.034],
+						[0.25, 0.026],
+						[0.31, 0.003]
+					],
+					MIRROR
+				),
+				pod.band('windows', [0.118, 0.13], 0.005, { light: 'steady' }),
+				...[0, 1, 2, 7].map((face) =>
+					pod.panel('windows', [-0.66, -0.3], face, [0.47, 0.53], 0.009, { light: 'steady' })
+				),
+				...[-0.62, -0.53, -0.44, -0.35].map((y) => pod.band('plating', [y, y + 0.022], 0.01)),
 				pod.band('plating', [0.05, 0.075], 0.005),
 				pod.band('nozzles', [0.036, 0.042], 0.0015, near),
 				pod.band('trim', [-0.73, -0.7], 0.005),
@@ -282,18 +310,38 @@ export const FIGHTER: ShipDesign = {
 				...pod.ribs('trim', 8, [-0.64, -0.26], 3, [0.24, 0.76], 0.012, 0.007, near)
 			);
 			for (const y of [-0.1, -0.3, -0.5])
-				link([0.08, y, 0.0], [ENGINE_X - 0.07, y, 0.0], 0.03, y === -0.3 ? 'trim' : 'plating');
-			box('nozzles', ENGINE_X, -0.81, 0, 0.12, 0.02, 0.12, 0.01);
-			box('trim', 0, -0.765, 0, 0.05, 0.02, 0.05, 0.006);
-			box('nozzles', 0, -0.777, 0, 0.034, 0.012, 0.034, 0.004, true);
+				link([0.08, y, 0.0], [ENGINE_X - 0.1, y, 0.0], 0.03, y === -0.3 ? 'trim' : 'plating');
+			box('nozzles', ENGINE_X, -0.81, 0, 0.15, 0.02, 0.15, 0.01);
+
+			// A third engine rides on the spine.
+			const booster = prismHull([
+				[-0.02, 0.022, 0.1, 0.05, 0.45],
+				[-0.12, 0.056, 0.162, 0.05, 0.44],
+				[-0.2, 0.066, 0.18, 0.04, 0.44],
+				[-0.62, 0.066, 0.18, 0.04, 0.44],
+				[-0.74, 0.054, 0.166, 0.05, 0.44]
+			]);
+			parts.push(
+				...booster.body('hull'),
+				...[0, 1, 2, 6, 7].flatMap((face) => [
+					booster.panel('nozzles', [-0.115, -0.035], face, [0.14, 0.86], 0.003),
+					booster.panel('hull', [-0.4, -0.23], face, [0.08, 0.92], 0.005, near),
+					booster.panel('plating', [-0.6, -0.42], face, [0.08, 0.92], 0.004, near)
+				]),
+				...booster.ribs('trim', 4, [-0.1, -0.05], 0, [0.2, 0.8], 0.006, 0.006, near),
+				booster.band('faction', [-0.205, -0.17], 0.005),
+				booster.band('windows', [-0.222, -0.212], 0.004, { light: 'steady' }),
+				booster.band('plating', [-0.7, -0.65], 0.006),
+				booster.band('trim', [-0.68, -0.672], 0.009, near)
+			);
 
 			// Canted twin fins on the engines, and small ventral strakes.
-			const height = 0.32 * fins;
+			const height = 0.17 * fins;
 			if (height) {
 				const at = (share: number, y: number): [number, number, number] => [
-					ENGINE_X + 0.02 + 0.32 * height * share,
+					ENGINE_X + 0.05 + 0.6 * height * share,
 					y,
-					0.08 + height * share
+					0.095 + height * share
 				];
 				parts.push(
 					...platedWing(
@@ -307,19 +355,19 @@ export const FIGHTER: ShipDesign = {
 					),
 					...prismHull(
 						[
-							[-0.38, 0.006, 0.09, 0.07, 0.4],
-							[-0.46, 0.022, 0.106, 0.07, 0.45],
-							[-0.76, 0.024, 0.108, 0.07, 0.45],
-							[-0.84, 0.014, 0.096, 0.07, 0.4]
+							[-0.38, 0.006, 0.114, 0.09, 0.4],
+							[-0.46, 0.022, 0.13, 0.09, 0.45],
+							[-0.76, 0.024, 0.132, 0.09, 0.45],
+							[-0.84, 0.014, 0.12, 0.09, 0.4]
 						],
-						ENGINE_X + 0.018
+						ENGINE_X + 0.04
 					).body('plating')
 				);
 			}
 			parts.push(
 				...tailFin(-0.1 * fins, {
 					x: ENGINE_X,
-					z: -0.088,
+					z: -0.11,
 					rear: -0.78,
 					front: -0.56,
 					lean: -0.3,
@@ -327,16 +375,19 @@ export const FIGHTER: ShipDesign = {
 				})
 			);
 
-			parts.push(
-				...barrel([0.084, 0.36, -0.042], 0.28, 0.024),
-				block('plating', [0.084, 0.375, -0.042], [0.034, 0.05, 0.036], { ...MIRROR, bevel: 0.006 }),
-				block('trim', [0.084, 0.44, -0.042], [0.028, 0.012, 0.03], nearBoth)
+			const out = finish(
+				engine,
+				[
+					[ENGINE_X, -0.8, -0.003, 0.088],
+					[0, -0.75, 0.108, 0.05]
+				],
+				[],
+				[tip + 0.03, -0.16, -0.028]
 			);
-			const out = finish(engine, [[ENGINE_X, -0.8, -0.003, 0.07]], [], [tip + 0.03, -0.16, -0.028]);
 			return {
 				...out,
 				hardpoints: {
-					guns: [...pair(tip, 0.44, -0.028), ...pair(0.084, 0.64, -0.042)],
+					guns: pair(tip, 0.44, -0.028),
 					turrets: []
 				}
 			};
@@ -359,8 +410,10 @@ export const HEAVY_FIGHTER: ShipDesign = {
 	name: 'Heavy fighter',
 	maker: 'corran',
 	tier: 3,
-	description: 'A seat strapped between two engines, each with a cannon through the middle.',
+	description:
+		'A seat strapped between two engines, each with three barrels through the middle. The coil behind the seat throws off anything that gets too close.',
 	model: {
+		colors: { windows: [0.2, 0.85, 1] },
 		details: {
 			engine: engineType('Bells'),
 			nacelles: { label: 'Nacelle size', min: 0.8, max: 1.25, step: 0.05, start: 1 },
@@ -438,8 +491,11 @@ export const HEAVY_FIGHTER: ShipDesign = {
 				pod.panel('plating', [-0.5, 0.4], 2, [0.25, 0.75], 0.003, MIRROR),
 				pod.band('plating', [0.66, 0.672], 0.002),
 				...canopy(0.42, seat * 1.2, seat * 0.22, deck, seat * 0.22),
-				...barrel([0.05, 0.4, -0.05], 0.26, 0.02)
+				...repelCoil([0, -0.14, 0.058], 0.135),
+				...repelCoil([0.185, -0.36, 0.03], 0.06)
 			);
+			for (const way of [-0.04, -0.24])
+				link([0.12, way, 0.07], [x - r * 0.85, way - 0.03, r * 0.55], 0.014, 'trim');
 
 			// Each engine, wrapped in armor, with its cannon through the middle.
 			parts.push(
@@ -463,6 +519,19 @@ export const HEAVY_FIGHTER: ShipDesign = {
 					]
 				).body('nozzles'),
 				...barrel([x, 0.36, 0], 0.62 * barrels, 0.1 * nacelles),
+				...fanBarrels([x, 0.4, 0], 0.46 * barrels, 0.032 * nacelles, 0.26),
+				block('plating', [x, 0.43, 0], [0.26 * nacelles, 0.1, 0.12 * nacelles], {
+					...MIRROR,
+					bevel: 0.02
+				}),
+				block('hull', [x, 0.425, 0], [0.2 * nacelles, 0.07, 0.145 * nacelles], {
+					...MIRROR,
+					bevel: 0.016
+				}),
+				block('faction', [x, 0.475, 0], [0.268 * nacelles, 0.014, 0.124 * nacelles], {
+					...MIRROR,
+					bevel: 0.01
+				}),
 				...tailFin(0.26 * fins, {
 					x,
 					z: r * 0.95,
@@ -488,7 +557,7 @@ export const HEAVY_FIGHTER: ShipDesign = {
 			return {
 				...out,
 				hardpoints: {
-					guns: [...pair(x, muzzle, 0), ...pair(0.05, 0.66, -0.05)],
+					guns: [...pair(x, muzzle, 0)],
 					turrets: []
 				}
 			};
@@ -519,8 +588,10 @@ export const GUNBOAT: ShipDesign = {
 	name: 'Gunboat',
 	maker: 'corran',
 	tier: 3,
-	description: 'A wide, curved wing with a gun on each tip, and room for a turret on its back.',
+	description:
+		'A wide, curved wing with a gun on each tip. The mast on its back keeps everyone nearby from jumping away, and the racks at the stern leave something behind for those who try to run.',
 	model: {
+		colors: { windows: [0.68, 0.34, 1] },
 		details: { engine: engineType('Slots'), wings: WINGS, fins: FINS },
 		build: ({ engine, wings, fins }) => {
 			const k = yard();
@@ -534,7 +605,7 @@ export const GUNBOAT: ShipDesign = {
 
 			// The wing arches up from the hull and comes down again at the prongs.
 			parts.push(
-				...dressed(
+				...platedWing(
 					{
 						front: [
 							[0.15, 0.28, 0],
@@ -548,9 +619,13 @@ export const GUNBOAT: ShipDesign = {
 							[mid + 0.1, -0.68, 0.03],
 							[x - 0.06, -0.66, -0.02]
 						],
-						thick: [0.09, 0.06]
+						thick: [0.06, 0.046]
 					},
-					{ marked: 0, seed: 44, flap: [0.2, 0.8] }
+					[
+						[0.14, 0.42],
+						[0.46, 0.74]
+					],
+					6
 				)
 			);
 
@@ -578,7 +653,16 @@ export const GUNBOAT: ShipDesign = {
 				...back.ribs('nozzles', 4, [-0.42, -0.32], 0, [0.2, 0.8], 0.008, 0.007),
 				...back.ribs('nozzles', 4, [-0.4, 0.0], 2, [0.2, 0.8], 0.008, 0.004, MIRROR)
 			);
-			k.station(0, -0.14, deck + 0.058, 0.05);
+			parts.push(
+				...antiwarpMast([0, -0.16, deck + 0.046], 0.115),
+				...bombTube([0, 0.98, -0.055], 0.34, 0.05, { glow: 'windows' }),
+				...mineRack([0.245, -0.34, 0.078], 3, 0.036),
+				...[0.1, -0.02].map((y) =>
+					block('windows', [0.25, y, 0.062], [0.1, 0.012, 0.012], { ...MIRROR, light: 'steady' })
+				),
+				block('plating', [0.25, 0.04, 0.052], [0.13, 0.19, 0.03], { ...MIRROR, bevel: 0.01 }),
+				block('hull', [0.25, 0.04, 0.066], [0.09, 0.07, 0.016], { ...MIRROR, bevel: 0.006 })
+			);
 
 			// The prongs, each with a long gun and a sight above it.
 			parts.push(
@@ -588,10 +672,13 @@ export const GUNBOAT: ShipDesign = {
 				prong.panel('faction', [-0.5, -0.36], 0, [0.1, 0.9], 0.008),
 				prong.panel('faction', [-0.3, -0.25], 0, [0.1, 0.9], 0.008),
 				...prong.ribs('nozzles', 4, [-0.2, -0.06], 2, [0.2, 0.8], 0.01, 0.007),
+				...[0.13, 0.08, 0.03].flatMap((y) => [
+					prong.band('hull', [y - 0.012, y + 0.012], 0.012),
+					prong.band('windows', [y - 0.026, y - 0.014], 0.007, { light: 'steady' })
+				]),
 				prong.band('trim', [-0.66, -0.62], 0.004),
 				prong.panel('glass', [0.2, 0.26], 1, [0.2, 0.8], 0.004, GLASS),
-				...barrel([x, 0.3, -0.04], 0.36, 0.06),
-				...barrel([0.26, 0.12, -0.02], 0.3, 0.032)
+				...barrel([x, 0.3, -0.04], 0.36, 0.06)
 			);
 
 			// Feed lines from the hull out under the wing.
@@ -626,8 +713,8 @@ export const GUNBOAT: ShipDesign = {
 			return {
 				...out,
 				hardpoints: {
-					guns: [...pair(x, 0.66, -0.04), ...pair(0.26, 0.42, -0.02)],
-					turrets: [[0, -0.14, deck + 0.058]]
+					guns: pair(x, 0.66, -0.04),
+					turrets: []
 				}
 			};
 		}

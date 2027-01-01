@@ -59,9 +59,11 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 
 	doorstop: 'fighter-pilot',
 	fighter: 'fighter-pilot',
+	bobcat: 'fighter-pilot',
 	sledge: 'fighter-pilot',
 	'heavy-fighter': 'fighter-pilot',
 	gunboat: 'fighter-pilot',
+	kraken: 'fighter-pilot',
 	zenith: 'fighter-pilot',
 
 	truncheon: 'patrol-captain',
@@ -170,9 +172,11 @@ export const SHIP_TIERS: Partial<Record<ShipClassId, number>> = {
 
 	doorstop: 1,
 	fighter: 2,
+	bobcat: 2,
 	sledge: 3,
 	'heavy-fighter': 4,
 	gunboat: 5,
+	kraken: 5,
 	zenith: 6,
 
 	truncheon: 1,

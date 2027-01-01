@@ -141,7 +141,7 @@ describe('Selling equipment back', () => {
 	const buy = { do: 'buy', id: item.id };
 	const sell = { do: 'sell', spare: { id: item.id }, from: 'port' };
 	const stored = [{ system: 'home', port: station.id, spares: [{ id: item.id }] }];
-	const gunner = newShip('fighter');
+	const gunner = newShip('corvette');
 	const empty = { ...gunner, mounts: gunner.mounts.map(() => null), outfits: [] };
 	const [{ index }] = slotsFor(empty, item.id);
 	const fitWith = (id) => ({ mounts: empty.mounts.with(index, id), outfits: [] });
@@ -222,7 +222,7 @@ describe('Selling equipment back', () => {
 
 describe('What a pilot owns of something', () => {
 	const laser = { id: 'laser' };
-	const armed = newShip('fighter');
+	const armed = newShip('corvette');
 	const bay = armed.mounts.map(() => null);
 	const flown = { ...armed, mounts: bay.with(0, 'laser').with(1, 'laser'), editions: undefined };
 	const none = { spares: [], storage: [], hangar: [], quest: null };
@@ -265,7 +265,7 @@ describe('What a pilot owns of something', () => {
 
 describe('Fitting a ship', () => {
 	calmly();
-	const base = newShip('gunboat');
+	const base = newShip('corvette');
 	const empty = { ...base, mounts: base.mounts.map(() => null), outfits: [], editions: undefined };
 	const kinds = slotsFor(empty, 'laser').map(({ index }) => index);
 	const [turret] = slotsFor(empty, 'laser-turret');

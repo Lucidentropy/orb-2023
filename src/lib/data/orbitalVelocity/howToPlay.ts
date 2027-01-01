@@ -188,7 +188,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 							title: 'Brake on approach',
 							input: ['S', '↓'],
 							caption: 'Braking thrust',
-							text: 'Hold S or Down to turn against your drift, then thrust to slow down. With retro thrusters or an inertialess drive, S brakes directly.'
+							text: 'Hold S or Down to turn against your drift, then thrust to slow down. With retro thrusters or an inertialess drive, S brakes directly. In a fighter, S thrusts backwards.'
 						}
 					]
 				},
@@ -542,6 +542,15 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 							{
 								title: 'Fly fighters differently',
 								text: 'Fighters share energy between weapons, shields and afterburners. Make a pass and pull away to recharge if you’re running low.'
+							},
+							{
+								title: 'Learn your fighter’s keys',
+								input: ['1–5'],
+								text: 'Each fighter has its own fixed abilities on these keys, such as bombs, a cloak or a burst. On ships with bombs, tap 1 for a bomb and hold it for a mine. All of them have rockets on 4, and a portal on 5: press it once to mark a spot and again to come back to it.'
+							},
+							{
+								title: 'Shots keep your speed',
+								text: 'Bullets, shells and bombs carry on the way your ship was going when you fired. A bomb dropped at full speed keeps flying ahead, so turn away after you let it go.'
 							},
 							{
 								title: 'Use your equipment',

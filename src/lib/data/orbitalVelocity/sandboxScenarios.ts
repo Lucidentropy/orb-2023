@@ -822,7 +822,7 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 				view: false,
 				things: [{ kind: 'station', type: 'shipyard', name: 'Bastion yard', x: 700, y: 0 }]
 			},
-			{ do: 'player', ship: 'gunboat', ...START, angle: 90 }
+			{ do: 'player', ship: 'corvette', ...START, angle: 90 }
 		]
 	},
 	{
@@ -866,6 +866,157 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 			},
 			{ do: 'player', ship: 'shuttle', ...START, angle: 90 },
 			{ do: 'join', count: 7, doing: 'bar', x: 700, y: 300 }
+		]
+	},
+	{
+		id: 'fighter-doorstop',
+		group: 'Careers',
+		subgroup: 'Fighter pilot',
+		label: 'Doorstop: bombs, mines and a burst',
+		about:
+			'Tap 1 for a slow bomb and hold it for a mine. 2 throws a ring of bullets out all around you. 4 is a rocket and 5 a portal. Hold Space for the guns. Watch the energy bar, as everything but the burst, rockets and portal uses it.',
+		commands: [
+			{ do: 'player', ship: 'doorstop', ...START },
+			{ do: 'spawn', ship: 'corvette', count: 1, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1400 },
+			{ do: 'spawn', ship: 'fighter', count: 2, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1800 }
+		]
+	},
+	{
+		id: 'fighter-sledge',
+		group: 'Careers',
+		subgroup: 'Fighter pilot',
+		label: 'Sledge: very fast bombs',
+		about:
+			'Tap 1 for a bomb that flies faster than any other, and hold it for a mine. 2 is the burst. It’s the slowest fighter, so let them come to you.',
+		commands: [
+			{ do: 'player', ship: 'sledge', ...START },
+			{ do: 'spawn', ship: 'corvette', count: 2, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1600 },
+			{ do: 'spawn', ship: 'fighter', count: 2, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1900 }
+		]
+	},
+	{
+		id: 'fighter-gunboat',
+		group: 'Careers',
+		subgroup: 'Fighter pilot',
+		label: 'Gunboat: antiwarp and EMP bombs',
+		about:
+			'2 switches the antiwarp field on. While it runs, nobody near you can jump away, and your energy goes down. Tap 1 for a bomb that stuns, and hold it for a mine that does.',
+		commands: [
+			{ do: 'player', ship: 'gunboat', ...START },
+			{ do: 'spawn', ship: 'fighter', count: 2, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1400 },
+			{ do: 'spawn', ship: 'corvette', count: 1, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1700 }
+		]
+	},
+	{
+		id: 'fighter-heavy',
+		group: 'Careers',
+		subgroup: 'Fighter pilot',
+		label: 'Heavy fighter: multi-fire and repel',
+		about:
+			'2 switches the guns between two bullets ahead and a fan of three. 3 throws ships and shots away from you, so wait until they’re close.',
+		commands: [
+			{ do: 'player', ship: 'heavy-fighter', ...START },
+			{ do: 'spawn', ship: 'fighter', count: 4, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1400 }
+		]
+	},
+	{
+		id: 'fighter-zenith',
+		group: 'Careers',
+		subgroup: 'Fighter pilot',
+		label: 'Zenith: multi-fire, faster',
+		about:
+			'The same keys as the Heavy fighter: 2 for the fan, 3 for the repel, 4 for a rocket, 5 for the portal.',
+		commands: [
+			{ do: 'player', ship: 'zenith', ...START },
+			{ do: 'spawn', ship: 'fighter', count: 4, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1400 },
+			{ do: 'spawn', ship: 'corvette', count: 1, faction: 'pirates', stance: 'attack', bearing: 0, distance: 2000 }
+		]
+	},
+	{
+		id: 'fighter-kraken',
+		group: 'Careers',
+		subgroup: 'Fighter pilot',
+		label: 'Kraken: cloak and decoy',
+		about:
+			'2 hides you until you fire or run low on energy. 3 leaves a copy of your ship behind for them to chase. The one gun is fast and reaches far. 1 is an EMP bomb, or a mine if you hold it.',
+		commands: [
+			{ do: 'player', ship: 'kraken', ...START },
+			{ do: 'spawn', ship: 'fighter', count: 2, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1600 },
+			{ do: 'spawn', ship: 'corvette', count: 1, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1900 }
+		]
+	},
+	{
+		id: 'fighter-handling',
+		group: 'Careers',
+		subgroup: 'Fighter pilot',
+		label: 'Handling: back up and shoot',
+		about:
+			'A lone Corvette comes at your Gunboat. Hold S to thrust backwards and keep shooting while you back away. Let go of everything to drift, and turn while you do. Each bomb on 1 kicks you back.',
+		commands: [
+			{ do: 'player', ship: 'gunboat', ...START },
+			{ do: 'spawn', ship: 'corvette', count: 1, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1500 }
+		]
+	},
+	{
+		id: 'fighter-light',
+		group: 'Careers',
+		subgroup: 'Fighter pilot',
+		label: 'Bobcat: rockets and a portal',
+		about:
+			'It has no bombs or special weapons. 4 is a burst of speed, and there are four of them. 5 marks a spot, and pressing it again within 90 seconds takes you back there.',
+		commands: [
+			{ do: 'player', ship: 'bobcat', ...START },
+			{ do: 'spawn', ship: 'fighter', count: 3, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1400 }
+		]
+	},
+	{
+		id: 'fighter-fastest',
+		group: 'Careers',
+		subgroup: 'Fighter pilot',
+		label: 'Fighter: the fastest',
+		about:
+			'The same keys as the Bobcat, in the fastest ship of the class. Try 4 at full speed, and get back with 5.',
+		commands: [
+			{ do: 'player', ship: 'fighter', ...START },
+			{ do: 'spawn', ship: 'fighter', count: 3, faction: 'pirates', stance: 'attack', bearing: 0, distance: 1400 }
+		]
+	},
+	{
+		id: 'fighter-npcs',
+		group: 'Careers',
+		subgroup: 'Fighter pilot',
+		label: 'Fighters against each other',
+		about:
+			'Two sides with every kind of fighter. Watch how they use bombs, bursts, fans and repels.',
+		commands: [
+			{ do: 'player', ship: 'kraken', x: 0, y: 1400, angle: 0 },
+			{ do: 'spawn', ship: 'doorstop', faction: 'pirates', stance: 'attack', bearing: 20, distance: 1800 },
+			{ do: 'spawn', ship: 'doorstop', faction: null, stance: 'ally', bearing: 340, distance: 900 },
+			{ do: 'spawn', ship: 'sledge', faction: 'pirates', stance: 'attack', bearing: 20, distance: 1800 },
+			{ do: 'spawn', ship: 'sledge', faction: null, stance: 'ally', bearing: 340, distance: 900 },
+			{ do: 'spawn', ship: 'gunboat', faction: 'pirates', stance: 'attack', bearing: 20, distance: 1800 },
+			{ do: 'spawn', ship: 'gunboat', faction: null, stance: 'ally', bearing: 340, distance: 900 },
+			{ do: 'spawn', ship: 'heavy-fighter', faction: 'pirates', stance: 'attack', bearing: 20, distance: 1800 },
+			{ do: 'spawn', ship: 'heavy-fighter', faction: null, stance: 'ally', bearing: 340, distance: 900 },
+			{ do: 'spawn', ship: 'zenith', faction: 'pirates', stance: 'attack', bearing: 20, distance: 1800 },
+			{ do: 'spawn', ship: 'zenith', faction: null, stance: 'ally', bearing: 340, distance: 900 },
+			{ do: 'spawn', ship: 'kraken', faction: 'pirates', stance: 'attack', bearing: 20, distance: 1800 },
+			{ do: 'spawn', ship: 'kraken', faction: null, stance: 'ally', bearing: 340, distance: 900 },
+			{ do: 'spawn', ship: 'bobcat', faction: 'pirates', stance: 'attack', bearing: 20, distance: 1800 },
+			{ do: 'spawn', ship: 'bobcat', faction: null, stance: 'ally', bearing: 340, distance: 900 },
+			{ do: 'spawn', ship: 'fighter', faction: 'pirates', stance: 'attack', bearing: 20, distance: 1800 },
+			{ do: 'spawn', ship: 'fighter', faction: null, stance: 'ally', bearing: 340, distance: 900 }
+		]
+	},
+	{
+		id: 'shots-momentum',
+		group: 'Fighting',
+		label: 'Shots keep your speed',
+		about:
+			'A Corvette with a bomb rack and an autocannon. Fly at the idle freighters at full speed, drop a bomb with 1 well before you reach them and turn away. The bomb carries on into them. Shoot sideways while you drift, and the shells drift along with you.',
+		commands: [
+			{ do: 'player', ship: 'corvette', mounts: ['autocannon', null, null, null, null, null, null, 'bomb-rack'], ...START },
+			{ do: 'spawn', ship: 'light-freighter', count: 3, faction: 'pirates', stance: 'idle', bearing: 0, distance: 2600 }
 		]
 	}
 ];

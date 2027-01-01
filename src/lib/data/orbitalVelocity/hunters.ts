@@ -22,7 +22,7 @@ export const HUNTER_SQUADS: HunterSquad[] = [
 		leader: { name: 'Sable Kint', ship: 'kestrel' },
 		wings: [
 			{ ship: 'fighter', count: [1, 2] },
-			{ ship: 'fighter', count: [1, 2], kit: 'tethers' },
+			{ ship: 'bobcat', count: [1, 2] },
 			{ ship: 'picket', count: [1, 1], kit: 'support' }
 		],
 		callsign: 'Shrike'
@@ -32,8 +32,7 @@ export const HUNTER_SQUADS: HunterSquad[] = [
 		leader: { name: 'Mags Gristle', ship: 'knucklebone', kit: 'breakers' },
 		wings: [
 			{ ship: 'wishbone', count: [1, 2], kit: 'breakers' },
-			{ ship: 'fighter', count: [1, 1], kit: 'tethers' },
-			{ ship: 'fighter', count: [0, 1] }
+			{ ship: 'fighter', count: [1, 2] }
 		],
 		callsign: 'Gristle'
 	},
@@ -42,8 +41,8 @@ export const HUNTER_SQUADS: HunterSquad[] = [
 		leader: { name: 'Dutch Vance', ship: 'zenith' },
 		wings: [
 			{ ship: 'sledge', count: [1, 2] },
-			{ ship: 'heavy-fighter', count: [1, 1], kit: 'tethers' },
-			{ ship: 'heavy-fighter', count: [1, 1], kit: 'support' }
+			{ ship: 'gunboat', count: [1, 1] },
+			{ ship: 'heavy-fighter', count: [1, 1] }
 		],
 		callsign: 'Hollow'
 	}
@@ -96,8 +95,8 @@ export const RAID_SQUADS: HunterSquad[] = [
 		leader: { name: 'Orla Brack', ship: 'destroyer', kit: 'breakers' },
 		wings: [
 			{ ship: 'corvette', count: [1, 2] },
-			{ ship: 'heavy-fighter', count: [2, 3], kit: 'breakers' },
-			{ ship: 'heavy-fighter', count: [2, 2], kit: 'tethers' },
+			{ ship: 'heavy-fighter', count: [2, 3] },
+			{ ship: 'gunboat', count: [2, 2] },
 			{ ship: 'picket', count: [1, 2], kit: 'support' }
 		],
 		callsign: 'Wrecker'
@@ -106,9 +105,9 @@ export const RAID_SQUADS: HunterSquad[] = [
 		id: 'long-knives',
 		leader: { name: 'Teo Marrow', ship: 'corvette' },
 		wings: [
-			{ ship: 'sledge', count: [1, 2], kit: 'breakers' },
+			{ ship: 'sledge', count: [1, 2] },
 			{ ship: 'fighter', count: [3, 4] },
-			{ ship: 'heavy-fighter', count: [2, 3], kit: 'tethers' },
+			{ ship: 'gunboat', count: [2, 2] },
 			{ ship: 'picket', count: [1, 1], kit: 'support' }
 		],
 		callsign: 'Knife'
@@ -120,7 +119,7 @@ export const RAID_SQUADS: HunterSquad[] = [
 			{ ship: 'corvette', count: [1, 1], kit: 'siege' },
 			{ ship: 'knucklebone', count: [1, 2], kit: 'siege' },
 			{ ship: 'fighter', count: [3, 4] },
-			{ ship: 'heavy-fighter', count: [1, 1], kit: 'support' }
+			{ ship: 'heavy-fighter', count: [1, 1] }
 		],
 		callsign: 'Siege'
 	}

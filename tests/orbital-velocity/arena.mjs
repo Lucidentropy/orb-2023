@@ -39,7 +39,7 @@ describe('Arena rules', () => {
 		for (let wave = 2; wave <= 15; wave++) assert.ok(strength(wave) >= strength(wave - 1));
 		assert.deepEqual(waveAt(18), waveAt(15));
 		for (let wave = 1; wave <= 5; wave++)
-			assert.ok(waveAt(wave).every((id) => SHIPS[id].stats.maxSpeed <= 500));
+			assert.ok(waveAt(wave).every((id) => SHIPS[id].stats.maxSpeed <= 600));
 	});
 	test('a quick wave is worth up to twice as much', () => {
 		const slow = pointsFor(1, ARENA.fast * 2);

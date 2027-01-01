@@ -5,6 +5,7 @@ import {
 	canCarry,
 	fuelCapacityOf,
 	hardpointsOf,
+	isBuiltIn,
 	jumpDistanceOf,
 	massOf,
 	mountMass,
@@ -368,6 +369,7 @@ export function cantFit(ship: SavedShip, spare: Spare, at: number): string | nul
 
 /** Why something inside a ship can't come off, or null if it can. */
 export function cantRemove(ship: SavedShip, holdings: PilotHoldings, id: OutfitId): string | null {
+	if (isBuiltIn(id)) return 'That’s built into the ship';
 	const next = { ...ship, ...without(ship, id) };
 	const over = spaceUsed(next) - spaceOf(ship.shipClass, next);
 	if (over > 0) return `Take off ${over} t of other upgrades first`;

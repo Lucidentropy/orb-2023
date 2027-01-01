@@ -197,6 +197,17 @@
 		"allowRandomPalette": true,
 		"takesLivery": true
 	},
+	"bobcat": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": true,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": true
+	},
 	"heavy-fighter": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": true,
@@ -693,6 +704,17 @@
 		"takesLivery": true
 	},
 	"azimuth": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": true,
+		"canUseRetroThrusters": false,
+		"hasRetroThrusters": false,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": true,
+		"takesLivery": true
+	},
+	"kraken": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": true,
 		"canUseRetroThrusters": false,
