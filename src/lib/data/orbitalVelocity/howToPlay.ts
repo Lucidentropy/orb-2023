@@ -128,7 +128,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 						{
 							title: 'Fly to Orb Prime',
 							input: ['Double-click'],
-							text: 'Double-click the planet. Your nav computer flies there and slows you down. Click the planet to target it if it isn’t already selected.'
+							text: 'Double-click the planet. Your ship flies there and slows down by itself, and the planet is your target.'
 						},
 						{
 							title: 'Land and get paid',
@@ -148,7 +148,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 									rangeOf(starters.map(({ specs }) => specs.cargo)) +
 									' tons and ' +
 									rangeOf(starters.map(({ specs }) => specs.passengers)) +
-									' passengers, depending on which one you get. It has a nav computer and an area map. It starts unarmed.'
+									' passengers, depending on which one you get. It has an area map. It starts unarmed.'
 							}
 						]
 					},
@@ -197,8 +197,8 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 						title: 'Flight tools',
 						items: [
 							{
-								title: 'Fly with the nav computer',
-								text: 'Click empty space to fly to that spot and stop. Hold the mouse button to keep flying toward it, then release to coast. Manual steering takes over.'
+								title: 'Click to fly',
+								text: 'Click in space, or on a planet or station, to fly to that spot and stop. Hold the mouse button to keep flying toward it, then release to coast. Manual steering takes over. You can turn this off in Options.'
 							},
 							{
 								title: 'Select a contact',
