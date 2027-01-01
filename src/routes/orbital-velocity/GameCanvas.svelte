@@ -72,7 +72,7 @@
 	} from '$lib/data/orbitalVelocity/crew';
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
-	import { hasUndesiredCargo, isNomad, isUnscannable } from '$lib/data/orbitalVelocity/shipCareers';
+	import { hasUndesiredCargo, isMiningShip, isNomad, isUnscannable } from '$lib/data/orbitalVelocity/shipCareers';
 	import { canTow, drawIn, GEAR_PACE, hulkMass, hulkName, salvageLeft, SALVAGE } from '$lib/data/orbitalVelocity/salvage';
 	import { crewOf, SHIP_ACCENTS, SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 	import { matchingPreset, PRESETS, RADAR_RANGE_ORDER } from '$lib/data/orbitalVelocity/options';
@@ -93,6 +93,7 @@
 		JUMP_FUEL,
 		mapReach,
 		massOf,
+		minesBesideGuns,
 		mountName,
 		OUTFITS,
 		toughnessOf,
@@ -368,7 +369,7 @@
 	import { Flags } from './flags';
 	import BeaconWindow from './BeaconWindow.svelte';
 	import { Probes } from './probes';
-	import { LODE_COLORS, lodeOf, MINING_SHIPS } from '$lib/data/orbitalVelocity/mining';
+	import { LODE_COLORS, lodeOf, minedFrom, MINER_YIELD, MINING_SHIPS } from '$lib/data/orbitalVelocity/mining';
 	import { rockFindName } from '$lib/data/orbitalVelocity/rockFinds';
 	import { npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
 	import { GravityGrid } from './gravityGrid';
@@ -1081,12 +1082,17 @@
 	let hulks: Hulks;
 	/** Whether the ship has a tool that finds wrecks and takes them apart. */
 	let salvages = $derived(weaponsOn(ownShip).some(({ weapon }) => weapon.salvage));
-	/** With no guns fitted, only salvage tools, Space turns those on and off instead. */
+	/** On a mining ship, or with only salvage tools and no guns, Space turns those on and off instead. */
 	let gearShip = $derived(
-		salvages &&
-			weaponsOn(ownShip).every(
-				({ weapon }) => weapon.salvage || weapon.tractor || weapon.secondary || weapon.auto
-			)
+		isMiningShip(ownShip.shipClass) ||
+			(salvages &&
+				weaponsOn(ownShip).every(
+					({ weapon }) => weapon.salvage || weapon.tractor || weapon.secondary || weapon.auto
+				))
+	);
+	let minesAside = $derived(minesBesideGuns(ownShip));
+	let gearMines = $derived(
+		!salvages || weaponsOn(ownShip).some(({ weapon }) => weapon.shot === 'mining')
 	);
 	/** Seconds a derelict own ship drifts without being hit before its power comes back. */
 	const DERELICT_FOR = 30;
@@ -1261,7 +1267,10 @@
 		untrack(() => (fireModes = savedFireModes()[id] ?? []));
 	});
 	let slotsShown = $derived(
-		!port && !inHyperspace && !menuOpen && (gearShip || secondaries.length > 0 || !!wingOf(shipClass).most)
+		!port &&
+			!inHyperspace &&
+			!menuOpen &&
+			(gearShip || minesAside || secondaries.length > 0 || !!wingOf(shipClass).most)
 	);
 	$effect(() => {
 		if (!slotsShown) return;
@@ -1770,8 +1779,10 @@
 		if (port || jump) return;
 		if (condition.derelict) return reply(NO_POWER);
 		gearOn = !gearOn;
-		if (gearOn && cloak.on) dropCloak('The salvage gear gives you away');
-		reply(gearOn ? 'Salvage gear on' : 'Salvage gear off and stowed');
+		if (gearOn && cloak.on)
+			dropCloak(gearMines ? 'Mining gives you away' : 'The salvage gear gives you away');
+		if (gearMines) reply(gearOn ? 'Mining mode on' : 'Mining mode off');
+		else reply(gearOn ? 'Salvage gear on' : 'Salvage gear off and stowed');
 	}
 
 	/** Takes Space for the salvage gear, and stows it when the ship can't use it. */
@@ -1780,7 +1791,7 @@
 		gearPressed = false;
 		gearHeld = keys.fire;
 		if (gearShip && !cycling && pressed) toggleGear();
-		if (!gearShip || idle || cloak.on) gearOn = false;
+		if (!(gearShip || minesAside) || idle || cloak.on) gearOn = false;
 		if (gearOn) ships.geared.add(myId);
 		else ships.geared.delete(myId);
 	}
@@ -1791,7 +1802,7 @@
 	 */
 	function wreckToWork(): DriftingHulk | undefined {
 		const targeted = hulks.withId(targetHulk);
-		if (!gearOn) return targeted && !towsHulk(targeted.id) ? targeted : undefined;
+		if (!gearOn || minesAside) return targeted && !towsHulk(targeted.id) ? targeted : undefined;
 		const off = ({ ship }: DriftingHulk) =>
 			Math.hypot(ship.x - me.x, ship.y - me.y) - (lengthOf(ship) + lengthOf(me)) / 2;
 		const ahead = ({ ship }: DriftingHulk) =>
@@ -2753,8 +2764,10 @@
 			notify('The jump drive is being held. Jump called off', 'alert');
 		}
 		shots.modes = cycler ? [] : fireModes;
+		shots.mining = cycler ? null : gearShip ? gearOn : gearOn || null;
 		const clearing = clearingTurret(ownShip.shipClass);
-		const clears = !!clearing && !firing && shots.modes[clearing.index] === 'auto';
+		const clears =
+			!!clearing && !gearShip && !gearOn && !firing && shots.modes[clearing.index] === 'auto';
 		shots.clearing = clears ? clearing : null;
 		const around = inReach();
 		shots.ships = around.map(([id, ship]) => ({
@@ -2769,12 +2782,13 @@
 			hostile: combat.isHostile(id),
 			shielded: shieldUp(id, ship),
 			jam: traders.has(id) ? npcJamming(id, ship.shipClass, factions.get(id)) : undefined,
-			mend: combat.isEscort(id) && needsMending(id)
+			mend: combat.isEscort(id) && needsMending(id),
+			ally: combat.fliesFor(id, myId)
 		}));
 		shots.locked = targetShip;
 		shots.pulls = shipPulled(around, away || condition.derelict);
 		const stowed = gearShip && !gearOn;
-		hauledCrate = cloak.on || stowed ? null : (targetCrate ?? (gearOn ? crateToHaul() : null));
+		hauledCrate = cloak.on || stowed ? null : (targetCrate ?? (gearOn && gearShip ? crateToHaul() : null));
 		shots.haul = hauledCrate;
 		const worked =
 			cloak.on || stowed || condition.derelict || port || jump ? undefined : wreckToWork();
@@ -2793,7 +2807,12 @@
 		const mends = weapons.find(({ weapon, index }) => weapon.repairs && launches(index));
 		const fixed = !!mends && !worn();
 		const trigger = {
-			guns: firing,
+			guns:
+				minesAside && !cycler
+					? ({ weapon }: MountedWeapon) => (weapon.shot === 'mining' ? gearOn : firing)
+					: gearOn && !cycler
+						? ({ weapon }: MountedWeapon) => weapon.shot === 'mining' || !!weapon.mends
+						: firing,
 			secondaries: launches,
 			allows: ({ weapon }: MountedWeapon) => !(weapon.repairs && fixed),
 			loaded: (mounted: MountedWeapon) => !!cycler || magazine.loaded(mounted)
@@ -2866,7 +2885,12 @@
 					(by) =>
 						shots.ships
 							.filter(({ id }) => id !== by)
-							.map((ship) => ({ ...ship, hostile: combat.isAfter(ship.id, by), lit: true })),
+							.map((ship) => ({
+								...ship,
+								hostile: combat.isAfter(ship.id, by),
+								ally: combat.fliesFor(ship.id, by),
+								lit: true
+							})),
 					(by) => (x, y) =>
 						around.find(
 							([id, ship]) =>
@@ -7051,8 +7075,9 @@
 
 	/** A rock the pilot broke up leaves something worth having, for a ship with a scoop. */
 	function mineRock(rock: Asteroid) {
-		const lode = effectsOf(ownShip).scoop && lodeOf(rock);
-		if (lode) crates.drop(rock, lode.good, lode.tons);
+		const lode = effectsOf(ownShip).scoop && minedFrom(rock, ownShip.shipClass);
+		const heavier = isMiningShip(ownShip.shipClass) ? MINER_YIELD : 1;
+		if (lode) crates.drop(rock, lode.good, lode.tons, heavier);
 	}
 
 	/** Tons of what's in a crate that still fit in the hold. */
@@ -11924,7 +11949,9 @@
 				<SecondaryBar
 					slots={slotsNow}
 					craft={craftNow}
-					gear={gearShip ? gearOn : null}
+					gear={gearShip || minesAside ? gearOn : null}
+					gearKeyed={gearShip}
+					gearName={gearMines ? 'Mining mode' : 'Salvage gear'}
 					ongear={() => press(toggleGear)}
 					onpress={pressSlot}
 				/>
@@ -12668,7 +12695,15 @@
 		</div>
 		<div class={['flex flex-wrap gap-2 select-none sm:hidden', port && 'hidden']}>
 			<button class="game-btn-secondary" {@attach hold('fire')}
-				>{gearShip ? (gearOn ? 'Stow gear' : 'Salvage') : 'Fire'}</button
+				>{!gearShip
+					? 'Fire'
+					: gearMines
+						? gearOn
+							? 'Stop mining'
+							: 'Mine'
+						: gearOn
+							? 'Stow gear'
+							: 'Salvage'}</button
 			>
 			{#if effectsOf(ownShip).afterburner}
 				<button class="game-btn-secondary" {@attach hold('boost')}>Boost</button>

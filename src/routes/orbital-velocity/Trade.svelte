@@ -10,6 +10,7 @@
 		tradeAt
 	} from '$lib/data/orbitalVelocity/goods';
 	import { MINERS } from '$lib/data/orbitalVelocity/mining';
+	import { tonsInSpace } from '$lib/data/orbitalVelocity/missions';
 	import { CARGO_GROUPS } from '$lib/data/orbitalVelocity/cargoGroups';
 	import { RARE } from '$lib/data/orbitalVelocity/rareGoods';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
@@ -380,7 +381,7 @@
 		</dl>
 		{#if CARGO_GROUPS[specialty].goods.includes(good.id)}
 			<p class="m-0 text-sm text-orb-muted max-md:hidden">
-				Your ship is built for this: {SHIPS[ship].specs.specialtyRoom} t takes 1 t of space.
+				Your ship is built for this: {tonsInSpace({ shipClass: ship }, good.id)} t takes 1 t of space.
 			</p>
 		{/if}
 		{#if good.rare}

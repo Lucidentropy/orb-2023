@@ -42,7 +42,7 @@ export const TEST_SHIPS: TestShip[] = [
 		purpose: 'Heavy mining lasers and a bulk scoop, for breaking up rocks and selling the ore.',
 		shipClass: 'grizzly',
 		gun: ['heavy-mining-laser', 'heavy-mining-laser', 'mining-laser', 'mining-laser'],
-		turret: ['mining-turret', 'mining-turret', 'point-defense', 'point-defense'],
+		turret: ['mining-turret'],
 		outfits: ['bulk-scoop', 'ore-pinger', 'hull-plating', 'area-map']
 	},
 	{

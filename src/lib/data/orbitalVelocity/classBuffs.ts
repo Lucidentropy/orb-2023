@@ -7,6 +7,7 @@ import { CREW_SEATS, MOST_SEATS } from './crew';
 import { FACTIONS } from './factions';
 import { FISHING } from './fishing';
 import { EXPLORER_REACH, JUMP_FUEL, OUTFITS, ZONE_MAP_REACH } from './outfits';
+import { minedRoomText, MINER_YIELD } from './mining';
 import { LICENSES } from './prices';
 import { LEAPS, NOMAD } from './shipCareers';
 import { LOSS_SHARE } from './shipLoss';
@@ -82,6 +83,17 @@ export const CLASS_BUFFS = {
 			'Being in a system with a stamp for its star, or landing at a station that has one, also gives you that stamp in gold. It works for stamps you already have, but you have to go there again. The gold ones show on the Stamps page and do nothing else.',
 		shape:
 			'M2 2h2.5a1.5 1.5 0 0 0 3 0h3a1.5 1.5 0 0 0 3 0h3a1.5 1.5 0 0 0 3 0H22v2.5a1.5 1.5 0 0 0 0 3v3a1.5 1.5 0 0 0 0 3v3a1.5 1.5 0 0 0 0 3V22h-2.5a1.5 1.5 0 0 0-3 0h-3a1.5 1.5 0 0 0-3 0h-3a1.5 1.5 0 0 0-3 0H2v-2.5a1.5 1.5 0 0 0 0-3v-3a1.5 1.5 0 0 0 0-3v-3a1.5 1.5 0 0 0 0-3zM12 6l-1.7 4H6l3.4 2.7L8 17l4-2.6 4 2.6-1.4-4.3L18 10h-4.3z'
+	},
+	'mother-lode': {
+		career: 'miner',
+		name: 'Mother Lode',
+		short: `Rocks you break give you ${MINER_YIELD} times as much.`,
+		about: (ship) => {
+			const room = minedRoomText(ship);
+			return `Ore, metals, gemstones and whatever else is in a rock come out at ${MINER_YIELD} times the usual weight. You need an ore scoop or a bulk scoop to pick it up. ${room && `${room} `}Wrecks give as much as they do anyone.`;
+		},
+		shape:
+			'M12 1l4 5h-8zM7 7h10l5 6-10 10L2 13zM8.5 9L6 12.5h4zM15.5 9L18 12.5h-4zM12 9.5l-1.5 3h3zM6.5 14.5l4 4-1.5-4zM17.5 14.5l-4 4 1.5-4z'
 	},
 	'undesired-cargo': {
 		career: 'miner',

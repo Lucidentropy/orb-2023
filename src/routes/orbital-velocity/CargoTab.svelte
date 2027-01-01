@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { CARGO_GROUPS } from '$lib/data/orbitalVelocity/cargoGroups';
+	import { minedRoomText } from '$lib/data/orbitalVelocity/mining';
 	import { turnsText } from '$lib/data/orbitalVelocity/cargoTraits';
 	import { FISH_PRICES } from '$lib/data/orbitalVelocity/fishBuyers';
 	import { fishTons } from '$lib/data/orbitalVelocity/fishing';
@@ -268,7 +269,9 @@
 	<p class="m-0 flex items-center gap-2 text-sm text-orb-muted">
 		<StatusIcon icon={specialty} class="size-5 text-orb-highlight" />
 		Specialty cargo is {CARGO_GROUPS[specialty].name.toLowerCase()}: {specs.specialtyRoom} t takes 1
-		t of space{escorted ? ' in your own ship. Escorts have ordinary holds' : ''}.
+		t of space{escorted ? ' in your own ship. Escorts have ordinary holds' : ''}. {minedRoomText(
+			ship.shipClass
+		)}
 	</p>
 </div>
 

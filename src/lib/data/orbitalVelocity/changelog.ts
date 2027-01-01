@@ -24,6 +24,10 @@ export const CHANGELOG: Release[] = [
 			'New pilots get the keys for flying as a list, one to a line, instead of a paragraph.',
 			'The Report issue window lists the three players who’ve sent the most reports.',
 			'The Cloaking device and the Shroud only fit Freelancer, Fighter pilot, Patrol captain, Commander and Fleet captain class ships now. If you have one on another ship, it’s in your storage at Orb Station.',
+			'Mining lasers and mining turrets reach past your own escorts and fighters now, so those don’t get in the way or get hurt. Other ships still block them.',
+			'Miner class ships don’t take guns anymore, only tools. Space turns mining mode on and off: the turrets find rocks by themselves, and the fixed lasers run when there’s a rock ahead. They all have a small built-in turret that fires by itself at ships that are after you. If you had guns on one, they’re in your storage at Orb Station.',
+			'Other ships that carry guns next to mining tools get a mining mode tile too. Click it to mine. Space only fires the guns now.',
+			'Rocks give Miner class ships ten times as much as before, and the Miner, Grizzly and Overburden hold 10 t of what only comes out of rocks, such as copper, titanium and gemstones, in 1 t of space, up from 3. Ore and metals still take what they did. Other ships get what they always did.',
 			'Windows, menus and tips have a solid background and a heavier shadow, so what’s underneath doesn’t show through when they’re stacked.',
 			'Helmets are pixel art everywhere now, like the ones in bars.'
 		]

@@ -27,12 +27,23 @@
 		craft: CraftNow | null;
 		/** Whether the ship's salvage gear is on, or null where Space fires guns instead. */
 		gear?: boolean | null;
+		gearName?: string;
+		/** Whether Space works the gear too, rather than only its tile. */
+		gearKeyed?: boolean;
 		ongear?: () => void;
 		/** A tile is pressed or let go. The craft come after the last of the four slots. */
 		onpress: (slot: number, down: boolean) => void;
 	}
 
-	let { slots, craft, gear = null, ongear, onpress }: Props = $props();
+	let {
+		slots,
+		craft,
+		gear = null,
+		gearName = 'Salvage gear',
+		gearKeyed = true,
+		ongear,
+		onpress
+	}: Props = $props();
 
 	const CRAFT = 4;
 	/** Where each slot is on a controller's D-pad. */
@@ -85,13 +96,13 @@
 >
 	{#if gear !== null}
 		<SlotTile
-			key={keyName('fire')}
+			key={gearKeyed ? keyName('fire') : ''}
 			shape="claw"
 			tone={gear ? 'var(--orb-warning)' : undefined}
-			label="Salvage gear"
+			label={gearName}
 			note={gear ? 'On' : 'Off'}
 			spent={!gear}
-			title="Salvage gear: {gear ? 'on' : 'off'}{inBrackets(keyName('fire'))}"
+			title="{gearName}: {gear ? 'on' : 'off'}{inBrackets(gearKeyed ? keyName('fire') : '')}"
 			aria-pressed={gear}
 			onmousedown={keepsFocus}
 			onclick={ongear}

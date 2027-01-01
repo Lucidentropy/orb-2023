@@ -54,13 +54,14 @@ import { RELATIONS } from './law';
 import { SHIP_MAKERS } from './makers';
 import { OBJECT_SCIENCE } from './objectScience';
 import { outfitIcon } from './outfitIcons';
-import { MOUNTS, OUTFIT_GROUPS, OUTFITS, WEAPON_GROUPS } from './outfits';
+import { isGunOnMiner, MOUNTS, OUTFIT_GROUPS, OUTFITS, WEAPON_GROUPS } from './outfits';
 import { isBlackHole, isSun, PHENOMENA } from './phenomena';
 import { shipPrice } from './prices';
 import { RARITIES, type RarityId } from './rarities';
 import { factionOf, regionOf, REGIONS } from './regions';
 import { relicOf } from './relics';
 import { hangarBay } from './shipBars';
+import { isMiningShip } from './shipCareers';
 import { escortsOf, SHIPS, tierOf } from './ships';
 import { classLabel, classRange, classTag, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { sizeNotes } from './sizeNotes';
@@ -347,6 +348,9 @@ function outfitEntry(outfit: Outfit): CodexEntry {
 					]
 				: []),
 			...(careers ? [['Classes', careerNames(careers).join(', ')] as [string, string]] : []),
+			...(isGunOnMiner('miner', outfit)
+				? [['Not on', 'Miner class ships'] as [string, string]]
+				: []),
 			...(ammo ? [['Ammunition', AMMO[ammo].name] as [string, string]] : []),
 			...(illegal?.length ? [['Illegal with', named(illegal)] as [string, string]] : []),
 			...(weapon
@@ -566,6 +570,12 @@ export function codexSections({
 							['Mass', `${specs.mass} t`],
 							['Guns', String(specs.guns)],
 							['Turrets', String(specs.turrets)],
+							...(isMiningShip(id)
+								? [
+										['Takes', 'Tools, no weapons'] as [string, string],
+										['Built in', 'Defense turret'] as [string, string]
+									]
+								: []),
 							['Secondaries', String(specs.secondaries)],
 							[
 								'Retro thrusters',

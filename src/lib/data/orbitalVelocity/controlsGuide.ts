@@ -90,7 +90,7 @@ export const KEY_CONTROLS: ControlGroup<KeyControl>[] = [
 				action: 'fire',
 				name: 'Fire',
 				about:
-					'Hold it to fire your guns, turrets and mining tools. On a ship with salvage tools and no guns, like the Vulture, press it to turn the salvage gear on or off.'
+					'Hold it to fire your guns and turrets, or your mining tools if you have no guns. On Miner class ships, press it to turn mining mode or the salvage gear on or off.'
 			},
 			...[1, 2, 3, 4].map((slot) => ({
 				action: `slot${slot}` as KeyAction,

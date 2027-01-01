@@ -1,4 +1,4 @@
-import type { OutfitId, ShipClassId } from '$lib/types/orbitalVelocity';
+import type { Hardpoint, OutfitId, ShipClassId } from '$lib/types/orbitalVelocity';
 
 /**
  * What a ship is known for carrying. Each list arms its hardpoints pair by pair, in order, and
@@ -11,6 +11,8 @@ export interface ShipArms {
 	secondary?: OutfitId[];
 	/** The turret that keeps rocks off it, on one hardpoint whatever else the ship carries. */
 	clearing?: { outfit: OutfitId; turret: number };
+	/** Where its built-in defense turret is. */
+	defense?: Hardpoint['at'];
 	/** What ships nobody is playing pick from instead, if the shipyard's are lighter. */
 	traffic?: Pick<ShipArms, 'gun' | 'turret' | 'secondary'>;
 }
@@ -35,22 +37,26 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 	miner: {
 		gun: ['mining-laser'],
 		turret: ['mining-turret'],
-		secondary: ['breaching-charges', 'repair-bot-bay']
+		secondary: ['breaching-charges', 'repair-bot-bay'],
+		defense: [0, -0.05, 0.2]
 	},
 	magpie: {
 		gun: ['salvage-cutter'],
 		turret: ['salvage-arm', 'tractor-turret'],
-		secondary: ['breaching-charges', 'repair-bot-bay']
+		secondary: ['breaching-charges', 'repair-bot-bay'],
+		defense: [0, -0.75, 0.22]
 	},
 	grizzly: {
 		gun: ['heavy-mining-laser', 'mining-laser'],
 		turret: ['mining-turret'],
-		secondary: ['breaching-charges', 'breaching-charges', 'repair-bot-bay']
+		secondary: ['breaching-charges', 'breaching-charges', 'repair-bot-bay'],
+		defense: [0, -0.75, 0.25]
 	},
 	overburden: {
 		gun: ['heavy-mining-laser'],
 		turret: ['heavy-mining-turret', 'heavy-mining-turret', 'mining-turret'],
-		secondary: ['breaching-charges', 'breaching-charges', 'mine-layer', 'repair-bot-bay']
+		secondary: ['breaching-charges', 'breaching-charges', 'repair-bot-bay'],
+		defense: [0, 0.3, 0.15]
 	},
 	'light-freighter': { gun: ['laser'], turret: ['laser-turret'], secondary: ['mine-layer'] },
 	kestrel: {

@@ -25,7 +25,7 @@ import { CARGO_GROUPS } from './cargoGroups';
 import { CARGO_TRAITS, clockText } from './cargoTraits';
 import { FACTIONS } from './factions';
 import { fishTons } from './fishing';
-import { formatCredits, GOOD_IDS, GOODS, TRADE_GOODS } from './goods';
+import { formatCredits, GOOD_IDS, GOODS, onlyFromRocks, TRADE_GOODS } from './goods';
 import { escortHold, ESCORTS, missionEscorts } from './hiredEscorts';
 import {
 	CLASS_WORK,
@@ -34,6 +34,7 @@ import {
 	type BoardKind,
 	type ClassWork
 } from './missionClasses';
+import { MINED_ROOM, MINING_SHIPS } from './mining';
 import { isMissionSquad, MISSION_SQUADS, OUTLAW_NAMES, squadStrength } from './missionShips';
 import { effectsOf, passengerRoomOf, readFit, spareMass, stockFit } from './outfits';
 import { bannedBy, PATROL_WORK } from './patrols';
@@ -717,16 +718,32 @@ export const cargoSpaceOf = ({ ship, escorts }: Pick<Load, 'ship' | 'escorts'>):
 const ownSpaceOf = (ship: SavedShip) => SHIPS[ship.shipClass].specs.cargo + effectsOf(ship).cargo;
 
 /** Whether a good, or space fish, is what a ship is built for. */
-export function isSpecialty(ship: SavedShip, good: GoodId | 'fish' | null): boolean {
+export function isSpecialty(
+	ship: Pick<SavedShip, 'shipClass'>,
+	good: GoodId | 'fish' | null
+): boolean {
 	const { specialty } = SHIPS[ship.shipClass].specs;
 	return good === 'fish' ? specialty === good : !!good && CARGO_GROUPS[specialty].goods.includes(good);
 }
 
-/** Tons aboard: of what the ship is built for, and of the rest. */
-function tonsAboard({ ship, cargo, missions, spares, fish = 0 }: Load) {
-	const tons = { special: 0, other: 0 };
-	const add = (good: GoodId | 'fish' | null, more: number) =>
-		(tons[isSpecialty(ship, good) ? 'special' : 'other'] += more);
+export function tonsInSpace(
+	ship: Pick<SavedShip, 'shipClass'>,
+	good: GoodId | 'fish' | null
+): number {
+	if (!isSpecialty(ship, good)) return 1;
+	const mined = good && good !== 'fish' && onlyFromRocks(good);
+	return mined && MINING_SHIPS.includes(ship.shipClass)
+		? MINED_ROOM
+		: SHIPS[ship.shipClass].specs.specialtyRoom;
+}
+
+/** Tons aboard, by how many of them take 1 t of space. */
+function tonsAboard({ ship, cargo, missions, spares, fish = 0 }: Load): Map<number, number> {
+	const tons = new Map<number, number>();
+	const add = (good: GoodId | 'fish' | null, more: number) => {
+		const times = tonsInSpace(ship, good);
+		tons.set(times, (tons.get(times) ?? 0) + more);
+	};
 	for (const good of GOOD_IDS) add(good, cargo[good] ?? 0);
 	for (const { loaded, cargo: load } of missions)
 		if (loaded && load?.kind === 'goods') add(load.good ?? null, load.tons);
@@ -736,29 +753,40 @@ function tonsAboard({ ship, cargo, missions, spares, fish = 0 }: Load) {
 }
 
 /**
- * Tons of space that some tons of a ship's specialty take: a ton for each `specialtyRoom` of them
- * in its own hold, which they fill first, and all of what's left over in its escorts'. Any that
- * fit in neither count as if its own hold were bigger.
+ * Tons of space that cargo takes, by how many tons of it take 1 t. What packs tightest fills the
+ * ship's own hold first, and all of what's left over goes to its escorts'. Any that fits in
+ * neither counts as if its own hold were bigger.
  */
-function specialtySpace({ ship, escorts }: Load, tons: number): number {
-	const { specialtyRoom } = SHIPS[ship.shipClass].specs;
-	const over = Math.max(0, tons - ownSpaceOf(ship) * specialtyRoom);
-	const escorted = Math.min(over, escortSpaceOf(escorts));
-	return (tons - escorted) / specialtyRoom + escorted;
+function spaceBy({ ship, escorts }: Load, aboard: Map<number, number>): Map<number, number> {
+	let own = ownSpaceOf(ship);
+	let theirs = escortSpaceOf(escorts);
+	const space = new Map<number, number>();
+	for (const [times, tons] of [...aboard].toSorted(([a], [b]) => b - a)) {
+		const over = times > 1 ? Math.max(0, tons - own * times) : 0;
+		const escorted = Math.min(over, theirs);
+		own -= (tons - over) / times;
+		theirs -= escorted;
+		space.set(times, (tons - escorted) / times + escorted);
+	}
+	return space;
+}
+
+function spaceWith(load: Load, aboard: Map<number, number>, times = 1, more = 0): number {
+	const tons = new Map(aboard).set(times, (aboard.get(times) ?? 0) + more);
+	return [...spaceBy(load, tons).values()].reduce((sum, space) => sum + space, 0);
 }
 
 /** Tons of space taken by goods, space fish, spare equipment and the mission cargo that's aboard. */
 export function spaceTaken(load: Load): number {
-	const { special, other } = tonsAboard(load);
-	return specialtySpace(load, special) + other;
+	return spaceWith(load, tonsAboard(load));
 }
 
 /** Tons of space that some of the cargo aboard takes. */
 export function spaceOf(load: Load, good: GoodId | 'fish' | null, tons: number): number {
-	const { special } = tonsAboard(load);
-	return isSpecialty(load.ship, good) && special
-		? (specialtySpace(load, special) * tons) / special
-		: tons;
+	const aboard = tonsAboard(load);
+	const times = tonsInSpace(load.ship, good);
+	const alike = aboard.get(times);
+	return times > 1 && alike ? (spaceBy(load, aboard).get(times)! * tons) / alike : tons;
 }
 
 /** Smaller than any real difference in space, for sums of thirds and tenths. */
@@ -766,22 +794,22 @@ const HAIR = 1e-6;
 
 /** Whole tons of something that still fit in the hold: a good, or null for anything that isn't a market good. */
 export function roomFor(load: Load, good: GoodId | null): number {
-	const { ship } = load;
-	const free = cargoSpaceOf(load) - spaceTaken(load);
-	const { specialtyRoom } = SHIPS[ship.shipClass].specs;
-	const own = isSpecialty(ship, good)
-		? Math.max(0, ownSpaceOf(ship) * specialtyRoom - tonsAboard(load).special)
-		: 0;
-	const tons = Math.min(free * specialtyRoom, own + free - own / specialtyRoom);
-	return Math.max(0, Math.floor((own ? tons : free) + HAIR));
+	const aboard = tonsAboard(load);
+	const times = tonsInSpace(load.ship, good);
+	const space = cargoSpaceOf(load) + HAIR;
+	let fits = 0;
+	let most = Math.max(0, Math.floor((space - spaceWith(load, aboard)) * times));
+	while (fits < most) {
+		const tons = Math.ceil((fits + most) / 2);
+		if (spaceWith(load, aboard, times, tons) <= space) fits = tons;
+		else most = tons - 1;
+	}
+	return fits;
 }
 
 /** Whole tons of space a pilot is short of to take some tons of something aboard. */
 export function spaceShort(load: Load, good: GoodId | null, tons: number): number {
-	const { special, other } = tonsAboard(load);
-	const taken = isSpecialty(load.ship, good)
-		? specialtySpace(load, special + tons) + other
-		: spaceTaken(load) + tons;
+	const taken = spaceWith(load, tonsAboard(load), tonsInSpace(load.ship, good), tons);
 	return Math.max(0, Math.ceil(taken - cargoSpaceOf(load) - HAIR));
 }
 

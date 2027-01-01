@@ -95,6 +95,10 @@ export const LEAPS: { freelancer: number; ships: Partial<Record<ShipClassId, num
 export const hasUndesiredCargo = (shipClass: ShipClassId): boolean =>
 	SHIP_CAREERS[shipClass] === 'miner';
 
+/** Whether a ship takes tools and no weapons. Fire turns those on and off. */
+export const isMiningShip = (shipClass: ShipClassId): boolean =>
+	SHIP_CAREERS[shipClass] === 'miner';
+
 /** Whether patrols and customs can't tell what's in a ship's hold. */
 export const isUnscannable = (shipClass: ShipClassId): boolean =>
 	SHIP_CAREERS[shipClass] === 'freelancer';

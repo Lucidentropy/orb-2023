@@ -19,6 +19,7 @@ import {
 	type MountedWeapon
 } from './outfits';
 import { behaviorOf } from './behaviorClasses';
+import { isMiningShip } from './shipCareers';
 import { SHIP_KINDS } from './shipKinds';
 import { SHIPS } from './ships';
 import { temperamentOf } from './temperaments';
@@ -317,7 +318,7 @@ export function npcFit(
 	faction?: FactionId,
 	kitId?: KitId
 ): ShipFit {
-	if (kitId === 'stock') return stockFit(id);
+	if (kitId === 'stock' || isMiningShip(id)) return stockFit(id);
 	const ship = SHIPS[id];
 	const tries =
 		FIGHTERS_TRY_EVERYTHING &&

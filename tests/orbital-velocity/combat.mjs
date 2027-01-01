@@ -22,7 +22,8 @@ const { Condition } = await page('shipCondition.ts');
 const { Magazine } = await page('npcWeapons.ts');
 const { RangeTrial } = await page('rangeTrial.ts');
 const { heatEffects, heatShare, warm, warmByFiring } = await logic('heat');
-const { canCarry, effectsOf, OUTFITS } = await data('outfits');
+const { canCarry, effectsOf, guardOf, minesBesideGuns, OUTFITS, weaponsOn } = await data('outfits');
+const { isMiningShip } = await data('shipCareers');
 const { newShip } = await data('pilotSave');
 
 describe('The range at the outfitter', () => {
@@ -578,9 +579,10 @@ describe('Big cargo ships', () => {
 			const stock = has(stockFit(id));
 			if (stats.turnRate < 0.7 && turrets >= 8) assert.ok(stock.length, id);
 			if (['caravan', 'heavy-freighter', 'tanker'].includes(id)) assert.equal(stock.length, 1, id);
-			const flown = faction === 'pirates' ? [] : stock;
+			const mines = isMiningShip(id);
+			const flown = faction === 'pirates' && !mines ? [] : stock;
 			assert.deepEqual(has(npcFit(id, () => 0.5)), flown, id);
-			assert.deepEqual(has(npcFit(id, () => 0.5, undefined, 'tethers')), [], id);
+			assert.deepEqual(has(npcFit(id, () => 0.5, undefined, 'tethers')), mines ? stock : [], id);
 		}
 	});
 	test('most warships and some patrol ships have a class B tractor turret, but only while nobody is playing them', async () => {
@@ -710,6 +712,140 @@ describe('Weapons in flight', () => {
 		assert.equal(damage.length, 2);
 		shots.clear();
 		assert.deepEqual(step(0.01), []);
+	});
+	test('mining tools reach past the pilot’s escorts, and any other ship blocks them', () => {
+		for (const [id, ally, blocked] of [
+			['mining-laser', true, false],
+			['heavy-mining-laser', true, false],
+			['mining-laser', false, true],
+			['particle-beam', true, true]
+		]) {
+			const { shots, rocks, fire, step, damage } = battle(id);
+			rocks.strike = strike;
+			shots.ships = [{ id: 'other', x: 0, y: -25, size: 20, ally }];
+			shots.finder = (_, y) => (y <= -15 && y >= -35 ? 'other' : null);
+			fire();
+			const hits = step(0.01);
+			assert.equal(hits.length, 1, id);
+			assert.equal(hits[0].ship, blocked ? 'other' : null, id);
+			assert.equal(damage.length, blocked ? 0 : 1, id);
+		}
+	});
+	test('in mining mode, turrets and fixed lasers only work on rocks no other ship is in front of', () => {
+		const near = { id: 1, x: 0, y: -120, radius: 15 };
+		const far = { id: 2, x: 200, y: 0, radius: 15 };
+		const mounted = [
+			{ index: 0, mount: 'gun', at: [0, 0, 0], weapon: WEAPONS['mining-laser'] },
+			{ index: 1, mount: 'turret', at: [0, 0, 0], weapon: WEAPONS['mining-turret'] }
+		];
+		const work = (mining, ally, modes = []) => {
+			const shots = new Shots();
+			Object.assign(shots, { mining, modes });
+			shots.ships = [{ id: 'other', x: 0, y: -60, size: 20, ally }];
+			shots.finder = (x, y) => (Math.hypot(x, y + 60) < 12 ? 'other' : null);
+			const rocks = {
+				nearest: () => near,
+				within: () => [near, far],
+				strike: (_, __, x) => (Math.abs(x) < 1 ? { rock: near, at: near, distance: 105 } : null),
+				damage: () => true
+			};
+			const trigger = { guns: !!mining, secondaries: false };
+			const told = new Set();
+			for (let i = 0; i < 240; i++) {
+				shots.fire(ship(), mounted, trigger, 1 / 60, rocks, () => [0, 0]);
+				for (const index of shots.takeFired()) told.add(index);
+			}
+			return { fired: [...told].sort(), aim: shots.aimOf(1) };
+		};
+		const past = work(true, true);
+		assert.deepEqual(past.fired, [0, 1]);
+		close(past.aim, 0, 0.05);
+		const around = work(true, false);
+		assert.deepEqual(around.fired, [1]);
+		close(around.aim, Math.PI / 2, 0.05);
+		assert.deepEqual(work(false, true, ['auto', 'auto']).fired, []);
+	});
+	test('with guns next to them, mining tools only run in mining mode, and turrets on Auto by themselves', () => {
+		const fits = (shipClass, ...mounts) => minesBesideGuns({ shipClass, mounts });
+		assert.ok(fits('light-freighter', 'laser', 'mining-turret', null));
+		assert.ok(!fits('light-freighter', 'laser', 'laser-turret', null));
+		assert.ok(!fits('light-freighter', 'mining-laser', 'mining-turret', null));
+		assert.ok(!fits('light-freighter', null, 'mining-turret', 'tractor-turret'));
+		assert.ok(!minesBesideGuns(newShip('miner')));
+		const near = { id: 1, x: 0, y: -120, radius: 15 };
+		const mounted = [
+			{ index: 0, mount: 'gun', at: [0, 0, 0], weapon: WEAPONS.laser },
+			{ index: 1, mount: 'turret', at: [0, 0, 0], weapon: WEAPONS['mining-turret'] }
+		];
+		const fired = (firing, mining, mode) => {
+			const shots = new Shots();
+			Object.assign(shots, { mining: mining || null, modes: ['manual', mode] });
+			const rocks = {
+				nearest: () => near,
+				within: () => [near],
+				strike: () => null,
+				damage: () => true
+			};
+			const guns = ({ weapon }) => (weapon.shot === 'mining' ? mining : firing);
+			for (let i = 0; i < 120; i++)
+				shots.fire(ship(), mounted, { guns, secondaries: false }, 1 / 60, rocks, () => [0, 0]);
+			return [...new Set(shots.takeFired())].sort();
+		};
+		assert.deepEqual(fired(true, false, 'manual'), [0]);
+		assert.deepEqual(fired(false, true, 'manual'), [1]);
+		assert.deepEqual(fired(true, true, 'manual'), [0, 1]);
+		assert.deepEqual(fired(false, false, 'auto'), [1]);
+		assert.deepEqual(fired(false, true, 'hold'), []);
+	});
+	test('the turret built into mining ships fires at whoever is after them, and never at anyone else', () => {
+		for (const { id } of Object.values(SHIPS)) assert.equal(!!guardOf(id), isMiningShip(id), id);
+		const weapons = weaponsOn(newShip('miner'));
+		const guard = weapons.at(-1);
+		assert.ok(guard.guard);
+		const fired = (changes, mining) => {
+			const shots = new Shots();
+			Object.assign(shots, { mining, locked: 'other', modes: weapons.map(() => 'hold') });
+			shots.ships = [{ id: 'other', x: 0, y: -200, size: 20, ...changes }];
+			const rocks = { nearest: () => null, within: () => [], strike: () => null };
+			const trigger = { guns: true, secondaries: false };
+			for (let i = 0; i < 120; i++)
+				shots.fire(ship(), weapons, trigger, 1 / 60, rocks, () => [0, 0]);
+			return shots.takeFired();
+		};
+		for (const mining of [true, false]) {
+			assert.deepEqual(fired({}, mining), []);
+			assert.deepEqual(fired({ ally: true }, mining), []);
+			const shots = fired({ hostile: true }, mining);
+			assert.ok(shots.length > 5 && shots.every((index) => index === guard.index));
+		}
+		const shots = new Shots();
+		shots.ships = [
+			{ id: 'between', x: 0, y: -100, size: 20 },
+			{ id: 'after', x: 0, y: -300, size: 20, hostile: true }
+		];
+		shots.finder = (x, y) =>
+			shots.ships.find((one) => Math.hypot(x - one.x, y - one.y) < 15)?.id ?? null;
+		const rocks = { nearest: () => null, within: () => [], strike: () => null };
+		const struck = new Set();
+		for (let i = 0; i < 120; i++) {
+			shots.fire(ship(), weapons, false, 1 / 60, rocks, () => [0, 0]);
+			for (const hit of shots.step(1 / 60, rocks)) struck.add(hit.ship);
+		}
+		assert.deepEqual([...struck], ['after']);
+	});
+	test('only a pilot’s own escorts and craft count as theirs, not ships that help out', () => {
+		const combat = new NpcCombat();
+		combat.me = 'one';
+		const add = (id, changes) => Object.assign(combat.fighter(id, 'courier'), changes);
+		add('hired', { friendly: true, wingmate: 'a' });
+		add('craft', { friendly: true, carrier: 'one' });
+		add('helper', { friendly: true, helping: true });
+		add('trader', {});
+		add('theirs', { remote: { friend: true, by: 'two' } });
+		const of = (player) =>
+			['hired', 'craft', 'helper', 'trader', 'theirs'].filter((id) => combat.fliesFor(id, player));
+		assert.deepEqual(of('one'), ['hired', 'craft']);
+		assert.deepEqual(of('two'), ['theirs']);
 	});
 	test('a bomb waits to arm and damage falls off across the blast', () => {
 		const { rocks, fire, step, damage } = battle('bomb', { blast: 100, life: 5 });

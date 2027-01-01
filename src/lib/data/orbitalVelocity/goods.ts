@@ -13,7 +13,7 @@ import type {
 	SystemObject,
 	TradeGoodId
 } from '$lib/types/orbitalVelocity';
-import { MINERS } from './mining';
+import { LODES, MINERS } from './mining';
 import { isDerelict } from './projects';
 import { RARE, RARE_GOODS } from './rareGoods';
 import { factionOf, regionOf } from './regions';
@@ -220,6 +220,9 @@ export const GOODS: Record<GoodId, Good> = {
 
 /** Whether ports only buy a good and never sell it. */
 export const onlyBought = (good: GoodId): boolean => !!(GOODS[good].mined || GOODS[good].made);
+
+export const onlyFromRocks = (good: GoodId): boolean =>
+	onlyBought(good) && Object.values(LODES).some((inside) => good in inside);
 
 export const TRADE_GOODS = Object.keys(TRADED) as TradeGoodId[];
 export const GOOD_IDS = Object.keys(GOODS) as GoodId[];

@@ -162,8 +162,13 @@ export class Crates {
 		Object.assign(crate, { vx, vy });
 	}
 
-	drop({ x, y, radius }: { x: number; y: number; radius: number }, good: GoodId, tons: number) {
-		const count = Math.min(MOST_LUMPS, Math.ceil(tons / LUMP));
+	drop(
+		{ x, y, radius }: { x: number; y: number; radius: number },
+		good: GoodId,
+		tons: number,
+		heavier = 1
+	) {
+		const count = Math.min(MOST_LUMPS, Math.ceil(tons / (LUMP * heavier)));
 		for (let i = 0; i < count; i++) {
 			const way = Math.random() * Math.PI * 2;
 			const speed = THROW * (0.3 + Math.random() * 0.7);

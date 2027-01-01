@@ -407,7 +407,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 						{
 							title: 'Break a rock',
 							input: ['Space'],
-							text: 'Fit an ore scoop and break asteroids. A mining laser does it faster, and an ore pinger can tell you which rocks are worth your time.'
+							text: 'Fit an ore scoop and break asteroids. A mining laser does it faster, and an ore pinger can tell you which rocks are worth your time. Miner class ships get ten times as much out of a rock as others do. On those, Space turns mining mode on and off. While it’s on, the turrets find rocks by themselves and the fixed lasers cut whatever rock you point them at. On other ships with guns, click the mining mode tile instead. With no guns at all, hold Space.'
 						},
 						{
 							title: 'Scoop the ore',
@@ -514,7 +514,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 						{
 							title: 'Fire your weapons',
 							input: ['Space', '1–4'],
-							text: 'Point fixed guns at the target and hold Space. Turrets aim for you. Use slots 1 through 4 for fitted missiles and other secondary equipment.'
+							text: 'Point fixed guns at the target and hold Space. Turrets aim for you. Use slots 1 through 4 for fitted missiles and other secondary equipment. Miner class ships have no guns, only a small defense turret that fires by itself.'
 						},
 						{
 							title: 'Stop firing and board',

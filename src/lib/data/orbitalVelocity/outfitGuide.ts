@@ -12,7 +12,15 @@ import { weaponFacts } from './codex';
 import { FACTIONS } from './factions';
 import { LOCK_KINDS, LOCK_NAMES, lockOf } from './jamming';
 import { REGIONS } from './regions';
-import { AFTERBURNER, JUMP_FUEL, MOUNTS, OUTFIT_GROUPS, OUTFITS, ZONE_MAP_REACH } from './outfits';
+import {
+	AFTERBURNER,
+	isGunOnMiner,
+	JUMP_FUEL,
+	MOUNTS,
+	OUTFIT_GROUPS,
+	OUTFITS,
+	ZONE_MAP_REACH
+} from './outfits';
 import { LICENSES, outfitLicense, outfitTech } from './prices';
 import { SHIPS } from './ships';
 import { classTag } from './sizeClasses';
@@ -175,6 +183,7 @@ function entryOf(outfit: Outfit): GuideEntry {
 	if (onlyOn) facts.push(['Fits', `Only the ${listed(onlyOn.map((id) => SHIPS[id].name))}`]);
 	else if (careers) facts.push(['Fits', `Only ${listed(careerNames(careers))} class ships`]);
 	else if (needs) facts.push(['Fits', NEEDS[needs] ?? 'Ships built for it']);
+	else if (isGunOnMiner('miner', outfit)) facts.push(['Fits', 'Every class but Miner']);
 	if (illegal.length) facts.push(['Illegal to', listed(illegal.map((id) => FACTIONS[id].name))]);
 	const words = [name, description, OUTFIT_GROUPS[group], ...tags.map(({ label }) => label)];
 	return {

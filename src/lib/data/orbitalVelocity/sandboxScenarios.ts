@@ -163,12 +163,37 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'mining-mode',
+		group: 'Careers',
+		subgroup: 'Mining & Salvage',
+		label: 'Mining mode',
+		about:
+			'Your Miner is among the rocks with two escorts close by. Press Space to turn mining mode on: the turrets pick rocks by themselves, and the beams go past your escorts without hurting them. Space again turns it off. The Shuttlecraft beside you is neutral, and nothing should fire at it. A pirate Windhover is on its way, and the built-in turret fires at it whether mining mode is on or off.',
+		commands: [
+			{ do: 'pilot', escorts: [{ ship: 'courier' }, { ship: 'light-freighter' }] },
+			{ do: 'player', ship: 'miner', ...START, outfits: ['cargo-scoop'] },
+			{
+				do: 'add',
+				view: false,
+				things: [
+					{ kind: 'rock', type: 'stone', radius: 45, x: 0, y: -260 },
+					{ kind: 'rock', type: 'metal', radius: 35, x: -230, y: -150 },
+					{ kind: 'rock', type: 'copper', radius: 35, x: 240, y: -170 },
+					{ kind: 'rock', type: 'stone', radius: 40, x: -260, y: 120 },
+					{ kind: 'rock', type: 'rust', radius: 35, x: 60, y: 290 }
+				]
+			},
+			{ do: 'spawn', ship: 'shuttle', faction: null, stance: 'idle', bearing: 90, distance: 200 },
+			{ do: 'spawn', ship: 'picket', faction: 'pirates', stance: 'attack', bearing: 40, distance: 2600 }
+		]
+	},
+	{
 		id: 'undesired-cargo',
 		group: 'Careers',
 		subgroup: 'Mining & Salvage',
 		label: 'Pirates leave Miners alone',
 		about:
-			'There’s a pirate raid on and four pirate Fighters around your Miner, and none of them come for you. Keep shooting one and they fight back. To compare, start this test over and switch to a Light freighter: they attack within half a minute or so.',
+			'There’s a pirate raid on and four pirate Fighters around your Miner, and none of them come for you. Drop a breaching charge on one and they fight back. To compare, start this test over and switch to a Light freighter: they attack within half a minute or so.',
 		commands: [
 			{ do: 'setting', law: true, events: ['pirate-raid'] },
 			{ do: 'player', ship: 'miner', ...START },

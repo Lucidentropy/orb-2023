@@ -335,7 +335,7 @@ describe('Shipyard and equipment', () => {
 			assert.equal(ship.mounts.length, points.length, id);
 			assert.ok(spaceUsed(ship) <= design.specs.upgradeSpace, id);
 			assert.deepEqual(readFit(id, ship), { mounts: ship.mounts, outfits: [] }, id);
-			const weapons = weaponsOn(ship);
+			const weapons = weaponsOn(ship).filter(({ guard }) => !guard);
 			assert.equal(weapons.length, ship.mounts.filter(Boolean).length, id);
 			for (const { index, mount, weapon, at } of weapons) {
 				const outfit = OUTFITS[ship.mounts[index]];
@@ -412,6 +412,48 @@ describe('Shipyard and equipment', () => {
 		assert.deepEqual([save.deals, save.credits], [deals, NEW_PILOT.credits]);
 		const kept = { ...NEW_PILOT, ship: { ...newShip('destroyer'), outfits: ['cloaking-device'] } };
 		assert.deepEqual(readPilot(kept).removed, []);
+	});
+	test('mining ships only take tools, and guns saved on one go into storage at their price', () => {
+		const miners = Object.keys(SHIPS).filter((id) => SHIPS[id].career === 'miner');
+		assert.deepEqual(miners.sort(), ['grizzly', 'magpie', 'miner', 'overburden']);
+		const tools = [
+			'mining-laser',
+			'salvage-arm',
+			'tractor-turret',
+			'repair-turret',
+			'breaching-charges'
+		];
+		const guns = ['laser', 'autocannon', 'point-defense', 'laser-turret', 'mine-layer'];
+		for (const id of miners) {
+			for (const tool of tools) assert.ok(canCarry(id, OUTFITS[tool]), `${id} ${tool}`);
+			for (const gun of guns) assert.ok(!canCarry(id, OUTFITS[gun]), `${id} ${gun}`);
+			const stock = newShip(id);
+			assert.ok(readFit(id, stock), id);
+			assert.equal(weaponsOn(stock).filter(({ guard }) => guard).length, 1, id);
+			assert.equal(weaponsOn(stock).at(-1).index, hardpointsOf(id).length, id);
+		}
+		assert.ok(canCarry('light-freighter', OUTFITS.laser));
+		assert.match(cantFit(newShip('miner'), { id: 'laser' }, 0), /only take tools/);
+		const mounts = hardpointsOf('miner').map(({ mount }, i) =>
+			mount === 'turret' ? 'laser-turret' : newShip('miner').mounts[i]
+		);
+		const turrets = mounts.filter((outfit) => outfit === 'laser-turret').length;
+		const ship = { ...newShip('miner'), mounts };
+		const at = { system: NEW_PILOT.system, port: NEW_PILOT.landed };
+		const hangar = [{ id: 'ship-1', ship, ...at }];
+		const deals = { 'laser-turret': [1234] };
+		const { save, removed } = readPilot({ ...NEW_PILOT, ship, hangar, deals });
+		assert.deepEqual(
+			removed.map(({ id }) => id),
+			Array(turrets * 2).fill('laser-turret')
+		);
+		assert.deepEqual(storedAt(save.storage, at.port), removed);
+		for (const kept of [save.ship, save.hangar[0].ship])
+			assert.deepEqual(
+				kept.mounts,
+				mounts.map((outfit) => (outfit === 'laser-turret' ? null : outfit))
+			);
+		assert.deepEqual([save.deals, save.credits], [deals, NEW_PILOT.credits]);
 	});
 	test('engine bonuses add before multiplying personal stats, leaving the class untouched', () => {
 		const base = { ...SHIPS.miner.stats };

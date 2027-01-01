@@ -40,6 +40,7 @@
 	import { CAREERS } from '$lib/data/orbitalVelocity/careers';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { CARGO_GROUPS, specialtyTons } from '$lib/data/orbitalVelocity/cargoGroups';
+	import { minedRoomText } from '$lib/data/orbitalVelocity/mining';
 	import { seatsOn } from '$lib/data/orbitalVelocity/crew';
 	import { SHIP_MAKERS } from '$lib/data/orbitalVelocity/makers';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
@@ -1004,7 +1005,7 @@
 									Specialty cargo is {CARGO_GROUPS[ship.specs.specialty].name.toLowerCase()}: {ship
 										.specs.specialtyRoom} t takes 1 t of space, so it holds up to {specialtyTons(
 										ship.specs
-									).toLocaleString('en-US')} t.
+									).toLocaleString('en-US')} t. {minedRoomText(ship.id)}
 								{/if}
 							</p>
 						{/snippet}

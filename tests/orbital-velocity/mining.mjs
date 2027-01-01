@@ -29,6 +29,103 @@ const field = (changes) => ({
 });
 const at = (rocks, depth) => rocks.filter((rock) => rock.depth === depth).length;
 
+const { MINER_YIELD, minedFrom } = await data('mining');
+const { onlyFromRocks } = await data('goods');
+const { newShip } = await data('pilotSave');
+const { cargoSpaceOf, roomFor, spaceShort, tonsInSpace, withoutRoom } = await data('missions');
+const { SHIPS } = await data('ships');
+const { buffsOf: bonusesOf } = await data('classBuffs');
+
+describe('The mining bonus of Miner class ships', () => {
+	const rocks = Array.from({ length: 400 }, (_, i) => ({
+		phase: i * 0.731,
+		radius: 13 + (i % 200),
+		material: i % 2 ? 'stone' : 'crystal'
+	}));
+	test('rocks give them ten times as much of the same, and other ships what was in them', () => {
+		const held = rocks.map((rock) => [rock, lodeOf(rock)]);
+		for (const [rock, lode] of held) {
+			for (const id of ['hinterland', 'light-freighter', 'puffin'])
+				assert.deepEqual(minedFrom(rock, id), lode);
+			for (const id of ['miner', 'grizzly', 'overburden', 'magpie'])
+				assert.deepEqual(
+					minedFrom(rock, id),
+					lode && { good: lode.good, tons: lode.tons * MINER_YIELD }
+				);
+		}
+		assert.ok(held.some(([, lode]) => lode?.good === 'gemstones'));
+	});
+	test('they get as many lumps as anyone, only heavier, and none too heavy for the server', () => {
+		for (let most = 1; most <= Math.round((215 / 18) * 1.5); most++) {
+			const lumps = (tons, heavier) => {
+				const crates = new Crates();
+				crates.drop({ x: 0, y: 0, radius: 20 }, 'ore', tons, heavier);
+				return crates.drifting.map((lump) => lump.tons);
+			};
+			const heavy = lumps(most * MINER_YIELD, MINER_YIELD);
+			assert.equal(heavy.length, lumps(most).length);
+			assert.equal(
+				heavy.reduce((sum, tons) => sum + tons, 0),
+				most * MINER_YIELD
+			);
+			assert.ok(Math.max(...heavy) <= 60);
+		}
+	});
+	test('three of them hold 10 t of what only comes out of rocks in 1 t, and 3 t of the rest', () => {
+		const room = (id) => [SHIPS[id].specs.specialty, SHIPS[id].specs.specialtyRoom];
+		for (const id of ['miner', 'grizzly', 'overburden'])
+			assert.deepEqual(room(id), ['minerals', 3]);
+		const { minerals, salvage } = CARGO_GROUPS;
+		const tight = minerals.goods.filter((good) => !['ore', 'metals', 'scrap'].includes(good));
+		for (const good of minerals.goods) {
+			assert.equal(onlyFromRocks(good), tight.includes(good), good);
+			for (const id of ['miner', 'grizzly', 'overburden'])
+				assert.equal(tonsInSpace({ shipClass: id }, good), tight.includes(good) ? 10 : 3);
+			assert.equal(tonsInSpace({ shipClass: 'heavy-freighter' }, good), 3);
+			assert.equal(tonsInSpace({ shipClass: 'magpie' }, good), salvage.goods.includes(good) ? 5 : 1);
+		}
+		const ship = newShip('miner');
+		const hold = cargoSpaceOf({ ship, escorts: [] });
+		const empty = { ...NEW_PILOT, ship, cargo: {} };
+		assert.equal(roomFor(empty, 'metals'), hold * 3);
+		assert.equal(roomFor(empty, 'titanium'), hold * 10);
+		assert.deepEqual(room('magpie'), ['salvage', 5]);
+		assert.ok(bonusesOf('miner').some(({ id }) => id === 'mother-lode'));
+	});
+	test('every mixed load that roomFor allows fits, and a ton more doesn’t', () => {
+		const ship = newShip('miner');
+		const handcart = {
+			id: 'a',
+			shipClass: 'handcart',
+			name: 'Test',
+			look: 'hire-a',
+			kind: 'permanent',
+			jumps: null
+		};
+		for (const escorts of [[], [handcart]])
+			for (let titanium = 0; titanium <= 900; titanium += 90)
+				for (let ore = 0; ore <= 270; ore += 45)
+					for (let water = 0; water <= 90; water += 30) {
+						const save = { ...NEW_PILOT, ship, escorts, cargo: { titanium, ore, water } };
+						if (spaceShort(save, null, 0)) continue;
+						for (const more of ['titanium', 'ore', 'water']) {
+							const tons = roomFor(save, more);
+							assert.equal(spaceShort(save, more, tons), 0);
+							assert.ok(spaceShort(save, more, tons + 1) > 0);
+						}
+					}
+	});
+	test('a hold filled past its room keeps everything in it, and only takes no more', () => {
+		const ship = newShip('miner');
+		const over = { ...NEW_PILOT, ship, cargo: { ore: 900, titanium: 50 } };
+		const read = readPilotSave(JSON.parse(JSON.stringify(over)));
+		assert.deepEqual(read.cargo, over.cargo);
+		assert.equal(roomFor(read, 'ore'), 0);
+		assert.deepEqual(withoutRoom(read, []).spilled, []);
+		assert.ok(roomFor({ ...read, cargo: { ore: 30 } }, 'ore') > 0);
+	});
+});
+
 describe('Asteroid fields', () => {
 	test('each layer has its own number of rocks', () => {
 		const [back, level, front] = ASTEROID_LAYERS.map(({ depth }) => depth);

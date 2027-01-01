@@ -498,7 +498,8 @@ const isDown = ({ mood }: Fighter) => mood === 'derelict' || mood === 'wrecked';
 /** Weapons that can do something to a ship, as against point defense, tools and repair beams. */
 const attacks = (weapons: MountedWeapon[]) =>
 	weapons.filter(
-		({ weapon }) => !['defense', 'mining', 'tractor', 'repair', 'bots'].includes(useOf(weapon))
+		({ weapon, guard }) =>
+			!guard && !['defense', 'mining', 'tractor', 'repair', 'bots'].includes(useOf(weapon))
 	);
 
 /** How far off the ship it's tending a support ship keeps, in pixels past half that ship's length. */
@@ -3287,6 +3288,14 @@ export class NpcCombat {
 		const fighter = this.fighters.get(id);
 		if (!fighter || !isAngry(fighter)) return false;
 		return player === this.me ? isEnemy(fighter) : fighter.foes.has(player);
+	}
+
+	/** Whether a ship is one of a player's own escorts or craft, and not just helping them out. */
+	fliesFor(id: string, player: string): boolean {
+		const fighter = this.fighters.get(id);
+		if (!fighter || fighter.helping) return false;
+		const { friendly, remote } = fighter;
+		return player === this.me ? friendly : !!remote?.friend && remote.by === player;
 	}
 
 	/** Whether there's a fight here that the others should hear about often. */

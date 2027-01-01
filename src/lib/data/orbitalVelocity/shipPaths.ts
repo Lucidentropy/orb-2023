@@ -1,5 +1,6 @@
 import type { ShipClassId } from '$lib/types/orbitalVelocity';
 import { CARGO_GROUPS } from './cargoGroups';
+import { MINED_ROOM } from './mining';
 import { SHIPS } from './ships';
 
 /** What a path's ships are compared by. */
@@ -45,7 +46,7 @@ export const SHIP_PATHS: ShipPath[] = [
 			],
 			[
 				'miner',
-				`Comes with mining lasers and turrets, and has ${SHIPS.miner.specs.specialtyRoom} times as much room for ${CARGO_GROUPS.minerals.name.toLowerCase()}.`
+				`Comes with mining lasers and turrets, and has up to ${MINED_ROOM} times as much room for what comes out of rocks.`
 			],
 			[
 				'magpie',

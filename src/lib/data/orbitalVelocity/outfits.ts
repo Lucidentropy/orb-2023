@@ -28,6 +28,7 @@ import { SHIPS } from './ships';
 import { JUMP_DISTANCE } from './space';
 import { regionOf } from './regions';
 import { SHIP_ARMS } from './shipArms';
+import { isMiningShip } from './shipCareers';
 import { armedCount, tierArms } from './tierArms';
 import { WEAPON_EDITIONS, WEAPONS, withEdition } from './weapons';
 
@@ -1833,12 +1834,19 @@ export function suitsCareer(id: ShipClassId, { careers }: Outfit): boolean {
 	return !careers || (!!career && careers.includes(career));
 }
 
+/** Whether something is a weapon that a mining ship doesn't take, as it isn't a tool. */
+export function isGunOnMiner(id: ShipClassId, { weapon }: Outfit): boolean {
+	if (!weapon || !isMiningShip(id)) return false;
+	const { rocks = 1, tractor, salvage, mends, repairs } = WEAPONS[weapon];
+	return rocks <= 2 && !tractor && !salvage && !mends && !repairs;
+}
+
 /** Whether a ship is built in a way that takes an outfit, whatever room it has left. */
 export function canCarry(id: ShipClassId, outfit: Outfit): boolean {
 	const { needs, effects, onlyOn } = outfit;
 	const { flags } = SHIPS[id];
 	if (onlyOn && !onlyOn.includes(id)) return false;
-	if (!suitsCareer(id, outfit)) return false;
+	if (!suitsCareer(id, outfit) || isGunOnMiner(id, outfit)) return false;
 	if (effects.retroThrusters && flags.hasRetroThrusters) return false;
 	if (effects.inertiaDampeners && flags.hasInertiaDampeners) return false;
 	if (effects.afterburner && sharesEnergy(SHIPS[id])) return false;
@@ -1910,6 +1918,36 @@ export interface MountedWeapon extends Hardpoint {
 	/** Which of the ship's hardpoints it's on. */
 	index: number;
 	weapon: Weapon;
+	/** Built in, and fires by itself at ships that are after this one, whatever the trigger does. */
+	guard?: boolean;
+}
+
+/** Whether a ship has mining tools next to guns, and so a tile for mining mode while Space fires the guns. */
+export function minesBesideGuns(ship: Pick<SavedShip, 'shipClass' | 'mounts'>): boolean {
+	if (isMiningShip(ship.shipClass)) return false;
+	const weapons = weaponsOn(ship).map(({ weapon }) => weapon);
+	return (
+		weapons.some(({ shot }) => shot === 'mining') &&
+		weapons.some(
+			({ secondary, auto, shot, tractor, salvage, mends }) =>
+				!(secondary || auto || shot === 'mining' || tractor || salvage || mends)
+		)
+	);
+}
+
+/** The defense turret built into a ship, which comes after its hardpoints, or null without one. */
+export function guardOf(id: ShipClassId): MountedWeapon | null {
+	const at = SHIP_ARMS[id]?.defense;
+	if (!at) return null;
+	const hardpoints = hardpointsOf(id);
+	return {
+		mount: 'turret',
+		at,
+		size: hardpoints[0]?.size,
+		index: hardpoints.length,
+		weapon: WEAPONS['autocannon-turret'],
+		guard: true
+	};
 }
 
 export function weaponsOn({
@@ -1917,12 +1955,14 @@ export function weaponsOn({
 	mounts,
 	editions
 }: Pick<SavedShip, 'shipClass' | 'mounts' | 'editions'>): MountedWeapon[] {
-	return hardpointsOf(shipClass).flatMap((hardpoint, index) => {
+	const guard = guardOf(shipClass);
+	const fitted = hardpointsOf(shipClass).flatMap((hardpoint, index): MountedWeapon[] => {
 		const outfit = mounts[index];
 		const weapon = outfit && OUTFITS[outfit].weapon;
 		if (!weapon) return [];
 		return [{ ...hardpoint, index, weapon: withEdition(WEAPONS[weapon], editions?.[index]) }];
 	});
+	return guard ? [...fitted, guard] : fitted;
 }
 
 /** What the weapon on a hardpoint is called, with its edition in front. */
@@ -2074,6 +2114,7 @@ export function readFit(id: ShipClassId, value: unknown): ShipFit | null {
 		const outfit = given[i] ?? null;
 		if (outfit !== null && (!isOutfit(outfit) || OUTFITS[outfit].mount !== mount)) return null;
 		if (outfit !== null && OUTFITS[outfit].onlyOn?.includes(id) === false) return null;
+		if (outfit !== null && isGunOnMiner(id, OUTFITS[outfit])) return null;
 		mounts.push(outfit);
 	}
 	const outfits: OutfitId[] = [];

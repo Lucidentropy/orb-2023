@@ -15,6 +15,7 @@ import {
 	spaceOf,
 	spaceUsed,
 	spareMass,
+	isGunOnMiner,
 	suitsCareer,
 	toughnessOf
 } from '$lib/data/orbitalVelocity/outfits';
@@ -342,6 +343,7 @@ export function fittedWith(ship: SavedShip, { id, edition }: Spare, at: number):
 
 /** Why a ship isn't built for an outfit. */
 export function misfit(id: ShipClassId, outfit: Outfit): string {
+	if (isGunOnMiner(id, outfit)) return 'Miner class ships only take tools, not weapons';
 	if (!outfit.careers || suitsCareer(id, outfit)) return 'It doesn’t fit this ship';
 	const names = new Intl.ListFormat('en-US').format(careerNames(outfit.careers));
 	return `It only fits ${names} class ships`;

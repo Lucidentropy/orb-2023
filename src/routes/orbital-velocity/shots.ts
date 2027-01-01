@@ -63,6 +63,8 @@ export interface SeenShip extends Place {
 	shielded?: boolean;
 	/** One of the shooter's own side that needs mending, for repair beams. */
 	mend?: boolean;
+	/** An escort of the shooter's, which their mining tools reach past. */
+	ally?: boolean;
 	/** What it does to missiles that are after it. */
 	jam?: Jamming;
 	shipClass?: ShipClassId;
@@ -116,6 +118,8 @@ interface Shot extends Threat {
 	power: number;
 	/** What it last went through, so it doesn't hit that again on its way out. */
 	through: Asteroid | string | null;
+	/** From a built-in defense turret, whose shots only hit ships that are after its own. */
+	guard?: boolean;
 	/** For missiles that drift before they light up: whether they have. */
 	lit?: boolean;
 	/** Seconds a jammed missile still flies blind, and the way it veers meanwhile. */
@@ -192,7 +196,8 @@ export type Muzzle = (weapon: ShownWeapon, shot: number) => [number, number];
 
 /** Which of a ship's weapons are being fired. */
 export interface Trigger {
-	guns: boolean;
+	/** The guns and turrets, all of them or one by one. */
+	guns: boolean | ((mounted: MountedWeapon) => boolean);
 	/** The secondaries, all of them or by hardpoint. */
 	secondaries: boolean | ((index: number) => boolean);
 	/** Holds back the weapons this says no to, for ships that pick their moment for each. */
@@ -313,6 +318,8 @@ export class Shots {
 	reloadScale = 1;
 	/** How each hardpoint fires, by its index. Left out is with the trigger. */
 	modes: FireMode[] = [];
+	/** Whether its mining tools are at work by themselves or stowed, or null when the trigger fires them. */
+	mining: boolean | null = null;
 	/** Radians that every shot strays on top of its weapon's own, as when the ship's aim is scrambled. */
 	jitter = 0;
 	/** The crate the pilot has targeted and the ship they're pulling in, which tractor beams go for by themselves. */
@@ -476,12 +483,30 @@ export class Shots {
 		const seen = rocks.within(from.x, from.y, range).filter(sees);
 		const held = this.held[index];
 		if (this.clearing?.index === index) return still(this.inTheWay(seen, held));
+		const open = (rock: Asteroid) => targets !== 'rocks' || this.clearTo(from, rock);
 		// A slow turret would never get anywhere if it kept changing its mind.
-		if (prefers === 'large' && held && seen.includes(held)) return still(held);
+		if (prefers === 'large' && held && seen.includes(held) && open(held)) return still(held);
 		const rank = ({ radius }: Asteroid) =>
 			prefers === 'large' ? -radius : prefers === 'small' && radius > SMALL_ROCK ? 1 : 0;
 		seen.sort((a, b) => rank(a) - rank(b) || rim(a) - rim(b));
-		return still(seen[0] ?? null);
+		return still(seen.find(open) ?? null);
+	}
+
+	/** Whether a mining tool gets to a place without hitting a ship on the way. */
+	private clearTo(from: Place, to: Place): boolean {
+		return !this.shipOn(from, to, null, this.allies());
+	}
+
+	private allies(): SeenShip[] {
+		return this.ships.filter(({ ally }) => ally);
+	}
+
+	/** Whether a fixed mining tool has a rock in front of it, with no ship in between. */
+	private facesRock(from: Place, angle: number, weapon: Weapon, rocks: AsteroidRenderer): boolean {
+		const range = rangeOf(weapon);
+		const [x, y] = [from.x + Math.sin(angle) * range, from.y - Math.cos(angle) * range];
+		const rock = rocks.strike(from.x, from.y, x, y);
+		return !!rock && this.clearTo(from, rock.at);
 	}
 
 	/** The rock to clear first: the closest one the ship would run into, or else one near and ahead. */
@@ -599,7 +624,8 @@ export class Shots {
 			const turret = mount === 'turret' || mount === 'heavy';
 			const due = !!told?.(index);
 			if (told && !turret && !due) continue;
-			const mode = this.modes[index] ?? 'manual';
+			const mode = mounted.guard ? 'auto' : (this.modes[index] ?? 'manual');
+			const mines = weapon.shot === 'mining';
 			const loaded = mode !== 'hold' && (trigger.loaded?.(mounted) ?? true);
 			const allowed = loaded && (trigger.allows?.(mounted) ?? true);
 			// Barrels take a while to work out, so a turret that's only turning here goes by the ship.
@@ -612,8 +638,11 @@ export class Shots {
 			const pulled =
 				hauls ||
 				(fires &&
+					!mounted.guard &&
 					(!weapon.secondary
-						? guns
+						? typeof guns === 'boolean'
+							? guns
+							: guns(mounted)
 						: typeof secondaries === 'boolean'
 							? secondaries
 							: secondaries(index)));
@@ -621,7 +650,8 @@ export class Shots {
 			if (!turret && !pulled && !weapon.auto) continue;
 			let aimed = true;
 			if (turret) {
-				const mark = this.pick(mounted, from, ship.angle, rocks, alone);
+				const stowed = mines && this.mining === false;
+				const mark = stowed ? null : this.pick(mounted, from, ship.angle, rocks, alone);
 				this.held[index] = mark?.rock ?? null;
 				this.mending[index] = (weapon.mends && mark?.ship) || null;
 				const wanted = mark
@@ -638,6 +668,7 @@ export class Shots {
 				const dropped = weapon.guidance === 'bomb' || weapon.guidance === 'drone';
 				if (this.careful && !hauls && !weapon.auto && !dropped && toward === null)
 					aimed = this.linedUp(from, ship.angle, weapon);
+				if (mines && this.mining) aimed = this.facesRock(from, ship.angle, weapon, rocks);
 			}
 			if (!told) {
 				const wanted = weapon.auto
@@ -726,7 +757,8 @@ export class Shots {
 			const keep = bomb ? 0.8 : 1;
 			// Pellets don't all leave at quite the same speed, so they string out.
 			const pace = kick * (weapon.pellets ? 0.85 + Math.random() * 0.3 : 1);
-			this.add(weapon, start, angle + aside, ship.vx * keep, ship.vy * keep, pace);
+			const shot = this.add(weapon, start, angle + aside, ship.vx * keep, ship.vy * keep, pace);
+			if (mounted.guard) shot.guard = true;
 		}
 	}
 
@@ -766,7 +798,12 @@ export class Shots {
 	}
 
 	/** The first ship on the way from one place to another, and where it's met. */
-	private shipOn(from: Place, to: Place, skip: unknown = null): { ship: string; at: Place } | null {
+	private shipOn(
+		from: Place,
+		to: Place,
+		skip: unknown = null,
+		past: SeenShip[] = []
+	): { ship: string; at: Place } | null {
 		const [dx, dy] = [to.x - from.x, to.y - from.y];
 		const length = Math.hypot(dx, dy) || 1;
 		// Most shots are nowhere near a ship, which saves looking closely.
@@ -775,7 +812,7 @@ export class Shots {
 		for (let far = 0; far <= length; far += CHECK_EVERY) {
 			const at = { x: from.x + (dx * far) / length, y: from.y + (dy * far) / length };
 			const ship = this.finder(at.x, at.y);
-			if (ship && ship !== skip) return { ship, at };
+			if (ship && ship !== skip && !past.some(({ id }) => id === ship)) return { ship, at };
 		}
 		return null;
 	}
@@ -786,7 +823,9 @@ export class Shots {
 		const [ax, ay] = [Math.sin(angle), -Math.cos(angle)];
 		const rock = rocks.strike(from.x, from.y, from.x + ax * range, from.y + ay * range);
 		const far = rock?.at ?? { x: from.x + ax * range, y: from.y + ay * range };
-		const ship = weapon.tractor && !weapon.pullsShips ? null : this.shipOn(from, far);
+		const past = weapon.shot === 'mining' ? this.allies() : [];
+		const ship =
+			weapon.tractor && !weapon.pullsShips ? null : this.shipOn(from, far, null, past);
 		const end = ship?.at ?? far;
 		if (ship) {
 			// Some beams are at their best up close, and others at the end of their reach.
@@ -1311,7 +1350,8 @@ export class Shots {
 		}
 		const rock = rocks.strike(x, y, shot.x, shot.y);
 		const struck = rock && rock.rock !== shot.through ? rock : null;
-		const ship = this.shipOn(from, struck?.at ?? shot, shot.through);
+		const past = shot.guard ? this.ships.filter(({ hostile }) => !hostile) : [];
+		const ship = this.shipOn(from, struck?.at ?? shot, shot.through, past);
 		if (ship) {
 			hits.push({
 				...ship.at,

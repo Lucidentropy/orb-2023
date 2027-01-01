@@ -9,11 +9,20 @@
 		type AmmoId
 	} from '$lib/data/orbitalVelocity/ammo';
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
-	import { hardpointsOf, MOUNTS, mountName, weaponsOn } from '$lib/data/orbitalVelocity/outfits';
+	import {
+		guardOf,
+		hardpointsOf,
+		minesBesideGuns,
+		MOUNTS,
+		mountName,
+		weaponsOn
+	} from '$lib/data/orbitalVelocity/outfits';
 	import { weaponPicture } from '$lib/data/orbitalVelocity/pictures';
+	import { isMiningShip } from '$lib/data/orbitalVelocity/shipCareers';
 	import { damageRate, rangeOf } from '$lib/data/orbitalVelocity/weapons';
 	import type { FireMode, SavedShip } from '$lib/types/orbitalVelocity';
 	import { drawsPower } from './npcWeapons';
+	import { keyName } from './controls.svelte';
 	import AmmoIcon from './ui/AmmoIcon.svelte';
 	import Segmented from './ui/Segmented.svelte';
 
@@ -34,6 +43,9 @@
 
 	let { ship, rounds, modes, onmode, credits, landed, onrearm, diagram }: Props = $props();
 
+	let mining = $derived(isMiningShip(ship.shipClass));
+	let aside = $derived(minesBesideGuns(ship));
+	let guard = $derived(guardOf(ship.shipClass));
 	let fitted = $derived(weaponsOn(ship));
 	let hardpoints = $derived(
 		hardpointsOf(ship.shipClass).map((hardpoint, index) => ({
@@ -53,7 +65,8 @@
 	/** The turrets that can fire either way. */
 	let turrets = $derived(
 		hardpoints.filter(
-			({ mount, weapon }) => mount !== 'gun' && mount !== 'secondary' && weapon && !weapon.auto
+			({ mount, weapon }) =>
+				!mining && mount !== 'gun' && mount !== 'secondary' && weapon && !weapon.auto
 		)
 	);
 	let allTurrets = $derived.by(() => {
@@ -68,6 +81,11 @@
 				{ id: 'auto', label: 'Auto' },
 				{ id: 'hold', label: 'Hold' }
 			];
+		if (mining)
+			return [
+				{ id: 'manual', label: 'Use' },
+				{ id: 'hold', label: 'Hold' }
+			];
 		return [
 			{ id: 'manual', label: 'Manual' },
 			...(mount === 'gun' ? [] : [{ id: 'auto' as const, label: 'Auto' }]),
@@ -77,6 +95,7 @@
 
 	function modeOf({ index, weapon }: Mounted): FireMode {
 		const mode = modes[index] ?? 'manual';
+		if (mining && !weapon?.auto && mode === 'auto') return 'manual';
 		return weapon?.auto && mode === 'manual' ? 'auto' : mode;
 	}
 
@@ -276,8 +295,21 @@
 				{/each}
 			</ul>
 			<p class="m-0 text-sm text-orb-muted">
-				Manual weapons fire when you do. Auto turrets fire by themselves at missiles and at ships
-				fighting you, and mining turrets at rocks. Held weapons don't fire at all.
+				{#if mining}
+					{keyName('fire') || 'The button in flight'} turns your tools on and off. Ones on Hold stay off.
+					{#if guard}
+						The defense turret is built in. It fires by itself at ships fighting you,
+						{round(damageRate(guard.weapon).shield)} shield or {round(damageRate(guard.weapon).hull)}
+						hull a second, up to {round(rangeOf(guard.weapon))} m away.
+					{/if}
+				{:else}
+					Manual weapons fire when you do. Auto turrets fire by themselves at missiles and at ships
+					fighting you, and mining turrets at rocks. Held weapons don't fire at all.
+					{#if aside}
+						Mining tools on Manual don't fire with your guns. They run while mining mode is on, which
+						you turn on and off with its tile in flight.
+					{/if}
+				{/if}
 			</p>
 		</section>
 	</div>

@@ -1,3 +1,4 @@
+import { isMiningShip } from './shipCareers';
 import { hashText } from '$lib/orbitalVelocity/random';
 import type {
 	Asteroid,
@@ -40,6 +41,20 @@ export function lodeOf(rock: Rock): { good: GoodId; tons: number } | null {
 	let left = roll('good') * shares.reduce((sum, [, share]) => sum + share, 0);
 	const [good] = shares.find(([, share]) => (left -= share) < 0) ?? shares[0];
 	return { good, tons: Math.max(1, Math.round((radius / LODE.size) * (0.5 + roll('tons')))) };
+}
+
+export const MINED_ROOM = 10;
+
+export const minedRoomText = (shipClass: ShipClassId): string =>
+	MINING_SHIPS.includes(shipClass)
+		? `What only comes out of rocks, such as copper and gemstones, takes even less: ${MINED_ROOM} t in 1 t of space.`
+		: '';
+
+export const MINER_YIELD = 10;
+
+export function minedFrom(rock: Rock, shipClass: ShipClassId): ReturnType<typeof lodeOf> {
+	const lode = lodeOf(rock);
+	return lode && isMiningShip(shipClass) ? { ...lode, tons: lode.tons * MINER_YIELD } : lode;
 }
 
 export const LODE_COLORS: Partial<Record<GoodId, string>> = {
