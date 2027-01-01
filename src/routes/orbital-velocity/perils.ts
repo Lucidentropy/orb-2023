@@ -170,7 +170,10 @@ export class Perils {
 	/** The pilot moved after being told not to. */
 	private moved = false;
 
-	constructor(private random: Random = Math.random) {}
+	constructor(
+		private random: Random = Math.random,
+		private spacing: () => number = () => 1
+	) {}
 
 	/** The pilot is in another system, in this sector, or none that's dangerous. */
 	enter(sector: SectorId | null): void {
@@ -205,7 +208,7 @@ export class Perils {
 
 	private stop(range: readonly [number, number]): void {
 		this.going = this.struck = false;
-		this.due = this.now + between(this.random, [...range]);
+		this.due = this.now + between(this.random, [...range]) * this.spacing();
 	}
 
 	step(dt: number, around: Surroundings, signs: PerilSigns): void {

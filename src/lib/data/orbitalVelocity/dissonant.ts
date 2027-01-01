@@ -10,7 +10,8 @@ export const DISSONANT = {
 	/** How many times as often anomalies happen as in other systems. */
 	anomalies: 60,
 	/** How many jumps out the map shows. */
-	sight: { usual: 1, explorer: 2 },
+	sight: { usual: 1, explorer: 3 },
+	resilient: { drain: 0.25, damage: 0.5, snow: 0.4, fuelSeconds: 20, spacing: 2 },
 	/**
 	 * Seconds that systems can be picked and jumped to for and then can't, at the least and the most,
 	 * and how long the whole of a fade takes: as seen from normal space, and once inside.
@@ -143,6 +144,10 @@ for (const { outside, inside } of ENTRANCES) DISSONANT_PLACES.get(inside)!.lanes
 export const isDissonant = (id: string | null | undefined): boolean =>
 	!!id && DISSONANT_PLACES.has(id);
 
+export const placeIn = (sector: SectorId): string =>
+	[...DISSONANT_PLACES.values()].find((place) => place.sector === sector && place.id !== LIVABLE)!
+		.id;
+
 export function sectorOf(id: string): Sector | null {
 	const place = DISSONANT_PLACES.get(id);
 	return place ? SECTORS[place.sector] : null;
@@ -166,8 +171,11 @@ export const hiddenLanes = (id: string): string[] =>
 	ENTRANCES.flatMap(({ outside, inside }) => (outside === id ? [inside] : []));
 
 /** The share of its full shield a ship loses each second in a system, which is none in the livable one. */
-export const drainIn = (id: string): number =>
-	isDissonant(id) && id !== LIVABLE ? (sectorOf(id)?.drain ?? 1) / DISSONANT.shieldSeconds : 0;
+export const drainIn = (id: string, resilient = false): number =>
+	isDissonant(id) && id !== LIVABLE
+		? ((sectorOf(id)?.drain ?? 1) * (resilient ? DISSONANT.resilient.drain : 1)) /
+			DISSONANT.shieldSeconds
+		: 0;
 
 /**
  * How visible a system is on the map to a pilot in the system `from`, 0 to 1. Each fades out and

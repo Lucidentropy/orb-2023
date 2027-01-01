@@ -15,6 +15,7 @@ const {
 	LIVABLE,
 	perilDamage,
 	PERILS,
+	placeIn,
 	SECTORS,
 	sectorOf,
 	wayOut
@@ -25,6 +26,7 @@ const { systemRadius } = await data('systemEdge');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { STORY_EVENTS } = await data('storyEvents');
 const { SHIPS } = await data('ships');
+const { isResilient } = await data('shipCareers');
 const { sizeClassOf } = await data('sizeClasses');
 const { Condition } = await page('shipCondition.ts');
 const { garbleText, garblingOf } = await page('garble.ts');
@@ -123,6 +125,30 @@ describe('Dissonant space', () => {
 			assert.ok(!system.objects.some(({ waystation }) => waystation), system.name);
 		const next = nearestFriendly(findSystem(LIVABLE), ship(), NEW_PILOT, () => false);
 		assert.ok(next && !isDissonant(next.system.id));
+	});
+
+	test('goes easier on explorers', () => {
+		const { resilient, shieldSeconds, fuelSeconds } = DISSONANT;
+		assert.ok(isResilient('scout') && !isResilient('light-freighter'));
+		assert.equal(drainIn(placeIn('null'), true) * shieldSeconds, resilient.drain);
+		assert.equal(drainIn(placeIn('blank'), true) * shieldSeconds, resilient.drain * 2);
+		assert.equal(drainIn(LIVABLE, true), 0);
+		assert.equal(drainIn('home', true), 0);
+		assert.ok(resilient.fuelSeconds < fuelSeconds);
+		const firstAt = (spacing) => {
+			const perils = new Perils(() => 0.5, spacing);
+			perils.enter('null');
+			const me = { shipClass: 'scout', x: 0, y: 0, vx: 0, vy: 0, angle: 0, thrust: false };
+			const { acceleration, maxSpeed, turnRate } = SHIPS.scout.stats;
+			const handling = { acceleration, maxSpeed, turnRate };
+			const around = { me, length: 46, handling, star: null, planets: [], covered: false };
+			let t = 0;
+			for (; !perils.shown && t < 200; t += 0.1)
+				perils.step(0.1, around, { hurt() {}, hold: () => true });
+			return t;
+		};
+		const [usual, spaced] = [firstAt(), firstAt(() => resilient.spacing)];
+		assert.ok(Math.abs(spaced / usual - resilient.spacing) < 0.05);
 	});
 
 	test('drains any shield in 5 minutes, in half that in Blank and not at all at the port', () => {

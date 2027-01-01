@@ -72,7 +72,7 @@
 	} from '$lib/data/orbitalVelocity/crew';
 	import { mailNote } from '$lib/data/orbitalVelocity/mail';
 	import type { ElitesAway } from '$lib/data/orbitalVelocity/elites';
-	import { hasUndesiredCargo, isMiningShip, isNomad, isUnscannable } from '$lib/data/orbitalVelocity/shipCareers';
+	import { hasUndesiredCargo, isMiningShip, isNomad, isResilient, isUnscannable } from '$lib/data/orbitalVelocity/shipCareers';
 	import { canTow, drawIn, GEAR_PACE, hulkMass, hulkName, salvageLeft, SALVAGE } from '$lib/data/orbitalVelocity/salvage';
 	import { crewOf, SHIP_ACCENTS, SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 	import { matchingPreset, PRESETS, RADAR_RANGE_ORDER } from '$lib/data/orbitalVelocity/options';
@@ -442,6 +442,7 @@
 		LIVABLE,
 		perilDamage,
 		PERILS,
+		placeIn,
 		sectorOf
 	} from '$lib/data/orbitalVelocity/dissonant';
 	import { isUp, whaleAt, whaleIn } from '$lib/data/orbitalVelocity/whale';
@@ -623,7 +624,9 @@
 	const jumpOuts = new JumpOuts();
 	const jumpRipples = new JumpRipples();
 	const dissonance = new Dissonance();
-	const perils = new Perils();
+	const perils = new Perils(Math.random, () =>
+		isResilient(ownShip.shipClass) ? DISSONANT.resilient.spacing : 1
+	);
 	const LANDING_SECONDS = 0.4;
 	/** Slower for ships that nobody is playing, so that it shows where they went. */
 	const TRADER_LANDING_SECONDS = 1.6;
@@ -8028,6 +8031,7 @@
 			Object.assign(system.sky, next.sky);
 			void scene.remakeSky(sceneWidth()).catch(remakeFailed);
 		}
+		if (differs('sector')) enterDissonance(false);
 		const moved = differs('objects') && placeSandboxObjects(next.objects, before?.objects ?? {});
 		if (port && !(port.id in next.objects)) leavePort();
 		if (differs('rocks') || differs('asteroids') || (moved && next.asteroids)) {
@@ -8341,9 +8345,11 @@
 		while (wake.length > 1 && wake[1].at <= now - ECHO_DELAY * 1000) wake.shift();
 	}
 
+	const dissonantId = () => (sandboxNow?.sector ? placeIn(sandboxNow.sector) : system.id);
+
 	/** Puts up the system's title on arrival and starts what it does in dissonant space, in place of whatever the last one did. */
 	function enterDissonance(arriving: boolean) {
-		dissonance.enter(system, time.now() / 1000, arriving);
+		dissonance.enter({ id: dissonantId(), name: system.name }, time.now() / 1000, arriving);
 		perils.enter(system.id === LIVABLE ? null : dissonance.sector);
 		if (dissonance.sector === 'void') perilLooks?.prepare(system);
 	}
@@ -8379,7 +8385,8 @@
 
 	function hurtByPeril(from: { x: number; y: number }) {
 		const { shield, health } = condition;
-		condition.strike(perilDamage(condition.hull));
+		const share = isResilient(ownShip.shipClass) ? DISSONANT.resilient.damage : 1;
+		condition.strike(perilDamage(condition.hull) * share);
 		damageLog.accident('Cause unknown', shield - condition.shield, health - condition.health);
 		let [dx, dy] = [from.x - me.x, from.y - me.y];
 		if (!dx && !dy) [dx, dy] = [Math.random() - 0.5, Math.random() - 0.5];
@@ -9702,12 +9709,15 @@
 			fuel: bonus('fuel'),
 			afterburner: bonus('afterburner')
 		};
-		const lost = isDissonant(system.id);
-		const drain = death ? 0 : drainIn(system.id);
+		const lost = isDissonant(dissonantId());
+		const resilient = isResilient(ownShip.shipClass);
+		const drain = death ? 0 : drainIn(dissonantId(), resilient);
 		const { shield } = condition;
 		condition.step(dt, ownShip, sunshine, {
 			drain,
-			gathers: lost ? JUMP_FUEL / DISSONANT.fuelSeconds : 0
+			gathers: lost
+				? JUMP_FUEL / (resilient ? DISSONANT.resilient : DISSONANT).fuelSeconds
+				: 0
 		});
 		const hurt = health - condition.health;
 		if (drain) damageLog.accident('Cause unknown', shield - condition.shield, 0);
@@ -10373,7 +10383,8 @@
 						simulatedStatic ? SENSOR_STRENGTHS.static : 0
 					) *
 						(1 - staticCleared()),
-					dissonance.snow
+					dissonance.snow *
+						(isResilient(ownShip.shipClass) ? DISSONANT.resilient.snow : 1)
 				),
 			distortion: malfunctions.distortion,
 			ships: [
@@ -10392,7 +10403,7 @@
 						name: named ? nameOnMap(id, ship) : undefined,
 						...sensed(id, ship)
 					})),
-				...dissonance.contacts
+				...(isResilient(ownShip.shipClass) ? [] : dissonance.contacts)
 			],
 			ping: pings.waves.find(({ from }) => from === myId),
 			whale: whaleNow && {

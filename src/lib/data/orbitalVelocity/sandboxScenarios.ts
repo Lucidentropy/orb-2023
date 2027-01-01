@@ -216,6 +216,32 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'explorer-dissonance',
+		group: 'Careers',
+		subgroup: 'Explorer',
+		label: 'Resilient Sensors',
+		about:
+			'Your Nacre is in the Null sector of dissonant space, nearly out of fuel. Its shield takes 20 minutes to drain, a jump of fuel gathers in 20 seconds, the radar has little static and lightning comes half as often, for half the damage.',
+		commands: [
+			{ do: 'setting', sector: 'null' },
+			{ do: 'player', ship: 'nacre', ...START },
+			{ do: 'condition', fuel: 0.05 }
+		]
+	},
+	{
+		id: 'explorer-dissonance-others',
+		group: 'Careers',
+		subgroup: 'Explorer',
+		label: 'The same without Resilient Sensors',
+		about:
+			'The same as Resilient Sensors, but in a Light freighter. Its shield drains in 5 minutes, a jump of fuel takes 45 seconds, and the radar is full of static and ships that aren’t there.',
+		commands: [
+			{ do: 'setting', sector: 'null' },
+			{ do: 'player', ship: 'light-freighter', ...START },
+			{ do: 'condition', fuel: 0.05 }
+		]
+	},
+	{
 		id: 'nomad-fuel',
 		group: 'Careers',
 		subgroup: 'Nomad',

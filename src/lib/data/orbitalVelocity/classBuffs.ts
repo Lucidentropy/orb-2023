@@ -158,6 +158,14 @@ export const CLASS_BUFFS = {
 		shape:
 			'M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zM12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM17.5 6.5l-3.3 7.7-7.7 3.3 3.3-7.7zM12 10.7a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z'
 	},
+	'resilient-sensors': {
+		career: 'explorer',
+		name: 'Resilient Sensors',
+		short: 'Reduced effects in dissonant space.',
+		about: () => 'This ship experiences reduced effects in dissonant space.',
+		shape:
+			'M12 1l9 3.5V11c0 5.5-3.6 9.8-9 12-5.4-2.2-9-6.5-9-12V4.5zM12 3.7L5.5 6.2V11c0 4.2 2.5 7.4 6.5 9.3 4-1.9 6.5-5.1 6.5-9.3V6.2zM12 7a5 5 0 0 1 5 5h-2a3 3 0 0 0-6 0H7a5 5 0 0 1 5-5zM12 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z'
+	},
 	'no-questions-asked': {
 		career: 'freelancer',
 		name: 'No Questions Asked',

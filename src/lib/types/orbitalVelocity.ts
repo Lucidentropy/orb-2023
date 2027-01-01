@@ -5066,6 +5066,7 @@ export interface SandboxScene {
 	light: SystemLight;
 	gravity: number;
 	sky: SystemSky;
+	sector: SectorId | null;
 	view: SandboxView | null;
 	/** Leaves the player's own ship out of the picture. */
 	hidePlayer: boolean;
