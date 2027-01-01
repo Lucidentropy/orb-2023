@@ -525,6 +525,7 @@
 	import SpaceMenu, { type SpaceMenuItem, type SpaceMenuSection } from './SpaceMenu.svelte';
 	import HudButtons from './HudButtons.svelte';
 	import IssueCount from './IssueCount.svelte';
+	import UserCount from './UserCount.svelte';
 	import LocalMap from './LocalMap.svelte';
 	import SensorBox from './SensorBox.svelte';
 	import { SENSOR_STRENGTHS, type SensorId } from '$lib/data/orbitalVelocity/sensors';
@@ -11759,6 +11760,9 @@
 				class="absolute top-2.5 flex gap-2"
 				style:right="{hudRight + HUD_GAP}px"
 			>
+				{#if rights.accounts}
+					<UserCount onclick={() => press(() => togglePanel('users'))} />
+				{/if}
 				{#if rights.admin}
 					<IssueCount onclick={() => press(() => togglePanel('issues'))} />
 				{/if}

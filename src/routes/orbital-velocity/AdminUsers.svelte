@@ -5,6 +5,7 @@
 	import { FLAG_MESSAGE_DELAY_SECONDS } from '$lib/data/admin/orbotFlagMessages';
 	import { FLAGS, OV_FLAGS, type Flag } from '$lib/types/auth';
 	import type { OvAccount, OvAccountPage } from '$lib/types/ovAccounts';
+	import { newUsers } from './newUsers.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
 	import LoadingBar from './ui/LoadingBar.svelte';
 	import PrevNext from './ui/PrevNext.svelte';
@@ -51,7 +52,9 @@
 		}
 	}
 
-	void show('', 1);
+	void show('', 1).then(() => {
+		if (list) void newUsers.see();
+	});
 
 	function clear() {
 		search = '';

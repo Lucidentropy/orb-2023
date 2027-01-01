@@ -252,6 +252,26 @@ export async function userCounts(): Promise<UserCounts> {
 	return row;
 }
 
+const USERS_SEEN_KEY = 'ov_users_seen';
+
+/** How many people signed up since `markUsersSeen`, or ever if it was never called. Guests don't count. */
+export async function newUserCount(): Promise<number> {
+	const [row] = await sql<{ count: number }[]>`
+		SELECT count(*)::int AS count FROM users
+		WHERE NOT anonymous AND created_at > coalesce(
+			(SELECT updated_at FROM site_settings WHERE key = ${USERS_SEEN_KEY}), '-infinity'
+		)
+	`;
+	return row.count;
+}
+
+export async function markUsersSeen(): Promise<void> {
+	await sql`
+		INSERT INTO site_settings (key, value) VALUES (${USERS_SEEN_KEY}, 'true')
+		ON CONFLICT (key) DO UPDATE SET updated_at = now()
+	`;
+}
+
 export async function setUserRole(userId: string, role: Role): Promise<boolean> {
 	if (role === 'owner') return false;
 	const rows = await sql`
