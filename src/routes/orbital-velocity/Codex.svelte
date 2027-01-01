@@ -20,6 +20,7 @@
 	import CodexMap from './CodexMap.svelte';
 	import CodexRail from './CodexRail.svelte';
 	import CodexShip from './CodexShip.svelte';
+	import CodexShips from './CodexShips.svelte';
 	import type CodexStage from './CodexStage.svelte';
 	import { loadStories } from './saveTuning';
 	import { holdRange } from './sharedRange';
@@ -116,6 +117,7 @@
 	]);
 	const page = $derived(trail.at(-1)!.page);
 	let search = $state('');
+	let shipSort = $state<'size' | 'class'>('class');
 	const words = $derived(search.trim().toLowerCase());
 	const section = $derived(sections.find(({ id }) => id === page?.section));
 	const entry = $derived(page?.id ? section?.entries.find(({ id }) => id === page.id) : undefined);
@@ -391,6 +393,8 @@
 							}}
 						/>
 					{/key}
+				{:else if section?.id === SHIPS}
+					<CodexShips {section} bind:sort={shipSort} onopen={open} />
 				{:else if section}
 					<CodexBrowser {section} onopen={open} />
 				{:else if page}

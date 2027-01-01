@@ -34,7 +34,8 @@ export const CHANGELOG: Release[] = [
 			'Rocks give Miner class ships ten times as much as before, and the Miner, Grizzly and Overburden hold 10 t of what only comes out of rocks, such as copper, titanium and gemstones, in 1 t of space, up from 3. Ore and metals still take what they did. Other ships get what they always did.',
 			'Windows, menus and tips have a solid background and a heavier shadow, so what’s underneath doesn’t show through when they’re stacked.',
 			'Helmets are pixel art everywhere now, like the ones in bars.',
-			'Headings and the open tab are gold in every window, and text is easier to read: names are blue, values are white and notes are gray.'
+			'Headings and the open tab are gold in every window, and text is easier to read: names are blue, values are white and notes are gray.',
+			'The Codex sorts ships by class now, in a row with a column for every tier, so you can see what to save up for next. The icons beside a class are its bonuses, and its name opens its page. You can still sort by size.'
 		]
 	},
 	{

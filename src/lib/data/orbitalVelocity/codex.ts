@@ -509,7 +509,7 @@ export function codexSections({
 			chapter: 'ships',
 			title: 'Ships',
 			noun: 'ship',
-			about: 'Everything you might see flying around, the smallest first.',
+			about: 'Everything you might see flying around.',
 			entries: ships
 				.toSorted((a, b) => Number(!!a.special) - Number(!!b.special))
 				.map((ship): CodexEntry => {

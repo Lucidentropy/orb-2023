@@ -5,15 +5,17 @@
 
 	interface Props {
 		ship: ShipClassId;
+		/** Leaves the names to the tips. */
+		iconsOnly?: boolean;
 	}
 
-	let { ship }: Props = $props();
+	let { ship, iconsOnly = false }: Props = $props();
 
 	let buffs = $derived(classBuffs(ship));
 </script>
 
 {#if buffs.length}
-	<ul class="m-0 flex list-none flex-wrap gap-x-5 gap-y-2 p-0" aria-label="Class bonuses">
+	<ul class={['m-0 flex list-none flex-wrap gap-y-2 p-0', iconsOnly ? 'gap-x-2' : 'gap-x-5']} aria-label="Class bonuses">
 		{#each buffs as { id, name, about, shape, tone } (id)}
 			<li class="m-0">
 				<HoverTip reachable class="inline-flex">
@@ -23,7 +25,7 @@
 								<path d={shape} fill="currentColor" fill-rule="evenodd" />
 							</svg>
 						</span>
-						{name}
+						<span class={[iconsOnly && 'sr-only']}>{name}</span>
 						<span class="sr-only">{about}</span>
 					</button>
 					{#snippet tip()}
