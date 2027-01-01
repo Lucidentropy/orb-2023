@@ -56,6 +56,60 @@ describe('Remote ship playback', () => {
 		playback.clear();
 		assert.deepEqual([...playback.positions(1200)], []);
 	});
+	describe('of ships at peace', () => {
+		const fly = (calm, until = () => 8000) => {
+			const playback = new ShipPlayback();
+			const shown = [];
+			let heard = 0;
+			for (let now = 1000; now < 8000; now += 20) {
+				while (heard <= until(now) && heard + (heard % 600 ? 40 : 250) <= now) {
+					const t = heard / 1000;
+					const turned = { vx: 300 * Math.sin(t), vy: -300 * Math.cos(t), angle: t };
+					const [x, y] = [-300 * Math.cos(t), -300 * Math.sin(t)];
+					playback.receive(heard, now, [ship({ id: 'npc', at: heard, x, y, ...turned })]);
+					heard += 120;
+				}
+				const [found] = playback.positions(now, () => calm);
+				shown.push(found[1]);
+			}
+			return shown;
+		};
+		const worstJerk = (shown) =>
+			Math.max(
+				...shown.slice(2).map((ship, i) => {
+					const [one, two] = [shown[i], shown[i + 1]];
+					return Math.hypot(ship.x - 2 * two.x + one.x, ship.y - 2 * two.y + one.y);
+				})
+			);
+		test('uneven updates make them jump only if the exact place matters', () => {
+			assert.ok(worstJerk(fly(false)) > 2);
+			assert.ok(worstJerk(fly(true)) < 0.5);
+		});
+		test('they stay close to where they should be', () => {
+			const exact = fly(false);
+			for (const [i, { x, y }] of fly(true).entries())
+				assert.ok(Math.hypot(x - exact[i].x, y - exact[i].y) < 40);
+		});
+		test('a second of silence doesn’t stop them or send them back', () => {
+			const shown = fly(true, (now) => (now > 4000 && now < 5500 ? 4000 : now));
+			assert.ok(worstJerk(shown) < 2);
+			for (const [i, ship] of shown.slice(1).entries()) {
+				const [dx, dy] = [ship.x - shown[i].x, ship.y - shown[i].y];
+				assert.ok(dx * ship.vx + dy * ship.vy > 0);
+			}
+		});
+		test('they ease to the exact place once a fight starts', () => {
+			const playback = new ShipPlayback();
+			playback.receive(1000, 1000, [sample(1000, 0)]);
+			[...playback.positions(1150, () => true)];
+			playback.receive(1200, 1200, [sample(1200, 200)]);
+			const at = (now, calm) => new Map(playback.positions(now, () => calm)).get('other').x;
+			const before = at(1350, true);
+			assert.ok(before < 150);
+			assert.ok(at(1351, false) - before < 5);
+			close(at(2200, false), 285, 1);
+		});
+	});
 });
 
 describe('Arrival announcements', () => {

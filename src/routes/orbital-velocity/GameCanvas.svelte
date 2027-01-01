@@ -3512,9 +3512,12 @@
 	/** Whether this browser moves a ship, so it goes on without the server. */
 	const flownHere = (id: string) => combat.flies(id) && !combat.isRemote(id);
 
+	/** Whether the server flies a ship that isn't in a fight, so how smooth it looks matters most. */
+	const atPeace = (id: string) => traders.has(id) && !combat.flies(id);
+
 	/** Works out which ships are around and where, the largest first so that small ones are drawn over them. */
 	function findShips(dt: number, now: number) {
-		const seen = combat.place([...others.positions(now)]).filter(([id, ship]) => {
+		const seen = combat.place([...others.positions(now, atPeace)]).filter(([id, ship]) => {
 			if (fallen.get(id) === 'gone' || !outOfTouch.see(id, flownHere(id))) return false;
 			if (sendsShuttle(SHIPS[ship.shipClass])) {
 				docking.set(id, 1);

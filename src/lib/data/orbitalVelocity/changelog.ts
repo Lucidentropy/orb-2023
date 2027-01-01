@@ -11,6 +11,7 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.84',
 		date: '2026-12-31',
 		changes: [
+			'Ships that aren’t in a fight fly smoothly now, even on a slow or uneven connection. They used to twitch or jump back when news from the server came late.',
 			'The fuel gauge moved from your ship’s panel to the panel for your course, right below it. That panel no longer has a title, so your destination is at the top.',
 			'When you arrive in a system, its name comes up in large letters, with the region it’s in underneath.',
 			'Every ship can fly where you click now, so the nav computer is gone from the outfitter. Following ships, Match Speed and flying in to land with L work on every ship too.',

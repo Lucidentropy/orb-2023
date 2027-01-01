@@ -318,7 +318,7 @@ const JUMP_SLACK = 100;
 /** How long a pilot has to jump after a ship they follow, in ms. */
 const CHASE_TIME = 120_000;
 /** The longest step that traffic moves at once, in seconds, in case the server was held up. */
-const MOST_STEP = 0.25;
+const MOST_STEP = 5;
 /** How often prices that trades have moved are written to the database. */
 const MARKET_SAVE_MS = 5000;
 /** The most tons one trade can move. */
