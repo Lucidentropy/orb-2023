@@ -62,6 +62,7 @@ const DRAWN: [keyof OutfitEffects, Shape][] = [
 	['autoJump', 'jump'],
 	['scoop', 'crate'],
 	['fishing', 'fish'],
+	['gasScoop', 'crate'],
 	['space', 'crate'],
 	['speed', 'engine'],
 	['acceleration', 'engine'],

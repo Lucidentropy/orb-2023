@@ -127,7 +127,8 @@ export interface HudTarget {
 	/** Whose ship it is, when that gives its name a color. */
 	known?: Known;
 	detail: string;
-	distance: number;
+	/** Left out for a ship that's lost in thick gas. */
+	distance: number | null;
 	wire: Float32Array | null;
 	/** Who it flies for, or who runs it. Empty for a place nobody does. */
 	owner: string;
@@ -854,7 +855,7 @@ export function drawTarget(
 	ctx.textAlign = 'right';
 	ctx.fillStyle = ink;
 	ctx.font = `14px ${letters}`;
-	ctx.fillText(distanceText(distance), x + width - PAD, y + 2 + COURSE_ROW);
+	if (distance !== null) ctx.fillText(distanceText(distance), x + width - PAD, y + 2 + COURSE_ROW);
 	ctx.textAlign = 'center';
 	const told = [detail, ...(picture ? [] : scans), ...(state ? [state] : [])].join(' · ');
 	const details = facts.length < FACTS && roomy ? broken(ctx, told, inner) : [told];

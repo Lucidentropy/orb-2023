@@ -4,7 +4,7 @@ import { graphics } from './graphics';
 import { seededRandom } from '$lib/orbitalVelocity/random';
 import type { Stage } from './stage';
 
-const NOISE_SIZE = 256;
+export const NOISE_SIZE = 256;
 /** Pixels until the fog repeats, and how much it moves with the ship next to the system itself. */
 const SPREAD = 2600;
 const DEPTH = 0.1;
@@ -82,11 +82,11 @@ const UNIFORMS = [
 	'uGlow'
 ] as const;
 
-/** Soft noise that repeats without a seam, stretched to use the whole range. */
-function makeNoise(seed: number): Uint8Array {
+/** Soft noise that repeats without a seam, stretched to use the whole range. With `veins` it's thin bright lines instead. */
+export function makeNoise(seed: number, coarse = 4, fine = 32, veins = false): Uint8Array {
 	const random = seededRandom(seed);
 	const sums = new Float32Array(NOISE_SIZE * NOISE_SIZE);
-	for (let cells = 4, weight = 1; cells <= 32; cells *= 2, weight *= 0.45) {
+	for (let cells = coarse, weight = 1; cells <= fine; cells *= 2, weight *= 0.45) {
 		const grid = Float32Array.from({ length: cells * cells }, random);
 		const steps = Array.from({ length: NOISE_SIZE }, (_, i) => {
 			const at = (i / NOISE_SIZE) * cells;
@@ -101,7 +101,8 @@ function makeNoise(seed: number): Uint8Array {
 					return from + (grid[line * cells + x.high] - from) * x.part;
 				};
 				const top = along(y.low);
-				sums[row * NOISE_SIZE + column] += weight * (top + (along(y.high) - top) * y.part);
+				const value = top + (along(y.high) - top) * y.part;
+				sums[row * NOISE_SIZE + column] += weight * (veins ? 1 - Math.abs(value * 2 - 1) : value);
 			})
 		);
 	}
@@ -113,7 +114,7 @@ function makeNoise(seed: number): Uint8Array {
 }
 
 /** The color as shown on screen, at full brightness. */
-function glowOf(color: LinearColor): number[] {
+export function glowOf(color: LinearColor): number[] {
 	const shown = color.map((part) => part ** (1 / 2.2));
 	const brightest = Math.max(...shown) || 1;
 	return shown.map((part) => part / brightest);

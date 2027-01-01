@@ -395,6 +395,19 @@ function gather(sketch: Sketch) {
 	sketch.ctx.globalAlpha = 1;
 }
 
+function gatherGas(sketch: Sketch) {
+	const { w, h, t, ink } = sketch;
+	for (let i = 0; i < 26; i++) {
+		const through = cycle(t + i * 0.31, 2.6);
+		const turn = i * 2.4 + through * 0.9;
+		const far = (1 - through * through) * Math.min(w, h) * 0.5;
+		const [x, y] = [w / 2 + Math.cos(turn) * far, h / 2 + Math.sin(turn) * far];
+		const shown = clamp(through * 4) * clamp((1 - through) * 4);
+		dot(sketch, x, y, 22 * (1 - through) + 3, ink, shown * 0.12);
+		dot(sketch, x, y, 9 * (1 - through) + 2, ink, shown * 0.2);
+	}
+}
+
 function interference(sketch: Sketch, cleared: number) {
 	const { ctx, w, h, t, ink } = sketch;
 	const clearing = clamp((cycle(t, 5) - 0.35) * 5) * clamp((1 - cycle(t, 5)) * 12);
@@ -529,6 +542,7 @@ const SCENES: Record<keyof OutfitEffects, Scene> = {
 	clearsInterference: sketch((s) => interference(s, s.outfit.effects.clearsInterference ?? 0)),
 	scoop: sketch(gather),
 	fishing: sketch(angle),
+	gasScoop: sketch(gatherGas),
 	probes: sketch((s) => probes(s, s.outfit.effects.probes ?? 1), false),
 	charts: sketch((s) => map(s, s.ink, s.outfit.effects.charts ?? 1), false),
 	zoneMaps: sketch((s) => {

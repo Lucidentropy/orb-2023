@@ -979,7 +979,7 @@ export function codexSections({
 			noun: 'good',
 			about: 'Everything you can carry and sell.',
 			entries: GOOD_IDS.map((id): CodexEntry => {
-				const { name, description, base, illegal, mined, made, turns, rare } = GOODS[id];
+				const { name, description, base, illegal, mined, gas, made, turns, rare } = GOODS[id];
 				const kind = Object.values(CARGO_GROUPS).find(({ goods }) => goods.includes(id));
 				const from = GOOD_IDS.filter((other) => GOODS[other].turns?.into === id);
 				return {
@@ -991,12 +991,14 @@ export function codexSections({
 						: illegal?.length
 							? 'Contraband'
 							: (kind?.name ?? 'Other goods'),
-					shows: mined ? 'mining-laser' : undefined,
+					shows: gas ? 'gas-scoop' : mined ? 'mining-laser' : undefined,
 					notes: goodNotes(id),
 					facts: [
 						['Usual price', `${formatCredits(base)} a ton`],
 						...(kind ? [['Kind of cargo', kind.name] as [string, string]] : []),
-						...(mined ? [['Comes from', 'Asteroids'] as [string, string]] : []),
+						...(mined
+							? [['Comes from', gas ? 'Gas clouds' : 'Asteroids'] as [string, string]]
+							: []),
 						...(made && from.length
 							? [
 									['Comes from', inWords(from.map((other) => GOODS[other].name))] as [

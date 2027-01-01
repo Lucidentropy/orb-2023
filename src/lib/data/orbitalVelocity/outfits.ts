@@ -1585,6 +1585,18 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { scoop: 720 }
 	},
+	'gas-scoop': {
+		id: 'gas-scoop',
+		group: 'tools',
+		name: 'Gas scoop',
+		description:
+			'Pulls in gas as you fly through a cloud and puts it in the hold. Without one the gas just gets out of your way. Look for clouds in systems inside a nebula on the map.',
+		mass: 4,
+		price: 15000,
+		mount: null,
+		weapon: null,
+		effects: { gasScoop: 90 }
+	},
 	'fishing-rig': {
 		id: 'fishing-rig',
 		group: 'tools',
@@ -2215,6 +2227,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		pingOre: false,
 		scoop: 0,
 		fishing: false,
+		gasScoop: 0,
 		clearsInterference: 0,
 		boarding: 0,
 		scanCargo: false,
@@ -2264,6 +2277,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.pingOre ||= effects.pingOre ?? false;
 		all.scoop = Math.max(all.scoop, effects.scoop ?? 0);
 		all.fishing ||= effects.fishing ?? false;
+		all.gasScoop = Math.max(all.gasScoop, effects.gasScoop ?? 0);
 		all.clearsInterference = Math.max(all.clearsInterference, effects.clearsInterference ?? 0);
 		all.boarding += effects.boarding ?? 0;
 		all.scanCargo ||= effects.scanCargo ?? false;

@@ -20,7 +20,10 @@ export const CARGO_GROUPS: Record<CargoGroupId, { name: string; goods: GoodId[] 
 			'voidglass'
 		]
 	},
-	liquids: { name: 'Water and chemicals', goods: ['water', 'chemicals'] },
+	liquids: {
+		name: 'Water, chemicals and gas',
+		goods: ['water', 'chemicals', 'hydrogen', 'xenon', 'plasma']
+	},
 	provisions: {
 		name: 'Food and textiles',
 		goods: ['food', 'textiles', 'fruit', 'compost', 'wine', 'vintage', 'vinegar']

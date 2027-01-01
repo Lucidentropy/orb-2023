@@ -227,6 +227,14 @@ const ROWS: {
 		}
 	],
 	fishing: inWords('Cast a line', 'Press X'),
+	gasScoop: (reach) => [
+		{
+			label: 'Takes in gas from',
+			value: `${reach} m`,
+			bar: upTo('gasScoop', reach),
+			notes: said({ gasScoop: reach })
+		}
+	],
 	boarding: (part) => [
 		{ label: 'Chance to capture ships', value: `+${Math.round(part * 100)} points` }
 	],

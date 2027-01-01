@@ -238,15 +238,15 @@ describe('What comes out of rocks', () => {
 		assert.equal(run(0, 100), 0);
 		assert.equal(run(400, 0), 0);
 	});
-	test('every mineral has a color, a buyer and a place in the minerals hold', () => {
+	test('every mineral has a color, a buyer and a place in the right hold', () => {
 		const minerals = Object.values(GOODS).filter((good) => good.mined);
 		const aging = Object.values(GOODS).filter(({ turns, made }) => turns || made);
 		const rare = Object.values(GOODS).filter((good) => good.rare);
 		const known = minerals.length + aging.length + rare.length + TRADE_GOODS.length;
 		assert.equal(known, Object.keys(GOODS).length);
-		for (const { id } of minerals) {
+		for (const { id, gas } of minerals) {
 			assert.ok(LODE_COLORS[id]);
-			assert.ok(CARGO_GROUPS.minerals.goods.includes(id));
+			assert.ok(CARGO_GROUPS[gas ? 'liquids' : 'minerals'].goods.includes(id));
 			assert.ok(ports.some(({ port }) => marketOf(port)[id]));
 		}
 	});

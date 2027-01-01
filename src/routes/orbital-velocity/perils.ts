@@ -188,6 +188,12 @@ export class Perils {
 		return Math.min(1, this.hot / PERILS.burn.warning);
 	}
 
+	/** Whether the pilot has to watch out for something just now. A copy only counts as it wakes up. */
+	get threat(): boolean {
+		if (this.hot > 0) return true;
+		return this.going && (this.kind !== 'copy' || this.now - this.at < PERILS.copy.warning + 1);
+	}
+
 	/** What's going on, for drawing it. */
 	get shown(): Peril | null {
 		const { kind, going, now, at, star, out, radius, reach, seed } = this;

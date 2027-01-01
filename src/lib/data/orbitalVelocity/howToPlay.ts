@@ -433,6 +433,14 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 								text: 'Ports only buy the rarer minerals. The Shoals Cooperative in the Far Shoals is a good buyer. Land with a wreck in tow at a port that buys scrap to sell it.'
 							},
 							{
+								title: 'Scoop gas',
+								text: 'Systems inside the nebulae on the map have clouds of gas drifting around. Fit a gas scoop and fly through them to fill your hold. Without one you only clear a path. The gas is back a few minutes later.'
+							},
+							{
+								title: 'Fly inside a nebula',
+								text: 'A few systems with no one in them are right in the thick of it, with lightning, gas too dark to see through or currents that push you around. The gas in there is worth the most. If it glows and crackles in a line across you, get off that line.'
+							},
+							{
 								title: 'Try fishing',
 								input: ['X'],
 								text: 'Fit a fishing rig, cast toward the pointer and click the bobber when it’s pulled. Look for fish buyers in port.'

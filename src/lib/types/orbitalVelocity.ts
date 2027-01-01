@@ -2248,6 +2248,7 @@ export type OutfitId =
 	| 'cargo-scoop'
 	| 'bulk-scoop'
 	| 'fishing-rig'
+	| 'gas-scoop'
 	| 'signal-filter'
 	| 'boarding-crew'
 	| 'hold-extension'
@@ -2339,6 +2340,8 @@ export interface OutfitEffects {
 	pingOre?: boolean;
 	/** Rocks the ship breaks leave what's in them, which it pulls in from this many pixels off its hull. */
 	scoop?: number;
+	/** The ship takes in gas from this many pixels off its hull as it flies through a cloud. */
+	gasScoop?: number;
 	/** X casts a line to fish in space. */
 	fishing?: boolean;
 	/** The share of a system's sensor interference this takes away, 0 to 1. */
@@ -3307,7 +3310,11 @@ export type MineralId =
 	| 'platinum'
 	| 'voidglass'
 	/** Cut out of wrecks. */
-	| 'scrap';
+	| 'scrap'
+	| GasId;
+
+/** What's scooped out of gas clouds. */
+export type GasId = 'hydrogen' | 'xenon' | 'plasma';
 
 export type GoodId = TradeGoodId | MineralId | AgingGoodId | RareGoodId;
 
@@ -3362,6 +3369,8 @@ export interface Good {
 	/** Factions whose patrols fine a pilot they find carrying it. Only a few ports deal in it. */
 	illegal?: FactionId[];
 	mined?: boolean;
+	/** It's scooped out of gas clouds, not rocks. */
+	gas?: boolean;
 	/** Only comes from another good that turned into it. Ports buy it but never sell it. */
 	made?: boolean;
 	/** What it turns into after so many days in the hold, and the word for that: "Spoils". */
@@ -4855,6 +4864,47 @@ export interface StarSystem {
 	sky: SystemSky;
 	/** Null for a system without any. */
 	asteroids: AsteroidField | null;
+	/** Null for none. Left out, it has those of the nebula it's in on the map. */
+	clouds?: GasClouds | null;
+}
+
+/** What it's like inside a nebula: lightning, gas too dark to see through, or currents. */
+export type NebulaWeather = 'storm' | 'murk' | 'gale';
+
+/** Clouds of gas that ships clear as they fly through. */
+export interface GasClouds {
+	seed: number;
+	/** How much there is, 0 to 1: a few faint wisps at 0.2, and at 1 it's all around and ships vanish in it. */
+	amount: number;
+	color: LinearColor;
+	accent: LinearColor;
+	/** What a gas scoop gets out of them. */
+	gas: GasId;
+	weather: NebulaWeather | null;
+	/** Another kind of weather that goes on at the same time. */
+	more?: NebulaWeather;
+	/** How it differs from the gas of a nebula on the map. */
+	mix?: GasMix;
+}
+
+/** One mass, torn bands, scattered islands, a ring with an open middle, or a mass with a ring around it. */
+export type GasShape = 'mass' | 'bands' | 'islands' | 'ring' | 'hollow';
+
+export interface GasMix {
+	sector: SectorId;
+	shape: GasShape;
+	/** A color that shows in patches, the share of the gas that has it, and how sharp the change is, 0 to 1. */
+	odd: LinearColor;
+	odds: number;
+	sharp: number;
+	/** Degrees that the hue strays either way, and how much paler or richer it gets in places. */
+	stray: number;
+	rich: number;
+	/** How many times as fast it moves, and how bright it is. */
+	churn: number;
+	light: number;
+	/** What makes it unlike the rest of its sector, if anything. */
+	oddity?: 'clash' | 'faded' | 'clear';
 }
 
 /** The size classes of what a system's ports sell and offer. What's for any ship is always there. */
@@ -5066,6 +5116,7 @@ export interface SandboxScene {
 	light: SystemLight;
 	gravity: number;
 	sky: SystemSky;
+	clouds: GasClouds | null;
 	sector: SectorId | null;
 	view: SandboxView | null;
 	/** Leaves the player's own ship out of the picture. */

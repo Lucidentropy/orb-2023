@@ -46,6 +46,188 @@ const stationAt = (type: string, name: string, x: number) => ({
 /** The buttons on the Sandbox's Tests tab. Each one sets up everything it takes to try a mechanic. */
 export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 	{
+		id: 'gas-scoop',
+		group: 'Careers',
+		subgroup: 'Mining & Salvage',
+		label: 'Scoop gas clouds',
+		about:
+			'Clouds of xenon around your Light freighter, which has a gas scoop. Fly through them and the gas goes into the hold.',
+		commands: [
+			{ do: 'setting', clouds: { nebula: 'pelican', depth: 0.8 } },
+			{ do: 'player', ship: 'light-freighter', ...START, outfits: ['gas-scoop'] }
+		]
+	},
+	{
+		id: 'gas-no-scoop',
+		group: 'Careers',
+		subgroup: 'Mining & Salvage',
+		label: 'Gas clouds without a scoop',
+		about:
+			'The same clouds and Light freighter as in Scoop gas clouds, but with no scoop on it. See what kind of wake it leaves. Nothing goes into the hold.',
+		commands: [
+			{ do: 'setting', clouds: { nebula: 'pelican', depth: 0.8 } },
+			{ do: 'player', ship: 'light-freighter', ...START, outfits: [] }
+		]
+	},
+	{
+		id: 'nebula-storm',
+		group: 'Flying',
+		subgroup: 'Inside a nebula',
+		label: 'Lightning',
+		about:
+			'Lightning rips across every few seconds, and about half of it is aimed right at you. The gas glows and crackles along its path first. Get off that line or lose some shield. The plasma here is worth the most of all gas.',
+		commands: [
+			{ do: 'setting', clouds: { nebula: 'bruise', weather: 'storm' } },
+			{ do: 'player', ship: 'light-freighter', ...START, outfits: ['gas-scoop'] }
+		]
+	},
+	{
+		id: 'nebula-murk',
+		group: 'Flying',
+		subgroup: 'Inside a nebula',
+		label: 'Dark gas',
+		about:
+			'You can’t see much past your own ship, the radar is mostly static, and two pirate Fighters are in here with you. What you clear stays clear for a while.',
+		commands: [
+			{ do: 'setting', clouds: { nebula: 'coalsack', weather: 'murk' } },
+			{ do: 'player', ship: 'corvette', ...START },
+			{ do: 'spawn', ship: 'fighter', count: 2, faction: 'pirates', stance: 'attack', bearing: 40, distance: 1600 }
+		]
+	},
+	{
+		id: 'nebula-gale',
+		group: 'Flying',
+		subgroup: 'Inside a nebula',
+		label: 'Currents',
+		about:
+			'The gas streams past in gusts and takes your ship along. Let go of the controls to feel it, then try to fly straight.',
+		commands: [
+			{ do: 'setting', clouds: { nebula: 'helix', weather: 'gale' } },
+			{ do: 'player', ship: 'light-freighter', ...START, outfits: ['gas-scoop'] }
+		]
+	},
+	{
+		id: 'gas-faint',
+		group: 'Flying',
+		subgroup: 'Inside a nebula',
+		label: 'A hint of gas',
+		about: 'The least of it: a few faint wisps here and there. Ships don’t hide in this.',
+		commands: [
+			{ do: 'setting', clouds: { nebula: 'pelican', amount: 0.2 } },
+			{ do: 'player', ship: 'light-freighter', ...START, outfits: [] }
+		]
+	},
+	{
+		id: 'gas-thick',
+		group: 'Flying',
+		subgroup: 'Inside a nebula',
+		label: 'Lose them in the gas',
+		about:
+			'As much gas as there can be, without any weather, and two pirate Fighters after you. Get away from them and they fade out, and they have to search for you too. Your target stays picked. Firing or a ping gives a ship away.',
+		commands: [
+			{ do: 'setting', clouds: { nebula: 'bruise', amount: 1 } },
+			{ do: 'player', ship: 'corvette', ...START },
+			{ do: 'spawn', ship: 'fighter', count: 2, faction: 'pirates', stance: 'attack', bearing: 40, distance: 700 }
+		]
+	},
+	{
+		id: 'strange-gas-null',
+		group: 'Flying',
+		subgroup: 'Strange gas',
+		label: 'Gray and violet',
+		about:
+			'Gray gas, often dark, with lightning now and then. Something else is after you here too: wait for it, and see whether you can still make out its warning. Press it again for another mix.',
+		commands: [
+			{ do: 'setting', sector: 'null', clouds: { sector: 'null' } },
+			{ do: 'player', ship: 'corvette', ...START }
+		]
+	},
+	{
+		id: 'strange-gas-barren',
+		group: 'Flying',
+		subgroup: 'Strange gas',
+		label: 'Orange bands',
+		about:
+			'Torn orange bands that stream past. Overheat the ship to see the danger here. Press it again for another mix.',
+		commands: [
+			{ do: 'setting', sector: 'barren', clouds: { sector: 'barren' } },
+			{ do: 'player', ship: 'corvette', ...START }
+		]
+	},
+	{
+		id: 'strange-gas-abyss',
+		group: 'Flying',
+		subgroup: 'Strange gas',
+		label: 'Deep teal',
+		about:
+			'The thickest of it: dark, heavy gas that slowly pushes you around, and something in it that pulls. Press it again for another mix.',
+		commands: [
+			{ do: 'setting', sector: 'abyss', clouds: { sector: 'abyss' } },
+			{ do: 'player', ship: 'corvette', ...START }
+		]
+	},
+	{
+		id: 'strange-gas-absent',
+		group: 'Flying',
+		subgroup: 'Strange gas',
+		label: 'Pale blue',
+		about:
+			'Pale gas with patches of a color that doesn’t fit. Stop for a while and something catches up with you. Press it again for another mix.',
+		commands: [
+			{ do: 'setting', sector: 'absent', clouds: { sector: 'absent' } },
+			{ do: 'player', ship: 'corvette', ...START }
+		]
+	},
+	{
+		id: 'strange-gas-void',
+		group: 'Flying',
+		subgroup: 'Strange gas',
+		label: 'Dark islands',
+		about:
+			'Almost nothing, apart from a few dark islands. Watch what your lights show. Press it again for another mix.',
+		commands: [
+			{ do: 'setting', sector: 'void', clouds: { sector: 'void' } },
+			{ do: 'player', ship: 'corvette', ...START }
+		]
+	},
+	{
+		id: 'strange-gas-forsaken',
+		group: 'Flying',
+		subgroup: 'Strange gas',
+		label: 'Still and pink',
+		about:
+			'Dense, dark gas that hardly moves. Hold still when you’re told to. Press it again for another mix.',
+		commands: [
+			{ do: 'setting', sector: 'forsaken', clouds: { sector: 'forsaken' } },
+			{ do: 'player', ship: 'corvette', ...START }
+		]
+	},
+	{
+		id: 'strange-gas-lacuna',
+		group: 'Flying',
+		subgroup: 'Strange gas',
+		label: 'Broken gold',
+		about:
+			'Islands of gold gas with sharp edges between their colors, and short storms. A line that glows opens up. Press it again for another mix.',
+		commands: [
+			{ do: 'setting', sector: 'lacuna', clouds: { sector: 'lacuna' } },
+			{ do: 'player', ship: 'corvette', ...START }
+		]
+	},
+	{
+		id: 'strange-gas-blank',
+		group: 'Flying',
+		subgroup: 'Strange gas',
+		label: 'Almost white',
+		about:
+			'Pale gas in harsh light, with a few strong patches. The star flares now and then. Press it again for another mix.',
+		commands: [
+			{ do: 'setting', sector: 'blank', clouds: { sector: 'blank' } },
+			{ do: 'add', view: false, things: [{ kind: 'planet', type: 'blueGiant', name: 'Star', radius: 420, x: -1900, y: 0 }] },
+			{ do: 'player', ship: 'corvette', ...START }
+		]
+	},
+	{
 		id: 'salvage-cut',
 		group: 'Careers',
 		subgroup: 'Mining & Salvage',

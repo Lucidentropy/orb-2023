@@ -114,6 +114,31 @@ const TRADED: Record<TradeGoodId, Good> = {
 };
 
 const MINERALS: Record<MineralId, Good> = {
+	hydrogen: {
+		id: 'hydrogen',
+		name: 'Hydrogen',
+		base: 260,
+		description: 'Most of the universe is made of it. Somebody still has to go and get it.',
+		mined: true,
+		gas: true
+	},
+	xenon: {
+		id: 'xenon',
+		name: 'Xenon',
+		base: 620,
+		description: 'Small engines run on it, and so do the better signs. Found deep in nebulae.',
+		mined: true,
+		gas: true
+	},
+	plasma: {
+		id: 'plasma',
+		name: 'Nebula plasma',
+		base: 1400,
+		description:
+			'Gas with lightning still in it. Labs pay well, then ask you to park further away.',
+		mined: true,
+		gas: true
+	},
 	scrap: {
 		id: 'scrap',
 		name: 'Scrap',
@@ -324,30 +349,50 @@ const STATION_MINERALS: Partial<Record<StationClassId, Levels>> = {
 		titanium: 'medium',
 		earths: 'medium',
 		platinum: 'medium',
-		scrap: 'high'
+		scrap: 'high',
+		hydrogen: 'high',
+		xenon: 'medium',
+		plasma: 'medium'
 	},
-	shipyard: { copper: 'medium', titanium: 'high', scrap: 'high' },
+	shipyard: { copper: 'medium', titanium: 'high', scrap: 'high', xenon: 'high' },
 	drydock: { titanium: 'high', platinum: 'medium', scrap: 'high' },
 	market: { copper: 'medium', gemstones: 'medium', platinum: 'medium', voidglass: 'medium' },
-	observatory: { earths: 'high', voidglass: 'high' },
+	observatory: { earths: 'high', voidglass: 'high', xenon: 'medium', plasma: 'high' },
 	depot: {
 		copper: 'low',
 		helium: 'medium',
 		titanium: 'low',
 		earths: 'low',
 		gemstones: 'low',
-		scrap: 'medium'
+		scrap: 'medium',
+		hydrogen: 'medium',
+		xenon: 'low'
 	},
 	outpost: { scrap: 'low' },
 	hulk: { scrap: 'low' },
-	spaceport: { copper: 'medium', helium: 'medium', gemstones: 'medium', scrap: 'medium' },
-	starbase: { helium: 'high', titanium: 'medium', earths: 'medium', scrap: 'medium' }
+	spaceport: {
+		copper: 'medium',
+		helium: 'medium',
+		gemstones: 'medium',
+		scrap: 'medium',
+		hydrogen: 'medium',
+		xenon: 'medium'
+	},
+	starbase: {
+		helium: 'high',
+		titanium: 'medium',
+		earths: 'medium',
+		scrap: 'medium',
+		hydrogen: 'high',
+		plasma: 'medium'
+	}
 };
 const PLANET_MINERALS: Levels = {
 	copper: 'medium',
 	helium: 'medium',
 	gemstones: 'high',
-	scrap: 'medium'
+	scrap: 'medium',
+	hydrogen: 'medium'
 };
 const ALL_MINERALS_HIGH = Object.fromEntries(
 	Object.keys(MINERALS).map((id) => [id, 'high'])

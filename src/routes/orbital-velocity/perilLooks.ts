@@ -39,7 +39,7 @@ const FIELD = {
 } as unknown as AsteroidField;
 
 /** A line that goes from side to side around the way between two places, the same for the same `seed`. */
-function jagged(
+export function jagged(
 	[x0, y0, x1, y1]: [number, number, number, number],
 	parts: number,
 	sway: number,
@@ -54,7 +54,7 @@ function jagged(
 	});
 }
 
-function trace(
+export function trace(
 	lights: Lights,
 	points: [number, number][],
 	half: (share: number) => number,

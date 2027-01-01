@@ -19,7 +19,14 @@ import {
 import { ASTEROID_SETUPS, rocksFrom } from '$lib/data/orbitalVelocity/asteroidSetups';
 import { readDefenses } from '$lib/data/orbitalVelocity/defenses';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
-import { SECTORS } from '$lib/data/orbitalVelocity/dissonant';
+import { DISSONANT_PLACES, LIVABLE, SECTORS } from '$lib/data/orbitalVelocity/dissonant';
+import {
+	cloudsLike,
+	cloudsOf,
+	isNebula,
+	isNebulaWeather
+} from '$lib/data/orbitalVelocity/gasClouds';
+import { dissonantSystem } from '$lib/data/orbitalVelocity/systems/dissonant';
 import { readSystemLight } from '$lib/data/orbitalVelocity/lighting';
 import { GRAVITY } from '$lib/orbitalVelocity/gravity';
 import { ESCORTS, readCapture } from '$lib/data/orbitalVelocity/hiredEscorts';
@@ -653,6 +660,19 @@ function test(scene: SandboxScene, what: SandboxTest): void {
 	add(scene, { things: what === 'stations' ? [...things, WRECK] : things });
 }
 
+/** Takes the gas, sky and light of a system that's on no list: the one named, or any in the sector. */
+function gasFromAfar(scene: SandboxScene, { sector, place }: Values): void {
+	const all = [...DISSONANT_PLACES.values()].filter(({ id }) => id !== LIVABLE);
+	const fitting = all.filter((one) =>
+		place === undefined ? one.sector === sector : one.id === place
+	);
+	const from = dissonantSystem(fitting[Math.floor(Math.random() * fitting.length)]?.id);
+	if (!from) return refuse('There’s no gas like that');
+	scene.clouds = cloudsOf(from);
+	scene.sky = structuredClone(from.sky);
+	scene.light = structuredClone(from.light);
+}
+
 /** Changes what's around everything: its light, sky and scattered rocks, and who turns up. */
 function setting(scene: SandboxScene, command: Values): void {
 	onlyKeys(command, [
@@ -661,6 +681,7 @@ function setting(scene: SandboxScene, command: Values): void {
 		'gravity',
 		'sky',
 		'asteroids',
+		'clouds',
 		'sector',
 		'hidePlayer',
 		'traffic',
@@ -671,13 +692,27 @@ function setting(scene: SandboxScene, command: Values): void {
 		'events'
 	]);
 	const { light, gravity, sky, asteroids, hidePlayer, traffic } = command;
-	const { raid, law, rules, faction, events, sector } = command;
+	const { raid, law, rules, faction, events, clouds, sector } = command;
 	if (light !== undefined)
 		scene.light =
 			readSystemLight(merged(scene.light, light)) ??
 			refuse('That light isn’t allowed. It has "global", "color", "strength" and "angle"');
 	if (gravity !== undefined) scene.gravity = numberOf('gravity', gravity, GRAVITY.min, GRAVITY.max);
 	if (sky !== undefined) scene.sky = readSky(merged(scene.sky, sky, emptySandbox().sky));
+	if (clouds === null) scene.clouds = null;
+	else if (isObject(clouds) && (clouds.sector !== undefined || clouds.place !== undefined))
+		gasFromAfar(scene, clouds);
+	else if (isObject(clouds)) {
+		const { nebula = 'pelican', weather = null, seed = 1, depth = 0.5, amount } = clouds;
+		if (!isNebula(nebula)) return refuse('"nebula" has to be one on the map');
+		if (weather !== null && !isNebulaWeather(weather))
+			return refuse('"weather" is "storm", "murk", "gale" or null');
+		scene.clouds = cloudsLike(nebula, weather, {
+			seed: numberOf('seed', seed, 0, 2 ** 31),
+			depth: numberOf('depth', depth, 0, 1),
+			...(amount === undefined ? {} : { amount: numberOf('amount', amount, 0, 1) })
+		});
+	}
 	if (sector !== undefined)
 		scene.sector = sector && (oneOf('sector', sector, SECTORS) as SectorId);
 	if (asteroids === null) scene.asteroids = null;

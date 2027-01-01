@@ -343,6 +343,7 @@ const SYSTEMS_DO: {
 	pingOre: () => does('Your pings mark the rocks that have something in them.'),
 	scoop: (reach) => does(`Pulls in what falls out of the rocks you break, from ${reach} m away.`),
 	fishing: () => does('Lets you fish in space.'),
+	gasScoop: (reach) => does(`Takes in the gas you fly through, within ${reach} m of your hull.`),
 	clearsInterference: (share) => does(`Takes away ${percent(share)} of the static on your radar.`),
 	boarding: (share) =>
 		does(`Adds ${Math.round(share * 100)} points to your chance of capturing a ship.`),
@@ -557,10 +558,11 @@ export function asteroidNotes(material: AsteroidMaterial): CodexNotes[] {
 }
 
 export function goodNotes(id: GoodId): CodexNotes[] {
-	const { base, illegal, mined, turns, rare } = GOODS[id];
+	const { base, illegal, mined, gas, turns, rare } = GOODS[id];
 	const good: string[] = [];
 	const bad: string[] = [];
-	if (mined) good.push('You can mine it yourself.');
+	if (gas) good.push('You can get it yourself, by flying through gas clouds with a gas scoop.');
+	else if (mined) good.push('You can mine it yourself.');
 	if (onlyBought(id)) bad.push('Ports buy it from you, but don’t sell it.');
 	if (rare) {
 		good.push(

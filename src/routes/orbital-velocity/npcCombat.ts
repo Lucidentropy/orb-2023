@@ -119,6 +119,14 @@ const HELPER_PATIENCE = 24;
 const HELPER_REACH = 2000;
 /** How close a hostile ship has to be to the player to come for them unprovoked, in pixels. */
 const AMBUSH_REACH = 2200;
+
+interface Spot {
+	x: number;
+	y: number;
+}
+
+/** At most how far off ships look for someone they lost in thick gas, the least share of that, and for how many seconds. */
+const LOST = { most: 1500, least: 0.35, seconds: 6 };
 /** How fast hunters drop out of hyperspace, in pixels per second, and the room between them. */
 const ARRIVAL = 1500;
 const WEDGE = 90;
@@ -283,6 +291,8 @@ interface Fighter extends Toughness {
 	docking: number | null;
 	/** For a hostile ship, which of the player and their craft it's going for, and when it picked. */
 	mark: string | null;
+	/** Where it looks for a foe it has lost in thick gas, and until when. */
+	guess: { x: number; y: number; until: number } | null;
 	marked: number;
 	/** Whether it's a craft from the player's own carrier, which fights on their side. */
 	friendly: boolean;
@@ -654,6 +664,10 @@ export class NpcCombat {
 	feuds = true;
 	/** How far from the middle of the system ships can go. */
 	systemRadius = SYSTEM_RADIUS;
+	/** From how far ships see each other through the gas around them, in pixels. */
+	sight = Infinity;
+	/** How much of the way between two places is through that gas, 0 to 1. */
+	gasBetween: (one: Spot, other: Spot) => number = () => 1;
 	private feudsAt = 0;
 	/** The other players who can be fought just now. */
 	players = new Map<string, Foe>();
@@ -739,6 +753,7 @@ export class NpcCombat {
 			born: this.time,
 			docking: null,
 			mark: null,
+			guess: null,
 			marked: -Infinity,
 			friendly: false,
 			helping: false,
@@ -1767,7 +1782,9 @@ export class NpcCombat {
 			(this.who(id)?.faction ?? this.fighters.get(id)?.info?.faction) === faction;
 		const notices = (state: ShipState) => {
 			const sight = player.lit ? 1 : sightBetween(SHIPS[state.shipClass], SHIPS[player.shipClass]);
-			return Math.hypot(state.x - player.x, state.y - player.y) <= AMBUSH_REACH * sight;
+			const through = player.lit ? Infinity : this.sightAcross(state, player);
+			const reach = Math.min(AMBUSH_REACH * sight, through);
+			return Math.hypot(state.x - player.x, state.y - player.y) <= reach;
 		};
 		let strength = 0;
 		for (const [id, state] of around) {
@@ -2247,6 +2264,34 @@ export class NpcCombat {
 		return Math.min(1, 0.25 + (0.75 * (this.time - craft.born)) / EMERGING);
 	}
 
+	/** From how far ships at these places see each other. */
+	sightAcross(one: Spot, other: Spot): number {
+		return this.sight === Infinity ? Infinity : this.sight / this.gasBetween(one, other);
+	}
+
+	/**
+	 * Who a ship is after, as far as it knows. In thick gas it loses sight of them, unless they've just
+	 * fired, and searches around where they might be.
+	 */
+	private throughGas(fighter: Fighter, from: ShipState | undefined, foe: Foe | null): Foe | null {
+		const away = from && foe ? Math.hypot(foe.x - from.x, foe.y - from.y) - foe.size / 2 : 0;
+		if (!foe || foe.lit || !from || away < this.sightAcross(from, foe)) {
+			fighter.guess = null;
+			return foe;
+		}
+		if (!fighter.guess || this.time > fighter.guess.until) {
+			const turn = Math.random() * Math.PI * 2;
+			const off = Math.min(away, LOST.most) * (LOST.least + Math.random() * (1 - LOST.least));
+			fighter.guess = {
+				x: foe.x + Math.cos(turn) * off,
+				y: foe.y + Math.sin(turn) * off,
+				until: this.time + LOST.seconds * (0.7 + Math.random() * 0.6)
+			};
+		}
+		const { x, y } = fighter.guess;
+		return { ...foe, x, y, vx: 0, vy: 0 };
+	}
+
 	private sightOf({ shipClass }: ShipState, foe: Foe): number {
 		return foe.shipClass ? sightBetween(SHIPS[shipClass], SHIPS[foe.shipClass]) : 1;
 	}
@@ -2557,9 +2602,10 @@ export class NpcCombat {
 				? this.enemyFor(fighter, ships, renderer)
 				: this.markFor(fighter, fighter.flown ?? here.get(id), player, ships, renderer);
 			fighter.target = foe?.id ?? null;
+			const aim = this.throughGas(fighter, fighter.flown ?? here.get(id), foe ?? null);
 			fighter.patient = fighter.tends && isAngry(fighter) ? this.patientOf(fighter, ships) : null;
 			this.hold(fighter, here, dt);
-			this.steer(fighter, foe || null, dt);
+			this.steer(fighter, aim || null, dt);
 			const angry = isAngry(fighter);
 			if (!angry)
 				fighter.grudge = Math.max(0, fighter.grudge - (fighter.grudge / FORGIVEN) * dt - dt);
@@ -2591,7 +2637,7 @@ export class NpcCombat {
 			// The player's own craft can mend the player too.
 			if (friendly && fighter.medic && player?.hurt) bystanders.push({ ...player, mend: true });
 			shots.ships = foe ? [{ ...foe, hostile: true }, ...bystanders] : bystanders;
-			shots.locked = foe?.id ?? null;
+			shots.locked = aim === foe ? (foe?.id ?? null) : null;
 			shots.threats = friendly ? enemyThreats : [...threats, ...wingThreats];
 			if (fighter.feuding) {
 				const faction = this.infoOf(fighter)?.faction;
@@ -2600,7 +2646,7 @@ export class NpcCombat {
 			}
 			shots.finder = (x, y) => (foe?.covers(x, y) ? foe.id : null);
 			if (state) {
-				const fights = angry && !!foe && state.shipClass === shipClass;
+				const fights = angry && !!foe && aim === foe && state.shipClass === shipClass;
 				const seen = foe && this.sighting(fighter, state, foe, around);
 				const backing = fighter.mood === 'running' || fighter.recharging || fighter.hurt;
 				const all = [...fighter.weapons, ...fighter.bays];

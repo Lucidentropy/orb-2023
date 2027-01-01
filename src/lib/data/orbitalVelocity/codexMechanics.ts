@@ -15,6 +15,7 @@ import { CREW_SEATS, MOST_SEATS, SEASONED } from './crew';
 import { FACTIONS } from './factions';
 import { FISH_PER_TON, FISHING } from './fishing';
 import { FORMATIONS } from './formations';
+import { GAS_CLOUDS, INSIDE_NEBULAE, nebulaAround, NEBULA_NOTES } from './gasClouds';
 import { formatCredits, GOODS, MARKET } from './goods';
 import { captureOdds, ESCORT_ORDERS, ESCORTS } from './hiredEscorts';
 import { JAMMING, LOCK_KINDS, LOCK_NAMES, lockOf } from './jamming';
@@ -627,6 +628,53 @@ const salvaging = (): CodexEntry => ({
 	]
 });
 
+const gasClouds = (): CodexEntry => ({
+	id: 'gas-clouds',
+	name: 'Gas clouds and nebulae',
+	group: 'Making money',
+	shows: 'gas-scoop',
+	description:
+		'Systems inside a nebula on the map have gas drifting around in them. Ships clear it as they fly through, and a gas scoop puts it in your hold.',
+	text: [
+		'Without a gas scoop the gas just gets out of your way. With one it goes into the hold, as long as there’s room. Bigger ships sweep up more at a time. Ships built for water and chemicals carry the most gas.',
+		'A few systems lie right inside a nebula. Nobody lives there, the radar is full of static and the gas is worth the most. A signal filter helps with the static.',
+		'Where the gas is thickest, ships fade out of sight and off the radar before long, and whoever is after you has to search for you too. Firing gives a ship away, and so does a ping that passes over it.'
+	],
+	facts: [['Cleared gas is back after', `About ${Math.round(GAS_CLOUDS.returns / 60)} minutes`]],
+	tables: [
+		{
+			title: 'Where to find what',
+			head: ['Gas', 'Where', 'Usual price'],
+			rows: [
+				[
+					GOODS.hydrogen.name,
+					'The outer parts of a nebula',
+					`${formatCredits(GOODS.hydrogen.base)} a ton`
+				],
+				[GOODS.xenon.name, 'Deep in a nebula', `${formatCredits(GOODS.xenon.base)} a ton`],
+				[
+					GOODS.plasma.name,
+					'Inside one, where nobody lives',
+					`${formatCredits(GOODS.plasma.base)} a ton`
+				]
+			]
+		},
+		{
+			title: 'Nebulae with a system inside',
+			head: ['Nebula', 'What to expect'],
+			rows: Object.entries(INSIDE_NEBULAE).map(([id, { weather }]) => [
+				nebulaAround(id) ?? '',
+				NEBULA_NOTES[weather].name
+			])
+		},
+		{
+			title: 'What goes on in there',
+			head: ['', 'What it does'],
+			rows: Object.values(NEBULA_NOTES).map(({ name, about }) => [name, about])
+		}
+	]
+});
+
 const surveying = (): CodexEntry => ({
 	id: 'surveying',
 	name: 'Surveying planets',
@@ -731,6 +779,7 @@ export const mechanics = (): CodexEntry[] => [
 	fishing(),
 	miningMode(),
 	salvaging(),
+	gasClouds(),
 	tribute(),
 	arena()
 ];

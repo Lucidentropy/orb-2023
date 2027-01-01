@@ -132,6 +132,7 @@ export const emptySandbox = (): SandboxScene => ({
 	light: { ...DEFAULT_LIGHT, global: true },
 	gravity: 0,
 	sky: structuredClone(HOME_SYSTEM.sky),
+	clouds: null,
 	sector: null,
 	view: null,
 	hidePlayer: false,
@@ -177,6 +178,7 @@ export function sandboxSystem(): StarSystem {
 		traffic: null,
 		classes: savedClasses({}),
 		sky,
-		asteroids: null
+		asteroids: null,
+		clouds: null
 	};
 }

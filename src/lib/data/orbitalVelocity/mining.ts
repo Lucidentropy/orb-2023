@@ -67,7 +67,10 @@ export const LODE_COLORS: Partial<Record<GoodId, string>> = {
 	earths: '#d9d36a',
 	gemstones: '#c77dff',
 	platinum: '#f4f1e6',
-	voidglass: '#5cf2a4'
+	voidglass: '#5cf2a4',
+	hydrogen: '#ff9db0',
+	xenon: '#8fa8ff',
+	plasma: '#e58cff'
 };
 
 export const MINERS = {

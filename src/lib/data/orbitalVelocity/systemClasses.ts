@@ -74,6 +74,6 @@ export function classesNamed(system: StarSystem | null, list: keyof SystemClasse
 export function outfitClass({ sizeClass, group, mass, effects }: Outfit): SizeClassId | null {
 	if (sizeClass) return sizeClass;
 	if (group === 'electronics' && !effects.cloak) return null;
-	if (effects.scoop || effects.pingOre || effects.escapePod) return null;
+	if (effects.scoop || effects.gasScoop || effects.pingOre || effects.escapePod) return null;
 	return OUTFIT_MASS.find(([, most]) => mass <= most)![0];
 }

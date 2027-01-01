@@ -276,6 +276,10 @@
 	import { DevActivity } from '$lib/client/devActivity.svelte';
 	import { Dissonance, sectorColor } from './dissonance';
 	import { PerilLooks } from './perilLooks';
+	import { GasCloudRenderer } from './gasCloudRenderer';
+	import { GasField } from './gasField';
+	import { MistSight } from './mistSight';
+	import { NebulaWeatherNow } from './nebulaWeather';
 	import { Perils, type Handling } from './perils';
 	import { garbleText, garblingOf, writeApart } from './garble';
 	import { drawJumpDestination, gaugeFits, JumpGauge, placeDestination } from './jumpGauge';
@@ -293,7 +297,8 @@
 	} from './reportDetails';
 	import { deviceWantsCalm, graphics, isCalm } from './graphics';
 	import { hazeOver } from './haze';
-	import { colorLeft, shipLightAt } from './lighting';
+	import { lightInGas } from './gasLight';
+	import { colorLeft, shipLightAt as clearLightAt } from './lighting';
 	import MainMenu from './MainMenu.svelte';
 	import OnlinePilots from './OnlinePilots.svelte';
 	import OptionsPanel, { type OptionsTab } from './OptionsPanel.svelte';
@@ -369,6 +374,15 @@
 	import { Flags } from './flags';
 	import BeaconWindow from './BeaconWindow.svelte';
 	import { Probes } from './probes';
+	import {
+		cloudsOf,
+		GAS_CLOUDS,
+		hasWeather,
+		NEBULA_NOTES,
+		NEBULA_WEATHER,
+		sightThrough
+	} from '$lib/data/orbitalVelocity/gasClouds';
+	import { SECTOR_STORM } from '$lib/data/orbitalVelocity/sectorGas';
 	import { LODE_COLORS, lodeOf, minedFrom, MINER_YIELD, MINING_SHIPS } from '$lib/data/orbitalVelocity/mining';
 	import { rockFindName } from '$lib/data/orbitalVelocity/rockFinds';
 	import { npcPing, PING, pingOf } from '$lib/data/orbitalVelocity/ping';
@@ -627,6 +641,8 @@
 	const perils = new Perils(Math.random, () =>
 		isResilient(ownShip.shipClass) ? DISSONANT.resilient.spacing : 1
 	);
+	const nebulaWeather = new NebulaWeatherNow();
+	const mist = new MistSight();
 	const LANDING_SECONDS = 0.4;
 	/** Slower for ships that nobody is playing, so that it shows where they went. */
 	const TRADER_LANDING_SECONDS = 1.6;
@@ -1207,6 +1223,8 @@
 	let whaleNow: WhalePose | null = null;
 	let anomalies: AnomalyRenderer | null = null;
 	let perilLooks: PerilLooks | null = null;
+	let gasClouds: GasCloudRenderer | null = null;
+	let gasField: GasField | null = null;
 	/** The anomaly going on here, when it started, how far along it is, and where its pilot has been since, for an echo. */
 	let anomaly: Anomaly | null = null;
 	let anomalySince = 0;
@@ -1437,6 +1455,9 @@
 	/** Tons the server has been asked to take aboard and hasn't answered for yet. */
 	let scooping = 0;
 	let scoopedAt = 0;
+	/** Tons of gas taken in that don't make a whole one yet, and what went into the hold since the pilot was last told. */
+	let gasTaken = 0;
+	let gasHaul: { tons: number; at: number; good?: GoodId } = { tons: 0, at: 0 };
 	let hauledAt = 0;
 	/** Ships breaking up that another pilot destroyed, and the other pilots whose own ship is breaking up or gone. */
 	const lostElsewhere = new Set<string>();
@@ -1444,6 +1465,11 @@
 	let fullSaidAt = 0;
 	/** The least time between picking up two crates, in ms. */
 	const SCOOP_GAP_MS = 250;
+	const GAS_GAP_MS = 800;
+	/** How long after the last of it the pilot is told how much gas they got. */
+	const GAS_TOLD_MS = 2500;
+	/** How far off other ships still clear gas, in pixels. */
+	const GAS_SIGHT = 4000;
 	/** The least time between two reports of where a tractor beam has a crate, in ms. */
 	const HAUL_GAP_MS = 400;
 	/** How far off the next crate can be to be targeted once one is aboard, in pixels. */
@@ -2791,7 +2817,7 @@
 			mend: combat.isEscort(id) && needsMending(id),
 			ally: combat.fliesFor(id, myId)
 		}));
-		shots.locked = targetShip;
+		shots.locked = targetShip && !unseen(targetShip) ? targetShip : null;
 		shots.pulls = shipPulled(around, away || condition.derelict);
 		const stowed = gearShip && !gearOn;
 		hauledCrate = cloak.on || stowed ? null : (targetCrate ?? (gearOn && gearShip ? crateToHaul() : null));
@@ -2843,6 +2869,7 @@
 		showHits(shots.step(dt, scene.asteroids), true);
 		stepProbes(dt);
 		stepCrates(dt);
+		stepClouds(dt);
 		tellCuts();
 		stepPings(dt);
 		stepSignals(dt);
@@ -3564,6 +3591,7 @@
 		// The largest go at the bottom, so small ships always pass over big ones.
 		shown = seen.sort(([, one], [, other]) => lengthOf(other) - lengthOf(one));
 		stepNpcCloaks(dt);
+		stepMist(dt);
 	}
 
 	const hundredths = (value: number) => Math.round(value * 100) / 100;
@@ -6399,6 +6427,10 @@
 					notify(`You found the ${rockFindName(data.find)}. It’s on your Pilot page`);
 				return;
 			}
+			if (data.tons && GOODS[data.good].gas) {
+				gasHaul = { tons: gasHaul.tons + data.tons, at: time.now(), good: data.good };
+				return;
+			}
 			notify(
 				data.tons
 					? data.spare
@@ -7144,6 +7176,102 @@
 		}
 	}
 
+	/** The light on a ship, with what the gas around it does to that. */
+	function shipLightAt(at: StarSystem, x: number, y: number) {
+		const light = clearLightAt(at, x, y);
+		const thick = at === system && gasClouds?.light ? (gasField?.inside(x, y) ?? 0) : 0;
+		if (!thick) return light;
+		const flashes = gasClouds!.flashesAt(nebulaWeather, x, y);
+		return lightInGas(light, gasClouds!.light!, thick, { x, y }, flashes);
+	}
+
+	/** Gets the gas of the system the pilot is in, in place of the last one's. */
+	function enterClouds() {
+		const clouds = cloudsOf(system);
+		gasField = clouds && new GasField(clouds, systemRadius(system));
+		gasTaken = 0;
+		mist.forget();
+		combat.sight = sightThrough(clouds);
+		combat.gasBetween = (one, other) => gasField?.between(one, other) ?? 0;
+		gasClouds?.enter(clouds, gasField);
+		nebulaWeather.enter(clouds, (x, y) => gasField?.inside(x, y) ?? 0);
+		clearAroundObjects(1);
+	}
+
+	/** Keeps gas off everything in the system, so ports and planets stay in sight. */
+	function clearAroundObjects(dt: number) {
+		for (const object of system.objects) {
+			const { x, y } = object;
+			const radius = isSun(object) ? shiningRadius(object) * 1.8 : object.radius * 1.5 + 160;
+			gasField?.clear({ x, y, radius }, dt, true);
+		}
+	}
+
+	/** Has ships clear the gas they fly through, and takes in what the own ship's scoop gets. */
+	function stepClouds(dt: number) {
+		const now = time.now();
+		if (gasHaul.good && now - gasHaul.at > GAS_TOLD_MS) {
+			notify(`Scooped up ${gasHaul.tons} t of ${GOODS[gasHaul.good].name.toLowerCase()}`);
+			gasHaul = { tons: 0, at: 0 };
+		}
+		const clouds = gasField && cloudsOf(system);
+		if (!gasField || !clouds || inHyperspace) return;
+		gasField.step(dt);
+		clearAroundObjects(dt);
+		for (const [, ship] of shown) {
+			if (Math.hypot(ship.x - me.x, ship.y - me.y) > GAS_SIGHT) continue;
+			gasField.clear({ x: ship.x, y: ship.y, radius: lengthOf(ship) * 0.4 + GAS_CLOUDS.wake }, dt);
+		}
+		if (port || death?.gone) return;
+		const scoop = effectsOf(ownShip).gasScoop;
+		const works = !!scoop && !jump && !condition.derelict;
+		const room = works ? roomFor({ ship: ownShip, ...holdings }, clouds.gas) - scooping : 0;
+		const takes = room >= gasTaken + 1;
+		const reach = lengthOf(me) * (scoop ? 0.5 : 0.4) + (scoop || GAS_CLOUDS.wake);
+		const thick = gasField.at(me.x, me.y);
+		const gone = gasField.clear({ x: me.x, y: me.y, radius: reach }, dt, takes);
+		if (takes) gasTaken += gone / GAS_CLOUDS.tonArea;
+		else if (works && thick > 0.3 && now - fullSaidAt > 20_000) {
+			fullSaidAt = now;
+			notify('The hold is full, so the gas scoop is off');
+		}
+		const pulling = takes && dt ? Math.min(1, gone / dt / 25_000) : 0;
+		gasClouds?.step(dt, me, pulling, nebulaWeather);
+		const tons = Math.floor(gasTaken);
+		if (tons && !scooping && now - scoopedAt > GAS_GAP_MS) {
+			gasTaken -= tons;
+			scooping += tons;
+			scoopedAt = now;
+			sendToServer({ type: 'scoop', good: clouds.gas, tons });
+		}
+		const safe =
+			!!jump || condition.derelict || !!boardedShip() || mapOpen || menuOpen || !!eventShown;
+		nebulaWeather.step(dt, me, lengthOf(me), safe, struckByLightning, perils.threat);
+	}
+
+	function struckByLightning(from: { x: number; y: number }) {
+		const { shield, health } = condition;
+		const most = toughnessOf(ownShip);
+		const { storm } = NEBULA_WEATHER;
+		const left = Math.max(0, health - most.health * storm.spares);
+		const weak = !!cloudsOf(system)?.mix;
+		const tough = isResilient(ownShip.shipClass) ? DISSONANT.resilient.damage : 1;
+		const damage = weak
+			? perilDamage(condition.hull) * SECTOR_STORM.damage * tough
+			: shield > 0
+				? most.shield * storm.shield
+				: most.health * storm.hull;
+		condition.strike(Math.min(damage, shield + left));
+		damageLog.accident(weak ? 'Cause unknown' : 'Lightning', shield - condition.shield, health - condition.health);
+		const share = 1 - effectsOf(ownShip).clearsInterference;
+		if (share > 0 && !weak) afflict(condition, HAZARDS.storm.effect, share);
+		const [dx, dy] = [from.x - me.x || 1, from.y - me.y];
+		if (shield > 0) ships.hitShield(myId, me, dx, dy, 1);
+		const { x, y, vx, vy } = me;
+		const color: LinearColor = [0.78, 0.86, 1];
+		effects.burst(SHOT_SPARKS, { x, y, vx, vy, color, count: 30, speed: 300, size: 1.3 });
+	}
+
 	function dropCloak(why: string) {
 		if (cloak.drop()) notify(why);
 	}
@@ -7291,8 +7419,10 @@
 				continue;
 			}
 			for (const [id, ship] of shown) {
-				if (!npcCloaks.unseen(id, cloakScanner) || !passes(wave, ship, wave.finds)) continue;
+				const cloaked = npcCloaks.unseen(id, cloakScanner);
+				if (!(cloaked || mist.hides(id)) || !passes(wave, ship, wave.finds)) continue;
 				pingShown.add(id, PING.reveals);
+				if (!cloaked) continue;
 				notify(`The ping found a cloaked ship: ${nameOf(id)}`, 'alert');
 			}
 			if (!wave.ore) continue;
@@ -7349,11 +7479,25 @@
 		}
 	}
 
+	/** Has ships fade into thick gas and out of it. Firing or a ping gives one away, and the pilot's own always show. */
+	function stepMist(dt: number) {
+		for (const [id, ship] of shown) {
+			const known =
+				!!combat.wingmateOf(id) || combat.isEscort(id) || pingShown.has(id) || firedLately(id);
+			const away = Math.hypot(ship.x - me.x, ship.y - me.y) - lengthOf(ship) / 2;
+			mist.step(id, dt, known ? 0 : away, combat.sightAcross(me, ship));
+		}
+	}
+
 	/** Whether something shows the pilot cloaked ships like this one: a scanner, or a ping that just found it. */
 	const uncovered = (id: string) => cloakScanner || pingShown.has(id);
 
 	/** Whether a ship is cloaked and the pilot has nothing that shows it, or has faded with the connection gone. */
-	const unseen = (id: string) => npcCloaks.unseen(id, uncovered(id)) || outOfTouch.shown(id) < 0.4;
+	const vanished = (id: string) =>
+		npcCloaks.unseen(id, uncovered(id)) || outOfTouch.shown(id) < 0.4;
+
+	/** The same, or it's too far off in thick gas to make out, which doesn't lose the pilot's target. */
+	const unseen = (id: string) => vanished(id) || mist.hides(id);
 
 	/** N: targets the closest ship that's after the pilot. */
 	function targetHostile() {
@@ -7846,6 +7990,7 @@
 		} else if (jump.phase === 'arrive') {
 			enterSystem(jump.to);
 			enterDissonance(true);
+			enterClouds();
 			prisonWatch.enter(system.id, true);
 		} else if (jump.phase === 'done') {
 			const lost = isDissonant(system.id);
@@ -7855,6 +8000,8 @@
 						? `Out of the gateway, in the ${system.name} system`
 						: `Welcome to the ${system.name} system`
 				);
+			const weather = cloudsOf(system)?.weather;
+			if (weather && !lost) notify(NEBULA_NOTES[weather].arrival);
 			if (hasBlackHole(system) && !lost)
 				notify(
 					'Captain, a stellar anomaly is bending the light in this system. Don’t trust your eyes here. You may need your sensors to navigate.'
@@ -8030,6 +8177,10 @@
 		if (differs('sky')) {
 			Object.assign(system.sky, next.sky);
 			void scene.remakeSky(sceneWidth()).catch(remakeFailed);
+		}
+		if (differs('clouds')) {
+			system.clouds = next.clouds;
+			enterClouds();
 		}
 		if (differs('sector')) enterDissonance(false);
 		const moved = differs('objects') && placeSandboxObjects(next.objects, before?.objects ?? {});
@@ -8370,7 +8521,7 @@
 			copy: dissonance.copy?.ship ?? null,
 			star: suns[0] ?? null,
 			planets: objects.filter((object) => object.kind === 'planet' && !isSun(object)),
-			covered: mapOpen || menuOpen || !!eventShown
+			covered: mapOpen || menuOpen || !!eventShown || !!nebulaWeather.strike
 		};
 		perils.step(dt, around, {
 			hurt: hurtByPeril,
@@ -8665,6 +8816,7 @@
 				leaveSystem();
 				enterSystem(place.system);
 				enterDissonance(false);
+				enterClouds();
 				cameBack = true;
 			}
 			putBeside(me, place.port);
@@ -9843,6 +9995,11 @@
 		}
 		if (!autopilot && !follow && !shuttle && !fishing.busy)
 			pullShip(me, system.objects, system.gravity ?? 0, acceleration, dt);
+		if (!autopilot && !follow && !shuttle && !fishing.busy && gasField) {
+			const wind = nebulaWeather.pushOn(me);
+			me.vx += wind.x * acceleration * dt;
+			me.vy += wind.y * acceleration * dt;
+		}
 		if (coasting) {
 			const kept = dissonance.drag(dt);
 			me.vx *= kept;
@@ -10216,6 +10373,15 @@
 			const faction = factions.get(targetShip);
 			const shipName = shipNames.get(targetShip);
 			const behavior = sandbox && traders.get(targetShip)?.behaviorClass;
+			if (mist.hides(targetShip))
+				return {
+					name: nameOf(targetShip),
+					known: knownAs(targetShip),
+					owner: '',
+					detail: 'Lost in the gas',
+					distance: null,
+					wire: null
+				};
 			const kind = behavior
 				? BEHAVIOR_CLASSES[behavior].name
 				: sizeClassOf(SHIPS[ship.shipClass]).name;
@@ -10360,7 +10526,9 @@
 				: [];
 		const cloaksShow = senses('cloak');
 		const hidden = (id: string) =>
-			npcCloaks.unseen(id, cloaksShow || pingShown.has(id)) || outOfTouch.shown(id) < 0.4;
+			npcCloaks.unseen(id, cloaksShow || pingShown.has(id)) ||
+			outOfTouch.shown(id) < 0.4 ||
+			mist.hides(id);
 		return {
 			jammed: malfunctions.down('radar'),
 			calm: isCalm(),
@@ -10378,7 +10546,7 @@
 			interference:
 				Math.max(
 					Math.max(
-						interferenceIn(system, Date.now()),
+						interferenceIn(system, Date.now(), gasField?.inside(me.x, me.y)),
 						malfunctions.distortion,
 						simulatedStatic ? SENSOR_STRENGTHS.static : 0
 					) *
@@ -10605,6 +10773,9 @@
 		anomalies = new AnomalyRenderer(made);
 		perilLooks = new PerilLooks(made);
 		enterDissonance(false);
+		gasClouds = new GasCloudRenderer(made);
+		gasClouds.start().catch((err) => console.error('[orbital-velocity] gas clouds failed:', err));
+		enterClouds();
 		const onLost = () => {
 			log.add('The graphics card stopped drawing');
 			trouble = 'The graphics card stopped drawing. Reload the page to go on.';
@@ -11005,11 +11176,25 @@
 						: null;
 			}
 			const camera = chaseFrame;
+			const gasShown = !!gasField && !inHyperspace && !inPort;
+			const gasOver = !gasShown || (!!jump && jump.opening.outer > 0);
+			/** Draws the gas far below, around a place in the system. */
+			const drawDepths = (x: number, y: number, scale: number, chased?: ChaseCamera) => {
+				if (gasOver) return;
+				const view = { x, y, w, h, zoom: scale, heading: chased?.heading };
+				gasClouds?.drawDepths(view, me, nebulaWeather, (at, reach) => {
+					if (!chased)
+						return { x: (at.x - x) * scale, y: (at.y - y) * scale, reach: reach * scale };
+					const seen = chased.glow(at, reach);
+					return { x: seen.x - w / 2, y: seen.y - h / 2, reach: seen.reach };
+				});
+			};
 			const layer = camera && !inPort ? (chaseLayer ??= new ChaseLayer(stage)) : null;
 			let rocks = 0;
 			let occluders: PlanetOccluder[] = [];
 			if (camera && layer) {
 				scene.drawSky(me.x, me.y, w, h, camera);
+				drawDepths(me.x, me.y, 1, camera);
 				occluders = scene.drawChase(camera, w, h);
 				rocks = scene.asteroids.draw(me.x, me.y, w, h, false, camera, occluders);
 				const drifting = jump || inHyperspace || death ? null : perils.shown;
@@ -11021,7 +11206,10 @@
 			const viewY = camera?.y ?? eye().y + shift.y;
 			const rush = jump?.rush ?? { x: 0, y: 0 };
 			const near = camera?.zoom ?? zoom.now;
-			if (!camera && !inHyperspace && !inPort) rocks = scene.draw(viewX, viewY, w, h, rush, near);
+			if (!camera && !inHyperspace && !inPort) {
+				const depths = () => drawDepths(viewX, viewY, near);
+				rocks = scene.draw(viewX, viewY, w, h, rush, near, true, depths);
+			}
 			if (!inPort) stage.forget();
 			else if (kept && !unchanged) stage.putBack();
 			else if (!kept && !held) {
@@ -11075,6 +11263,18 @@
 				);
 			if (!inHyperspace && !inPort)
 				zoomed(() => edgeGrid?.draw({ cx, cy, w: wide, h: tall }));
+			const gasReach = lengthOf(me) / 2 + (effectsOf(ownShip).gasScoop || GAS_CLOUDS.wake);
+			const drawGas = (above: boolean) => {
+				if (gasOver) return;
+				if (above && !graphics.fog && !hasWeather(cloudsOf(system), 'murk')) return;
+				const view = { x: viewX, y: viewY, w: wide, h: tall };
+				gasClouds?.draw(view, me, gasReach, nebulaWeather, above);
+			};
+			const drawWeather = () => {
+				gasClouds?.drawWeather(cx, cy, nebulaWeather);
+				if (!death && !shuttle) gasClouds?.drawHull(cx, cy, me, nebulaWeather);
+			};
+			drawGas(false);
 			if (whaleNow && !inHyperspace && !inPort) {
 				const pose = whaleNow;
 				const { sun } = shipLightAt(system, pose.x, pose.y);
@@ -11189,7 +11389,7 @@
 			const late = connection?.overdue ? Math.min(connection.latest, now - heardAt) / 1000 : 0;
 			outOfTouch.step(real, status === 'open' ? late : null, flownHere);
 			findShips(dt, now);
-			if (targetShip && (unseen(targetShip) || !shown.some(([id]) => id === targetShip)))
+			if (targetShip && (vanished(targetShip) || !shown.some(([id]) => id === targetShip)))
 				targetShip = null;
 			if (target || targetShip) targetCrate = null;
 			if (target || targetShip || targetCrate || !salvages || !hulks.withId(targetHulk))
@@ -11202,7 +11402,7 @@
 			if (fullness !== undefined) ships.fill(myId, fullness, mixFor(myId));
 			if (!inPort && !inHyperspace) drawTowLine(marks, onScreen, palette);
 			for (const [id, ship] of shown)
-				if (npcCloaks.shown(id, false) > 0.5 && outOfTouch.shown(id) > 0.5)
+				if (npcCloaks.shown(id, false) > 0.5 && outOfTouch.shown(id) > 0.5 && !mist.hides(id))
 					ships.exhaust(effects, id, ship, sizeOf(id));
 			for (const [id, ship] of shown) showJumpOut(id, ship);
 			jumpRipples.step(dt);
@@ -11210,7 +11410,8 @@
 			if (edgeGrid) edgeGrid.systemRadius = systemRadius(system);
 			edgeGrid?.step(dt);
 			for (const [id, ship] of shown) {
-				if (npcCloaks.shown(id, false) <= 0.5 || outOfTouch.shown(id) <= 0.5) continue;
+				if (npcCloaks.shown(id, false) <= 0.5 || outOfTouch.shown(id) <= 0.5 || mist.hides(id))
+					continue;
 				jumpRipples.follow(id, ship, dt);
 				edgeGrid?.follow(id, ship);
 			}
@@ -11380,7 +11581,10 @@
 					: otherShots.shown(id);
 				const covered = cloak.on && combat.wingmateOf(id) && effectsOf(ownShip).cloakEscorts;
 				const ghost =
-					npcCloaks.shown(id, uncovered(id)) * (covered ? cloak.shown : 1) * outOfTouch.shown(id);
+					npcCloaks.shown(id, uncovered(id)) *
+					(covered ? cloak.shown : 1) *
+					outOfTouch.shown(id) *
+					mist.of(id);
 				if (ghost < 0.02) continue;
 				placeShip(
 					ship,
@@ -11543,9 +11747,11 @@
 			if (!camera && showWeapons) zoomed(drawWeapons);
 			if (!camera && !inHyperspace && !inPort) rocks += scene.drawFront(viewX, viewY, w, h, near);
 			if (layer) layer.begin(dpr);
+			drawGas(true);
 			drawRings(pings.waves, []);
 			if (camera && layer) layer.draw(camera);
 			if (camera && showWeapons) projectEffects(drawWeapons);
+			if (gasShown && !covered) projectEffects(drawWeather);
 			if (camera && !inPort)
 				rocks += scene.asteroids.draw(me.x, me.y, w, h, true, camera, occluders);
 			if (anomaly) {

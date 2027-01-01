@@ -218,6 +218,7 @@ export class SystemScene {
 	 * Draws the view around (`x`, `y`), `w` by `h` CSS pixels, and returns how many asteroids were in
 	 * it. Stars stretch into lines at high speed, given in pixels per second. `zoom` makes all but the
 	 * sky larger, which is too far away to get any closer. Without `sky`, only what's in front of it is drawn.
+	 * `behind` draws what goes between the sky and everything else.
 	 */
 	draw(
 		x: number,
@@ -226,10 +227,12 @@ export class SystemScene {
 		h: number,
 		velocity: { x: number; y: number },
 		zoom = 1,
-		sky = true
+		sky = true,
+		behind?: () => void
 	): number {
 		this.backdrop.systemRadius = systemRadius(this.system);
 		if (sky) this.backdrop.draw(x, y, w, h, velocity, this.skyGlow(x, y, w, h, zoom));
+		behind?.();
 		const [wide, tall] = [w / zoom, h / zoom];
 		let rocks = 0;
 		this.stage.within(() => {

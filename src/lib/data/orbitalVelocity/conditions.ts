@@ -5,6 +5,7 @@ import type {
 	SystemEventId,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
+import { nebulaStatic } from './gasClouds';
 import { systemOf } from './goods';
 import { regionOf } from './regions';
 import { eventsIn } from './systemEvents';
@@ -108,8 +109,15 @@ export function priceShift(port: SystemObject, good: GoodId, now: number): numbe
 	return system ? (effectsIn(system.id, now).prices?.[good] ?? 0) : 0;
 }
 
-/** How much static a system puts on the radar, 0 to 1, before anything on the ship clears it. */
-export function interferenceIn(system: StarSystem, now: number): number {
+/**
+ * How much static a system puts on the radar, 0 to 1, before anything on the ship clears it. `inside` is
+ * how far into the system's nebula the ship is, 0 to 1.
+ */
+export function interferenceIn(system: StarSystem, now: number, inside = 1): number {
 	const always = REGION_INTERFERENCE[regionOf(system.id)?.kind ?? 'core'] ?? 0;
-	return Math.max(always, effectsIn(system.id, now).interference ?? 0);
+	return Math.max(
+		always,
+		nebulaStatic(system) * inside,
+		effectsIn(system.id, now).interference ?? 0
+	);
 }
