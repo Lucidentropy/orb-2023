@@ -683,6 +683,7 @@ function setting(scene: SandboxScene, command: Values): void {
 		'asteroids',
 		'clouds',
 		'sector',
+		'settled',
 		'hidePlayer',
 		'traffic',
 		'raid',
@@ -692,7 +693,7 @@ function setting(scene: SandboxScene, command: Values): void {
 		'events'
 	]);
 	const { light, gravity, sky, asteroids, hidePlayer, traffic } = command;
-	const { raid, law, rules, faction, events, clouds, sector } = command;
+	const { raid, law, rules, faction, events, clouds, sector, settled } = command;
 	if (light !== undefined)
 		scene.light =
 			readSystemLight(merged(scene.light, light)) ??
@@ -713,8 +714,15 @@ function setting(scene: SandboxScene, command: Values): void {
 			...(amount === undefined ? {} : { amount: numberOf('amount', amount, 0, 1) })
 		});
 	}
-	if (sector !== undefined)
+	if (sector !== undefined) {
 		scene.sector = sector && (oneOf('sector', sector, SECTORS) as SectorId);
+		scene.settled = false;
+	}
+	if (settled !== undefined) {
+		if (settled && scene.sector !== 'null')
+			return refuse('Only the "null" sector has settled systems');
+		scene.settled = settled === true;
+	}
 	if (asteroids === null) scene.asteroids = null;
 	else if (isObject(asteroids)) {
 		const { seed = 5, setup, layers } = asteroids;

@@ -210,6 +210,17 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		spin: 0,
 		model: STATION_MODELS.gate
 	},
+	beacon: {
+		description: 'A mast with a lamp on top that says where you are, over and over.',
+		landable: false,
+		shipyard: false,
+		outfitter: false,
+		postOffice: false,
+		radius: 110,
+		axis: [0.14, 0.93, 0.34],
+		spin: 0.6,
+		model: STATION_MODELS.beacon
+	},
 	'voyager-1': {
 		description: 'A probe from old Earth, still pointing its dish at home.',
 		landable: false,
@@ -260,7 +271,7 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 /** A station's own settings. Those left out come from its class. */
 export type StationPlace = Pick<ObjectProps, 'name' | 'x' | 'y'> &
 	Partial<ObjectProps> &
-	Pick<Station, 'gateway' | 'gates' | 'standing' | 'defenses'> & { orbit?: ObjectOrbit; look?: SavedStationLook };
+	Pick<Station, 'gateway' | 'gates' | 'standing' | 'defenses' | 'placedBy' | 'recording'> & { orbit?: ObjectOrbit; look?: SavedStationLook };
 
 /** Only what differs from the station's class. */
 export type SavedStationLook = Partial<Omit<StationLook, 'colors' | 'counts'>> & {

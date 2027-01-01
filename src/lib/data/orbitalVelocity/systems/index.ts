@@ -1,5 +1,5 @@
 import type { Gateway, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
-import { hiddenLanes } from '../dissonant';
+import { hiddenLanes, isDissonant } from '../dissonant';
 import { ASHFALL_SYSTEM } from './ashfall';
 import { CHARTED_SYSTEMS } from './newSystems';
 import { dissonantSystem } from './dissonant';
@@ -56,12 +56,23 @@ export function findSystem(id: unknown): StarSystem | null {
 /** The IDs of all the systems a jump away, those that aren't on the map included. */
 export const lanesOf = ({ id, links }: StarSystem): string[] => [...links, ...hiddenLanes(id)];
 
-/** The systems to jump through to get from one to another, with the fewest jumps. Null if there's no way. */
-export function pathBetween(from: StarSystem, to: StarSystem): StarSystem[] | null {
+/**
+ * The systems to jump through to get from one to another, with the fewest jumps. Null if there's no
+ * way. It only goes through systems that aren't on the map if their IDs are in `hidden`.
+ */
+export function pathBetween(
+	from: StarSystem,
+	to: StarSystem,
+	hidden: string[] = []
+): StarSystem[] | null {
+	const waysFrom = (system: StarSystem) =>
+		hidden.length
+			? lanesOf(system).filter((id) => !isDissonant(id) || hidden.includes(id))
+			: system.links;
 	const cameFrom = new Map<StarSystem, StarSystem | null>([[from, null]]);
 	for (const system of cameFrom.keys()) {
 		if (system === to) break;
-		for (const id of system.links) {
+		for (const id of waysFrom(system)) {
 			const next = findSystem(id);
 			if (next && !cameFrom.has(next)) cameFrom.set(next, system);
 		}

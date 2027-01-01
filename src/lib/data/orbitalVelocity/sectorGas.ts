@@ -7,7 +7,7 @@ import type {
 	NebulaWeather,
 	SectorId
 } from '$lib/types/orbitalVelocity';
-import { DISSONANT_PLACES, LIVABLE } from './dissonant';
+import { DISSONANT_PLACES, isSettled, LIVABLE } from './dissonant';
 
 type Range = [number, number];
 type Odds<T> = [T, weight: number][];
@@ -395,7 +395,7 @@ export function buildSectorGas(id: string, sector: SectorId): GasClouds {
 		...(more && { more }),
 		mix
 	};
-	if (id === LIVABLE) {
+	if (id === LIVABLE || isSettled(id)) {
 		const calm: GasMix = { ...mix, churn: 0.2 };
 		return { ...gas, amount: 0.25, weather: null, more: undefined, mix: calm };
 	}

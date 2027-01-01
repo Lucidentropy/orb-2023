@@ -134,6 +134,7 @@ export const emptySandbox = (): SandboxScene => ({
 	sky: structuredClone(HOME_SYSTEM.sky),
 	clouds: null,
 	sector: null,
+	settled: false,
 	view: null,
 	hidePlayer: false,
 	traffic: null,

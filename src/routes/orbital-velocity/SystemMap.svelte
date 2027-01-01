@@ -39,6 +39,7 @@
 		sectorOf,
 		visibilityOf
 	} from '$lib/data/orbitalVelocity/dissonant';
+	import DissonantLayer from './DissonantLayer.svelte';
 	import { sectorColor } from './dissonance';
 	import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 	import { formatCredits, GOODS, marketOf } from '$lib/data/orbitalVelocity/goods';
@@ -100,7 +101,7 @@
 		explored: string[];
 		/** IDs of the systems an area map has filled in. */
 		charted: string[];
-		/** IDs of the first systems past the ways into dissonant space that the pilot has been to. */
+		/** IDs of the systems in dissonant space that stay on the pilot's map: the first ones in and settled ones. */
 		entrances?: string[];
 		/** Shows what's going on right now: events and where the roaming pilots are. Admins only. */
 		live?: boolean;
@@ -199,6 +200,8 @@
 	let showLive = $state(true);
 	/** Shows every system, explored or not. Admins only. */
 	let showWhole = $state(false);
+	/** Shows all of dissonant space. Admins only. */
+	let showDissonant = $state(false);
 	/** What each mission wants done next, which is where it's marked. */
 	let steps = $derived(missions.map((mission) => ({ mission, step: nextStep(mission) })));
 	let noted = $derived(
@@ -358,14 +361,34 @@
 	let visibleSet = $derived(new Set(visible));
 	const onMap = (system: StarSystem) => visibleSet.has(system);
 
-	/** The ways into dissonant space on the map: those the pilot has been through, and the one next door. */
+	/**
+	 * What's on the map of dissonant space: the way in next door, and the ways in and settled systems
+	 * the pilot has been to. `from` is the system outside that a way in is next to.
+	 */
 	let doors = $derived(
-		ENTRANCES.flatMap(({ outside, inside }) => {
-			const [from, place] = [byId.get(outside), DISSONANT_PLACES.get(inside)];
-			const shows = outside === current.id || entrances.includes(inside);
-			return from && place && shows && onMap(from) ? [{ from, place }] : [];
+		[...DISSONANT_PLACES.values()].flatMap((place) => {
+			const way = ENTRANCES.find(({ inside }) => inside === place.id);
+			const from = (way && byId.get(way.outside)) ?? null;
+			const shows = entrances.includes(place.id) || from === current;
+			return shows && (place.settled || (from && onMap(from))) ? [{ from, place }] : [];
 		})
 	);
+	/** The lanes between those, each once, and out to the systems outside. */
+	let doorLanes = $derived(
+		doors.flatMap(({ from, place }, i) => [
+			...(from && onMap(from) ? [{ from, to: place }] : []),
+			...doors
+				.slice(i + 1)
+				.flatMap((other) =>
+					place.lanes.includes(other.place.id) ? [{ from: place, to: other.place }] : []
+				)
+		])
+	);
+	const onCourseBetween = (a: string, b: string) =>
+		route.some(({ id }, i) => {
+			const before = (route[i - 1] ?? current).id;
+			return (before === a && id === b) || (before === b && id === a);
+		});
 	let door = $state<string | null>(null);
 	let doorShown = $derived(doors.find(({ place }) => place.id === door) ?? null);
 	/** Milliseconds, moving on often enough for a fade. */
@@ -381,16 +404,25 @@
 		return () => clearInterval(timer);
 	});
 
-	function pickDoor({ from, place }: (typeof doors)[number]) {
+	/** The way to one of those, which only goes farther in through settled systems. */
+	function wayTo({ from, place }: (typeof doors)[number]): StarSystem[] | null {
+		const system = findSystem(place.id);
+		if (!system || (!place.settled && from !== current)) return null;
+		const through = doors.flatMap(({ place: { id, settled } }) => (settled ? [id] : []));
+		return pathBetween(current, system, [place.id, ...through]);
+	}
+
+	function pickDoor(one: (typeof doors)[number]) {
+		const { from, place } = one;
 		if (!canPick(place.id, current.id, Date.now(), isCalm())) return;
 		door = place.id;
 		detailsOpen = true;
-		if (from === current && route.length < 2) courseThrough(place.id);
+		if (from === current && route.length < 2) courseThrough(one);
 	}
 
-	function courseThrough(id: string) {
-		const system = findSystem(id);
-		if (system) onroute([system]);
+	function courseThrough(one: (typeof doors)[number]) {
+		const way = wayTo(one);
+		if (way) onroute(way);
 	}
 
 	let events = $derived(live && showLive ? eventsAt(now) : []);
@@ -744,7 +776,7 @@
 	/** Where the middle of the view can be: among the systems, or as far over as the details cover. */
 	let reach = $derived.by(() => {
 		const covered = detailsOpen ? detailsWidth / 2 / zoom : 0;
-		const places = [...visible, ...doors.map(({ place }) => place)];
+		const places = [...everything, ...doors.map(({ place }) => place)];
 		return outlineOf(places.flatMap(({ map }) => [map, { x: map.x + covered, y: map.y }]));
 	});
 
@@ -763,8 +795,14 @@
 		middle = { ...system.map };
 	}
 
+	type Placed = Pick<StarSystem, 'map'>;
+	/** All that the map shows. */
+	let everything = $derived<Placed[]>(
+		showDissonant ? [...visible, ...DISSONANT_PLACES.values()] : visible
+	);
+
 	/** The middle of some systems, and the zoom that fits them all in. */
-	function around(systems: StarSystem[], across = width) {
+	function around(systems: Placed[], across = width) {
 		const [xs, ys] = [systems.map(({ map }) => map.x), systems.map(({ map }) => map.y)];
 		const [left, right] = [Math.min(...xs), Math.max(...xs)];
 		const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
@@ -776,9 +814,9 @@
 	}
 
 	/** Small screens can zoom out further, to fit the map in. */
-	let leastZoom = $derived(Math.min(ZOOM.least, Math.max(0.05, around(visible).fit)));
+	let leastZoom = $derived(Math.min(ZOOM.least, Math.max(0.05, around(everything).fit)));
 
-	function show(systems: StarSystem[], closest: number = ZOOM.most, covered = 0) {
+	function show(systems: Placed[], closest: number = ZOOM.most, covered = 0) {
 		const { fit, x, y } = around(systems, width - covered);
 		zoom = Math.min(closest, Math.max(leastZoom, fit));
 		middle = { x: x + covered / 2 / zoom, y };
@@ -1056,7 +1094,7 @@
 	function spaceMenu(): SpaceMenuItem[] {
 		return [
 			{ label: `Center on ${current.name}`, action: () => centerOn(current) },
-			{ label: 'Show all', action: () => show(visible) },
+			{ label: 'Show all', action: () => show(everything) },
 			...(route.length ? [{ label: 'Clear course', action: () => onroute([]) }] : []),
 			...MODES.filter(({ id }) => id !== mode).map(({ id, label }) => ({
 				label: id === 'plain' ? 'Show plain map' : `Show ${label.toLowerCase()}`,
@@ -1073,6 +1111,11 @@
 							label: showWhole ? 'Show only what’s explored' : 'Show the whole map',
 							tone: 'admin' as const,
 							action: () => (showWhole = !showWhole)
+						},
+						{
+							label: showDissonant ? 'Hide dissonant space' : 'Show dissonant space',
+							tone: 'admin' as const,
+							action: () => (showDissonant = !showDissonant)
 						}
 					]
 				: [])
@@ -1245,7 +1288,7 @@
 			'+': () => zoomBy(ZOOM.step),
 			'=': () => zoomBy(ZOOM.step),
 			'-': () => zoomBy(1 / ZOOM.step),
-			'0': () => show(visible),
+			'0': () => show(everything),
 			c: () => centerOn(current),
 			'/': () => searchField?.focus(),
 			ArrowLeft: () => moveBy(-pan, 0),
@@ -1475,8 +1518,10 @@
 	</div>
 {/snippet}
 
-{#snippet doorDetails({ from, place }: (typeof doors)[number])}
+{#snippet doorDetails(one: (typeof doors)[number])}
+	{@const { from, place } = one}
 	{@const sector = sectorOf(place.id)}
+	{@const way = wayTo(one)}
 	<div
 		class="map-over game-frame absolute! top-2 right-2 z-10 w-96 max-w-[calc(100%-1rem)] text-sm"
 		role="region"
@@ -1488,7 +1533,11 @@
 				<div class="min-w-0 flex-1">
 					<p class="m-0 text-xl leading-tight text-white">{place.name}</p>
 					<p class="m-0 text-orb-muted">
-						{from === current ? '1 jump away' : `1 jump from ${from.name}`}
+						{way
+							? `${inJumps(way.length)} away`
+							: from
+								? `1 jump from ${from.name}`
+								: 'No way there from here'}
 					</p>
 				</div>
 				<button
@@ -1500,14 +1549,17 @@
 			{#if sector && entrances.includes(place.id)}
 				<p class="m-0" style:color={sectorColor(sector)}>{sector.name}</p>
 			{/if}
-			{#if from === current}
+			{#if place.settled && entrances.includes(place.id)}
+				<p class="m-0">It was {place.id.toUpperCase()} until an explorer put up a beacon and named it.</p>
+			{/if}
+			{#if way}
 				{#if route.at(-1)?.id === place.id}
 					<button class="game-btn-secondary" onclick={() => onroute([])}>Clear course</button>
 				{:else}
 					<button
 						class="game-btn-primary"
 						disabled={!canPick(place.id, current.id, clockNow, isCalm())}
-						onclick={() => courseThrough(place.id)}
+						onclick={() => courseThrough(one)}
 					>
 						Set course here
 					</button>
@@ -1726,6 +1778,14 @@
 						checked={showWhole}
 						onchange={(on) => (showWhole = on)}
 					/>
+					<div class="hidden xl:contents">
+						<Toggle
+							label="Dissonant space"
+							kind="switch"
+							checked={showDissonant}
+							onchange={(on) => (showDissonant = on)}
+						/>
+					</div>
 				</div>
 			{/if}
 			<Segmented label="Map view" options={MODES} value={mode} onpick={(id) => (mode = id)} />
@@ -1864,21 +1924,26 @@
 				</button>
 			{/each}
 
+			{#if live && showDissonant}
+				<DissonantLayer {zoom} />
+			{/if}
+			{#each doorLanes as { from, to } (`${from.id}:${to.id}`)}
+				{@const [x, y] = [to.map.x - from.map.x, to.map.y - from.map.y]}
+				<span
+					class={['map-hidden-lane', onCourseBetween(from.id, to.id) && 'map-hidden-course']}
+					style:left="{from.map.x * zoom}px"
+					style:top="{from.map.y * zoom}px"
+					style:width="{Math.hypot(x, y) * zoom}px"
+					style:transform="translateY(-50%) rotate({Math.atan2(y, x)}rad)"
+					style:opacity={visibilityOf(to.id, current.id, clockNow, isCalm()) * 0.8}
+					aria-hidden="true"
+				></span>
+			{/each}
 			{#each doors as one (one.place.id)}
-				{@const { from, place } = one}
+				{@const { place } = one}
 				{@const seenNow = visibilityOf(place.id, current.id, clockNow, isCalm())}
-				{@const [x, y] = [place.map.x - from.map.x, place.map.y - from.map.y]}
-				{@const onCourse = route[0]?.id === place.id}
+				{@const onCourse = route.some(({ id }) => id === place.id)}
 				<div class="contents" inert={!canPick(place.id, current.id, clockNow, isCalm())}>
-					<span
-						class={['map-hidden-lane', onCourse && 'map-hidden-course']}
-						style:left="{from.map.x * zoom}px"
-						style:top="{from.map.y * zoom}px"
-						style:width="{Math.hypot(x, y) * zoom}px"
-						style:transform="translateY(-50%) rotate({Math.atan2(y, x)}rad)"
-						style:opacity={seenNow * 0.8}
-						aria-hidden="true"
-					></span>
 					<button
 						class="map-node absolute flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent p-0 shadow-none"
 						style:left="{place.map.x * zoom}px"
@@ -1891,14 +1956,19 @@
 						aria-label="{place.name}{onCourse ? ', on your course' : ''}"
 						onclick={() => pickDoor(one)}
 					>
-						<span class="map-hidden block h-3 w-3 rounded-full"></span>
+						<span class={['map-hidden block h-3 w-3 rounded-full', place.settled && 'map-settled']}
+						></span>
 						{#if door === place.id}
 							<span class="map-brackets absolute inset-0" aria-hidden="true"></span>
 						{/if}
-						<span
-							class="map-beside map-hidden-name absolute bottom-full left-1/2 -mb-1.5 -translate-x-1/2 text-sm whitespace-nowrap"
-							>{place.name}</span
-						>
+						{#if !showDissonant || !place.settled}
+							<span
+								class={[
+									'map-beside map-hidden-name absolute bottom-full left-1/2 -mb-1.5 -translate-x-1/2 text-sm whitespace-nowrap',
+									place.settled && 'map-settled-name'
+								]}>{place.name}</span
+							>
+						{/if}
 					</button>
 				</div>
 			{/each}
@@ -2104,7 +2174,7 @@
 				class="game-btn-secondary game-btn-small game-btn-icon"
 				aria-label="Show all"
 				title="Show all"
-				onclick={() => show(visible)}>⤢</button
+				onclick={() => show(everything)}>⤢</button
 			>
 			<button
 				class="game-btn-secondary game-btn-small game-btn-icon"
@@ -2171,6 +2241,15 @@
 
 	.map-hidden-name {
 		color: #b698ee;
+	}
+
+	.map-settled {
+		background: #c9b3ff;
+		box-shadow: 0 0 6px #c9b3ff;
+	}
+
+	.map-settled-name {
+		color: white;
 	}
 
 	.map-hidden-lane {

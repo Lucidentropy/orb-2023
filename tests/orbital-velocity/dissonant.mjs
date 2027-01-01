@@ -4,14 +4,17 @@ import { setImmediate } from 'node:timers/promises';
 import { data, database, logic, page, server, ship, storage } from './game.mjs';
 
 const {
+	anomaliesIn,
 	canPick,
 	DISSONANT,
 	DISSONANT_PLACES,
 	drainIn,
+	easedIn,
 	ENTRANCES,
 	glimpseAt,
 	hiddenLanes,
 	isDissonant,
+	isSettled,
 	LIVABLE,
 	perilDamage,
 	PERILS,
@@ -22,6 +25,10 @@ const {
 } = await data('dissonant');
 const { exitsOf, findSystem, lanesOf, pathBetween, SYSTEMS, systemsWithin } =
 	await data('systems/index');
+const { withDissonance } = await data('dissonantSave');
+const { sectorGasOf } = await data('sectorGas');
+const { greetingIn } = await data('systems/dissonant');
+const { recordingOf } = await data('relics');
 const { systemRadius } = await data('systemEdge');
 const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
 const { STORY_EVENTS } = await data('storyEvents');
@@ -31,6 +38,7 @@ const { sizeClassOf } = await data('sizeClasses');
 const { Condition } = await page('shipCondition.ts');
 const { garbleText, garblingOf } = await page('garble.ts');
 const { Dissonance } = await page('dissonance.ts');
+const { Jump } = await logic('jump');
 const { cool, warm } = await logic('heat');
 const { pathOf, Perils } = await page('perils.ts');
 const { ECHO_DELAY } = await data('anomalies');
@@ -91,7 +99,7 @@ describe('Dissonant space', () => {
 		}
 	});
 
-	test('every system can be made, has nobody in it and nowhere to land but one port', () => {
+	test('every system can be made, has nobody in it and nowhere to land but the livable and settled ones', () => {
 		const ports = [];
 		for (const { id, name, wormhole, sector } of places) {
 			const system = findSystem(id);
@@ -115,12 +123,15 @@ describe('Dissonant space', () => {
 			ports.push(...system.objects.filter(({ landable, gateway }) => landable && !gateway));
 			if (sector === 'void') assert.equal(system.sky.starDensity, 0);
 		}
-		assert.equal(ports.length, 1);
-		const [port] = ports;
-		assert.ok(findSystem(LIVABLE).objects.includes(port));
-		assert.ok(port.quiet && !port.shipyard && !port.outfitter && !port.postOffice);
-		assert.equal(port.market, 'none');
-		assert.ok(port.waystation);
+		const inhabited = places.filter(({ id, settled }) => settled || id === LIVABLE);
+		assert.equal(ports.length, inhabited.length);
+		for (const { id } of inhabited)
+			assert.equal(ports.filter((port) => findSystem(id).objects.includes(port)).length, 1, id);
+		for (const port of ports) {
+			assert.ok(port.quiet && !port.shipyard && !port.outfitter && !port.postOffice);
+			assert.equal(port.market, 'none');
+			assert.ok(port.waystation);
+		}
 		for (const system of SYSTEMS)
 			assert.ok(!system.objects.some(({ waystation }) => waystation), system.name);
 		const next = nearestFriendly(findSystem(LIVABLE), ship(), NEW_PILOT, () => false);
@@ -212,7 +223,7 @@ describe('Locking on to a system', () => {
 				for (const seconds of list)
 					assert.ok(seconds >= least - 0.5 && seconds <= most + 0.5, `${id}: ${seconds} s`);
 			};
-			for (const { id } of places) {
+			for (const { id } of places.filter(({ settled }) => !settled)) {
 				within(
 					spells((now) => canPick(id, from, now)),
 					stays,
@@ -251,6 +262,132 @@ describe('Locking on to a system', () => {
 	});
 });
 
+describe('Settled systems', () => {
+	const settled = places.filter((place) => place.settled).map(({ id }) => id);
+	const way = ENTRANCES.find((entrance) => isSettled(entrance.inside));
+
+	test('are in a row from one way in, far from the livable one', () => {
+		const jumps = new Map([[LIVABLE, 0]]);
+		for (const [id, count] of jumps) {
+			const { lanes, wormhole } = DISSONANT_PLACES.get(id) ?? { lanes: [] };
+			for (const next of [...lanes, ...(wormhole ? [wormhole] : [])])
+				if (!jumps.has(next)) jumps.set(next, count + 1);
+		}
+		assert.equal(settled.length, 3);
+		for (const id of settled) {
+			assert.ok(jumps.get(id) >= 27, id);
+			assert.ok(!/^DS-/.test(DISSONANT_PLACES.get(id).name));
+			assert.ok(pathBetween(findSystem(way.outside), findSystem(id), settled));
+			assert.equal(pathBetween(findSystem(way.outside), findSystem(id)), null);
+		}
+	});
+
+	test('have mild effects, and milder ones for explorers', () => {
+		const { mild, resilient, shieldSeconds, anomalies } = DISSONANT;
+		for (const id of settled) {
+			assert.ok(Math.abs(drainIn(id) * shieldSeconds - mild.drain) < 1e-9);
+			assert.ok(Math.abs(drainIn(id, true) * shieldSeconds - mild.drain * resilient.drain) < 1e-9);
+			for (const effect of ['damage', 'snow', 'spacing']) {
+				assert.equal(easedIn(id)[effect], mild[effect]);
+				assert.equal(easedIn(id, true)[effect], mild[effect] * resilient[effect]);
+			}
+			assert.equal(anomaliesIn(id), mild.anomalies);
+			const { weather, more, amount, mix } = sectorGasOf(id);
+			assert.ok(!weather && !more && !mix.oddity && amount <= 0.25);
+		}
+		const usual = placeIn('null');
+		assert.ok(!isSettled(usual));
+		assert.deepEqual(easedIn(usual), { drain: 1, damage: 1, snow: 1, spacing: 1 });
+		assert.equal(anomaliesIn(usual), anomalies);
+		assert.equal(anomaliesIn('home'), 1);
+	});
+
+	test('greet a pilot once, without saying that there are no ports', async (t) => {
+		const start = readPilotSave(pilotAt(way.outside));
+		const { jump, say, quit } = await flight(t, start);
+		jump(way.outside, way.inside);
+		say({ type: 'event', answer: 'dissonant-settled', choice: 0 });
+		const { lanes } = DISSONANT_PLACES.get(way.inside);
+		const next = lanes.find((id) => isDissonant(id) && !isSettled(id));
+		jump(way.inside, next);
+		const saved = await quit();
+		assert.ok(saved.dissonant.told);
+		assert.deepEqual(saved.events, []);
+		const [usual, here] = [STORY_EVENTS['dissonant-space'], STORY_EVENTS['dissonant-settled']];
+		assert.deepEqual(usual, { ...here, text: [...here.text, 'No ports or ships in range.'] });
+		const first = withDissonance(start, way.inside);
+		assert.deepEqual(
+			first.events.map(({ id }) => id),
+			['dissonant-settled']
+		);
+		assert.equal(withDissonance(first, next).events.length, 1);
+	});
+
+	test('have a beacon beside where ships arrive, which greets them', () => {
+		const ways = { 'ds-8293': way.outside, 'ds-9441': 'ds-8293', 'ds-5670': 'ds-9441' };
+		for (const [id, from] of Object.entries(ways)) {
+			const system = findSystem(id);
+			const { name, objects } = system;
+			const beacon = objects.find(({ stationClass }) => stationClass === 'beacon');
+			assert.equal(beacon.name, `${name} Beacon`);
+			assert.ok(!beacon.landable && !beacon.waystation && !beacon.gateway && !beacon.orbit);
+			assert.ok(beacon.description.includes(name));
+			assert.ok(beacon.placedBy);
+			assert.deepEqual(recordingOf(beacon), {
+				detail: `Map beacon · Put up by ${beacon.placedBy} · Recording`,
+				says: beacon.description,
+				asks: []
+			});
+			assert.equal(recordingOf(objects.find(({ waystation }) => waystation)), null);
+			const me = ship({ shipClass: 'light-freighter' });
+			const jump = new Jump(findSystem(from), system, me, { jumpDistance: 1000 });
+			for (let i = 0; i < 6000 && jump.phase !== 'done'; i++)
+				jump.step(1 / 60, SHIPS['light-freighter'].stats);
+			assert.equal(jump.phase, 'done');
+			const away = Math.hypot(me.x - beacon.x, me.y - beacon.y);
+			assert.ok(away > 100 && away < 250, `${name}: ${away}`);
+			const [star, world] = objects;
+			const out = Math.hypot(beacon.x, beacon.y);
+			assert.ok(out - beacon.radius > star.radius, name);
+			const nearest = world.orbit.distance * Math.cos(world.orbit.tilt) - world.radius;
+			assert.ok(out + beacon.radius * 0.5 < nearest, `${name}: ${out} and ${nearest}`);
+			assert.deepEqual(greetingIn(system), {
+				from: beacon,
+				text: `You’re in ${name}. Fuel and repairs at ${world.name}.`
+			});
+		}
+		const oreShip = findSystem('ds-8293').objects.find(({ recording }) => recording);
+		assert.equal(recordingOf(oreShip).says, oreShip.description);
+		for (const id of [LIVABLE, placeIn('null'), 'home'])
+			assert.equal(greetingIn(findSystem(id)), null);
+	});
+
+	test('hold still', () => {
+		const start = Date.UTC(2026, 11, 29);
+		for (const id of settled)
+			for (let now = start; now < start + 120_000; now += 250)
+				assert.ok(canPick(id, way.outside, now) && !garblingOf(id, way.outside, now, false));
+	});
+
+	test('stay on the map of a pilot who has been to them', async (t) => {
+		const path = pathBetween(findSystem(way.outside), findSystem('ds-5670'), settled);
+		const { jump, quit } = await flight(t, pilotAt(way.outside));
+		let from = way.outside;
+		for (const { id } of path) {
+			assert.ok(jump(from, id));
+			from = id;
+		}
+		const saved = await quit();
+		assert.deepEqual(
+			saved.dissonant.found,
+			path.map(({ id }) => id)
+		);
+		const read = readPilotSave(JSON.parse(JSON.stringify(saved)));
+		assert.deepEqual(read.dissonant, saved.dissonant);
+		assert.ok(!read.visited.some(isDissonant));
+	});
+});
+
 describe('Glimpses of dissonant space', () => {
 	test('come every 3 to 5 minutes by the clock, and never of the livable system', () => {
 		const start = Date.UTC(2026, 11, 29);
@@ -267,7 +404,7 @@ describe('Glimpses of dissonant space', () => {
 		for (const [i, { from, until, place }] of seen.entries()) {
 			assert.ok(Math.abs(until - from - lasts) <= 1000);
 			assert.notEqual(place.id, LIVABLE);
-			assert.ok(!ENTRANCES.some(({ inside }) => inside === place.id));
+			assert.ok(!ENTRANCES.some(({ inside }) => inside === place.id) && !place.settled);
 			if (!i) continue;
 			const gap = from - seen[i - 1].from;
 			assert.ok(gap >= every[0] - 500 && gap <= every[1] + 500, `${gap}`);

@@ -16,6 +16,18 @@ import { ENCOUNTER_EVENTS } from './spaceEncounters';
 
 const LOAN = 500;
 
+const DISSONANT_SPACE: StoryEvent = {
+	title: 'You have now entered dissonant space.',
+	kicker: 'Ship computer',
+	text: [
+		'Nav computer unable to write to memory. Cause unknown.',
+		'Sensor range is extremely inhibited. Cause unknown.',
+		'Shields are draining. Cause unknown.',
+		'Fuel is rising. Cause unknown.'
+	],
+	choices: [{ label: 'Continue' }]
+};
+
 /** Every event that can come up. Those starting with `sample` are only for the Sandbox. */
 export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 	'sample-notice': {
@@ -238,17 +250,10 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 		choices: [{ label: 'Keep it' }]
 	},
 	'dissonant-space': {
-		title: 'You have now entered dissonant space.',
-		kicker: 'Ship computer',
-		text: [
-			'Nav computer unable to write to memory. Cause unknown.',
-			'Sensor range is extremely inhibited. Cause unknown.',
-			'Shields are draining. Cause unknown.',
-			'Fuel is rising. Cause unknown.',
-			'No ports or ships in range.'
-		],
-		choices: [{ label: 'Continue' }]
+		...DISSONANT_SPACE,
+		text: [...DISSONANT_SPACE.text, 'No ports or ships in range.']
 	},
+	'dissonant-settled': DISSONANT_SPACE,
 	'recorder-found': {
 		title: 'The last thing on the recorder',
 		kicker: 'Flight recorder',

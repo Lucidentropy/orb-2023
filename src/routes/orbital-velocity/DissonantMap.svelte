@@ -4,6 +4,8 @@
 		canPick,
 		DISSONANT,
 		DISSONANT_PLACES,
+		isDissonant,
+		isSettled,
 		LIVABLE,
 		sectorOf,
 		visibilityOf
@@ -12,22 +14,39 @@
 	import { hashText } from '$lib/orbitalVelocity/random';
 	import type { StarSystem } from '$lib/types/orbitalVelocity';
 	import CourseName from './CourseName.svelte';
+	import DissonantLayer from './DissonantLayer.svelte';
 	import { sectorColor } from './dissonance';
 	import { isCalm } from './graphics';
 	import Key from './ui/Key.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
+	import Toggle from './ui/Toggle.svelte';
 
 	interface Props {
 		current: StarSystem;
 		course: StarSystem | null;
 		/** Explorers' ships see farther, and make out more. */
 		explorer: boolean;
+		/** IDs of the systems in here that stay on the pilot's map. */
+		found?: string[];
+		/** Lets them see all of it. */
+		admin?: boolean;
 		oncourse: (to: StarSystem | null) => void;
 		onjump: () => void;
 		onclose: () => void;
 	}
 
-	let { current, course, explorer, oncourse, onjump, onclose }: Props = $props();
+	let {
+		current,
+		course,
+		explorer,
+		found: kept = [],
+		admin = false,
+		oncourse,
+		onjump,
+		onclose
+	}: Props = $props();
+
+	let showAll = $state(false);
 
 	interface Spot {
 		id: string;
@@ -36,7 +55,7 @@
 		y: number;
 		jumps: number;
 		from: Spot | null;
-		look: 'dissonant' | 'normal' | 'lit' | 'wormhole';
+		look: 'dissonant' | 'settled' | 'normal' | 'lit' | 'wormhole';
 		/** Circled, as there's a wormhole in it. */
 		ringed: boolean;
 	}
@@ -44,6 +63,15 @@
 	/** How far off the wormhole is drawn, in map units. Where it leads doesn't show. */
 	const WORMHOLE_AWAY = 230;
 	const LEAST_REACH = 300;
+
+	const lookOf = (id: string): Spot['look'] =>
+		!isDissonant(id)
+			? 'normal'
+			: isSettled(id)
+				? 'settled'
+				: explorer && id === LIVABLE
+					? 'lit'
+					: 'dissonant';
 
 	const placeOf = (id: string) => DISSONANT_PLACES.get(id) ?? findSystem(id)!;
 
@@ -56,16 +84,18 @@
 			y: 0,
 			jumps: 0,
 			from: null,
-			look: 'dissonant',
+			look: lookOf(id),
 			ringed: false
 		};
 		const found = [middle];
 		const sight = explorer ? DISSONANT.sight.explorer : DISSONANT.sight.usual;
 		for (const from of found) {
 			const here = DISSONANT_PLACES.get(from.id);
-			if (from.jumps >= sight || !here) continue;
+			if (!here) continue;
 			for (const next of from.jumps ? here.lanes : lanesOf(current)) {
 				if (found.some((one) => one.id === next)) continue;
+				const remembered = here.settled && (kept.includes(next) || !isDissonant(next));
+				if (from.jumps >= sight && !remembered) continue;
 				const place = placeOf(next);
 				const hidden = DISSONANT_PLACES.get(next);
 				found.push({
@@ -75,7 +105,7 @@
 					y: place.map.y - map.y,
 					jumps: from.jumps + 1,
 					from,
-					look: !hidden ? 'normal' : explorer && next === LIVABLE ? 'lit' : 'dissonant',
+					look: lookOf(next),
 					ringed: explorer && !!hidden?.wormhole
 				});
 			}
@@ -106,7 +136,23 @@
 		return () => clearInterval(timer);
 	});
 
-	let zoom = $derived(
+	/** What fits all of it in, and the middle of that from the ship. */
+	let whole = $derived.by(() => {
+		const all = [...DISSONANT_PLACES.values()].map(({ map }) => map);
+		const [xs, ys] = [all.map(({ x }) => x), all.map(({ y }) => y)];
+		const [left, right, top, bottom] = [
+			Math.min(...xs),
+			Math.max(...xs),
+			Math.min(...ys),
+			Math.max(...ys)
+		];
+		return {
+			zoom: Math.min((width - 80) / (right - left), (height - 80) / (bottom - top)),
+			x: (left + right) / 2 - current.map.x,
+			y: (top + bottom) / 2 - current.map.y
+		};
+	});
+	let near = $derived(
 		Math.min(
 			...spots.map(({ x, y }) =>
 				Math.min(
@@ -116,16 +162,19 @@
 			)
 		)
 	);
+	let zoom = $derived(showAll ? whole.zoom : near);
+	let middle = $derived(showAll ? whole : { x: 0, y: 0 });
 	const at = ({ x, y }: { x: number; y: number }) => ({
-		x: width / 2 + x * zoom,
-		y: height / 2 + y * zoom
+		x: width / 2 + (x - middle.x) * zoom,
+		y: height / 2 + (y - middle.y) * zoom
 	});
+	let origin = $derived(at({ x: -current.map.x, y: -current.map.y }));
 
 	/** One that's two jumps away hangs from the one in between, and never shows without it. */
 	function shownOf(spot: Spot): number {
 		if (!spot.from || spot.look === 'wormhole') return 1;
 		const own = visibilityOf(spot.id, current.id, now, calm);
-		return spot.jumps > 1 ? Math.min(own, shownOf(spot.from)) : own;
+		return spot.jumps > 1 && spot.look !== 'settled' ? Math.min(own, shownOf(spot.from)) : own;
 	}
 
 	const reachable = ({ jumps, look, id }: Spot) =>
@@ -141,7 +190,18 @@
 	let tint = $derived(sector?.color.join(' ') ?? '0 0 0');
 </script>
 
-<GameWindow title="Map" size="full" flush {onclose}>
+{#snippet adminTools()}
+	<div class="game-tone-admin contents">
+		<Toggle
+			label="Dissonant space"
+			kind="switch"
+			checked={showAll}
+			onchange={(on) => (showAll = on)}
+		/>
+	</div>
+{/snippet}
+
+<GameWindow title="Map" size="full" flush tools={admin ? adminTools : undefined} {onclose}>
 	<div
 		class="map-inside game-well relative min-h-0 flex-1 overflow-hidden border-x-0 outline-none select-none"
 		role="group"
@@ -153,6 +213,9 @@
 		bind:clientHeight={height}
 	>
 		{#if width && height}
+			{#if showAll}
+				<DissonantLayer {zoom} {...origin} />
+			{/if}
 			<svg class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
 				{#each spots.filter(({ from }) => from) as spot (spot.id)}
 					{@const [a, b] = [at(spot.from!), at(spot)]}
@@ -186,13 +249,15 @@
 					{:else if spot.ringed}
 						<span class="ring absolute h-6 w-6 rounded-full"></span>
 					{/if}
-					<span
-						class={[
-							'name absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap',
-							spot.look,
-							spot.jumps > 1 ? 'text-sm' : 'text-lg'
-						]}>{nameOf(spot)}</span
-					>
+					{#if !showAll}
+						<span
+							class={[
+								'name absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap',
+								spot.look,
+								spot.jumps > 1 ? 'text-sm' : 'text-lg'
+							]}>{nameOf(spot)}</span
+						>
+					{/if}
 				</button>
 			{/each}
 		{/if}
@@ -247,6 +312,10 @@
 		stroke-width: 2;
 	}
 
+	.lane.settled {
+		stroke: #a88be8;
+	}
+
 	.lane.normal {
 		stroke: #66ccff;
 	}
@@ -275,6 +344,10 @@
 		height: 10px;
 	}
 
+	.dot.settled {
+		--color: #c9b3ff;
+	}
+
 	.dot.normal {
 		--color: #cfe2f0;
 	}
@@ -299,7 +372,7 @@
 			0 0 4px black;
 	}
 
-	.name.normal {
+	.name:is(.normal, .settled) {
 		color: white;
 	}
 

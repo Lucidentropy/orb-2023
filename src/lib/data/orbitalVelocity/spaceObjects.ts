@@ -249,6 +249,7 @@ const STATION_NAMES: Record<StationClassId, string> = {
 	starbase: 'Starbase',
 	drydock: 'Drydock',
 	gate: 'Gate',
+	beacon: 'Map beacon',
 	'voyager-1': RELICS['voyager-1'].name,
 	'voyager-2': RELICS['voyager-2'].name,
 	'voyager-3': RELICS['voyager-3'].name,
@@ -564,12 +565,12 @@ function asteroids(): SpaceObject[] {
 
 /**
  * One of everything there is in space, side by side from small to large within each group, in a system
- * made only to show them. Relics are left out unless asked for, as players find those on their own. The
- * line goes from 0 to `length`, and `middle` is where each object is on it.
+ * made only to show them. Relics and map beacons are left out unless asked for, as players find those on
+ * their own. The line goes from 0 to `length`, and `middle` is where each object is on it.
  */
 export function objectLine(withAsteroids: boolean, withRelics = false) {
 	const known = stations().filter(
-		({ shown }) => withRelics || !('kind' in shown && relicOf(shown))
+		({ id, shown }) => withRelics || !(id === 'beacon' || ('kind' in shown && relicOf(shown)))
 	);
 	const groups = [planets(), known, phenomena(), withAsteroids ? asteroids() : []];
 	let length = GAP;

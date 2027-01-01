@@ -165,7 +165,9 @@ describe('Inside a nebula', () => {
 });
 
 describe('Gas in dissonant space', () => {
-	const places = [...DISSONANT_PLACES.values()].filter(({ id }) => id !== LIVABLE);
+	const places = [...DISSONANT_PLACES.values()].filter(
+		({ id, settled }) => id !== LIVABLE && !settled
+	);
 	const inSector = (sector) =>
 		places.filter((place) => place.sector === sector).map(({ id }) => sectorGasOf(id));
 	const weatherOf = (gas) => weathersOf(gas).sort().join('+') || 'none';

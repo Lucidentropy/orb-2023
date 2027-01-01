@@ -1,9 +1,16 @@
 import { between, hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
-import type { LinearColor, SectorId, StarSystem, SystemSky } from '$lib/types/orbitalVelocity';
+import type {
+	LinearColor,
+	SectorId,
+	StarSystem,
+	SystemObject,
+	SystemSky
+} from '$lib/types/orbitalVelocity';
 import type { AsteroidAmount } from '../asteroids';
 import { DISSONANT_PLACES, LIVABLE, SECTORS, type DissonantPlace } from '../dissonant';
 import { DEFAULT_LIGHT } from '../lighting';
 import { placePhenomenon } from '../phenomena';
+import { placeStation } from '../stations';
 import { chartedSystem } from './charted';
 import { offering, type ChartedSystem, type ChartedWorld, type StarKind } from './galaxy';
 
@@ -55,6 +62,109 @@ const ABOUT = [
 	'The instruments agree that it’s there, and on nothing else.',
 	'Quiet on every band.'
 ];
+
+/** The beacon that gives a settled system its name, beside where ships from the way in arrive. */
+const beaconOf = (
+	id: string,
+	name: string,
+	placedBy: string,
+	description: string,
+	x: number,
+	y: number
+) =>
+	placeStation('beacon', {
+		id: `${id}-beacon`,
+		name: `${name} Beacon`,
+		description,
+		placedBy,
+		x,
+		y
+	});
+
+interface Home {
+	star: StarKind;
+	about: string;
+	world: ChartedWorld;
+	/** What stays where it is, close to where ships arrive. */
+	still: SystemObject[];
+}
+
+/** What's in the settled systems, by their IDs. */
+const HOMES: Record<string, Home> = {
+	'ds-8293': {
+		star: 'orange',
+		about: 'It used to come and go. Now it keeps regular hours.',
+		world: {
+			name: 'Kettle Landing',
+			look: 'desert',
+			cities: true,
+			about:
+				'Once Kettle stayed on the charts, people could find it twice. Haulers brought fuel, steel and food, one load at a time, and some of the crews stayed and built the port. There’s fuel, a welding torch and something hot to drink.'
+		},
+		still: [
+			beaconOf(
+				'ds-8293',
+				'Kettle',
+				'Ines Varga',
+				'Ines Varga charted DS-8293 eleven times, and every time she left, it was gone from the map. On the twelfth trip she hauled in a beacon and switched it on. The system held still, so she named it Kettle, after the only thing on her ship that still worked.',
+				1075,
+				-119
+			),
+			placeStation('hulk', {
+				id: 'ds-8293-ore-ship',
+				name: 'The ore ship',
+				description:
+					'It brought the last load of steel for Kettle Landing and never left. Somebody keeps its lights on.',
+				recording: true,
+				radius: 150,
+				x: 1430,
+				y: 130
+			})
+		]
+	},
+	'ds-9441': {
+		star: 'yellow',
+		about: 'Warmer than anything else around here.',
+		world: {
+			name: 'Tarry Station Road',
+			look: 'earthlike',
+			cities: true,
+			about:
+				'The sisters asked over the radio for fuel tanks and paving, and haulers brought more than they needed. There’s no station and only the one road, but the fuel is good.'
+		},
+		still: [
+			beaconOf(
+				'ds-9441',
+				'Tarry',
+				'two sisters',
+				'Two sisters mapped DS-9441 on separate trips and couldn’t agree on where it was. They brought in a beacon together to settle it, and the system has stayed put since. They named it Tarry, because they keep meaning to leave.',
+				1164,
+				74
+			)
+		]
+	},
+	'ds-5670': {
+		star: 'redDwarf',
+		about: 'Small, red and good enough.',
+		world: {
+			name: 'Last Pad',
+			look: 'hazyMoon',
+			cities: true,
+			about:
+				'It took most of a year of deliveries to build one pad. Tomas sent for his family when it was done. There’s fuel, a repair shed and not much of a view.'
+		},
+		still: [
+			beaconOf(
+				'ds-5670',
+				'Far Enough',
+				'Tomas Reyes',
+				'Tomas Reyes had meant to go farther. After three trips to DS-5670 that no chart would remember, he put up a beacon and called it Far Enough.',
+				628,
+				880
+			)
+		]
+	}
+};
 
 /** The strongest part of each of a sky's colors. The usual ones are about 0.03, 0.03 and 0.11. */
 const GLOW: Record<SectorId, number> = {
@@ -114,6 +224,9 @@ function recipeOf({ id, name, map, sector }: DissonantPlace, random: Random): Ch
 				}
 			]
 		};
+	const home = HOMES[id];
+	if (home)
+		return { ...recipe, rocks: 'few', star: home.star, about: home.about, worlds: [home.world] };
 	const star =
 		sector === 'void'
 			? 'none'
@@ -173,7 +286,7 @@ function wormholeIn({ id, wormhole }: DissonantPlace, empty: boolean) {
 }
 
 function build(place: DissonantPlace): StarSystem {
-	const { id, sector } = place;
+	const { id, sector, settled } = place;
 	const random = seededRandom(hashText(`dissonant:${id}`));
 	const recipe = recipeOf(place, random);
 	const empty = recipe.star === 'none' && !recipe.worlds?.length;
@@ -181,10 +294,10 @@ function build(place: DissonantPlace): StarSystem {
 	const dark = sector === 'void';
 	return {
 		...system,
-		objects: system.objects.map((object) => {
+		objects: [...system.objects, ...(HOMES[id]?.still ?? [])].map((object) => {
 			if (object.id === `${id}-star` && sector === 'blank' && id !== LIVABLE)
 				return { ...object, radius: Math.round(object.radius * TOO_BIG) };
-			if (id === LIVABLE && object.id === `${id}-1`)
+			if ((settled || id === LIVABLE) && object.id === `${id}-1`)
 				return { ...object, landable: true, waystation: true };
 			if (object.gateway) return object;
 			return offering({ ...object, landable: false });
@@ -193,6 +306,18 @@ function build(place: DissonantPlace): StarSystem {
 		traffic: null,
 		sky: skyOf(sector, random)
 	};
+}
+
+/** What a system's beacon says to a ship that has just arrived, or null without one. */
+export function greetingIn({
+	name,
+	objects
+}: StarSystem): { from: SystemObject; text: string } | null {
+	const from = objects.find((one) => one.kind === 'station' && one.stationClass === 'beacon');
+	const port = objects.find(({ waystation }) => waystation);
+	return from && port
+		? { from, text: `You’re in ${name}. Fuel and repairs at ${port.name}.` }
+		: null;
 }
 
 const built = new Map<string, StarSystem>();

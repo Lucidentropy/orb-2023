@@ -110,5 +110,20 @@ const isRelicId = (id: string): id is RelicId => Object.hasOwn(RELICS, id);
 export const relicOf = (object: SystemObject | null | undefined): Relic | null =>
 	object?.kind === 'station' && isRelicId(object.stationClass) ? RELICS[object.stationClass] : null;
 
+export const isBeacon = (object: SystemObject | null | undefined): boolean =>
+	object?.kind === 'station' && object.stationClass === 'beacon';
+
+/** What answers when a place with nobody on the radio is hailed: a relic, or a recording. */
+export function recordingOf(
+	object: SystemObject | null | undefined
+): Pick<Relic, 'detail' | 'says' | 'asks'> | null {
+	const relic = relicOf(object);
+	if (relic || object?.kind !== 'station') return relic;
+	if (!isBeacon(object) && !object.recording) return null;
+	const kind = isBeacon(object) ? 'Map beacon' : 'Station';
+	const by = object.placedBy ? ` · Put up by ${object.placedBy}` : '';
+	return { detail: `${kind}${by} · Recording`, says: object.description, asks: [] };
+}
+
 export const isNoticed = (object: SystemObject, from: { x: number; y: number }): boolean =>
 	!relicOf(object) || Math.hypot(object.x - from.x, object.y - from.y) < RELIC_NOTICED;

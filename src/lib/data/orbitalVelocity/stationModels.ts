@@ -29,6 +29,7 @@ const RED_VALVE: LinearColor = [0.42, 0.03, 0.02];
 const RED_LIGHT: LinearColor = [1, 0.07, 0.04];
 const BLUE_LIGHT: StationPaint = 'lights';
 const WARM_LIGHT: LinearColor = [1, 0.75, 0.4];
+const AMBER_LIGHT: LinearColor = [1, 0.42, 0.06];
 const WARM_WINDOWS: LinearColor = [1, 0.72, 0.36];
 const COOL_WINDOWS: LinearColor = [0.6, 0.85, 1];
 
@@ -5002,6 +5003,42 @@ const DINER = model({
 	}
 });
 
+const BEACON = model({
+	colors: colors([0.5, 0.2, 0.02], WARM_WINDOWS),
+	detail: 26,
+	wear: 0.3,
+	counts: {
+		rings: count('Lights up the mast', 0, 5, 9),
+		arms: count('Turning lights', 0, 4, 8)
+	},
+	parts: ({ rings, arms }) => [
+		truss([0, -0.1, 0], [1.44, 0.14, 16], HULL),
+		lathe(tube(0.24, -1, -0.74, 0.04), { color: WHITE, windows: 0.6 }),
+		lathe(hoop(0.27, 0.05, 0.05, -0.87, 0.01), { color: 'accent' }),
+		...fittings(10, 0.24, [-0.98, -0.76], { deep: 0.03, size: [0.06, 0.06], seed: 3 }),
+		block([0.3, -0.87, 0], [0.16, 0.03, 0.03], { color: PANEL, mirror: true }),
+		block([0.62, -0.87, 0], [0.5, 0.27, 0.012], { color: SOLAR, skin: 'solar', mirror: true }),
+		...spread(rings, 1.05 / Math.max(1, rings)).map((y) =>
+			lathe(hoop(0.15, 0.05, 0.05, y - 0.1, 0.01), { color: AMBER_LIGHT, light: 'chase' })
+		),
+		lathe(tube(0.28, 0.6, 0.66, 0.015), { color: 'accent' }),
+		lathe(ball(0.19, 0.86), { color: WARM_LIGHT, light: 'steady', smooth: true }),
+		block([0.24, 0.86, 0], [0.02, 0.42, 0.02], { color: PANEL, around: 6 }),
+		lathe(tube(0.28, 1.06, 1.11, 0.015), { color: 'accent' }),
+		...(arms
+			? [
+					block([0.52, 0.86, 0], [0.5, 0.05, 0.05], {
+						color: AMBER_LIGHT,
+						light: 'steady',
+						around: arms,
+						spins: true
+					})
+				]
+			: []),
+		beacon([0, 1.14, 0])
+	]
+});
+
 export const STATION_MODELS: Record<StationClassId, StationModel> = {
 	ring: RING,
 	outpost: OUTPOST,
@@ -5021,6 +5058,7 @@ export const STATION_MODELS: Record<StationClassId, StationModel> = {
 	starbase: STARBASE,
 	drydock: DRYDOCK,
 	gate: GATE,
+	beacon: BEACON,
 	'voyager-1': VOYAGER,
 	'voyager-2': VOYAGER,
 	'voyager-3': VOYAGER_3,

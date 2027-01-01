@@ -12,6 +12,8 @@ export const DISSONANT = {
 	/** How many jumps out the map shows. */
 	sight: { usual: 1, explorer: 3 },
 	resilient: { drain: 0.25, damage: 0.5, snow: 0.4, fuelSeconds: 20, spacing: 2 },
+	/** What's left of the effects in settled systems, on top of that. */
+	mild: { drain: 0.1, damage: 0.25, snow: 0.25, spacing: 3, anomalies: 5 },
 	/**
 	 * Seconds that systems can be picked and jumped to for and then can't, at the least and the most,
 	 * and how long the whole of a fade takes: as seen from normal space, and once inside.
@@ -110,7 +112,16 @@ export interface DissonantPlace {
 	lanes: string[];
 	/** The ID of the system its wormhole comes out in. */
 	wormhole?: string;
+	/** People live there and gave it its name, so it holds still and stays on the map of whoever has been. */
+	settled: boolean;
 }
+
+/** What the systems that people settled are called, by their numbers. */
+const SETTLED: Record<string, string> = {
+	'8293': 'Kettle',
+	'9441': 'Tarry',
+	'5670': 'Far Enough'
+};
 
 const idOf = (number: string) => `ds-${number}`;
 
@@ -126,7 +137,14 @@ export const DISSONANT_PLACES = new Map(
 	(saved.systems as [string, number, number, SectorId][]).map(
 		([number, x, y, sector]): [string, DissonantPlace] => [
 			idOf(number),
-			{ id: idOf(number), name: `DS-${number}`, map: { x, y }, sector, lanes: [] }
+			{
+				id: idOf(number),
+				name: SETTLED[number] ?? `DS-${number}`,
+				map: { x, y },
+				sector,
+				lanes: [],
+				settled: number in SETTLED
+			}
 		]
 	)
 );
@@ -144,9 +162,16 @@ for (const { outside, inside } of ENTRANCES) DISSONANT_PLACES.get(inside)!.lanes
 export const isDissonant = (id: string | null | undefined): boolean =>
 	!!id && DISSONANT_PLACES.has(id);
 
-export const placeIn = (sector: SectorId): string =>
-	[...DISSONANT_PLACES.values()].find((place) => place.sector === sector && place.id !== LIVABLE)!
-		.id;
+export const isSettled = (id: string): boolean => !!DISSONANT_PLACES.get(id)?.settled;
+
+/** Whether a system stays on the map of pilots who have been to it, as the ways in and settled ones do. */
+export const staysFound = (id: string): boolean =>
+	isSettled(id) || ENTRANCES.some(({ inside }) => inside === id);
+
+export const placeIn = (sector: SectorId, inhabited = false): string =>
+	[...DISSONANT_PLACES.values()].find(
+		({ id, sector: own, settled }) => own === sector && id !== LIVABLE && settled === inhabited
+	)!.id;
 
 export function sectorOf(id: string): Sector | null {
 	const place = DISSONANT_PLACES.get(id);
@@ -170,20 +195,35 @@ export const hiddenLanes = (id: string): string[] =>
 	DISSONANT_PLACES.get(id)?.lanes ??
 	ENTRANCES.flatMap(({ outside, inside }) => (outside === id ? [inside] : []));
 
+/** How many times the usual each effect is in a system: less for explorers, and in settled ones. */
+export function easedIn(id: string, resilient = false) {
+	const times = (effect: 'drain' | 'damage' | 'snow' | 'spacing') =>
+		(resilient ? DISSONANT.resilient[effect] : 1) * (isSettled(id) ? DISSONANT.mild[effect] : 1);
+	return {
+		drain: times('drain'),
+		damage: times('damage'),
+		snow: times('snow'),
+		spacing: times('spacing')
+	};
+}
+
+/** How many times as often anomalies happen in a system as in normal space. */
+export const anomaliesIn = (id: string): number =>
+	isDissonant(id) ? (isSettled(id) ? DISSONANT.mild : DISSONANT).anomalies : 1;
+
 /** The share of its full shield a ship loses each second in a system, which is none in the livable one. */
 export const drainIn = (id: string, resilient = false): number =>
 	isDissonant(id) && id !== LIVABLE
-		? ((sectorOf(id)?.drain ?? 1) * (resilient ? DISSONANT.resilient.drain : 1)) /
-			DISSONANT.shieldSeconds
+		? ((sectorOf(id)?.drain ?? 1) * easedIn(id, resilient).drain) / DISSONANT.shieldSeconds
 		: 0;
 
 /**
  * How visible a system is on the map to a pilot in the system `from`, 0 to 1. Each fades out and
  * back at a pace of its own, by the clock, so everyone there sees the same. `calm` has it come and
- * go at once.
+ * go at once. Settled ones hold still.
  */
 export function visibilityOf(id: string, from: string, now: number, calm = false): number {
-	if (!isDissonant(id)) return 1;
+	if (!isDissonant(id) || isSettled(id)) return 1;
 	const { picked, inside, outside } = DISSONANT.fade;
 	const { stays, gone, takes } = isDissonant(from) ? inside : outside;
 	const own = hashText(`fade:${id}`);
@@ -196,7 +236,7 @@ export function visibilityOf(id: string, from: string, now: number, calm = false
 }
 
 const GLIMPSED = [...DISSONANT_PLACES.values()].filter(
-	({ id }) => id !== LIVABLE && !ENTRANCES.some(({ inside }) => inside === id)
+	({ id }) => id !== LIVABLE && !staysFound(id)
 );
 
 /** The system that shows for a moment on the map outside, if one does now, and how far along that is, 0 to 1. */
