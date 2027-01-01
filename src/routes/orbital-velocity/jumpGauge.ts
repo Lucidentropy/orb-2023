@@ -1,8 +1,7 @@
-import { sectorOf } from '$lib/data/orbitalVelocity/dissonant';
 import type { Jump } from '$lib/orbitalVelocity/jump';
 import { distanceText } from '$lib/orbitalVelocity/units';
 import type { StarSystem } from '$lib/types/orbitalVelocity';
-import { SECTOR_SIZE, SECTOR_TOP, sectorColor } from './dissonance';
+import { areaOf, SECTOR_SIZE, SECTOR_TOP } from './dissonance';
 import { padWords } from './gamepad.svelte';
 import { garbleText, writeApart, type Garbling } from './garble';
 import type { HudBox, HudPalette } from './hud';
@@ -118,12 +117,12 @@ export function drawJumpDestination(
 	ctx.letterSpacing = '0px';
 	ctx.strokeText(jump.to.name, x, y, width);
 	ctx.fillText(jump.to.name, x, y, width);
-	const sector = sectorOf(jump.to.id);
-	if (sector) {
+	const area = areaOf(jump.to.id);
+	if (area) {
 		ctx.font = `${size * SECTOR_SIZE}px ${letters}`;
-		ctx.fillStyle = sectorColor(sector);
-		ctx.strokeText(sector.name, x, y + size * SECTOR_TOP, width);
-		ctx.fillText(sector.name, x, y + size * SECTOR_TOP, width);
+		ctx.fillStyle = area.color;
+		ctx.strokeText(area.name, x, y + size * SECTOR_TOP, width);
+		ctx.fillText(area.name, x, y + size * SECTOR_TOP, width);
 	}
 	ctx.restore();
 	return true;

@@ -3,24 +3,38 @@ import {
 	DISSONANT,
 	DISSONANT_PLACES,
 	PERILS,
-	SECTORS,
+	sectorOf,
 	type Sector
 } from '$lib/data/orbitalVelocity/dissonant';
 import { STRAY_LINES, STRAY_VOICES } from '$lib/data/orbitalVelocity/dissonantRadio';
-import type { Anomaly, SectorId, ShipState } from '$lib/types/orbitalVelocity';
+import { regionOf } from '$lib/data/orbitalVelocity/regions';
+import type { Anomaly, SectorId, ShipState, StarSystem } from '$lib/types/orbitalVelocity';
+import { toHex } from '$lib/orbitalVelocity/colors';
 import { between, type Random } from '$lib/orbitalVelocity/random';
 import { chance, garbleText, TICK, writeApart } from './garble';
 import type { HudPalette } from './hud';
 import type { placeDestination } from './jumpGauge';
 import type { RadarShip } from './radar';
 
-/** The sector's name under a system's, as shares of the size of that. */
+/** The name of the sector or region under a system's, as shares of the size of that. */
 export const SECTOR_SIZE = 0.46;
 export const SECTOR_TOP = 1.16;
 
 /** Bright enough to read on black. */
 export const sectorColor = ({ color }: Sector): string =>
 	`rgb(${color.map((part) => Math.round(part * 0.7 + 76)).join(' ')})`;
+
+/** The Border's own color is too dark to read. */
+const BORDER = '#d5dbe2';
+
+/** The sector or region a system is in, as its title names it, or null if it's in neither. */
+export function areaOf(id: string): { name: string; color: string } | null {
+	const sector = sectorOf(id);
+	if (sector) return { name: sector.name, color: sectorColor(sector) };
+	const region = regionOf(id);
+	if (!region) return null;
+	return { name: region.name, color: region.kind === 'border' ? BORDER : toHex(region.color) };
+}
 
 /** Seconds each line of the title takes to settle, and when it starts to. */
 const NAME = { from: 0, takes: 0.7 };
@@ -54,11 +68,12 @@ export interface DissonantSigns {
 
 const pick = <T>(random: Random, list: readonly T[]): T => list[Math.floor(random() * list.length)];
 
-/** The title on arrival, and what the sectors of dissonant space do to a ship and its instruments. */
+/** The title on arrival in any system, and what the sectors of dissonant space do to a ship and its instruments. */
 export class Dissonance {
 	/** Only while the pilot is in dissonant space. */
 	sector: SectorId | null = null;
 	private name = '';
+	private area: ReturnType<typeof areaOf> = null;
 	private arrivedAt = -Infinity;
 	private now = 0;
 	private blips: Blip[] = [];
@@ -71,12 +86,12 @@ export class Dissonance {
 	constructor(private random: Random = Math.random) {}
 
 	/** The pilot is in another system. */
-	enter(id: string, now: number, arriving: boolean): void {
-		const place = DISSONANT_PLACES.get(id);
-		this.sector = place?.sector ?? null;
-		this.name = place?.name ?? '';
+	enter({ id, name }: Pick<StarSystem, 'id' | 'name'>, now: number, arriving: boolean): void {
+		this.sector = DISSONANT_PLACES.get(id)?.sector ?? null;
+		this.name = name;
+		this.area = areaOf(id);
 		this.now = now;
-		this.arrivedAt = place && arriving ? now : -Infinity;
+		this.arrivedAt = arriving ? now : -Infinity;
 		this.blips = [];
 		this.trail = [];
 		this.crack = null;
@@ -208,7 +223,7 @@ export class Dissonance {
 		return this.sector === 'void' ? LAMP : null;
 	}
 
-	/** Draws the system's name, garbled at first, with the sector under it. Returns whether it did. */
+	/** Draws the system's name with the sector or region under it, garbled at first in dissonant space. Returns whether it did. */
 	drawTitle(
 		ctx: CanvasRenderingContext2D,
 		place: ReturnType<typeof placeDestination>,
@@ -216,11 +231,11 @@ export class Dissonance {
 		calm: boolean
 	): boolean {
 		const since = this.now - this.arrivedAt;
-		if (!this.sector || !place || since < 0 || since >= DISSONANT.arrival) return false;
+		if (!place || since < 0 || since >= DISSONANT.arrival) return false;
 		const { x, y, width, size } = place;
-		const sector = SECTORS[this.sector];
 		ctx.save();
-		const fade = Math.min(1, since * 4, (DISSONANT.arrival - since) / 1.2);
+		const plain = !this.sector;
+		const fade = Math.min(1, plain ? 1 : since * 4, (DISSONANT.arrival - since) / 1.2);
 		ctx.globalAlpha = calm ? 1 : Math.max(0, fade);
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'top';
@@ -234,6 +249,13 @@ export class Dissonance {
 			color: string,
 			{ from, takes }: typeof NAME
 		) => {
+			if (plain) {
+				ctx.font = `${size}px ${letters}`;
+				ctx.fillStyle = color;
+				ctx.strokeText(text, x, top, width);
+				ctx.fillText(text, x, top, width);
+				return;
+			}
 			const settled = calm ? 1 : Math.min(1, Math.max(0, (since - from) / takes));
 			if (!calm && since < from) return;
 			const tick = Math.floor(since / TICK);
@@ -246,7 +268,8 @@ export class Dissonance {
 			writeApart(ctx, shown, x, top, apart, color, width);
 		};
 		line(this.name, size, y, ink, NAME);
-		line(sector.name, size * SECTOR_SIZE, y + size * SECTOR_TOP, sectorColor(sector), SECTOR);
+		const { area } = this;
+		if (area) line(area.name, size * SECTOR_SIZE, y + size * SECTOR_TOP, area.color, SECTOR);
 		ctx.restore();
 		return true;
 	}

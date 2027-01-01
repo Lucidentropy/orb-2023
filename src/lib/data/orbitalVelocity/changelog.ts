@@ -8,6 +8,14 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.84',
+		date: '2026-12-31',
+		changes: [
+			'The fuel gauge moved from your ship’s panel to the panel for your course, right below it. That panel no longer has a title, so your destination is at the top.',
+			'When you arrive in a system, its name comes up in large letters, with the region it’s in underneath.'
+		]
+	},
+	{
 		version: 'v0.004.83',
 		date: '2026-12-31',
 		changes: [

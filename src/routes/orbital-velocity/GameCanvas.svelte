@@ -8308,9 +8308,9 @@
 		while (wake.length > 1 && wake[1].at <= now - ECHO_DELAY * 1000) wake.shift();
 	}
 
-	/** Starts what the pilot's system does if it's in dissonant space, and stops whatever the last one did. */
+	/** Puts up the system's title on arrival and starts what it does in dissonant space, in place of whatever the last one did. */
 	function enterDissonance(arriving: boolean) {
-		dissonance.enter(system.id, time.now() / 1000, arriving);
+		dissonance.enter(system, time.now() / 1000, arriving);
 		perils.enter(system.id === LIVABLE ? null : dissonance.sector);
 		if (dissonance.sector === 'void') perilLooks?.prepare(system);
 	}
@@ -9845,21 +9845,25 @@
 
 	const pingReady = () => 1 - pingRest / pingOf(ownShip).rest;
 
-	/** What the own ship's box shows under its name. */
-	function hudMeters(palette: HudPalette): HudMeter[] {
+	/** The line for fuel in the course's box. */
+	function fuelMeter(palette: HudPalette): HudMeter {
 		const jumps = condition.fuel / JUMP_FUEL;
 		const most = fuelCapacityOf(ownShip) / JUMP_FUEL;
+		return {
+			label: 'Fuel',
+			share: most ? jumps / most : 0,
+			blocks: Math.ceil(most),
+			color: boosting ? palette.afterburner : palette.fuel,
+			note: `${Math.floor(jumps)} ${Math.floor(jumps) === 1 ? 'jump' : 'jumps'}`,
+			alarm: jumps < 1
+		};
+	}
+
+	/** What the own ship's box shows under its name. */
+	function hudMeters(palette: HudPalette): HudMeter[] {
 		const hot = heatShare(condition.heat);
 		const { capacity, charge } = magazine;
 		return [
-			{
-				label: 'Fuel',
-				share: most ? jumps / most : 0,
-				blocks: Math.ceil(most),
-				color: boosting ? palette.afterburner : palette.fuel,
-				note: `${Math.floor(jumps)} ${Math.floor(jumps) === 1 ? 'jump' : 'jumps'}`,
-				alarm: jumps < 1
-			},
 			...(capacity
 				? [
 						{
@@ -10004,7 +10008,8 @@
 		const seconds = isCalm() ? 0 : now / 1000;
 		if (own) add('own', drawOwnShip(ctx, describeOwnShip(meters), place, palette, ownPicture));
 		else add('bars', drawBars(ctx, bars, place, palette));
-		add('course', drawCourse(ctx, describeCourse(), place, palette));
+		const fuel = own ? fuelMeter(palette) : null;
+		add('course', drawCourse(ctx, describeCourse(), fuel, place, palette));
 		const aimed = describeTarget();
 		if (aimed || w >= 640)
 			add('target', drawTarget(ctx, aimed, place, palette, seconds, picture, facts));

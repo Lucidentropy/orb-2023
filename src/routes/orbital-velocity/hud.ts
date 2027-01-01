@@ -487,7 +487,8 @@ export function drawRange(
 }
 
 const COURSE_ROW = 17;
-const COURSE_HEIGHT = 71;
+/** The course's box without the line for fuel. */
+const COURSE_HEIGHT = 59;
 /** The most jumps that are each marked on the course's line. */
 const MOST_STOPS = 14;
 
@@ -519,52 +520,57 @@ function drawRoute(
 	ctx.restore();
 }
 
-/** The hyperspace computer: where the course ends and how many jumps are left. Returns how tall it is. */
+/** Where the course ends, how many jumps are left and the fuel for them. Returns how tall it is. */
 export function drawCourse(
 	ctx: CanvasRenderingContext2D,
 	course: HudCourse | null,
+	fuel: HudMeter | null,
 	place: Place,
 	palette: HudPalette
 ): number {
 	const { x, y, width } = place;
 	const { highlight, letters, ink } = palette;
-	const line = (text: string, baseline: number, color: string, size = 12) => {
+	const inner = width - PAD * 2;
+	const height = COURSE_HEIGHT + linesHeight(fuel ? 1 : 0);
+	const line = (text: string, baseline: number, color: string, size = 12, room = inner) => {
 		ctx.fillStyle = color;
 		ctx.font = `${size}px ${letters}`;
-		ctx.fillText(text, x + PAD, y + baseline, width - PAD * 2);
+		ctx.fillText(text, x + PAD, y + baseline, room);
 	};
 	ctx.save();
-	drawBox(ctx, place, COURSE_HEIGHT, palette);
-	caption(ctx, 'Hyperspace', x + PAD, y + COURSE_ROW, palette);
+	drawBox(ctx, place, height, palette);
 	ctx.textAlign = 'left';
 	if (course) {
 		const { destination, jumps, next, status, mood, garbling } = course;
-		const lost = (text: string, baseline: number, size: number) => {
+		const lost = (text: string, baseline: number, size: number, room = inner) => {
 			ctx.font = `${size}px ${letters}`;
 			const shown = garbleText(text, garbling!);
-			writeApart(ctx, shown, x + PAD, y + baseline, 1.5, ink, width - PAD * 2);
+			writeApart(ctx, shown, x + PAD, y + baseline, 1.5, ink, room);
 		};
 		ctx.textAlign = 'right';
 		ctx.fillStyle = ink;
 		ctx.font = `14px ${letters}`;
-		ctx.fillText(`${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`, x + width - PAD, y + COURSE_ROW);
+		const count = `${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`;
+		ctx.fillText(count, x + width - PAD, y + 20);
+		const beside = inner - ctx.measureText(count).width - 6;
 		ctx.textAlign = 'left';
-		if (garbling && !next) lost(destination, 33, 17);
-		else line(destination, 33, ink, 17);
-		drawRoute(ctx, jumps, x + PAD, y + 40, width - PAD * 2, palette);
-		if (garbling && next) lost(`Next: ${next}`, 54, 12);
-		else line(next ? `Next: ${next}` : 'Straight there', 54, highlight);
+		if (garbling && !next) lost(destination, 20, 17, beside);
+		else line(destination, 20, ink, 17, beside);
+		drawRoute(ctx, jumps, x + PAD, y + 28, inner, palette);
+		if (garbling && next) lost(`Next: ${next}`, 42, 12);
+		else line(next ? `Next: ${next}` : 'Straight there', 42, highlight);
 		line(
 			status,
-			66,
+			54,
 			mood === 'ready' ? palette.gain : mood === 'stuck' ? palette.low : highlight
 		);
 	} else {
-		line('No course set', 37, ink, 17);
-		line(pad.active ? `${padName('view')} for the map` : 'M for the map', 54, highlight, 14);
+		line('No course set', 24, ink, 17);
+		line(pad.active ? `${padName('view')} for the map` : 'M for the map', 44, highlight, 14);
 	}
+	if (fuel) drawMeters(ctx, [fuel], { x, y: y + COURSE_HEIGHT, width }, palette);
 	ctx.restore();
-	return COURSE_HEIGHT;
+	return height;
 }
 
 /** A box with a ship or place in it, without its picture. */
@@ -629,7 +635,8 @@ export interface HudLayout {
 /**
  * Fits the column into `room` pixels from top to bottom at up to `wanted` times its size. The
  * pictures shrink first, then the scale, then the target's facts go, then its picture, then the own
- * ship's. Last, `bars` take the place of the own ship's box, which has `meters` lines under its name.
+ * ship's. Last, `bars` take the place of the own ship's box, which has `meters` lines under its name,
+ * and of the line for fuel in the course's box.
  */
 export function layoutHud(
 	wanted: number,
@@ -646,7 +653,7 @@ export function layoutHud(
 		boxes * SUBJECT_HEIGHT +
 		OWNER_ROW +
 		(facts ? linesHeight(FACTS) : 0) +
-		(own ? linesHeight(meters) : barsHeight(bars));
+		(own ? linesHeight(meters) + linesHeight(1) : barsHeight(bars));
 	const scale = Math.max(1, Math.min(wanted, room / (fixed + boxes * GOOD_PICTURE)));
 	const spare = room / scale - fixed;
 	if (facts && spare < boxes * LEAST_PICTURE)

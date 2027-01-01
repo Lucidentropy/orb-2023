@@ -605,7 +605,7 @@ describe('What can hurt a ship in dissonant space', () => {
 
 	test('in the Barren engines overheat a ship that never lets off, but not one that coasts', () => {
 		const dissonance = new Dissonance(seededRandom(1));
-		dissonance.enter(places.find(({ sector }) => sector === 'barren').id, 0, false);
+		dissonance.enter(places.find(({ sector }) => sector === 'barren'), 0, false);
 		for (const id of Object.keys(SHIPS)) {
 			const { heat } = new Condition(newShip(id));
 			const fly = (seconds, thrust) => {
