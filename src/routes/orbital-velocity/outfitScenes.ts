@@ -389,6 +389,33 @@ function gatherGas(sketch: Sketch) {
 	}
 }
 
+/** Lightning that comes down on a rod, again and again. */
+function rod(sketch: Sketch) {
+	const { ctx, w, h, t, ink } = sketch;
+	const [x, top, foot] = [w / 2, h * 0.5, h * 0.85];
+	const through = cycle(t, 2.4);
+	const light = clamp(through * 20) * clamp(1 - through * 2.2);
+	const random = seededRandom(Math.floor(t / 2.4) + 1);
+	ctx.strokeStyle = ink;
+	ctx.lineWidth = 3;
+	ctx.beginPath();
+	ctx.moveTo(x, top);
+	ctx.lineTo(x, foot);
+	ctx.moveTo(x - w * 0.12, foot);
+	ctx.lineTo(x + w * 0.12, foot);
+	ctx.stroke();
+	ctx.globalAlpha = light;
+	ctx.beginPath();
+	for (let i = 0; i <= 8; i++) {
+		const out = (1 - i / 8) * (random() - 0.5) * w * 0.4;
+		ctx.lineTo(x + out, (top * i) / 8);
+	}
+	ctx.stroke();
+	ctx.globalAlpha = 1;
+	dot(sketch, x, top, 26, ink, light * 0.3);
+	dot(sketch, x, top, 6, ink, 0.5 + light * 0.5);
+}
+
 function interference(sketch: Sketch, cleared: number) {
 	const { ctx, w, h, t, ink } = sketch;
 	const clearing = clamp((cycle(t, 5) - 0.35) * 5) * clamp((1 - cycle(t, 5)) * 12);
@@ -523,6 +550,7 @@ const SCENES: Record<keyof OutfitEffects, Scene> = {
 	clearsInterference: sketch((s) => interference(s, s.outfit.effects.clearsInterference ?? 0)),
 	scoop: sketch(gather),
 	gasScoop: sketch(gatherGas),
+	catchesLightning: sketch(rod),
 	probes: sketch((s) => probes(s, s.outfit.effects.probes ?? 1), false),
 	charts: sketch((s) => map(s, s.ink, s.outfit.effects.charts ?? 1), false),
 	zoneMaps: sketch((s) => {

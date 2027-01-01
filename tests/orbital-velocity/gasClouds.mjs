@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
-import { data, page, ship } from './game.mjs';
+import { describe, mock, test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { data, page, server, ship, storage } from './game.mjs';
 
 const {
 	cloudsLike,
 	cloudsOf,
 	INSIDE_NEBULAE,
+	LIGHTNING_ROD,
 	nebulaStatic,
 	NEBULA_WEATHER,
 	sightThrough,
@@ -13,13 +15,20 @@ const {
 } = await data('gasClouds');
 const { buildSectorGas, ODDITIES, SECTOR_GAS, SECTOR_STORM, sectorGasOf } = await data('sectorGas');
 const { DISSONANT_PLACES, LIVABLE, PERILS } = await data('dissonant');
-const { marketOf } = await data('goods');
+const { GOODS, marketOf } = await data('goods');
 const { interferenceIn } = await data('conditions');
 const { DARK_NEBULA, MAP_NEBULAE, nebulaDepth } = await data('regions');
 const { STARTING_SYSTEM, SYSTEMS } = await data('systems/index');
-const { effectsOf } = await data('outfits');
+const { effectsOf, OUTFITS } = await data('outfits');
+const { codexSections } = await data('codex');
+const { cantBuyOutfit } = await data('prices');
+const { bootyOf, gearOf } = await data('plunder');
+const { roomFor } = await data('missions');
+const { NEW_PILOT, newShip, readPilotSave } = await data('pilotSave');
+const { orbitalVelocity } = await server('orbitalVelocity');
 const { GasField, GAS_REACH } = await page('gasField.ts');
 const { NebulaWeatherNow } = await page('nebulaWeather.ts');
+const { boltAt, nearestOnBolt } = await page('boltPath.ts');
 
 const byId = new Map(SYSTEMS.map((system) => [system.id, system]));
 const thickest = (field) => {
@@ -122,34 +131,104 @@ describe('Gas clouds', () => {
 
 describe('Inside a nebula', () => {
 	const sky = cloudsLike('bruise', 'storm');
-	const strikesOn = (move, safe = false, minutes = 20) => {
-		let seed = 1;
-		const weather = new NebulaWeatherNow(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
+	const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+	const strikesOn = (move, { safe = false, minutes = 60, length = 80, first = 1 } = {}) => {
+		const weather = new NebulaWeatherNow(seeded(first));
 		weather.enter(sky);
 		const me = ship();
-		let [hits, bolts, last] = [0, 0, null];
+		const known = new Set();
+		const [starts, hits] = [[], []];
 		for (let i = 0; i < 3600 * minutes; i++) {
-			const { strike } = weather;
-			if (strike !== last && strike) bolts++;
-			last = strike;
-			if (strike) {
-				me.x -= (Math.sin(strike.turn) * move) / 60;
-				me.y += (Math.cos(strike.turn) * move) / 60;
+			const { strikes } = weather;
+			for (const strike of strikes)
+				if (!known.has(strike)) {
+					known.add(strike);
+					starts.push(i / 60);
+				}
+			if (strikes[0]) {
+				me.x -= (Math.sin(strikes[0].turn) * move) / 60;
+				me.y += (Math.cos(strikes[0].turn) * move) / 60;
 			}
-			weather.step(1 / 60, me, 80, safe, () => hits++);
+			weather.step(1 / 60, me, length, safe, () => hits.push(i / 60));
 		}
-		return { hits: hits / minutes, bolts: bolts / minutes };
+		const often = { hits: hits.length / minutes, bolts: starts.length / minutes };
+		return { ...often, starts, struck: hits, known };
+	};
+	const clustersOf = (starts) => {
+		const clusters = [];
+		for (const at of starts) {
+			if (at - (clusters.at(-1)?.at(-1) ?? -Infinity) < 1.95) clusters.at(-1).push(at);
+			else clusters.push([at]);
+		}
+		return clusters;
 	};
 	test('about half of the lightning hits a ship that stays, and hardly any hits one that gets away', () => {
-		const stays = strikesOn(0);
-		assert.ok(
-			stays.hits / stays.bolts > 0.4 && stays.hits / stays.bolts < 0.6,
-			JSON.stringify(stays)
-		);
-		assert.ok(stays.hits > 4.5 && stays.hits < 6.5, JSON.stringify(stays));
+		for (const [length, first] of [
+			[80, 1],
+			[30, 2],
+			[300, 3]
+		]) {
+			const stays = strikesOn(0, { length, first });
+			const told = `${length}: ${stays.hits} of ${stays.bolts}`;
+			assert.ok(stays.hits / stays.bolts > 0.4 && stays.hits / stays.bolts < 0.6, told);
+			assert.ok(stays.hits > 4.5 && stays.hits < 6.5, told);
+		}
 		const flees = strikesOn(400);
-		assert.ok(flees.hits < stays.hits * 0.15, JSON.stringify(flees));
-		assert.equal(strikesOn(0, true).hits, 0);
+		assert.ok(flees.hits < strikesOn(0).hits * 0.15, String(flees.hits));
+		assert.equal(strikesOn(0, { safe: true, minutes: 10 }).hits, 0);
+	});
+	test('lightning comes in uneven clusters, and a cluster never hits more than twice', () => {
+		const { starts, struck, known } = strikesOn(0);
+		const clusters = clustersOf(starts);
+		const sizes = clusters.map(({ length }) => length);
+		assert.equal(Math.max(...sizes), 4);
+		assert.ok(sizes.filter((size) => size > 1).length > sizes.length * 0.4);
+		const gaps = clusters.slice(1).map((cluster, i) => cluster[0] - clusters[i].at(-1));
+		assert.ok(Math.min(...gaps) < 3 && Math.max(...gaps) > 20, gaps.join());
+		for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= 0.79);
+		const { warning, most } = NEBULA_WEATHER.storm;
+		for (const cluster of clusters) {
+			const from = cluster[0] + warning - 0.1;
+			const until = cluster.at(-1) + warning + 0.1;
+			const hits = struck.filter((at) => at > from && at < until).length;
+			assert.ok(hits <= most, `${hits} hits`);
+		}
+		const seeds = [...known].map(({ seed }) => seed);
+		assert.ok(new Set(seeds).size < seeds.length);
+	});
+	test('lightning bends a lot on its way, in parts of uneven length, and goes where it was aimed', () => {
+		let [swings, turns] = [0, 0];
+		for (let i = 0; i < 40; i++) {
+			const strike = { x: 100, y: -50, turn: i, age: 0, seed: (i + 0.5) / 40 };
+			const start = boltAt(strike, 0);
+			assert.ok(Math.hypot(start.x - 100, start.y + 50) < 1e-9);
+			assert.ok(nearestOnBolt(strike, { x: 100, y: -50 }).far < 4);
+			const path = Array.from({ length: 76 }, (_, at) => boltAt(strike, (at - 37.5) * 40));
+			const [cos, sin] = [Math.cos(strike.turn), Math.sin(strike.turn)];
+			const aside = path.map(({ x, y }) => (y + 50) * cos - (x - 100) * sin);
+			swings += Math.max(...aside) - Math.min(...aside);
+			const ways = path.slice(1).map((to, at) => Math.atan2(to.y - path[at].y, to.x - path[at].x));
+			turns += ways.slice(1).filter((way, at) => Math.cos(way - ways[at]) < Math.SQRT1_2).length;
+			const along = ({ x, y }) => (x - 100) * cos + (y + 50) * sin;
+			assert.ok(along(boltAt(strike, -2000)) < -1600 && along(boltAt(strike, 2000)) > 1600);
+		}
+		assert.ok(swings / 40 > 400, String(swings / 40));
+		assert.ok(turns / 40 > 8, String(turns / 40));
+	});
+	test('a storm surges and dies down, and what’s far off never comes near the ship', () => {
+		const weather = new NebulaWeatherNow(seeded(5));
+		weather.enter(sky);
+		const [surges, flashes, far] = [[], new Set(), new Set()];
+		for (let i = 0; i < 60 * 300; i++) {
+			weather.step(1 / 60, ship(), 80, true, () => assert.fail('hit'));
+			surges.push(weather.surge);
+			for (const flash of weather.flashes) flashes.add(flash);
+			for (const bolt of weather.far) far.add(bolt);
+		}
+		assert.ok(Math.min(...surges) < 0.2 && Math.max(...surges) > 0.8);
+		assert.ok([...flashes].every(({ deep }) => deep));
+		assert.ok(far.size > 20, String(far.size));
+		for (const { x, y } of far) assert.ok(Math.hypot(x, y) >= 800);
 	});
 	test('currents never push as hard as the engines', () => {
 		const weather = new NebulaWeatherNow();
@@ -161,6 +240,92 @@ describe('Inside a nebula', () => {
 		}
 		weather.enter(sky);
 		assert.deepEqual(weather.windAt({ x: 0, y: 0 }), { x: 0, y: 0 });
+	});
+});
+
+describe('Lightning rod', () => {
+	const { good, rest } = LIGHTNING_ROD;
+	const pilot = { id: 'rod', name: 'Rod', connected: true, guest: false, rights: [] };
+	const caught = { type: 'scoop', good, tons: 1 };
+	const fly = async (outfits, cargo = {}) => {
+		storage.reset();
+		const own = { ...newShip('light-freighter'), outfits };
+		const start = { ...structuredClone(NEW_PILOT), ship: own, introduced: true, cargo };
+		storage.pilots.set(pilot.id, { ...start, landed: null });
+		const sent = [];
+		const room = orbitalVelocity.createRoom({ send: (_, one) => sent.push(one), sendAll() {} });
+		room.join(pilot);
+		await setImmediate();
+		const moved = { type: 'ship', system: 'edge45', ...ship({ shipClass: undefined }) };
+		room.message(pilot, { ...moved, landed: null });
+		return {
+			say: (message) => room.message(pilot, message),
+			got: () => sent.filter(({ type }) => type === 'scooped'),
+			saved() {
+				room.leave(pilot);
+				return readPilotSave(storage.pilots.get(pilot.id));
+			}
+		};
+	};
+	test('each hit is worth a ton, after a wait, and only to a ship that has one', async () => {
+		mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) });
+		try {
+			const { say, got, saved } = await fly(['lightning-rod']);
+			say(caught);
+			say(caught);
+			say({ ...caught, tons: 5 });
+			assert.deepEqual(got(), [{ type: 'scooped', good, tons: 1 }]);
+			mock.timers.tick(rest * 1000);
+			say(caught);
+			assert.equal(got().length, 2);
+			const save = saved();
+			assert.equal(save.cargo[good], 2);
+			assert.deepEqual(save.ship.outfits, ['lightning-rod']);
+
+			const without = await fly(['gas-scoop']);
+			without.say(caught);
+			assert.equal(without.got().length, 0);
+			assert.equal(without.saved().cargo[good] ?? 0, 0);
+		} finally {
+			mock.timers.reset();
+		}
+	});
+	test('a full hold gets nothing', async () => {
+		const own = { ...newShip('light-freighter'), outfits: ['lightning-rod'] };
+		const tons = Math.floor(roomFor({ ...NEW_PILOT, ship: own, cargo: {} }, good));
+		const { say, got, saved } = await fly(['lightning-rod'], { [good]: tons });
+		say(caught);
+		assert.deepEqual(got(), [{ type: 'scooped', good, tons: 0 }]);
+		assert.equal(saved().cargo[good], tons);
+	});
+	test('a bolt it catches bends into it', () => {
+		const weather = new NebulaWeatherNow();
+		weather.enter(cloudsLike('bruise', 'storm'));
+		const me = ship();
+		let hits = 0;
+		for (let i = 0; i < 60 * 600 && !hits; i++) weather.step(1 / 60, me, 80, false, () => !!++hits);
+		const strike = weather.strikes.find((one) => one.caught);
+		const { x, y } = boltAt(strike, strike.caught.along);
+		assert.ok(Math.hypot(x - me.x, y - me.y) < 20);
+	});
+	test('is never sold or found, no port trades what it makes, and the Codex keeps both to admins', () => {
+		const rod = OUTFITS['lightning-rod'];
+		assert.ok(effectsOf({ mounts: [], outfits: [rod.id] }).catchesLightning);
+		for (const { objects } of SYSTEMS)
+			for (const port of objects.filter(({ landable }) => landable)) {
+				assert.ok(cantBuyOutfit(port, rod, [], NEW_PILOT.day));
+				assert.equal(marketOf(port)[good], undefined);
+			}
+		for (let i = 0; i < 400; i++) {
+			assert.ok(!JSON.stringify(gearOf(`ship${i}`, 'corvette') ?? null).includes(rod.id));
+			assert.equal(bootyOf(`ship${i}`, 'light-freighter').cargo?.good === good, false);
+		}
+		const shown = (admin) =>
+			JSON.stringify(codexSections({ admin, dates: null, explored: SYSTEMS.map(({ id }) => id) }));
+		for (const name of [rod.name, GOODS[good].name]) {
+			assert.ok(!shown(false).toLowerCase().includes(name.toLowerCase()), name);
+			assert.ok(shown(true).includes(name), name);
+		}
 	});
 });
 
@@ -239,7 +404,8 @@ describe('Gas in dissonant space', () => {
 		weather.enter(gas);
 		for (let i = 0; i < 6000; i++) {
 			weather.step(0.05, ship(), 80, false, () => assert.fail('hit'), true);
-			assert.equal(weather.strike, null);
+			assert.equal(weather.strikes.length, 0);
+			assert.equal(weather.far.length, 0);
 			assert.deepEqual(weather.pushOn(ship()), { x: 0, y: 0 });
 		}
 		assert.equal(weather.hush, 1);

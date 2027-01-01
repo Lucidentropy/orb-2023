@@ -2293,6 +2293,7 @@ export type OutfitId =
 	| 'cargo-scoop'
 	| 'bulk-scoop'
 	| 'gas-scoop'
+	| 'lightning-rod'
 	| 'signal-filter'
 	| 'boarding-crew'
 	| 'hold-extension'
@@ -2386,6 +2387,8 @@ export interface OutfitEffects {
 	scoop?: number;
 	/** The ship takes in gas from this many pixels off its hull as it flies through a cloud. */
 	gasScoop?: number;
+	/** Lightning that hits the ship does nothing to it, and some of it ends up in the hold. */
+	catchesLightning?: boolean;
 	/** The share of a system's sensor interference this takes away, 0 to 1. */
 	clearsInterference?: number;
 	/** Added to the chance of capturing a boarded ship, where 0.1 is ten points more. */
@@ -2461,6 +2464,8 @@ export interface Outfit {
 	soldBy?: { region?: string; faction?: FactionId; standing?: number };
 	/** Never sold at an outfitter or found aboard a ship. */
 	notSold?: boolean;
+	/** The Codex only shows it to admins. */
+	secret?: boolean;
 	effects: OutfitEffects;
 }
 
@@ -3378,7 +3383,10 @@ export type MineralId =
 /** What's scooped out of gas clouds. */
 export type GasId = 'hydrogen' | 'xenon' | 'plasma';
 
-export type GoodId = TradeGoodId | MineralId | AgingGoodId | RareGoodId;
+/** What a lightning rod puts in the hold. */
+export type CaughtGoodId = 'fusedplasma';
+
+export type GoodId = TradeGoodId | MineralId | AgingGoodId | RareGoodId | CaughtGoodId;
 
 /** Goods that turn into something else in the hold after a while, and what they turn into. */
 export type AgingGoodId = 'fruit' | 'compost' | 'wine' | 'vintage' | 'vinegar';
@@ -3433,6 +3441,8 @@ export interface Good {
 	mined?: boolean;
 	/** It's scooped out of gas clouds, not rocks. */
 	gas?: boolean;
+	/** No port buys or sells it, and the Codex only shows it to admins. */
+	notTraded?: boolean;
 	/** Only comes from another good that turned into it. Ports buy it but never sell it. */
 	made?: boolean;
 	/** What it turns into after so many days in the hold, and the word for that: "Spoils". */

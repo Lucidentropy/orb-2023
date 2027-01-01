@@ -77,10 +77,22 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		subgroup: 'Inside a nebula',
 		label: 'Lightning',
 		about:
-			'Lightning rips across every few seconds, and about half of it is aimed right at you. The gas glows and crackles along its path first. Get off that line or lose some shield. The plasma here is worth the most of all gas.',
+			'Lightning comes in bursts of up to four with quiet spells in between, and about half of it is aimed right at you. What flickers far below and far off does nothing. The gas glows and crackles along its path first. Get off that line or lose some shield. The plasma here is worth the most of all gas.',
 		commands: [
 			{ do: 'setting', clouds: { nebula: 'bruise', weather: 'storm' } },
 			{ do: 'player', ship: 'light-freighter', ...START, outfits: ['gas-scoop'] }
+		]
+	},
+	{
+		id: 'nebula-rod',
+		group: 'Flying',
+		subgroup: 'Inside a nebula',
+		label: 'Lightning rod',
+		about:
+			'The same storm, with a lightning rod on your Light freighter. Hold still and let it hit you: the bolt bends into the rod and does nothing, and a ton of fused nebula plasma goes into the hold, at most every 20 seconds.',
+		commands: [
+			{ do: 'setting', clouds: { nebula: 'bruise', weather: 'storm' } },
+			{ do: 'player', ship: 'light-freighter', ...START, outfits: ['lightning-rod'] }
 		]
 	},
 	{

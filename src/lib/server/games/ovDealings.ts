@@ -7,6 +7,7 @@ import { dealsWithoutShip, dealsWithShip, refitBill } from '$lib/data/orbitalVel
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { fishBuyerAt } from '$lib/data/orbitalVelocity/fishBuyers';
 import { canFish, FISHING } from '$lib/data/orbitalVelocity/fishing';
+import { LIGHTNING_ROD } from '$lib/data/orbitalVelocity/gasClouds';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
 import {
 	contrabandFor,
@@ -109,6 +110,8 @@ const GAP = {
 	scan: 4000,
 	plunder: 300,
 	scoop: 120,
+	/** A little less than the game waits, as messages don't all take as long. */
+	charge: LIGHTNING_ROD.rest * 950,
 	jettison: 120,
 	pay: 800,
 	robbed: 2000,
@@ -513,10 +516,18 @@ export class Dealings {
 
 	private scoop(id: string, save: PilotSave, good: unknown, tons: unknown): void {
 		if (!isGood(good) || typeof tons !== 'number' || !Number.isInteger(tons) || tons <= 0) return;
+		if (good === LIGHTNING_ROD.good) return this.catchCharge(id, save, good, tons);
 		if (tons > MOST_SCOOP || !this.room.due(id, 'scoop', GAP.scoop)) return;
 		const taken = Math.min(tons, roomFor(save, good));
 		if (taken <= 0) return this.room.send(id, { type: 'scooped', good, tons: 0 });
 		this.load(id, save, good, taken);
+	}
+
+	/** Puts what a lightning rod made of a hit in the hold, for a ship that has one. */
+	private catchCharge(id: string, save: PilotSave, good: GoodId, tons: number): void {
+		if (tons !== LIGHTNING_ROD.tons || !effectsOf(save.ship).catchesLightning) return;
+		if (roomFor(save, good) < tons) return this.room.send(id, { type: 'scooped', good, tons: 0 });
+		if (this.room.due(id, 'charge', GAP.charge)) this.load(id, save, good, tons);
 	}
 
 	private load(id: string, save: PilotSave, good: GoodId, tons: number): void {

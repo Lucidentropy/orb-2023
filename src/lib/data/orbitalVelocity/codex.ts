@@ -775,7 +775,9 @@ export function codexSections({
 			title: 'Ship systems',
 			noun: 'ship system',
 			about: 'Shields, engines, electronics and anything else that goes inside.',
-			entries: outfitsIn((group) => !WEAPON_GROUPS.includes(group)).map(outfitEntry)
+			entries: outfitsIn((group) => !WEAPON_GROUPS.includes(group))
+				.filter(({ secret }) => admin || !secret)
+				.map((outfit) => ({ ...outfitEntry(outfit), secret: outfit.secret }))
 		},
 		{
 			id: 'ammunition',
@@ -1084,8 +1086,9 @@ export function codexSections({
 			noun: 'good',
 			tag: 'Goods',
 			about: 'Everything you can carry and sell.',
-			entries: GOOD_IDS.map((id): CodexEntry => {
-				const { name, description, base, illegal, mined, gas, made, turns, rare } = GOODS[id];
+			entries: GOOD_IDS.filter((id) => admin || !GOODS[id].notTraded).map((id): CodexEntry => {
+				const { name, description, base, illegal, mined, gas, made, turns, rare, notTraded } =
+					GOODS[id];
 				const kind = Object.values(CARGO_GROUPS).find(({ goods }) => goods.includes(id));
 				const from = GOOD_IDS.filter((other) => GOODS[other].turns?.into === id);
 				return {
@@ -1098,9 +1101,12 @@ export function codexSections({
 							? 'Contraband'
 							: (kind?.name ?? 'Other goods'),
 					shows: gas ? 'gas-scoop' : mined ? 'mining-laser' : undefined,
+					secret: notTraded,
 					notes: goodNotes(id),
 					facts: [
-						['Usual price', `${formatCredits(base)} a ton`],
+						...(notTraded
+							? []
+							: [['Usual price', `${formatCredits(base)} a ton`] as [string, string]]),
 						...(kind ? [['Kind of cargo', kind.name] as [string, string]] : []),
 						...(mined
 							? [['Comes from', gas ? 'Gas clouds' : 'Asteroids'] as [string, string]]

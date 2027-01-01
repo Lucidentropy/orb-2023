@@ -87,7 +87,9 @@
 					[GOODS[good].illegal && 'Contraband', turnsText(good, holdings.ages)]
 						.filter(Boolean)
 						.join(' · ') || undefined,
-				value: `Usually ${formatCredits(GOODS[good].base)} a ton`,
+				value: GOODS[good].notTraded
+					? undefined
+					: `Usually ${formatCredits(GOODS[good].base)} a ton`,
 				good
 			})),
 		...loaded

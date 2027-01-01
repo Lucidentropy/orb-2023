@@ -1,6 +1,7 @@
 import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
 import type {
 	AgingGoodId,
+	CaughtGoodId,
 	FactionId,
 	Good,
 	GoodId,
@@ -236,11 +237,22 @@ const AGING: Record<AgingGoodId, Good> = {
 	}
 };
 
+const CAUGHT: Record<CaughtGoodId, Good> = {
+	fusedplasma: {
+		id: 'fusedplasma',
+		name: 'Fused nebula plasma',
+		base: 1400,
+		description: 'Nebula plasma that lightning fused into a solid lump.',
+		notTraded: true
+	}
+};
+
 export const GOODS: Record<GoodId, Good> = {
 	...TRADED,
 	...MINERALS,
 	...AGING,
-	...RARE_GOODS
+	...RARE_GOODS,
+	...CAUGHT
 };
 
 /** Whether ports only buy a good and never sell it. */

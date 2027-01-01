@@ -401,6 +401,7 @@
 		GAS_CLOUDS,
 		hasWeather,
 		NEBULA_NOTES,
+		LIGHTNING_ROD,
 		NEBULA_WEATHER,
 		sightThrough
 	} from '$lib/data/orbitalVelocity/gasClouds';
@@ -1504,6 +1505,8 @@
 	const lostElsewhere = new Set<string>();
 	const fallen = new Map<string, 'breaking' | 'gone'>();
 	let fullSaidAt = 0;
+	/** When the lightning rod last put something in the hold. */
+	let chargedAt = -Infinity;
 	/** The least time between picking up two crates, in ms. */
 	const SCOOP_GAP_MS = 250;
 	const GAS_GAP_MS = 800;
@@ -6655,6 +6658,10 @@
 					notify(`You found the ${rockFindName(data.find)}. It’s on your Pilot page`);
 				return;
 			}
+			if (data.good === LIGHTNING_ROD.good && data.tons)
+				return notify(
+					`Lightning rod: ${data.tons} t of ${GOODS[data.good].name.toLowerCase()}`
+				);
 			if (data.tons && GOODS[data.good].gas) {
 				gasHaul = { tons: gasHaul.tons + data.tons, at: time.now(), good: data.good };
 				return;
@@ -7459,7 +7466,11 @@
 		combat.sight = sightThrough(clouds);
 		combat.gasBetween = (one, other) => gasField?.between(one, other) ?? 0;
 		gasClouds?.enter(clouds, gasField);
-		nebulaWeather.enter(clouds, (x, y) => gasField?.inside(x, y) ?? 0);
+		nebulaWeather.enter(
+			clouds,
+			(x, y) => gasField?.inside(x, y) ?? 0,
+			(x, y) => gasField?.at(x, y) ?? 0
+		);
 		clearAroundObjects(1);
 	}
 
@@ -7514,7 +7525,31 @@
 		nebulaWeather.step(dt, me, lengthOf(me), safe, struckByLightning, perils.threat);
 	}
 
-	function struckByLightning(from: { x: number; y: number }) {
+	/** Has a lightning rod take a hit, with something in the hold for it once in a while. */
+	function catchLightning(from: { x: number; y: number }) {
+		const now = time.now();
+		const { good, tons, rest } = LIGHTNING_ROD;
+		gasClouds?.catchLightning();
+		const { x, y, vx, vy } = me;
+		const color: LinearColor = [0.78, 0.86, 1];
+		const at = { x: (x + from.x) / 2, y: (y + from.y) / 2 };
+		effects.burst(SHOT_SPARKS, { ...at, vx, vy, color, count: 10, speed: 160, size: 1 });
+		if (now - chargedAt < rest * 1000) return;
+		if (roomFor({ ship: ownShip, ...holdings }, good) - scooping < tons) {
+			if (now - fullSaidAt < 20_000) return;
+			fullSaidAt = now;
+			return notify('The hold is full, so nothing is kept from the lightning rod');
+		}
+		chargedAt = now;
+		sendToServer({ type: 'scoop', good, tons });
+	}
+
+	/** Says whether a lightning rod caught it. */
+	function struckByLightning(from: { x: number; y: number }): boolean {
+		if (effectsOf(ownShip).catchesLightning) {
+			catchLightning(from);
+			return true;
+		}
 		const { shield, health } = condition;
 		const most = toughnessOf(ownShip);
 		const { storm } = NEBULA_WEATHER;
@@ -7534,6 +7569,7 @@
 		const { x, y, vx, vy } = me;
 		const color: LinearColor = [0.78, 0.86, 1];
 		effects.burst(SHOT_SPARKS, { x, y, vx, vy, color, count: 30, speed: 300, size: 1.3 });
+		return false;
 	}
 
 	function dropCloak(why: string) {
@@ -8808,7 +8844,7 @@
 			copy: dissonance.copy?.ship ?? null,
 			star: suns[0] ?? null,
 			planets: objects.filter((object) => object.kind === 'planet' && !isSun(object)),
-			covered: mapOpen || menuOpen || !!eventShown || !!nebulaWeather.strike
+			covered: mapOpen || menuOpen || !!eventShown || !!nebulaWeather.strikes.length
 		};
 		perils.step(dt, around, {
 			hurt: hurtByPeril,
@@ -8831,6 +8867,8 @@
 	}
 
 	function hurtByPeril(from: { x: number; y: number }) {
+		if (perils.shown?.kind === 'lightning' && effectsOf(ownShip).catchesLightning)
+			return catchLightning(from);
 		const { shield, health } = condition;
 		condition.strike(perilDamage(condition.hull) * eased().damage);
 		damageLog.accident('Cause unknown', shield - condition.shield, health - condition.health);
@@ -11591,6 +11629,7 @@
 				gasClouds?.drawWeather(cx, cy, nebulaWeather);
 				if (!death && !shuttle) gasClouds?.drawHull(cx, cy, me, nebulaWeather);
 			};
+			if (!gasOver) projectEffects(() => gasClouds?.drawFar(cx, cy, nebulaWeather));
 			drawGas(false);
 			if (whaleNow && !inHyperspace && !inPort) {
 				const pose = whaleNow;

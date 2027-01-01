@@ -1605,6 +1605,20 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { gasScoop: 90 }
 	},
+	'lightning-rod': {
+		id: 'lightning-rod',
+		group: 'defense',
+		name: 'Lightning rod',
+		description:
+			'Takes the lightning that hits your ship, so it does no damage and your instruments keep working. Now and then a hit leaves a ton of fused nebula plasma in the hold.',
+		mass: 6,
+		price: 240000,
+		mount: null,
+		weapon: null,
+		notSold: true,
+		secret: true,
+		effects: { catchesLightning: true }
+	},
 	'signal-filter': {
 		id: 'signal-filter',
 		group: 'electronics',
@@ -2429,6 +2443,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		pingOre: false,
 		scoop: 0,
 		gasScoop: 0,
+		catchesLightning: false,
 		clearsInterference: 0,
 		boarding: 0,
 		scanCargo: false,
@@ -2478,6 +2493,7 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.pingOre ||= effects.pingOre ?? false;
 		all.scoop = Math.max(all.scoop, effects.scoop ?? 0);
 		all.gasScoop = Math.max(all.gasScoop, effects.gasScoop ?? 0);
+		all.catchesLightning ||= effects.catchesLightning ?? false;
 		all.clearsInterference = Math.max(all.clearsInterference, effects.clearsInterference ?? 0);
 		all.boarding += effects.boarding ?? 0;
 		all.scanCargo ||= effects.scanCargo ?? false;

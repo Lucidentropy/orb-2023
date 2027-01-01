@@ -234,6 +234,7 @@ const ROWS: {
 			notes: said({ gasScoop: reach })
 		}
 	],
+	catchesLightning: inWords('Takes', 'Lightning that hits the ship'),
 	boarding: (part) => [
 		{ label: 'Chance to capture ships', value: `+${Math.round(part * 100)} points` }
 	],

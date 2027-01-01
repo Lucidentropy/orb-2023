@@ -242,7 +242,8 @@ describe('What comes out of rocks', () => {
 		const minerals = Object.values(GOODS).filter((good) => good.mined);
 		const aging = Object.values(GOODS).filter(({ turns, made }) => turns || made);
 		const rare = Object.values(GOODS).filter((good) => good.rare);
-		const known = minerals.length + aging.length + rare.length + TRADE_GOODS.length;
+		const caught = Object.values(GOODS).filter((good) => good.notTraded);
+		const known = minerals.length + aging.length + rare.length + caught.length + TRADE_GOODS.length;
 		assert.equal(known, Object.keys(GOODS).length);
 		for (const { id, gas } of minerals) {
 			assert.ok(LODE_COLORS[id]);

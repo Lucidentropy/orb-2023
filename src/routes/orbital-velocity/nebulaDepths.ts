@@ -6,7 +6,7 @@ import type { GasLight } from './gasLight';
 import { finishGpu, startGpu } from './gpuMeter';
 import { graphics } from './graphics';
 import { HUE_GLSL, HUE_UNIFORMS, setHues } from './nebulaHues';
-import { BOLT_GLSL } from './plasmaBolt';
+import { BOLT_GLSL, LIT } from './plasmaBolt';
 import type { Stage } from './stage';
 
 export const DEEP_FLASHES = 4;
@@ -55,7 +55,7 @@ void main() {
 	vec2 at = vec2(gl_FragCoord.x, -gl_FragCoord.y) * uView.z + uView.xy;
 	float flash = 0.0;
 	vec2 torn = (texture(uNoise, at * uLayer[0].z * 3.0 + uLayer[0].xy).rg - vec2(0.5, 0.4)) * 2.0;
-	if (uBolted) flash += boltGlow(at + torn * 0.45 / uBolt[0].z);
+	if (uBolts > 0) flash += boltGlow(at + torn * 0.45 / uBolt[0].z);
 	for (int i = 0; i < ${DEEP_FLASHES}; i++) {
 		vec2 away = (at - uFlash[i].xy) * uFlash[i].z + torn * 0.5;
 		float fall = 1.0 / (1.0 + dot(away, away));
@@ -137,7 +137,7 @@ const UNIFORMS = [
 	'uShadow',
 	'uFlash',
 	'uBolt',
-	'uBolted',
+	'uBolts',
 	...HUE_UNIFORMS
 ] as const;
 
@@ -201,7 +201,7 @@ export class NebulaDepths {
 		shadow: { x: number; y: number; reach: number },
 		seconds: number,
 		flashes: Float32Array,
-		bolt: number[] | null,
+		bolt: number[],
 		bright: number,
 		edge: number
 	): void {
@@ -269,8 +269,8 @@ export class NebulaDepths {
 		gl.uniform3fv(uniforms.uKey, sun.key);
 		gl.uniform4f(uniforms.uShadow, shadow.x, shadow.y, 1 / shadow.reach, 0.5 * sun.strength);
 		gl.uniform4fv(uniforms.uFlash, flashes);
-		gl.uniform1i(uniforms.uBolted, bolt ? 1 : 0);
-		if (bolt) gl.uniform4fv(uniforms.uBolt, bolt);
+		gl.uniform1i(uniforms.uBolts, bolt.length / (LIT * 4));
+		if (bolt.length) gl.uniform4fv(uniforms.uBolt, bolt);
 		setHues(gl, uniforms, clouds, murk, seconds, edge);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		stage.startFull();

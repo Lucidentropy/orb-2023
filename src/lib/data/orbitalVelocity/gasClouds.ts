@@ -30,7 +30,7 @@ export const NEBULA_WEATHER = {
 		/** Pixels from which ships see each other, where there's as much gas as can be. */
 		sight: 850,
 		flashes: [0.5, 2.2] as [number, number],
-		/** Seconds from the end of one bolt to the warning of the next. */
+		/** Seconds from the end of one bolt to the warning of the next if they came one by one. Clusters keep that average. */
 		strikes: [1.5, 3.5] as [number, number],
 		warning: 1.7,
 		/** Seconds that a bolt takes from one side of the view to the other. */
@@ -39,6 +39,12 @@ export const NEBULA_WEATHER = {
 		radius: 40,
 		hits: 0.5,
 		misses: [0.5, 1.4] as [number, number],
+		/** The odds of one to four bolts close together, and the seconds between them. */
+		clusters: [0.45, 0.25, 0.18, 0.12],
+		apart: [0.8, 1.9] as [number, number],
+		/** How often the next one in a cluster goes nearly the same way, and how many of a cluster can hit. */
+		again: 0.3,
+		most: 2,
 		shield: 0.3,
 		hull: 0.08,
 		/** It never takes the last of the hull. */
@@ -53,6 +59,9 @@ export const NEBULA_WEATHER = {
 		push: [0.15, 0.6] as [number, number]
 	}
 };
+
+/** What a lightning rod puts in the hold for a hit, and the seconds until it does so again. */
+export const LIGHTNING_ROD = { good: 'fusedplasma', tons: 1, rest: 20 } as const;
 
 /** How much the colors of a nebula change from place to place, where there's as much gas as can be. */
 export const NEBULA_HUES = {

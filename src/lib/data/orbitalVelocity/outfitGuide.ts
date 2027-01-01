@@ -111,6 +111,7 @@ const EFFECTS: {
 	pingOre: () => ['Ping shows', 'Rocks with ore or metals in them'],
 	scoop: (reach) => ['Pulls in', `What falls out of rocks, within ${reach} m`],
 	gasScoop: (reach) => ['Takes in', `Gas within ${reach} m of the hull`],
+	catchesLightning: () => ['Takes', 'Lightning that hits the ship'],
 	clearsInterference: (share) => ['Radar static', more(-share)],
 	boarding: (share) => ['Capturing ships', `+${Math.round(share * 100)} points`],
 	scanCargo: () => ['Shows', 'What a targeted ship carries'],
@@ -202,7 +203,7 @@ export const outfitGuide = (): GuideGroup[] =>
 			group,
 			name: OUTFIT_GROUPS[group],
 			entries: Object.values(OUTFITS)
-				.filter((outfit) => outfit.group === group)
+				.filter((outfit) => outfit.group === group && !outfit.secret)
 				.sort((a, b) => a.price - b.price)
 				.map(entryOf)
 		}))

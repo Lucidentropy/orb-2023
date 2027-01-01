@@ -2,6 +2,7 @@ import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 import type { GasClouds, LinearColor, ShipState } from '$lib/types/orbitalVelocity';
 import { compileInBackground } from './compileProgram';
 import { glowOf, makeNoise, NOISE_SIZE } from './fog';
+import { chance } from './garble';
 import type { GasField } from './gasField';
 import { finishGpu, startGpu } from './gpuMeter';
 import { graphics, isCalm } from './graphics';
@@ -14,6 +15,7 @@ import {
 	boltFlash,
 	boltLights,
 	boltUniform,
+	LIT,
 	PlasmaBolts,
 	type BoltLook
 } from './plasmaBolt';
@@ -35,6 +37,9 @@ const SHADOW = 0.5;
 const BURNS = { along: 1500, aside: 52 };
 /** How far a bolt goes to each side in the chase view, which shows much more of the system. */
 const CHASED = 5000;
+/** How many bolts light the gas at the same time, and how much of the light far below gets to the gas around the ships. */
+const BOLTS = 2;
+const FROM_BELOW = 0.3;
 
 const lengthOf = ({ shipClass }: ShipState): number => SHIPS[shipClass].stats.length;
 
@@ -139,7 +144,7 @@ void main() {
 	shown *= 0.72 + 0.56 * region.g;
 	shown += gasColor * max(hue.w, 0.0) * smoothstep(0.25, 0.9, gas) * (0.12 + 0.8 * wisp * wisp);
 	vec2 torn = fine - vec2(0.5, 0.4) + (tiny - vec2(0.5, 0.4)) * 0.6;
-	float flash = uBolted ? boltGlow(p + torn * 260.0) * 0.8 : 0.0;
+	float flash = uBolts > 0 ? boltGlow(p + torn * 260.0) * 0.8 : 0.0;
 	for (int i = 0; i < ${FLASHES}; i++) {
 		vec2 away = (p - uFlash[i].xy) * uFlash[i].z + torn;
 		float fall = 1.0 / (1.0 + dot(away, away));
@@ -187,14 +192,23 @@ const UNIFORMS = [
 	'uVeil',
 	'uFlash',
 	'uBolt',
-	'uBolted',
+	'uBolts',
 	...HUE_UNIFORMS
 ] as const;
 
+/** Seconds between the flickers of light far below, which keeps them from being too fast. */
+const FLICKER = 0.4;
+
 /** How bright a flash is now: it comes up at once, dies down, and lights up once more on the way. */
-function brightness({ age, lasts, strength }: Flash): number {
+function brightness({ age, lasts, strength, seed, deep }: Flash): number {
 	const through = age / lasts;
 	if (isCalm()) return strength * Math.sin(through * Math.PI) * 0.3;
+	if (deep) {
+		const at = age / FLICKER;
+		const one = Math.sin((at % 1) * Math.PI) ** 2;
+		const own = 0.15 + 0.85 * chance(Math.floor(at), Math.floor(seed * 1000));
+		return strength * (own * one + 0.15) * Math.min(1, age * 8) * (1 - through);
+	}
 	const again = through > 0.3 ? 0.55 * (1 - through) ** 2 : 0;
 	return strength * (Math.exp(-through * 9) + again);
 }
@@ -249,7 +263,10 @@ export class GasCloudRenderer {
 	private pull = 0;
 	private gusts: { x: number; y: number; age: number; lasts: number; tint: number }[] = [];
 	private bolts = new PlasmaBolts();
-	private burned: Strike | null = null;
+	private burned = new WeakSet<Strike>();
+	/** Seconds since a lightning rod on the own ship caught something. */
+	private caught = Infinity;
+	private lit: { key: string; bolts: ReturnType<typeof boltLights>[] } = { key: '', bolts: [] };
 	/** How far a bolt goes to each side, so that both its ends are out of view. */
 	private half = 1500;
 	private depths: NebulaDepths;
@@ -293,6 +310,7 @@ export class GasCloudRenderer {
 		this.light = clouds && gasLightOf(clouds);
 		this.field = field;
 		this.gusts.length = this.pull = 0;
+		this.caught = Infinity;
 		this.drift = { x: 0, y: 0 };
 	}
 
@@ -302,9 +320,10 @@ export class GasCloudRenderer {
 		const churn = this.clouds?.mix?.churn ?? 1;
 		const pace = (isCalm() ? 0.25 : 1) * Math.min(1, churn);
 		this.seconds += dt * (isCalm() ? 0.25 : 1) * churn;
-		const { strike } = weather;
-		if (strike && strike !== this.burned && NebulaWeatherNow.near(strike) === 1) this.burn(strike);
-		const wind = weather.windAt(me);
+		this.caught += dt;
+		for (const strike of weather.strikes)
+			if (!this.burned.has(strike) && NebulaWeatherNow.near(strike) === 1) this.burn(strike);
+		const wind = weather.breezeAt(me);
 		this.drift.x += (wind.x * 420 + 5) * dt * pace;
 		this.drift.y += (wind.y * 420 + 3) * dt * pace;
 		this.pull += (taking - this.pull) * Math.min(1, dt * 4);
@@ -312,11 +331,11 @@ export class GasCloudRenderer {
 		this.gusts = this.gusts.filter(({ age, lasts }) => age < lasts);
 		if (!wind.x && !wind.y) return;
 		for (const gust of this.gusts) {
-			const way = weather.windAt(gust);
+			const way = weather.breezeAt(gust);
 			gust.x += way.x * 1500 * dt;
 			gust.y += way.y * 1500 * dt;
 		}
-		if (this.gusts.length < (isCalm() ? 8 : GUSTS))
+		if (this.gusts.length < (isCalm() || !graphics.fog ? 8 : GUSTS))
 			this.gusts.push({
 				x: me.x + (Math.random() - 0.5) * 2400,
 				y: me.y + (Math.random() - 0.5) * 1600,
@@ -326,9 +345,14 @@ export class GasCloudRenderer {
 			});
 	}
 
+	/** Shows that the own ship's lightning rod caught something. */
+	catchLightning(): void {
+		this.caught = 0;
+	}
+
 	/** Has lightning burn a ragged line in the gas. */
 	private burn(strike: Strike): void {
-		this.burned = strike;
+		this.burned.add(strike);
 		for (let along = -BURNS.along; along < BURNS.along; along += 34) {
 			const radius = BURNS.aside * (0.35 + Math.random());
 			this.field?.clear({ ...boltAt(strike, along), radius }, 0.1 + Math.random() * 0.25);
@@ -338,20 +362,33 @@ export class GasCloudRenderer {
 	/** What lights up a place in the system: where each light is, one over its reach, and how bright it is. */
 	flashesAt(weather: NebulaWeatherNow, x: number, y: number): number[] {
 		const flashes = this.flashes(weather, (at, reach) => ({ ...at, reach }));
-		const lit = this.boltLit(weather);
-		return lit ? [...flashes, ...boltFlash(lit, x, y)] : [...flashes];
+		return [...flashes, ...this.boltsLit(weather).flatMap((lit) => boltFlash(lit, x, y))];
 	}
 
-	private boltLit({ strike }: NebulaWeatherNow): ReturnType<typeof boltLights> | null {
-		if (!strike) return null;
-		return boltLights(strike, NebulaWeatherNow.past(strike), this.half, BOLT_SECONDS, isCalm());
+	/** What the brightest bolts light the gas with, brightest first. It's the same all through a frame. */
+	private boltsLit({ strikes }: NebulaWeatherNow): ReturnType<typeof boltLights>[] {
+		const key = [this.half, ...strikes.flatMap(({ seed, age }) => [seed, age])].join();
+		if (this.lit.key === key) return this.lit.bolts;
+		const all = strikes.map((strike) => {
+			const past = NebulaWeatherNow.past(strike);
+			const lit = boltLights(strike, past, this.half, BOLT_SECONDS, isCalm());
+			return { lit, most: Math.max(...lit.map(({ light }) => light)) };
+		});
+		if (all.length > 1) all.sort((one, other) => other.most - one.most);
+		const bolts = all.slice(0, graphics.fog ? BOLTS : 1).map(({ lit }) => lit);
+		this.lit = { key, bolts };
+		return bolts;
 	}
 
 	/** What lights the gas up: where it is, one over its reach, and how bright it is. */
-	private flashes(weather: NebulaWeatherNow, place: Place): Float32Array<ArrayBuffer> {
+	private flashes(
+		weather: NebulaWeatherNow,
+		place: Place,
+		below = false
+	): Float32Array<ArrayBuffer> {
 		const lights = weather.flashes.slice(-FLASHES).map((flash) => ({
 			...place(flash, flash.reach),
-			light: brightness(flash)
+			light: brightness(flash) * (flash.deep && !below ? FROM_BELOW : 1)
 		}));
 		const all = new Float32Array(FLASHES * 4);
 		lights.forEach(({ x, y, reach, light }, i) => all.set([x, y, 1 / reach, light], i * 4));
@@ -366,14 +403,15 @@ export class GasCloudRenderer {
 		const hues = this.huesOf(clouds, span);
 		this.shape ??= this.outline(field.shape);
 		const shape = { picture: this.shape, hues, span };
-		const { strike } = weather;
-		const aside = strike ? Math.hypot(strike.x - view.x, strike.y - view.y) : 0;
+		const aside = Math.max(
+			0,
+			...weather.strikes.map((strike) => Math.hypot(strike.x - view.x, strike.y - view.y))
+		);
 		const seen = Math.hypot(view.w, view.h) / 2 / view.zoom;
-		this.half = view.heading === undefined ? seen + aside + 250 : CHASED;
-		const lit = this.boltLit(weather);
-		const bolt = lit && boltUniform(lit, place);
+		this.half = view.heading === undefined ? seen + aside + 400 : CHASED;
+		const bolt = this.boltsLit(weather).flatMap((lit) => boltUniform(lit, place));
 		const shadow = place(this.shadowOf(me, light, 1.6), lengthOf(me) * 0.9);
-		const flashes = this.flashes(weather, place);
+		const flashes = this.flashes(weather, place, true);
 		const bright = brightOf(clouds, weather);
 		const { seconds } = this;
 		this.depths.draw(
@@ -480,9 +518,9 @@ export class GasCloudRenderer {
 		setHues(gl, uniforms, clouds, murk, this.seconds, this.edge);
 		const inSystem: Place = (at, far) => ({ x: at.x, y: at.y, reach: far });
 		gl.uniform4fv(uniforms.uFlash, this.flashes(weather, inSystem));
-		const lit = this.boltLit(weather);
-		gl.uniform1i(uniforms.uBolted, lit ? 1 : 0);
-		if (lit) gl.uniform4fv(uniforms.uBolt, boltUniform(lit, inSystem));
+		const bolts = this.boltsLit(weather).flatMap((lit) => boltUniform(lit, inSystem));
+		gl.uniform1i(uniforms.uBolts, bolts.length / (LIT * 4));
+		if (bolts.length) gl.uniform4fv(uniforms.uBolt, bolts);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		finishGpu(gl);
 	}
@@ -574,7 +612,7 @@ export class GasCloudRenderer {
 			(color) => glowOf(color).map((part) => 0.08 + part * 0.92) as LinearColor
 		);
 		for (const { x, y, age, lasts, tint } of this.gusts) {
-			const way = weather.windAt({ x, y });
+			const way = weather.breezeAt({ x, y });
 			const long = Math.hypot(way.x, way.y);
 			const shown = Math.sin((age / lasts) * Math.PI) * 0.45 * Math.min(1, long * 2);
 			lights.add(
@@ -588,10 +626,9 @@ export class GasCloudRenderer {
 				shown
 			);
 		}
-		const { strike } = weather;
-		if (strike) {
-			const look = boltLook(clouds, this.half);
-			const middle: [number, number] = [cx, cy];
+		const look = boltLook(clouds, this.half);
+		const middle: [number, number] = [cx, cy];
+		for (const strike of weather.strikes) {
 			const past = NebulaWeatherNow.past(strike);
 			if (past < -NEBULA_WEATHER.storm.cross / 2)
 				this.bolts.addCharge(lights, strike, middle, this.half, look);
@@ -600,13 +637,25 @@ export class GasCloudRenderer {
 		lights.draw();
 	}
 
+	/** Draws thin lightning far off, which belongs under the gas around the ships. */
+	drawFar(cx: number, cy: number, { far }: NebulaWeatherNow): void {
+		const { clouds, stage } = this;
+		if (!clouds || !far.length) return;
+		const look = boltLook(clouds, this.half);
+		for (const bolt of far) this.bolts.addFar(stage.lights, bolt, [cx, cy], look);
+		stage.lights.draw();
+	}
+
 	/** Adds the charge on the own ship's hull when it's about to be hit. */
 	drawHull(cx: number, cy: number, me: ShipState, weather: NebulaWeatherNow): void {
 		const { clouds, stage } = this;
-		const { strike } = weather;
+		if (!clouds) return;
 		const length = lengthOf(me);
-		if (!clouds || !strike || !weather.aimedAt(me, length)) return;
 		const look = boltLook(clouds, this.half);
+		const at = { x: cx + me.x, y: cy + me.y, angle: me.angle };
+		this.bolts.addRod(stage.lights, this.caught, at, length, look);
+		const strike = weather.aimedAt(me, length);
+		if (!strike) return stage.lights.draw();
 		const ship = { angle: me.angle, length };
 		this.bolts.addHullArcs(stage.lights, strike, [cx + me.x, cy + me.y], ship, look);
 		stage.lights.draw();
