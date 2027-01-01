@@ -63,6 +63,8 @@ export interface ModelMesh {
 	count: number;
 	/** The first vertex of its see-through parts, which come last. */
 	clearFrom?: number;
+	/** The lines of whatever was drawn of it as a wireframe. */
+	lines?: Map<string, { buffer: WebGLBuffer; count: number }>;
 }
 
 const SQUARE = [
@@ -647,7 +649,11 @@ export function uploadModel(
 	return { vertices, buffer, count: data.length / floats };
 }
 
-export function deleteModel(gl: WebGL2RenderingContext, { vertices, buffer }: ModelMesh): void {
+export function deleteModel(
+	gl: WebGL2RenderingContext,
+	{ vertices, buffer, lines }: ModelMesh
+): void {
 	gl.deleteVertexArray(vertices);
 	gl.deleteBuffer(buffer);
+	for (const one of lines?.values() ?? []) gl.deleteBuffer(one.buffer);
 }

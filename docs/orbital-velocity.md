@@ -1210,6 +1210,11 @@ The view counts what it draws (triangles and draw calls from `gpuMeter.ts`, movi
 three `DETAIL_LEVELS` up close, or switch by size as the game does (`level` in `ShipRenderer`). The FPS meter
 (`Performance.svelte`) needs the view to draw all the time. With it off, it only draws when something changes.
 
+**Wireframe** (the button above the detail levels, or Z in the Model tab) draws only the edges of the model, so its insides and
+hidden parts show (`wireframe` in `ShipRenderer`, `wireMesh.ts`). Lines that only split a flat side into triangles are left
+out, and lines farther away are darker. Parts can be picked and edited in it as usual. The test flight always shows the
+ship solid.
+
 The Text tab also has the ship's `purpose` and `reference`. Those are `hidden` fields in `gameEdits.ts`: only admins can save them, and
 the Codex form leaves them out.
 

@@ -25,6 +25,7 @@ export interface GpuReport {
 	times: [string, number][] | null;
 	draws: number;
 	triangles: number;
+	lines: number;
 	canvases: number;
 	megabytes: number;
 }
@@ -37,6 +38,7 @@ let lastSample = 0;
 let inFrame = false;
 let draws = 0;
 let triangles = 0;
+let lines = 0;
 
 /** A front and a back buffer, then four samples of color and depth where edges are smoothed. */
 function canvasBytes(gl: WebGL2RenderingContext): number {
@@ -48,6 +50,10 @@ function canvasBytes(gl: WebGL2RenderingContext): number {
 function countDraw(mode: number, vertices: number, copies = 1): void {
 	if (!inFrame) return;
 	draws++;
+	if (mode === WebGL2RenderingContext.LINES) {
+		lines += (vertices / 2) * copies;
+		return;
+	}
 	const strip = mode === WebGL2RenderingContext.TRIANGLE_STRIP;
 	triangles += (strip ? Math.max(0, vertices - 2) : vertices / 3) * copies;
 }
@@ -162,7 +168,7 @@ function collect(): void {
 
 export function beginGpuFrame(now: number): void {
 	inFrame = true;
-	draws = triangles = 0;
+	draws = triangles = lines = 0;
 	collect();
 	if (now - lastSample < SAMPLE_MS || waiting.length > 3) return;
 	lastSample = now;
@@ -192,6 +198,7 @@ export function gpuReport(): GpuReport {
 		times: timed ? [...smoothed].sort((a, b) => b[1] - a[1]) : null,
 		draws,
 		triangles: Math.round(triangles),
+		lines,
 		canvases: contexts.size,
 		megabytes: bytes / 2 ** 20
 	};

@@ -18,12 +18,14 @@
 		/** Null where the game picks, as in a test flight. */
 		detail: Detail | null;
 		ondetail: (detail: Detail) => void;
+		wireframe: boolean;
+		onwireframe: (wireframe: boolean) => void;
 		/** Whether the view draws all the time, which the FPS needs. */
 		running: boolean;
 		onrunning: () => void;
 	}
 
-	let { stats, detail, ondetail, running, onrunning }: Props = $props();
+	let { stats, detail, ondetail, wireframe, onwireframe, running, onrunning }: Props = $props();
 
 	const GRAPH_MS = 50;
 	const REFRESH_MS = 500;
@@ -51,6 +53,16 @@
 
 <div class="panel" role="group" aria-label="Performance">
 	{#if detail}
+		<div class="row" role="group" aria-label="Drawn as">
+			<button aria-pressed={!wireframe} onclick={() => onwireframe(false)}>Solid</button>
+			<button
+				title="Only the edges of the model, so you can see through it (Z)"
+				aria-pressed={wireframe}
+				onclick={() => onwireframe(true)}
+			>
+				Wireframe
+			</button>
+		</div>
 		<div class="row" role="group" aria-label="Detail">
 			{#each DETAILS as [name, about] (name)}
 				<button title={about} aria-pressed={detail === name} onclick={() => ondetail(name)}>

@@ -46,10 +46,12 @@ export class ShipView {
 		width: number,
 		height: number,
 		framing: Framing,
-		level: number | null
+		level: number | null,
+		wireframe: boolean
 	): void {
 		const { stage, renderer, classes } = this;
 		renderer.level = level;
+		renderer.wireframe = wireframe;
 		renderer.finest = level === 0;
 		const { canvas } = stage;
 		const pixels = Math.min(2, window.devicePixelRatio);

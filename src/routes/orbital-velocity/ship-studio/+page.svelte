@@ -149,6 +149,7 @@
 		['S', 'Scale'],
 		['Arrows, Page Up/Down', 'Nudge'],
 		['X', 'Delete'],
+		['Z', 'Wireframe'],
 		...VIEW_KEYS
 	];
 	const MODAL_KEYS = [
@@ -622,6 +623,7 @@
 		} else if (key === 'g') startModal('move');
 		else if (key === 's') startModal('scale');
 		else if (key === 'a') selectAll();
+		else if (key === 'z') wireframe = !wireframe;
 		else if ((key === 'x' || key === 'delete') && group.length) remove();
 		else if (key === 'escape') picks = [];
 		else if (key === 'home') frameAll();
@@ -652,14 +654,16 @@
 	const COUNT_MS = 250;
 	let detail = $state<Detail>('Full');
 	let running = $state(true);
-	let drawn = $state.raw({ draws: 0, triangles: 0 });
+	let wireframe = $state(false);
+	let drawn = $state.raw({ draws: 0, triangles: 0, lines: 0 });
 	const level = $derived(
 		detail === 'As in game' ? null : DETAILS.findIndex(([name]) => name === detail)
 	);
 
 	function count() {
-		const { draws, triangles } = gpuReport();
-		if (draws !== drawn.draws || triangles !== drawn.triangles) drawn = { draws, triangles };
+		const { draws, triangles, lines } = gpuReport();
+		if (draws !== drawn.draws || triangles !== drawn.triangles || lines !== drawn.lines)
+			drawn = { draws, triangles, lines };
 	}
 
 	function toggleMeter() {
@@ -715,11 +719,12 @@
 	$effect(() => {
 		if (!shown || !width || !height || trouble || flying) return;
 		void moved;
-		const [drawer, id, worn, now, fine, again] = [shown, picked, look, framing, level, running];
+		const [drawer, id, worn, now, fine] = [shown, picked, look, framing, level];
+		const [again, wires] = [running, wireframe];
 		let frame = requestAnimationFrame(function draw() {
 			try {
 				stats.begin();
-				drawer.draw(id, worn, width, height, now, fine);
+				drawer.draw(id, worn, width, height, now, fine, wires);
 				stats.end(() => sceneOf(width, height), null);
 				if (again) frame = requestAnimationFrame(draw);
 			} catch (error) {
@@ -913,8 +918,13 @@
 					Size {size.letter} · {size.name} · {ship.meters.toLocaleString('en-US')} m
 				</p>
 				<dl class="counts">
-					<dt>Triangles</dt>
-					<dd>{drawn.triangles.toLocaleString('en-US')}</dd>
+					{#if wireframe && !flying}
+						<dt>Lines</dt>
+						<dd>{drawn.lines.toLocaleString('en-US')}</dd>
+					{:else}
+						<dt>Triangles</dt>
+						<dd>{drawn.triangles.toLocaleString('en-US')}</dd>
+					{/if}
 					<dt>Draw calls</dt>
 					<dd>{drawn.draws.toLocaleString('en-US')}</dd>
 					<dt>Parts</dt>
@@ -952,6 +962,8 @@
 					{stats}
 					detail={flying ? null : detail}
 					ondetail={(next) => (detail = next)}
+					{wireframe}
+					onwireframe={(next) => (wireframe = next)}
 					running={running || flying}
 					onrunning={toggleMeter}
 				/>

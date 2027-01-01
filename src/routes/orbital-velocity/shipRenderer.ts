@@ -82,6 +82,7 @@ import { SUN_GLSL, VIEW_TILT } from './view';
 import { finishGpu, startGpu } from './gpuMeter';
 import type { Stage } from './stage';
 import { buildShipInWorker } from './shipMeshes';
+import { drawLines } from './wireMesh';
 import { splitMesh } from './wreckMesh';
 import { bakeOutline, CAST_GLSL, CAST_UNIFORMS, MOST_CASTERS, ShipShadows } from './shipShadows';
 
@@ -206,6 +207,8 @@ uniform vec3 uStarLight;
 uniform vec4 uHaze;
 /** How far the haze has drifted, and how many patches of it fit from the middle of the ship to its nose. */
 uniform vec3 uHazeAt;
+/** Draws everything in one color, darker the farther away it is. */
+uniform bool uWire;
 out vec4 color;
 
 ${SUN_GLSL}
@@ -337,6 +340,10 @@ float deckLight() {
 }
 
 void main() {
+	if (uWire) {
+		color = vec4(vec3(0.4, 0.8, 1.0) * mix(0.25, 1.0, smoothstep(-0.5, 0.5, vPoint.z)), 1.0);
+		return;
+	}
 	vec3 normal = normalize(vNormal);
 	int code = int(vLook.x + 0.5);
 	int paint = code % 4;
@@ -834,6 +841,8 @@ export class ShipRenderer {
 	finest = false;
 	/** Always draws ships with this one of `DETAIL_LEVELS`, to look at it up close. */
 	level: number | null = null;
+	/** Draws only the lines of each ship's mesh, without the light around its engines and lamps. */
+	wireframe = false;
 	/** Whether ships that aren't built yet are built in the background, and left out until then. */
 	lazy = false;
 	/** Whether ships cast shadows on each other, which only makes sense where they share a system. */
@@ -894,6 +903,7 @@ export class ShipRenderer {
 			'uStarLight',
 			'uHaze',
 			'uHazeAt',
+			'uWire',
 			...CAST_UNIFORMS
 		])
 			this.uniforms[`hull.${name}`] = gl.getUniformLocation(this.hull, name);
@@ -1224,6 +1234,12 @@ export class ShipRenderer {
 		));
 	}
 
+	private drawMesh(mesh: ModelMesh, from: number, count: number): void {
+		const { gl } = this;
+		if (this.wireframe) drawLines(gl, mesh, from, count);
+		else gl.drawArrays(gl.TRIANGLES, from, count);
+	}
+
 	/** The parts of a ship that spin, if it has any. */
 	private spinnerFor({ look, shape, spinners }: BuiltShip, level: number): ModelMesh | null {
 		if (!shape.spinning) return null;
@@ -1276,7 +1292,7 @@ export class ShipRenderer {
 			gl.uniform3f(this.uniforms['hull.uPivot'], 0, fore - rests, z);
 			gl.uniform3f(this.uniforms['hull.uDrift'], 0, rests - gone, 0);
 			gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, [size, 0, 0, 0, size, 0, 0, 0, size]);
-			gl.drawArrays(gl.TRIANGLES, from, end - from);
+			this.drawMesh(mesh, from, end - from);
 		});
 		gl.uniform3f(this.uniforms['hull.uPivot'], 0, 0, 0);
 		gl.uniform3f(this.uniforms['hull.uDrift'], 0, 0, 0);
@@ -1375,7 +1391,7 @@ export class ShipRenderer {
 		gl.uniform4f(this.uniforms['hull.uMount'], ...at, scale);
 		gl.bindVertexArray(mesh.vertices);
 		if (poses.every(({ state }) => !state.work)) {
-			gl.drawArrays(gl.TRIANGLES, 0, resting);
+			this.drawMesh(mesh, 0, resting);
 		} else {
 			const inShip = ([x, y, z]: Hardpoint['at']): Hardpoint['at'] => [
 				at[0] + x * scale,
@@ -1395,7 +1411,7 @@ export class ShipRenderer {
 						drift[2] * scale
 					);
 					gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, tumble);
-					gl.drawArrays(gl.TRIANGLES, from, count);
+					this.drawMesh(mesh, from, count);
 				})
 			);
 			gl.uniform3f(this.uniforms['hull.uPivot'], 0, 0, 0);
@@ -1858,6 +1874,7 @@ export class ShipRenderer {
 		const damage = Math.max(look.damage, wreck?.damage ?? 0);
 
 		gl.useProgram(this.hull);
+		gl.uniform1i(this.uniforms['hull.uWire'], this.wireframe ? 1 : 0);
 		gl.uniform1i(this.uniforms['hull.uDeckShade'], shade ? 1 : 0);
 		gl.uniform1i(this.uniforms['hull.uBellyShade'], shape.bellyShade ? 1 : 0);
 		gl.uniform1i(this.uniforms['hull.uFlatShade'], shape.flatShade ? 1 : 0);
@@ -1913,7 +1930,7 @@ export class ShipRenderer {
 			const cull = capital && !damage;
 			if (cull) gl.enable(gl.CULL_FACE);
 			if (pieces) this.drawPieces(pieces, wreck!, whole, heading, half);
-			else gl.drawArrays(gl.TRIANGLES, 0, clearFrom);
+			else this.drawMesh(mesh, 0, clearFrom);
 			const spinner = intact && this.spinnerFor(built, level);
 			if (spinner) {
 				const still = isCalm() || !powered;
@@ -1921,7 +1938,7 @@ export class ShipRenderer {
 				gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
 				gl.uniform1f(this.uniforms['hull.uSpin'], turned % (Math.PI * 2));
 				gl.bindVertexArray(spinner.vertices);
-				gl.drawArrays(gl.TRIANGLES, 0, spinner.count);
+				this.drawMesh(spinner, 0, spinner.count);
 				gl.uniform1f(this.uniforms['hull.uSpin'], 0);
 			}
 			const turners = intact && this.groupsFor(built, built.turners, shape.turning, level);
@@ -1932,7 +1949,7 @@ export class ShipRenderer {
 				shape.turning!.forEach(({ at, speed }, i) => {
 					const from = turners.ends[i - 1] ?? 0;
 					gl.uniform3f(this.uniforms['hull.uTurn'], ...at, (seconds * speed) % (Math.PI * 2));
-					gl.drawArrays(gl.TRIANGLES, from, turners.ends[i] - from);
+					this.drawMesh(turners.mesh, from, turners.ends[i] - from);
 				});
 				gl.uniform3f(this.uniforms['hull.uTurn'], 0, 0, 0);
 			}
@@ -1945,7 +1962,7 @@ export class ShipRenderer {
 					const [c, s] = [Math.cos(motion.rolled * speed), Math.sin(motion.rolled * speed)];
 					gl.uniform3f(this.uniforms['hull.uPivot'], 0, ...at);
 					gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, [1, 0, 0, 0, c, s, 0, -s, c]);
-					gl.drawArrays(gl.TRIANGLES, from, rollers.ends[i] - from);
+					this.drawMesh(rollers.mesh, from, rollers.ends[i] - from);
 				});
 				gl.uniform3f(this.uniforms['hull.uPivot'], 0, 0, 0);
 				gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, IDENTITY);
@@ -2008,7 +2025,7 @@ export class ShipRenderer {
 				const place = onWeapon(at, aim, [0, -back, 0], scale);
 				gl.uniform4f(this.uniforms['hull.uMount'], ...place, scale);
 				gl.bindVertexArray(part.vertices);
-				gl.drawArrays(gl.TRIANGLES, 0, part.count);
+				this.drawMesh(part, 0, part.count);
 			}
 			if (spinner) gl.uniform3f(this.uniforms['hull.uRoll'], 0, 0, 0);
 		}
@@ -2020,12 +2037,12 @@ export class ShipRenderer {
 			gl.bindVertexArray(mesh.vertices);
 			gl.enable(gl.BLEND);
 			gl.depthMask(false);
-			gl.drawArrays(gl.TRIANGLES, clearFrom, mesh.count - clearFrom);
+			this.drawMesh(mesh, clearFrom, mesh.count - clearFrom);
 			gl.depthMask(true);
 			gl.disable(gl.BLEND);
 		}
 
-		if (!weaponsAlone && !wreck?.dark)
+		if (!weaponsAlone && !wreck?.dark && !this.wireframe)
 			this.drawGlow(shape, reach, nudge, exhaust, flame, throttle, powered, perspective);
 		if (shell) {
 			const seconds = isCalm() ? 0 : performance.now() / 1000;
@@ -2068,7 +2085,7 @@ export class ShipRenderer {
 			);
 			gl.uniformMatrix3fv(this.uniforms['hull.uTumble'], false, piece?.tumble ?? IDENTITY);
 			gl.bindVertexArray(mesh.vertices);
-			gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+			this.drawMesh(mesh, 0, mesh.count);
 		});
 		gl.uniform3f(this.uniforms['hull.uPivot'], 0, 0, 0);
 		gl.uniform3f(this.uniforms['hull.uDrift'], 0, 0, 0);
