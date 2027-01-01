@@ -10,7 +10,8 @@ export function ovRights(event: Pick<RequestEvent, 'locals' | 'request' | 'getCl
 	return {
 		play: local || can(user, 'ov.play'),
 		test: local || can(user, 'ov.test'),
-		create: local || can(user, 'ov.create'),
+		text: local || can(user, 'ov.text'),
+		tune: local || can(user, 'ov.tune'),
 		admin: local || can(user, 'ov.admin'),
 		edit: local,
 		accounts: isOwner(event)

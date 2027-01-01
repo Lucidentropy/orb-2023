@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import {
 		currentValue,
 		editFields,
 		isEdited,
+		mayEdit,
 		ownValue,
 		type EditField
 	} from '$lib/data/orbitalVelocity/gameEdits';
@@ -28,7 +30,10 @@
 		void version;
 		return records.flatMap(({ kind, id }) =>
 			editFields(kind, id)
-				.filter(({ hidden }) => !hidden)
+				.filter(
+					({ path, hidden }) =>
+						!hidden && mayEdit(kind, ownValue(kind, id, path), page.data.rights)
+				)
 				.map((field) => ({
 					kind,
 					id,

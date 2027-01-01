@@ -228,8 +228,14 @@ import {
 	isEncounter
 } from '$lib/data/orbitalVelocity/spaceEncounters';
 import { EVENT_KINDS } from '$lib/data/orbitalVelocity/systemEvents';
-import { DISSONANT, isDissonant } from '$lib/data/orbitalVelocity/dissonant';
+import { anomaliesIn, isDissonant } from '$lib/data/orbitalVelocity/dissonant';
 import { withDissonance } from '$lib/data/orbitalVelocity/dissonantSave';
+import {
+	adriftFor,
+	hasFarHole,
+	isUncharted,
+	wayThrough
+} from '$lib/data/orbitalVelocity/farSide';
 import { exitsOf, findSystem, lanesOf } from '$lib/data/orbitalVelocity/systems';
 import { HOME_SYSTEM } from '$lib/data/orbitalVelocity/systems/home';
 import { readTitle } from '$lib/data/orbitalVelocity/titles';
@@ -375,6 +381,8 @@ interface Account {
 	sealedAt: number;
 	/** Has the testing bypasses: ships and jumps from anywhere, and special ships. */
 	tests: boolean;
+	/** What their account may do, such as `tune`. */
+	rights: readonly string[];
 	/** Missions they've taken or turned down this visit, kept off what they're offered so each only comes up once. */
 	taken: Set<string>;
 	/** Missions someone has offered them in person, which they can still take. */
@@ -468,10 +476,17 @@ function readLostShip(data: Record<string, unknown>, system: StarSystem): LostSh
 }
 
 /** The gateways that a ship is close enough to fly into. */
-const gatesBy = (system: StarSystem, ship: ShipState): Gateway[] =>
-	system.objects.flatMap((object) =>
-		object.gateway && approach(object, ship) !== 'far' ? [object.gateway] : []
-	);
+const gatesBy = (system: StarSystem, ship: ShipState, save: PilotSave): Gateway[] =>
+	system.objects.flatMap((object) => {
+		const gateway = object.gateway ?? holeExit(object, save);
+		return gateway && approach(object, ship) !== 'far' ? [gateway] : [];
+	});
+
+/** Where a black hole comes out for a pilot who can fly into it now, or null. */
+function holeExit(object: SystemObject, save: PilotSave): Gateway | null {
+	const way = wayThrough(object, save);
+	return way && !way.blocked ? way.exit : null;
+}
 
 /** Reads a ship update, clamped to the system and its ship's top speed so a bad client can't teleport or outrun everyone. */
 function readShip(
@@ -479,7 +494,7 @@ function readShip(
 	system: StarSystem | null,
 	previous: ShipState | undefined,
 	own: SavedShip,
-	crew: CrewBook,
+	save: PilotSave,
 	jumpsAnywhere: boolean
 ): ShipState | null {
 	if (data.type !== 'ship') return null;
@@ -492,11 +507,11 @@ function readShip(
 		(jumpsAnywhere ||
 			previous?.jumping ||
 			distanceToJumpRange(system, { x, y }, jumpDistanceOf(own)) <= JUMP_SLACK ||
-			(!!system && !!previous && gatesBy(system, previous).length > 0));
+			(!!system && !!previous && gatesBy(system, previous, save).length > 0));
 	const edge = systemRadius(system) * (jumping ? 2 : 1);
 	if (distance > edge) [x, y] = [(x / distance) * edge, (y / distance) * edge];
 	const { afterburner, retroThrusters } = effectsOf(own);
-	const crewed = crewedStats(statsOf(own), crew, own.shipClass);
+	const crewed = crewedStats(statsOf(own), save.crew, own.shipClass);
 	const top = crewed.maxSpeed * (afterburner ? AFTERBURNER.speed : 1);
 	const maxSpeed = jumping ? JUMP_SPEED : top;
 	const speed = Math.hypot(vx, vy);
@@ -538,15 +553,16 @@ function canMove(
 	{ ship, system, from }: Pilot,
 	to: StarSystem | null,
 	tests: boolean,
-	licenses: LicenseId[]
+	save: PilotSave
 ): boolean {
 	if (to === system) return true;
 	if (!ship.jumping) return false;
 	if (tests) return true;
 	const gates = from?.objects.some(
 		(object) =>
-			!licenseMissing('gates', object.id, licenses, ship.shipClass) &&
-			exitsOf(object).some((exit) => exit.system === to?.id)
+			(!licenseMissing('gates', object.id, save.licenses, ship.shipClass) &&
+				exitsOf(object).some((exit) => exit.system === to?.id)) ||
+			holeExit(object, save)?.system === to?.id
 	);
 	if (!to || !from || to === from || gates || lanesOf(from).includes(to.id)) return true;
 	return inLeap(from, to, leapOf(SHIPS[ship.shipClass]));
@@ -961,7 +977,7 @@ export const orbitalVelocity = {
 				};
 				if (!pilot) return { ...who, at: null };
 				const { shipClass, landed, jumping } = pilot.ship;
-				const lost = isDissonant(pilot.system?.id);
+				const lost = isUncharted(pilot.system?.id);
 				const at = lost
 					? { system: null, shipClass, landed: null, jumping }
 					: { system: pilot.system?.id ?? null, shipClass, landed, jumping };
@@ -1262,7 +1278,7 @@ export const orbitalVelocity = {
 			const before = account.save ?? next;
 			const reached = withMail(
 				withStrays(before, withFound(before, withDeeds(before, next, destroyed))),
-				account.tests
+				account.rights
 			);
 			const over = questOver(reached);
 			const kept = withoutLostDeals(
@@ -1383,6 +1399,7 @@ export const orbitalVelocity = {
 				const pilot = pilots.get(id);
 				return (pilot && portOf(pilot)) ?? null;
 			},
+			canReseat: (id) => hasFarHole(pilots.get(id)?.system),
 			keep(id, save) {
 				const account = accounts.get(id);
 				if (account) keep(id, account, save);
@@ -2066,6 +2083,7 @@ export const orbitalVelocity = {
 			// Giving up isn't running out of time, so it isn't counted as that.
 			const log = logged(save.log, { day: save.day, what: 'quit', name: mission.title });
 			keep(id, account, { ...settled, record: save.record, events: save.events, log });
+			lookAgain(id, account);
 		}
 
 		/** Turns down a mission someone offered, so they don't ask again this visit. */
@@ -2245,8 +2263,16 @@ export const orbitalVelocity = {
 
 		/** Works out which hidden signals there are for a pilot in a system, and tells their game. */
 		function sendSignals(id: string, account: Account, system: StarSystem): void {
-			account.signals = signalsFor(account.save!, system, Date.now());
+			account.signals = hasFarHole(system)
+				? adriftFor(account.save!, system)
+				: signalsFor(account.save!, system, Date.now());
 			room.send(id, { type: 'signals', system: system.id, signals: account.signals });
+		}
+
+		/** Looks again at what's adrift around a pilot on the far side, which depends on how far their story is. */
+		function lookAgain(id: string, account: Account): void {
+			const system = pilots.get(id)?.system;
+			if (system && hasFarHole(system)) sendSignals(id, account, system);
 		}
 
 		/** A pilot has flown up to what a hidden signal came from. */
@@ -2280,7 +2306,9 @@ export const orbitalVelocity = {
 			const pilot = pilots.get(id);
 			if (!pilot?.system || pilot.ship.landed) return;
 			const stats = pingOf(account.save!.ship);
-			if (!due(account, 'ping', stats.rest * 1000 * PING_SLACK)) return;
+			const { crew, ship } = account.save!;
+			const rest = stats.rest * (1 - crewBonus(crew, ship.shipClass, 'pings'));
+			if (!due(account, 'ping', rest * 1000 * PING_SLACK)) return;
 			room.sendAll(
 				inSystem(pilot.system).flatMap(([other]) => (other === id ? [] : [other])),
 				{ type: 'pinged', id, ping: stats }
@@ -2507,8 +2535,7 @@ export const orbitalVelocity = {
 				)
 			);
 			for (const system of flown) {
-				const often = isDissonant(system.id) ? DISSONANT.anomalies : 1;
-				const id = rollAnomaly(Math.random, dt * often);
+				const id = rollAnomaly(Math.random, dt * anomaliesIn(system.id));
 				if (id) startAnomaly(system, id);
 			}
 		}
@@ -2843,6 +2870,7 @@ export const orbitalVelocity = {
 			if (!after) return;
 			if (after.escorts !== save.escorts) return keepEscorts(id, account, after);
 			keep(id, account, after);
+			lookAgain(id, account);
 		}
 
 		/** Counts a shift at a prison colony, or lets the pilot out if they can leave that way. */
@@ -3078,6 +3106,7 @@ export const orbitalVelocity = {
 					owed: [],
 					sealedAt: 0,
 					tests: inSandbox || player.rights.includes('test'),
+					rights: player.rights,
 					taken: new Set<string>(),
 					offered: new Map<string, MissionOffer>(),
 					met: [],
@@ -3310,7 +3339,7 @@ export const orbitalVelocity = {
 					previous &&
 					!returned &&
 					!account.reconnected &&
-					!canMove(previous, system, account.tests, account.save.licenses)
+					!canMove(previous, system, account.tests, account.save)
 				) {
 					if (due(account, 'astray', ASTRAY_GAP)) room.send(player.id, { type: 'astray' });
 					return;
@@ -3324,7 +3353,7 @@ export const orbitalVelocity = {
 					shipOf(account, previous, update),
 					update.gratis === true
 				);
-				const ship = readShip(update, system, previous?.ship, own, account.save.crew, !!sandbox);
+				const ship = readShip(update, system, previous?.ship, own, account.save, !!sandbox);
 				if (!ship) return;
 
 				if (previous?.system) changed.add(previous.system);
@@ -3367,7 +3396,7 @@ export const orbitalVelocity = {
 						record: counted(account.save.record, { jumps: 1 })
 					});
 					const spilled = spill(player.id, after.spilled);
-					const met = isDissonant(system.id)
+					const met = isUncharted(system.id)
 						? null
 						: !sandbox && Math.random() < ALLIES.chance
 							? allyEvent(Math.random, system, account.save)

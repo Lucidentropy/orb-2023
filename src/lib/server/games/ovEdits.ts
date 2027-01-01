@@ -3,6 +3,7 @@ import {
 	editFields,
 	isEditKind,
 	mayBe,
+	mayEdit,
 	ownValue,
 	recordsOn,
 	setGameEdits
@@ -15,6 +16,7 @@ import type {
 	EditKind,
 	EditValue,
 	GameEdit,
+	OvRights,
 	PastEdit,
 	ShipClassId
 } from '$lib/types/orbitalVelocity';
@@ -118,9 +120,10 @@ export function stories(admin: boolean): Record<string, string> {
 export async function saveEdit(
 	given: { kind: unknown; id: unknown; field: unknown; value: unknown },
 	by: string | null,
-	admin: boolean
+	rights: Pick<OvRights, 'text' | 'tune' | 'admin'>
 ): Promise<(Omit<GameEdit, 'value'> & { value: EditValue | null }) | null> {
 	const { kind, id, value } = given;
+	const { admin } = rights;
 	if (!isEditKind(kind) || typeof id !== 'string') return null;
 	await runMigrations();
 	const field = editFields(kind, id).find(({ path }) => path === given.field);
@@ -128,6 +131,7 @@ export async function saveEdit(
 	if (!admin && (field.hidden || !isOpen(kind, id))) return null;
 	if (admin && kind === 'story' && !isPage(id)) return null;
 	const was = ownValue(kind, id, field.path);
+	if (!mayEdit(kind, was, rights)) return null;
 	const kept = value === was || value === '' ? null : value;
 	await sql`
 		INSERT INTO ov_edits (kind, record, field, value, was, changed_by)

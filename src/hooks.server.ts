@@ -87,7 +87,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     if (isOwnerPath(event.route.id ?? '') && !isOwner(event)) return notFound(event);
     if (isLocalOnlyPath(event.route.id ?? '') && !isLocalhostRequest(event)) return notFound(event);
     if (pathname === SANDBOX_PATH && !isLocalhostRequest(event)) return notFound(event);
-    if ((event.route.id === SHIP_CREATOR_PATH || event.route.id === SHIP_STUDIO_PATH) && !ovRights(event).create) return notFound(event);
+    if ((event.route.id === SHIP_CREATOR_PATH || event.route.id === SHIP_STUDIO_PATH) && !ovRights(event).tune) return notFound(event);
     const needed = pathPermission(event.route.id ?? '');
     if (needed && !isLocalhostRequest(event) && !can(event.locals.user, needed)) return notFound(event);
     if (event.route.id === '/api/wow/character/refresh' && !isLocalRequest(event)) return notFound(event);

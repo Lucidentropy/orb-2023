@@ -86,7 +86,7 @@
 	import { withCraftLost } from '$lib/data/orbitalVelocity/craftLost';
 	import { contrabandOf, hushedCargo, SHAKEDOWN, shakedownPay } from '$lib/data/orbitalVelocity/shakedown';
 	import { BattleHardened } from '$lib/orbitalVelocity/battleHardened';
-	import { canTow, drawIn, GEAR_PACE, hulkMass, hulkName, salvageLeft, SALVAGE } from '$lib/data/orbitalVelocity/salvage';
+	import { canTow, drawIn, GEAR_PACE, hulkMass, hulkName, missingPieces, salvageLeft, SALVAGE } from '$lib/data/orbitalVelocity/salvage';
 	import { crewOf, SHIP_ACCENTS, SHIPS, strengthOf } from '$lib/data/orbitalVelocity/ships';
 	import { matchingPreset, PRESETS, RADAR_RANGE_ORDER } from '$lib/data/orbitalVelocity/options';
 	import {
@@ -383,8 +383,16 @@
 	import { canFish, FISHING } from '$lib/data/orbitalVelocity/fishing';
 	import { BACK_ENTRY, onBackEntry } from './backEntry';
 	import { BeaconField } from './beacons';
-	import { SignalTracker } from './signals';
+	import { LOST_SHIP, SignalTracker } from './signals';
 	import { SIGNAL_KINDS } from '$lib/data/orbitalVelocity/signals';
+	import {
+		FAR_SIDE,
+		hasFarHole,
+		isFarSide,
+		isUncharted,
+		PATHFINDER,
+		wayThrough
+	} from '$lib/data/orbitalVelocity/farSide';
 	import { Flags } from './flags';
 	import BeaconWindow from './BeaconWindow.svelte';
 	import { Probes } from './probes';
@@ -466,13 +474,16 @@
 		canPick,
 		DISSONANT,
 		drainIn,
+		easedIn,
 		isDissonant,
+		isSettled,
 		LIVABLE,
 		perilDamage,
 		PERILS,
 		placeIn,
 		sectorOf
 	} from '$lib/data/orbitalVelocity/dissonant';
+	import { greetingIn } from '$lib/data/orbitalVelocity/systems/dissonant';
 	import { isUp, whaleAt, whaleIn } from '$lib/data/orbitalVelocity/whale';
 	import {
 		carriesContraband,
@@ -543,7 +554,7 @@
 	import { takeEarlyStart } from './earlyStart';
 	import { loadPrices, rememberPrices, type SeenMarket } from './knownPrices';
 	import { factionOf, regionOf } from '$lib/data/orbitalVelocity/regions';
-	import { isNoticed, relicOf } from '$lib/data/orbitalVelocity/relics';
+	import { isBeacon, isNoticed, recordingOf, relicOf } from '$lib/data/orbitalVelocity/relics';
 	import { setSharedEdits } from '$lib/data/orbitalVelocity/gameEdits';
 	import { setRoamers } from '$lib/data/orbitalVelocity/roamers';
 	import { ImpactFlares, showImpact } from './impacts';
@@ -660,9 +671,7 @@
 	const jumpOuts = new JumpOuts();
 	const jumpRipples = new JumpRipples();
 	const dissonance = new Dissonance();
-	const perils = new Perils(Math.random, () =>
-		isResilient(ownShip.shipClass) ? DISSONANT.resilient.spacing : 1
-	);
+	const perils = new Perils(Math.random, () => eased().spacing);
 	const nebulaWeather = new NebulaWeatherNow();
 	const mist = new MistSight();
 	const LANDING_SECONDS = 0.4;
@@ -1675,7 +1684,7 @@
 			range: RANGE_TITLES[options.current.radarRange],
 			ping: {
 				title: padWords('Radar ping (R)'),
-				text: `Sends out a wave that finds cloaked ships and hidden signals. Everyone nearby sees it. It’s ready again after ${Math.round(pingOf(ownShip).rest)} seconds, when the ring is full.`
+				text: `Sends out a wave that finds cloaked ships and hidden signals. Everyone nearby sees it. It’s ready again after ${Math.round(pingWait())} seconds, when the ring is full.`
 			}
 		};
 	});
@@ -3116,7 +3125,7 @@
 		combat.feuds = !sandbox || !!sandboxNow?.law;
 		showHits(combat.step(dt, fighting, foe, shots.flying(), scene.asteroids, ships));
 		combat.keep((id) => traders.has(id));
-		const lost = isDissonant(system.id);
+		const lost = isUncharted(system.id);
 		const raid = !!sandboxNow?.raid;
 		const room = raid ? combat.squadsOut < HUNTER_RAID.squads : !combat.hunting;
 		const arrival = hunted.step(
@@ -3162,7 +3171,7 @@
 		for (const { id, ships: wanted, shipsDone, hunter, hunterDone } of holdings.missions) {
 			if (wanted && !shipsDone && wanted.system === system.id)
 				bringSquad(`target:${id}`, wanted.squad, wanted.name, true);
-			if (!hunter || hunterDone || isDissonant(system.id)) continue;
+			if (!hunter || hunterDone || isUncharted(system.id)) continue;
 			if (!hunterPlans.has(id))
 				hunterPlans.set(
 					id,
@@ -4568,6 +4577,12 @@
 		const { name, role, quote, helmet } = CREW[id];
 		const seated = aboard(holdings.crew, ownShip.shipClass).includes(id);
 		const joins = `${name} (${role.toLowerCase()}) has joined your crew`;
+		if (!seated && hasFarHole(system)) {
+			addNews(`${joins}. “${quote}”`);
+			panel = 'status';
+			statusTab = 'crew';
+			return notify(`Give ${name} a crew seat, and you can fly back into the black hole`);
+		}
 		const text = seated ? joins : `${joins}, but every seat is taken for now`;
 		if (panel === 'hail' && hail?.boarded) hail = { ...hail, helmet, text: quote, note: text };
 		else addNews(`${text}. “${quote}”`);
@@ -4989,9 +5004,9 @@
 			if (condition.derelict) return reply(NO_POWER);
 			return hailPort(target);
 		}
-		if (!targetShip && target && relicOf(target)) {
+		if (!targetShip && target && recordingOf(target)) {
 			if (condition.derelict) return reply(NO_POWER);
-			return hailRelic(target);
+			return hailRecording(target);
 		}
 		if (!targetShip && target) return reply(condition.derelict ? NO_POWER : silenceFrom(target));
 		const ship = shown.find(([id]) => id === targetShip)?.[1];
@@ -5180,9 +5195,10 @@
 						? { label: 'Stop matching speed', action: () => stopMatching(object) }
 						: { label: 'Match Speed', action: () => matchSpeed(object) }
 				);
-			if (object.landable || object.gateway)
+			const { gateway } = asGate(object);
+			if (object.landable || gateway)
 				items.push({
-					label: object.gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
+					label: gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
 					action: () => pickLanding(object)
 				});
 			if (canSurvey(object) && effectsOf(ownShip).probes)
@@ -5783,9 +5799,10 @@
 		else if (object) {
 			if (answers(object))
 				items.push({ label: 'Hail', icon: RADIAL_ICONS.hail, action: hailTarget });
-			if (object.landable || object.gateway)
+			const { gateway } = asGate(object);
+			if (object.landable || gateway)
 				items.push({
-					label: object.gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
+					label: gateway ? 'Enter' : object.kind === 'station' ? 'Dock' : 'Land',
 					icon: RADIAL_ICONS.land,
 					action: () => pickLanding(object)
 				});
@@ -5989,9 +6006,29 @@
 		if (place) otherShuttles.set(id, { place, up: !landed, at: time.now() });
 	}
 
+	/** What a black hole does for this pilot, or null for anything they can't fly into. */
+	const holeWay = (object: SystemObject) =>
+		wayThrough(object, { missions: holdings.missions, crew: holdings.crew, ship: ownShip });
+
+	/** An object as the pilot finds it: a black hole they can fly into is a gateway. */
+	function asGate(object: SystemObject): SystemObject {
+		const way = object.gateway ? null : holeWay(object);
+		if (!way) return object;
+		const { exit } = way;
+		if (!sandbox) return { ...object, gateway: exit };
+		const other = system.objects.some(({ id }) => id === exit.object) ? exit.object : object.id;
+		return { ...object, gateway: { system: system.id, object: other } };
+	}
+
+	/** The closest place to land at or fly into. */
+	function closestWayIn(): SystemObject | null {
+		const closest = closestLandable(system.objects.map(asGate), me);
+		return system.objects.find(({ id }) => id === closest?.id) ?? null;
+	}
+
 	/** How much farther than usual the ship can land from. Gateways are always entered up close. */
 	function reachFor(object: SystemObject): number {
-		if (object.gateway) return 0;
+		if (asGate(object).gateway) return 0;
 		return sizeClassOf(SHIPS[shipClass]).landingReach * statsOf(ownShip).length;
 	}
 
@@ -6102,9 +6139,11 @@
 	function askOrLand() {
 		stopOnward();
 		if (canDecideToLand()) {
-			if (!target?.landable && !target?.gateway) {
+			if (!target?.landable && !(target && asGate(target).gateway)) {
 				autopilot = follow = null;
-				const closest = closestLandable(system.objects, me);
+				const closest = closestWayIn();
+				if (isBeacon(target))
+					reply(`You can’t land on the beacon.${closest ? ` ${closest.name} has a pad.` : ''}`);
 				aimAt(closest);
 				if (closest && mustAsk(closest)) askToLand(closest);
 				return;
@@ -6128,6 +6167,7 @@
 	function land() {
 		if (jump) return;
 		if (condition.derelict) return reply(NO_POWER);
+		const way = target && asGate(target);
 		autopilot = follow = null;
 		if (shuttle) return;
 		if (port) {
@@ -6140,12 +6180,13 @@
 			leaveTable();
 			refused = '';
 		} else if (
-			(target?.landable || target?.gateway) &&
+			target &&
+			(target.landable || way?.gateway) &&
 			approach(target, me, reachFor(target)) !== 'far'
 		) {
-			const occluded = isOccluded(target, system.objects);
+			const occluded = !way?.gateway && isOccluded(target, system.objects);
 			if (!occluded && approach(target, me, reachFor(target)) === 'fast') return;
-			if (target.gateway) return enterGate(target);
+			if (way?.gateway) return enterGate(way);
 			const refusal = refusalOf(target);
 			if (refusal) return notify(refusal, 'alert');
 			if (occluded) return flyTo(target, true);
@@ -6166,8 +6207,8 @@
 				retro: false,
 				landed: target.id
 			});
-		} else if (target?.landable || target?.gateway) flyTo(target, true);
-		else aimAt(closestLandable(system.objects, me));
+		} else if (target && (target.landable || way?.gateway)) flyTo(target, true);
+		else aimAt(closestWayIn());
 	}
 
 	/** Out of port at once, without taking off. */
@@ -6212,6 +6253,14 @@
 	function enterGate(gate: SystemObject) {
 		const missing = licenseMissing('gates', gate.id, holdings.licenses, shipClass);
 		if (missing) return notify(`${gate.name} only lets through pilots with the ${missing.name}`);
+		const blocked = holeWay(gate)?.blocked;
+		if (blocked) {
+			if (PATHFINDER in holdings.crew.days) {
+				panel = 'status';
+				statusTab = 'crew';
+			}
+			return notify(blocked, 'alert');
+		}
 		const exits = exitsOf(gate);
 		if (gate.adrift) return goThrough(gate, exits[Math.floor(Math.random() * exits.length)]);
 		if (exits.length < 2) return goThrough(gate, exits[0]);
@@ -6263,8 +6312,8 @@
 
 	/** Starts loading the other side of a gateway that the ship is headed for. */
 	function nearGate() {
-		if (jump || !target?.gateway || distanceTo(target, me) > GATE_PRELOAD) return;
-		const exits = exitsOf(target);
+		if (jump || !target || distanceTo(target, me) > GATE_PRELOAD) return;
+		const exits = exitsOf(asGate(target));
 		if (target.adrift || exits.length !== 1) return;
 		const to = findSystem(exits[0].system);
 		if (to) prepare(to);
@@ -6855,18 +6904,18 @@
 	}
 
 	const answers = (place: SystemObject) =>
-		!!relicOf(place) || (place.landable && !place.gateway && !!portFaction(place, system));
+		!!recordingOf(place) || (place.landable && !place.gateway && !!portFaction(place, system));
 
-	function hailRelic(place: SystemObject) {
-		const relic = relicOf(place);
-		if (!relic) return;
+	function hailRecording(place: SystemObject) {
+		const recording = recordingOf(place);
+		if (!recording) return;
 		hail = {
 			id: `relic:${place.id}`,
 			port: place,
 			name: place.name,
-			detail: relic.detail,
-			text: relic.says,
-			options: relic.asks.map(({ label, answer }) => ({
+			detail: recording.detail,
+			text: recording.says,
+			options: recording.asks.map(({ label, answer }) => ({
 				label,
 				calm: true,
 				action: () => {
@@ -7468,9 +7517,8 @@
 		const { storm } = NEBULA_WEATHER;
 		const left = Math.max(0, health - most.health * storm.spares);
 		const weak = !!cloudsOf(system)?.mix;
-		const tough = isResilient(ownShip.shipClass) ? DISSONANT.resilient.damage : 1;
 		const damage = weak
-			? perilDamage(condition.hull) * SECTOR_STORM.damage * tough
+			? perilDamage(condition.hull) * SECTOR_STORM.damage * eased().damage
 			: shield > 0
 				? most.shield * storm.shield
 				: most.health * storm.hull;
@@ -7537,7 +7585,7 @@
 		if (malfunctions.down('radar')) return reply(SYSTEM_DOWN.radar);
 		if (pingRest > 0) return reply(`The next ping is ready in ${Math.ceil(pingRest)} s`);
 		const stats = pingOf(ownShip);
-		pingRest = stats.rest;
+		pingRest = pingWait();
 		pings.send(myId, me, stats);
 		signals.ping(me, stats);
 		sendToServer({ type: 'ping' });
@@ -7917,7 +7965,7 @@
 	}
 
 	function explore(id: string) {
-		if (explored.includes(id) || id === ARENA_SYSTEM.id || isDissonant(id)) return;
+		if (explored.includes(id) || id === ARENA_SYSTEM.id || isUncharted(id)) return;
 		explored.push(id);
 		if (trial || sandbox) return;
 		try {
@@ -8218,15 +8266,23 @@
 			prisonWatch.enter(system.id, true);
 		} else if (jump.phase === 'done') {
 			const lost = isDissonant(system.id);
+			const far = isFarSide(system.id);
 			if (!lost)
 				notify(
 					jump.gated
-						? `Out of the gateway, in the ${system.name} system`
+						? `Out of the ${far || isFarSide(jump.from.id) ? 'black hole' : 'gateway'}, in the ${system.name} system`
 						: `Welcome to the ${system.name} system`
 				);
+			if (far)
+				notify(
+					holdings.missions.some(({ rescue, rescued }) => rescue && !rescued)
+						? 'None of these stars are on your map. Send out radar pings (R, or click Ping) from a few spots to find the ship you’re looking for'
+						: 'None of these stars are on your map'
+				);
+			greetFromBeacon();
 			const weather = cloudsOf(system)?.weather;
 			if (weather && !lost) notify(NEBULA_NOTES[weather].arrival);
-			if (hasBlackHole(system) && !lost)
+			if (hasBlackHole(system) && !lost && !far)
 				notify(
 					'Captain, a stellar anomaly is bending the light in this system. Don’t trust your eyes here. You may need your sensors to navigate.'
 				);
@@ -8720,7 +8776,11 @@
 		while (wake.length > 1 && wake[1].at <= now - ECHO_DELAY * 1000) wake.shift();
 	}
 
-	const dissonantId = () => (sandboxNow?.sector ? placeIn(sandboxNow.sector) : system.id);
+	const dissonantId = () =>
+		sandboxNow?.sector ? placeIn(sandboxNow.sector, sandboxNow.settled) : system.id;
+	const eased = () => easedIn(dissonantId(), isResilient(ownShip.shipClass));
+	const falseContacts = () =>
+		isResilient(ownShip.shipClass) || isSettled(dissonantId()) ? [] : dissonance.contacts;
 
 	/** Puts up the system's title on arrival and starts what it does in dissonant space, in place of whatever the last one did. */
 	function enterDissonance(arriving: boolean) {
@@ -8758,10 +8818,18 @@
 		});
 	}
 
+	/** The beacon of a settled system says hello to whoever arrives. */
+	function greetFromBeacon() {
+		const greeting = greetingIn(system);
+		if (!greeting) return;
+		const { from, text } = greeting;
+		time.hear(`${from.name}: ${text}`);
+		radio.add({ speaker: `port:${from.id}`, name: from.name, text, color: '#ffb35c', hostile: false });
+	}
+
 	function hurtByPeril(from: { x: number; y: number }) {
 		const { shield, health } = condition;
-		const share = isResilient(ownShip.shipClass) ? DISSONANT.resilient.damage : 1;
-		condition.strike(perilDamage(condition.hull) * share);
+		condition.strike(perilDamage(condition.hull) * eased().damage);
 		damageLog.accident('Cause unknown', shield - condition.shield, health - condition.health);
 		let [dx, dy] = [from.x - me.x, from.y - me.y];
 		if (!dx && !dy) [dx, dy] = [Math.random() - 0.5, Math.random() - 0.5];
@@ -9346,7 +9414,8 @@
 				inReach().some(([id]) => combat.isHostile(id) && !combat.downOf(id)));
 		if (next && (intro || menuOpen || death || inHyperspace || talking || fighting || blackout))
 			return;
-		if (next === 'dissonant-space' && (jump || dissonance.arriving)) return;
+		const entered = next === 'dissonant-space' || next === 'dissonant-settled';
+		if (entered && (jump || dissonance.arriving)) return;
 		if (next) stopOnward();
 		eventOpen = next;
 		eventRefused = '';
@@ -9632,7 +9701,7 @@
 			]
 		},
 		...(started ? [] : [{ label: 'Planet Creator', href: '/orbital-velocity/planet-creator' }]),
-		...(!started && rights.create
+		...(!started && rights.tune
 			? [{ label: 'Ship Studio', tone: 'creator' as const, href: SHIP_STUDIO_PATH }]
 			: []),
 		...(adminMenu.length ? [{ label: 'Admin', tone: 'admin' as const, items: adminMenu }] : []),
@@ -10316,7 +10385,8 @@
 		});
 	}
 
-	const pingReady = () => 1 - pingRest / pingOf(ownShip).rest;
+	const pingWait = () => pingOf(ownShip).rest * (1 - bonus('pings'));
+	const pingReady = () => 1 - pingRest / pingWait();
 
 	/** The line for fuel in the course's box. */
 	function fuelMeter(palette: HudPalette): HudMeter {
@@ -10750,7 +10820,8 @@
 	/** A ship's name on the local map. The Null's false contacts have none, so there the names of others would give those away. */
 	function nameOnMap(id: string, ship: ShipState): string | undefined {
 		const matters = id === targetShip || !traders.has(id) || isMissionShip(id);
-		if (!matters && (dissonance.sector === 'null' || !canTarget(ship))) return undefined;
+		const hides = dissonance.sector === 'null' && !isSettled(dissonantId());
+		if (!matters && (hides || !canTarget(ship))) return undefined;
 		if (!senses('cargo') || !traders.has(id)) return nameOf(id);
 		const { cargo } = bootyOf(id, ship.shipClass, factions.get(id));
 		return `${nameOf(id)} · ${cargoLine(cargo).toLowerCase()}`;
@@ -10790,8 +10861,7 @@
 						simulatedStatic ? SENSOR_STRENGTHS.static : 0
 					) *
 						(1 - staticCleared()),
-					dissonance.snow *
-						(isResilient(ownShip.shipClass) ? DISSONANT.resilient.snow : 1)
+					dissonance.snow * eased().snow
 				),
 			distortion: malfunctions.distortion,
 			ships: [
@@ -10810,7 +10880,7 @@
 						name: named ? nameOnMap(id, ship) : undefined,
 						...sensed(id, ship)
 					})),
-				...(isResilient(ownShip.shipClass) ? [] : dissonance.contacts)
+				...falseContacts()
 			],
 			ping: pings.waves.find(({ from }) => from === myId),
 			whale: whaleNow && {
@@ -10950,9 +11020,9 @@
 			if (autopilot instanceof MatchSpeed)
 				lines.push(`Matching speed with ${autopilot.object.name}`);
 			if (target) {
-				const hint = relicOf(target)
+				const hint = recordingOf(target)
 					? `${target.name} · Hail it (Y)`
-					: targetHint(target, me, system.objects, reachFor(target), mustAsk(target));
+					: targetHint(asGate(target), me, system.objects, reachFor(target), mustAsk(target));
 				if (jobPorts.has(target.id)) wanted = padWords(hint);
 				if (!brief || wanted || !hint.endsWith(' away')) lines.push(padWords(hint));
 			}
@@ -11745,6 +11815,33 @@
 					draw(camera.shipView(ship, size / depth));
 				});
 			}
+			function drawLostShip(id: string, x: number, y: number) {
+				const { shipClass, accent, angle, damage, left } = LOST_SHIP;
+				const ship = {
+					...me,
+					shipClass,
+					x,
+					y,
+					vx: 0,
+					vy: 0,
+					angle: angle + (isCalm() ? 0 : performance.now() / 60_000),
+					thrust: false,
+					boost: false,
+					retro: false,
+					landed: null,
+					jumping: false,
+					enginesLit: false
+				};
+				const gone = missingPieces(id, ships.piecesOf(id, ship).length, left);
+				ships.wreck(id, { damage, dark: true, loose: new Map(), gone, burning: 0 });
+				const light = { ...shipLightAt(system, x, y), haze: hazeOver(system, shipClass) };
+				placeShip(
+					ship,
+					1,
+					(view) => ships.draw(id, ship, 0, 0, paintFor(accent), light, [], undefined, view),
+					true
+				);
+			}
 			for (const hulk of inPort || inHyperspace ? [] : hulks.all) {
 				const ship = hulks.placeOf(hulk);
 				const [sx, sy] = onScreen(ship);
@@ -11762,6 +11859,8 @@
 					true
 				);
 			}
+			for (const { id, kind, x, y } of inPort || inHyperspace ? [] : signals.found)
+				if (kind === 'wreck') drawLostShip(id, x, y);
 			const hovered = pointer && shipUnder(pointer.x, pointer.y);
 			const guards = inPort ? [] : defenses.placed(system);
 			for (const guard of guards) {
@@ -12555,7 +12654,7 @@
 						{#snippet children(Codex)}
 							<Codex
 								admin={rights.admin}
-								creator={rights.create}
+								creator={rights.text || rights.tune}
 								local={rights.edit}
 								comments={rights.play}
 								start={codexStart}
@@ -12935,6 +13034,8 @@
 								current={system}
 								{course}
 								explorer={SHIPS[shipClass].career === 'explorer'}
+								found={holdings.dissonant.found}
+								admin={rights.admin}
 								oncourse={(to) => setRoute(to ? [to] : [])}
 								onjump={startJump}
 								onclose={toggleMap}
@@ -12949,7 +13050,9 @@
 								{route}
 								{stops}
 								{legs}
-								{explored}
+								explored={holdings.visited.includes(FAR_SIDE.system)
+									? [...explored, FAR_SIDE.system]
+									: explored}
 								{charted}
 								entrances={holdings.dissonant.found}
 								onroute={setRoute}

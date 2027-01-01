@@ -49,13 +49,18 @@ describe('Mail', () => {
 		assert.match(mailNote(['welcome', 'alpha']), /10,000 cr inside/);
 		assert.doesNotMatch(mailNote(['welcome']), /inside/);
 	});
-	test('only testers get the tester letters, whatever day it is', () => {
+	test('each right has its own letters, whatever day it is, and admins get none', () => {
 		const later = { ...pilot, day: 30 };
-		assert.deepEqual(ids(withMail(later, true).mail), ['welcome', 'tester', 'tester-careers']);
-		assert.deepEqual(ids(withMail(later).mail), ['welcome']);
-		assert.equal(withMail(NEW_PILOT, true), NEW_PILOT);
-		const had = withMail(later, true);
-		assert.equal(withMail(had, true), had);
+		const sent = (...rights) => ids(withMail(later, rights).mail);
+		assert.deepEqual(sent(), ['welcome']);
+		assert.deepEqual(sent('test'), ['welcome', 'tester', 'tester-careers']);
+		assert.deepEqual(sent('text'), ['welcome', 'editor']);
+		assert.deepEqual(sent('tune'), ['welcome', 'tuner']);
+		assert.deepEqual(sent('text', 'tune'), ['welcome', 'editor', 'tuner']);
+		assert.deepEqual(sent('test', 'text', 'tune', 'admin'), ['welcome']);
+		assert.equal(withMail(NEW_PILOT, ['test', 'text', 'tune']), NEW_PILOT);
+		const had = withMail(later, ['tune']);
+		assert.equal(withMail(had, ['tune']), had);
 	});
 	test('saves keep mail, and leave out what makes no sense', () => {
 		assert.deepEqual(readPilotSave({}).mail, []);
@@ -164,6 +169,14 @@ describe('Mail on the server', () => {
 		await after.land(null);
 		await after.land('orb-station');
 		assert.deepEqual(after.told(), ['tester', 'tester-careers']);
+	});
+	test('someone who edits and tunes is told of both letters, and an admin of neither', async () => {
+		const both = await fly({ day: 9 }, ['text', 'tune']);
+		await both.land('orb-station');
+		assert.deepEqual(both.told(), ['welcome', 'editor', 'tuner']);
+		const admin = await fly({ day: 9 }, ['test', 'text', 'tune', 'admin']);
+		await admin.land('orb-station');
+		assert.deepEqual(admin.told(), ['welcome']);
 	});
 	test('the money in a letter is paid once, when it’s first opened at a post office', async () => {
 		const one = await fly({ introduced: false });

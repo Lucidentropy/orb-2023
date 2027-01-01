@@ -21,7 +21,7 @@ import { SPECIAL_PILOTS } from './specialPilots';
 import { isAllowed, type NumberControl } from './tuning';
 import { WEAPONS } from './weapons';
 import { weaponControls } from './weaponTuning';
-import type { EditKind, EditValue, GameEdit, Weapon } from '$lib/types/orbitalVelocity';
+import type { EditKind, EditValue, GameEdit, OvRights, Weapon } from '$lib/types/orbitalVelocity';
 
 /** A field of a record that can be changed, by its path in it, such as `specs.shield`. */
 export interface EditField {
@@ -242,6 +242,20 @@ export function editFields(kind: EditKind, id: string): EditField[] {
 			}))
 	];
 }
+
+export type EditRights = Pick<OvRights, 'text' | 'tune'>;
+
+/** Whether someone may change a value: texts and numbers are separate rights, and a ship's moved parts go with the numbers. */
+export const mayEdit = (kind: EditKind, value: EditValue, { text, tune }: EditRights): boolean =>
+	kind === 'parts' || typeof value === 'number' ? tune : text;
+
+/** Whether there's anything about these records that someone may change. */
+export const hasEdits = (records: { kind: EditKind; id: string }[], rights: EditRights): boolean =>
+	records.some(({ kind, id }) =>
+		editFields(kind, id).some(
+			({ path, hidden }) => !hidden && mayEdit(kind, ownValue(kind, id, path), rights)
+		)
+	);
 
 /** Whether a field may have this value. */
 export function mayBe(field: EditField, value: unknown): value is EditValue {

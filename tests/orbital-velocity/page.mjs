@@ -19,7 +19,8 @@ const { SHIPS } = await data('ships');
 const NO_RIGHTS = {
 	play: false,
 	test: false,
-	create: false,
+	text: false,
+	tune: false,
 	admin: false,
 	edit: false,
 	accounts: false
@@ -103,6 +104,14 @@ describe('Page loading and title screen', () => {
 		storage.reset();
 		const { rights } = await visit({ id: 'four', displayName: 'Kim', flags: { OV_ACCESS: true } });
 		assert.deepEqual(rights, { ...NO_RIGHTS, play: true });
+	});
+	test('tuning and editing texts are separate', async () => {
+		storage.reset();
+		const rightsOf = async (flags) =>
+			(await visit({ id: 'five', displayName: 'Ray', flags })).rights;
+		const play = { ...NO_RIGHTS, play: true };
+		assert.deepEqual(await rightsOf({ OV_TUNER: true }), { ...play, tune: true });
+		assert.deepEqual(await rightsOf({ OV_EDITOR: true }), { ...play, text: true });
 	});
 	test('a pilot read failure keeps the account options and returns a playable default', async (t) => {
 		storage.reset();

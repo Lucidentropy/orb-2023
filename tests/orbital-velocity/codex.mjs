@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { data } from './game.mjs';
+import { api, data, database } from './game.mjs';
 
 const { codexSections } = await data('codex');
 const { activeEdits, currentValue, editFields, mayBe, setGameEdit, setGameEdits } =
@@ -16,6 +16,8 @@ const { SYSTEMS } = await data('systems/index');
 const { relicOf } = await data('relics');
 const { ELITES } = await data('elites');
 const { shipPrice } = await data('prices');
+
+const edits = await api('edits');
 
 const HOME = SYSTEMS[0].id;
 const all = codexSections({ admin: true, dates: null, explored: [HOME] });
@@ -266,6 +268,50 @@ describe('changes made in the Codex', () => {
 		]);
 		assert.equal(SHIPS.shuttle.id, before);
 		assert.deepEqual(activeEdits(), []);
+	});
+
+	test('are texts for editors and numbers for tuners, on the server too', async () => {
+		const put = async (flags, body) => {
+			database.reset();
+			const url = new URL('https://example.invalid/api/orbital-velocity/edits');
+			const { status } = await edits.PUT({
+				url,
+				request: new Request(url, {
+					method: 'PUT',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify(body)
+				}),
+				locals: { user: { id: JSON.stringify(flags), role: 'member', flags } },
+				getClientAddress: () => '192.0.2.1',
+				fetch: async () => new Response('Missing', { status: 404 })
+			});
+			const saved = database.writes.length;
+			setGameEdits([]);
+			return [status, saved];
+		};
+		const texts = [
+			{ kind: 'maker', id: 'meridian', field: 'description', value: 'They build ships.' },
+			{ kind: 'ship', id: 'shuttle', field: 'name', value: 'Van' },
+			{ kind: 'story', id: 'goods:water', field: 'story', value: 'Wet.' }
+		];
+		const numbers = [
+			{ kind: 'ship', id: 'shuttle', field: 'specs.shield', value: 100 },
+			{ kind: 'good', id: 'water', field: 'base', value: 99 },
+			{ kind: 'parts', id: 'shuttle', field: 'moves', value: 'abc:0,0,1' }
+		];
+		for (const body of texts) {
+			assert.deepEqual(await put({ OV_EDITOR: true }, body), [200, 1], body.kind);
+			assert.deepEqual(await put({ OV_TUNER: true }, body), [400, 0], body.kind);
+		}
+		for (const body of numbers) {
+			assert.deepEqual(await put({ OV_EDITOR: true }, body), [400, 0], body.kind);
+			assert.deepEqual(await put({ OV_TUNER: true }, body), [200, 1], body.kind);
+		}
+		for (const body of [...texts, ...numbers]) {
+			assert.deepEqual(await put({ OV_ADMIN: true }, body), [200, 1], body.kind);
+			assert.deepEqual(await put({ OV_TESTER: true }, body), [404, 0], body.kind);
+		}
+		database.reset();
 	});
 
 	test('cover every weapon in the game', () => {

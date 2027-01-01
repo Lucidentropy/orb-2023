@@ -914,7 +914,7 @@ export interface Beacon {
 	at: number;
 }
 
-export type SignalKind = 'artifact' | 'strongbox' | 'recorder';
+export type SignalKind = 'artifact' | 'strongbox' | 'recorder' | 'wreck' | 'equipment';
 
 /** Something adrift that only shows once the pilot has tracked it down with pings. */
 export interface Signal {
@@ -2681,8 +2681,10 @@ export interface OvRights {
 	play: boolean;
 	/** Testing bypasses: swapping and refitting ships anywhere, special ships, skipping a course. */
 	test: boolean;
-	/** Saving new content, such as star systems. */
-	create: boolean;
+	/** Changing names, descriptions and other texts. */
+	text: boolean;
+	/** Changing prices, stats and other numbers, and ships' looks. */
+	tune: boolean;
 	/** Admin views, such as each ship's purpose. */
 	admin: boolean;
 	/** The editors, which write the game's source files, so only on the dev machine. */
@@ -2825,7 +2827,7 @@ export interface PilotSave {
 	runs: Partial<Record<RunId, number>>;
 	/** The IDs of the systems the pilot has been to. */
 	visited: string[];
-	/** The IDs of the first systems past the ways into dissonant space that the pilot has been to, and whether they've been told where they are. */
+	/** The IDs of the first systems past the ways into dissonant space and the settled ones there that the pilot has been to, and whether they've been told where they are. */
 	dissonant: { found: string[]; told: boolean };
 	/** The country the player is from, or null if they haven't said. Others only see it when they raise its flag. */
 	country: CountryId | null;
@@ -2868,6 +2870,13 @@ export type StoryEventId =
 	| 'artifact-found'
 	| 'recorder-found'
 	| 'dissonant-space'
+	| 'dissonant-settled'
+	| 'wreck-found'
+	| 'stranger-asks'
+	| 'pathfinder-stays'
+	| 'equipment-found'
+	| 'farcall-tracker'
+	| 'farcall-thanks'
 	| AllyEventId
 	| EncounterEventId;
 
@@ -3033,6 +3042,8 @@ export type LetterId =
 	| 'alpha'
 	| 'tester'
 	| 'tester-careers'
+	| 'editor'
+	| 'tuner'
 	| 'first-job'
 	| 'first-loss'
 	| 'relay'
@@ -3047,8 +3058,8 @@ export interface Letter {
 	text: string[];
 	/** Money in with it, which the pilot gets when they first open it. */
 	credits?: number;
-	/** Whether this pilot, who may be a tester, should have it by now. Left out, only a mission sends it. */
-	when?: (save: PilotSave, tester: boolean) => boolean;
+	/** Whether this pilot, with these rights, should have it by now. Left out, only a mission sends it. */
+	when?: (save: PilotSave, rights: readonly string[]) => boolean;
 }
 
 /** Thanks for issue reports that have been fixed, with the first one's number in the ID. */
@@ -3088,7 +3099,8 @@ export type CrewId =
 	| 'wes'
 	| 'cora'
 	| 'oswin'
-	| 'alder';
+	| 'alder'
+	| 'dov';
 
 export type CrewBonusId =
 	| 'reload'
@@ -3110,10 +3122,12 @@ export type CrewBonusId =
 	| 'missions'
 	| 'surveys'
 	| 'lessons'
-	| 'income';
+	| 'income'
+	| 'pings';
 
-/** How a crew member is found: in a bar, or by chance each time, and for certain by the `sure`th. */
+/** How a crew member is found: in a story, in a bar, or by chance each time, and for certain by the `sure`th. */
 export type CrewFind =
+	| { in: 'story' }
 	| {
 			in: 'bar';
 			port: string;
@@ -3218,6 +3232,8 @@ export interface IntroStep {
 	/** A quieter line under it. */
 	note?: string;
 	keys?: { actions: KeyAction[]; does: string }[];
+	/** The same with the mouse. */
+	mouse?: { how: string; does: string }[];
 	choices: IntroChoice[];
 }
 
@@ -3604,6 +3620,8 @@ export interface MissionGiver {
 	name: string;
 	/** What they look like or how they come across, in a sentence. */
 	look: string;
+	/** For those who always wear the same one. */
+	helmet?: PilotHelmet;
 }
 
 /** Someone in a bar who buys space fish. */
@@ -3618,6 +3636,11 @@ export interface FishBuyer extends MissionGiver {
 
 /** How big a kind of ship is, from the smallest to the biggest. See `SIZE_CLASSES`. */
 export type SizeClassId = 'small' | 'light' | 'medium' | 'heavy' | 'capital' | 'supercapital';
+
+/** Someone who went into a black hole, and where it is. */
+export interface MissionRescue extends MissionScan {
+	who: string;
+}
 
 /** A mission that's on offer. */
 export interface MissionOffer {
@@ -3649,6 +3672,7 @@ export interface MissionOffer {
 	tour?: MissionTour;
 	/** Losing the ship fails the mission. */
 	tow?: MissionTow;
+	rescue?: MissionRescue;
 	/** Paid at the end, in credits. */
 	pay: number;
 	/** Standing gained with a faction at the end. Failing or giving up loses half of it. */
@@ -3698,6 +3722,8 @@ export interface Mission extends MissionOffer {
 	patrolDone?: boolean;
 	/** Whether the ship to tow is hooked to the pilot's. */
 	towed?: boolean;
+	/** Whether whoever was lost is aboard. */
+	rescued?: boolean;
 	/** How many ports on the trail of a search the pilot has found. */
 	found?: number;
 	/** The sights a tour's passengers have been shown, by ID, what they've complained about, and the last day they're happy to be away. */
@@ -4652,6 +4678,7 @@ export type StationClassId =
 	| 'starbase'
 	| 'drydock'
 	| 'gate'
+	| 'beacon'
 	| RelicId;
 
 export type RelicId = 'voyager-1' | 'voyager-2' | 'voyager-3' | 'orbiter';
@@ -4678,6 +4705,10 @@ export interface Station extends SystemObjectBase, StationLook {
 	stationClass: StationClassId;
 	/** The gun platforms guarding it. */
 	defenses?: DefenseTurret[];
+	/** Who put it up, for a beacon. */
+	placedBy?: string;
+	/** Answers hails with its description, as beacons always do. */
+	recording?: boolean;
 }
 
 /**
@@ -5164,6 +5195,8 @@ export interface SandboxScene {
 	sky: SystemSky;
 	clouds: GasClouds | null;
 	sector: SectorId | null;
+	/** Whether people settled there, which makes what the sector does mild. */
+	settled: boolean;
 	view: SandboxView | null;
 	/** Leaves the player's own ship out of the picture. */
 	hidePlayer: boolean;
@@ -5386,7 +5419,7 @@ export interface WorldChanges {
 	edits: GameEdit[];
 }
 
-/** The kinds of records that creators can change in the Codex. A story is what's written for a page of it. */
+/** The kinds of records that editors and tuners can change in the Codex. A story is what's written for a page of it. */
 export type EditKind =
 	| 'ship'
 	/** Where a ship's parts have been moved to. */

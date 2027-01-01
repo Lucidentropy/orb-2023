@@ -3,10 +3,11 @@
 	import type { ComponentProps } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { dev } from '$app/environment';
+	import { page as site } from '$app/state';
 	import { codexSections } from '$lib/data/orbitalVelocity/codex';
 	import { codexLinks, type CodexPage } from '$lib/data/orbitalVelocity/codexLinks';
 	import type { CodexEntry } from '$lib/data/orbitalVelocity/codexTypes';
-	import { setStories, STORIES } from '$lib/data/orbitalVelocity/gameEdits';
+	import { hasEdits, recordsOn, setStories, STORIES } from '$lib/data/orbitalVelocity/gameEdits';
 	import type { DateBook } from '$lib/data/orbitalVelocity/dates';
 	import type { StarSystem } from '$lib/types/orbitalVelocity';
 	import CodexArticle from './CodexArticle.svelte';
@@ -130,6 +131,14 @@
 	const words = $derived(search.trim().toLowerCase());
 	const section = $derived(sections.find(({ id }) => id === page?.section));
 	const entry = $derived(page?.id ? section?.entries.find(({ id }) => id === page.id) : undefined);
+	/** Whether the open page has anything this visitor may change. */
+	const editable = $derived(
+		creator &&
+			!asPlayer &&
+			!!section &&
+			!!entry &&
+			hasEdits(recordsOn(section.id, entry), site.data.rights)
+	);
 	let scroller = $state<HTMLElement>();
 	const roomy = new MediaQuery('width >= 64rem');
 	/** Whether the admins' tools fit beside the title. */
@@ -200,7 +209,7 @@
 
 {#snippet extras()}
 	{#if admin || creator}
-		<div class="game-tone-admin flex flex-wrap gap-2">
+		<div class={[admin ? 'game-tone-admin' : 'game-tone-creator', 'flex flex-wrap gap-2']}>
 			<button
 				class="game-btn-secondary"
 				aria-pressed={asPlayer}
@@ -341,7 +350,7 @@
 							{entry}
 							{links}
 							admin={admin && !asPlayer}
-							creator={creator && !asPlayer}
+							creator={editable}
 							{comments}
 							{preview}
 							{previewWeapon}
@@ -360,7 +369,7 @@
 							{entry}
 							{links}
 							admin={admin && !asPlayer}
-							creator={creator && !asPlayer}
+							creator={editable}
 							local={local && !asPlayer}
 							{comments}
 							{preview}
@@ -385,7 +394,7 @@
 							{links}
 							backdrop={!!behind}
 							admin={admin && !asPlayer}
-							creator={creator && !asPlayer}
+							creator={editable}
 							local={local && !asPlayer}
 							{comments}
 							{preview}

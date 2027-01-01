@@ -178,8 +178,9 @@
 	type Tab = (typeof TABS)[number][0];
 	let tab = $state<Tab>('model');
 	const flying = $derived(tab === 'movement');
+	const tabs = $derived(TABS.filter(([id]) => id !== 'text' || data.text));
 	const waiting = $derived(
-		TABS.map(([id]) => id).filter((id) =>
+		tabs.map(([id]) => id).filter((id) =>
 			id === 'model' ? unsaved || hasDraft(picked, 'look') : hasDraft(picked, id)
 		)
 	);
@@ -764,7 +765,7 @@
 					</optgroup>
 				{/each}
 			</select>
-			<TuneTabs tabs={TABS} bind:tab alerts={waiting} sticky={false} />
+			<TuneTabs {tabs} bind:tab alerts={waiting} sticky={false} />
 			<div class="ml-auto flex items-center gap-1.5">
 				<button
 					class="switch-side game-btn-secondary game-btn-small"

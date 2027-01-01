@@ -17,7 +17,9 @@
 	let { onclose }: Props = $props();
 
 	const TIMEOUT_MS = 15_000;
-	const COLUMNS = OV_FLAGS.length + 1;
+	/** Labels on a pilot's page give no rights, so they aren't managed here. */
+	const SHOWN_FLAGS = OV_FLAGS.filter((flag) => !('shown' in FLAGS[flag]));
+	const COLUMNS = SHOWN_FLAGS.length + 1;
 
 	let search = $state('');
 	/** What the list was last searched for. */
@@ -130,8 +132,8 @@
 
 <GameWindow title="Users" kicker="Site owner only" tone="admin" {onclose}>
 	<p class="m-0 text-orb-muted">
-		Orbot waits {FLAG_MESSAGE_DELAY_SECONDS} seconds before messaging linked Discord accounts about OV
-		access or tester controls. Turn the flag back off to cancel.
+		Orbot waits {FLAG_MESSAGE_DELAY_SECONDS} seconds before messaging someone on Discord about a flag
+		you gave them. Turn the flag back off to cancel. OV admin never sends one.
 	</p>
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<form
@@ -172,7 +174,7 @@
 				<thead>
 					<tr class="border-b border-border-faint text-sm text-orb-subtle">
 						<th class="py-1 pr-3 font-normal" scope="col">Name</th>
-						{#each OV_FLAGS as flag (flag)}
+						{#each SHOWN_FLAGS as flag (flag)}
 							<th class="py-1 pr-3 font-normal" scope="col" title={FLAGS[flag].description}>
 								{FLAGS[flag].label}
 							</th>
@@ -203,12 +205,12 @@
 								{/if}
 							</td>
 							{#if user.role === 'owner'}
-								<td colspan={OV_FLAGS.length} class="py-2 pr-3 text-orb-muted">
+								<td colspan={SHOWN_FLAGS.length} class="py-2 pr-3 text-orb-muted">
 									Owner · full access
 								</td>
 							{:else}
 								{#key notice?.id === user.id && notice.error ? notice : null}
-									{#each OV_FLAGS as flag (flag)}
+									{#each SHOWN_FLAGS as flag (flag)}
 										<td class="py-2 pr-3">{@render flagInput(user, flag)}</td>
 									{/each}
 								{/key}

@@ -54,7 +54,7 @@ export const LETTERS: Record<LetterId, Letter> = {
 			'As a tester, you have the ability to jump to any destination on the map by right-clicking it or pressing the Tester Jump button. Avoid this feature if you want a vanilla experience.',
 			'The Report issue button is on your bottom right. Please abuse this for any trivial or serious issue you have. I can react to these quickly, they give me all the info I need to make polished improvements from your feedback, and nothing gets missed.'
 		],
-		when: ({ introduced }, tester) => introduced && tester
+		when: ({ introduced }, rights) => introduced && rights.includes('test')
 	},
 	'tester-careers': {
 		from: 'Clan Orb',
@@ -64,7 +64,33 @@ export const LETTERS: Record<LetterId, Letter> = {
 			'Buttons in purple are only there for testers. If you see one, other pilots don’t have it.',
 			'You can also see the Ship classes page. Open the Ship catalog under Star guides and select Ship classes. It shows what each ship is meant for, so if you have thoughts on how a ship should be designed, please share them.'
 		],
-		when: ({ introduced }, tester) => introduced && tester
+		when: ({ introduced }, rights) => introduced && rights.includes('test')
+	},
+	editor: {
+		from: 'Clan Orb',
+		role: 'the people making this',
+		subject: 'You’re an OV Editor',
+		text: [
+			'You can now change the names, descriptions and other texts in the game.',
+			'How: open the Codex and go to any page, such as a ship, a shipmaker or a faction. Turn off As a player at the top, then press Edit. Anything pink is an editor or tuner tool, and players don’t see it.',
+			'Each page also has a Story, which can be as long as you like.',
+			'A change is saved when you leave the field, and it’s live for everyone right away. Put back returns one text to the game’s own, and Earlier changes lists what was changed and lets you undo it. So don’t worry about breaking anything.',
+			'You can’t change prices, stats or other numbers.'
+		],
+		when: ({ introduced }, rights) => introduced && rights.includes('text')
+	},
+	tuner: {
+		from: 'Clan Orb',
+		role: 'the people making this',
+		subject: 'You’re an OV Tuner',
+		text: [
+			'You can now change the numbers in the game: prices, ship stats, weapons and more.',
+			'How: open the Codex, go to a page, turn off As a player at the top and press Edit. Pages without numbers have no Edit button. A change is saved when you leave the field. Put back returns a number to the game’s own, and Earlier changes lets you undo.',
+			'Ship Studio, on the title screen, has sliders for ships, a test flight, and tools to move parts and add wear and dirt. Nothing there counts until you press Save.',
+			'Either way, what you save is live for everyone right away, so go in small steps.',
+			'Anything pink is an editor or tuner tool, and players don’t see it. Names and texts are for editors.'
+		],
+		when: ({ introduced }, rights) => introduced && rights.includes('tune')
 	},
 	'first-job': {
 		...WILMA,
@@ -144,9 +170,10 @@ export const isLetter = (value: unknown): value is LetterId =>
 export const withLetter = (mail: ReceivedLetter[], id: LetterId, day: number): ReceivedLetter[] =>
 	mail.some((had) => had.id === id) ? mail : [...mail, { id, day, read: false }];
 
-/** A pilot's save with every letter they're due by now. */
-export function withMail(save: PilotSave, tester = false): PilotSave {
-	const due = LETTER_IDS.filter((id) => LETTERS[id].when?.(save, tester));
+/** A pilot's save with every letter they're due by now. Admins get none about what an account may do. */
+export function withMail(save: PilotSave, rights: readonly string[] = []): PilotSave {
+	const told = rights.includes('admin') ? [] : rights;
+	const due = LETTER_IDS.filter((id) => LETTERS[id].when?.(save, told));
 	const mail = due.reduce((mail, id) => withLetter(mail, id, save.day), save.mail);
 	return mail === save.mail ? save : { ...save, mail };
 }

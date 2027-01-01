@@ -8,13 +8,14 @@ export const load: PageServerLoad = async (event) => {
 	depends('orbital-velocity:view');
 	setHeaders({ 'cache-control': 'private, no-store' });
 	await freshEdits();
-	const { admin } = ovRights(event);
+	const { admin, text } = ovRights(event);
 	return {
 		fillPage: true,
 		hideHeader: cookies.get(HEADER_COOKIE) === HIDDEN_HEADER,
 		edits: gameEdits(),
 		admin,
-		/** The ships a creator may work on, or null for all of them. */
+		text,
+		/** The ships a tuner may work on, or null for all of them. */
 		ships: admin ? null : openShips()
 	};
 };

@@ -37,7 +37,7 @@ export const POST = async (event) => {
 	if (game !== 'orbital-velocity' && !inSandbox) return json({ message: 'Unknown game.' }, { status: 400 });
 	const allowed = ovRights(event);
 	if (!allowed.play || (inSandbox && !allowed.edit)) return notFound(event);
-	const rights = (['test', 'create', 'admin', 'edit'] as const).filter((right) => allowed[right]);
+	const rights = (['test', 'text', 'tune', 'admin', 'edit'] as const).filter((right) => allowed[right]);
 
 	const { user } = event.locals;
 	if (!user && (body.guest !== true || !isLocalhostRequest(event)))

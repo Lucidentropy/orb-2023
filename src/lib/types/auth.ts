@@ -14,7 +14,7 @@ export function roleAtLeast(role: Role | null | undefined, min: Role): boolean {
 /**
  * `admin.view` opens the admin pages, `admin.manage` also runs their actions and `admin.personal`
  * shows emails and IPs on them, which are masked otherwise. `ov.*` are Orbital Velocity's: playing
- * it, testing bypasses, saving new content and its editors.
+ * it, testing bypasses, changing its texts, changing its numbers and its admin tools.
  */
 export const PERMISSIONS = [
 	'admin.view',
@@ -22,7 +22,8 @@ export const PERMISSIONS = [
 	'admin.personal',
 	'ov.play',
 	'ov.test',
-	'ov.create',
+	'ov.text',
+	'ov.tune',
 	'ov.admin'
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -54,13 +55,19 @@ export const FLAGS = {
 	},
 	OV_ADMIN: {
 		label: 'OV admin',
-		description: 'Orbital Velocity: everything a creator and tester can do, plus the editors.',
-		grants: ['ov.play', 'ov.test', 'ov.create', 'ov.admin']
+		description: 'Orbital Velocity: everything a tester, tuner and editor can do, plus the admin tools.',
+		grants: ['ov.play', 'ov.test', 'ov.text', 'ov.tune', 'ov.admin']
 	},
-	OV_CREATOR: {
-		label: 'OV creator',
-		description: 'Orbital Velocity: plays it and can save new content, such as star systems.',
-		grants: ['ov.play', 'ov.create']
+	OV_TUNER: {
+		label: 'OV tuner',
+		description:
+			'Orbital Velocity: plays it and can change its balance, such as prices and ship stats, and how ships look.',
+		grants: ['ov.play', 'ov.tune']
+	},
+	OV_EDITOR: {
+		label: 'OV editor',
+		description: 'Orbital Velocity: plays it and can change names, descriptions and other texts in it.',
+		grants: ['ov.play', 'ov.text']
 	},
 	OV_TESTER: {
 		label: 'OV tester',
