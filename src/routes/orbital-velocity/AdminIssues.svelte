@@ -182,7 +182,7 @@
 						{:else}
 							<details class="group">
 								<summary
-									class="flex cursor-pointer list-none items-center gap-2 text-orb-muted hover:text-white"
+									class="flex cursor-pointer list-none items-center gap-2 text-orb-highlight hover:text-white"
 								>
 									<span class="text-(--orb-success)" aria-hidden="true">✓</span>
 									<span class="min-w-0 wrap-anywhere">{report.summary}</span>

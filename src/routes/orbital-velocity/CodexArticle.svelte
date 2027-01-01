@@ -204,7 +204,7 @@
 					<dl class="figures-grid m-0 grid gap-2">
 						{#each entry.science.numbers.map( (line) => line.split(/: (.*)/) ) as [label, value] (label)}
 							<div class="game-well px-3 py-2">
-								{#if value}<dt class="text-orb-muted">{label}</dt>{/if}
+								{#if value}<dt class="text-orb-highlight">{label}</dt>{/if}
 								<dd class="m-0 text-white">{value || label}</dd>
 							</div>
 						{/each}
@@ -329,7 +329,7 @@
 
 	.figures th {
 		border-bottom-color: var(--orb-border);
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 		font-family: var(--font-display);
 		font-size: 0.875rem;
 		font-weight: 400;

@@ -223,7 +223,7 @@
 	.contents-group h3 {
 		margin-inline: var(--game-gap-sm);
 		margin-block-end: var(--game-gap-xs);
-		color: var(--orb-muted);
+		color: var(--game-heading);
 	}
 
 	.contents-group button {

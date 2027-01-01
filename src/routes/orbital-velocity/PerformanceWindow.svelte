@@ -100,7 +100,7 @@
 	<dl class={['m-0 grid gap-x-5 text-sm', columns]}>
 		{#each rows as [label, value] (label)}
 			<div class="flex items-baseline justify-between gap-2">
-				<dt class="truncate text-orb-muted first-letter:uppercase">{label}</dt>
+				<dt class="truncate text-orb-highlight first-letter:uppercase">{label}</dt>
 				<dd class="m-0 whitespace-nowrap text-white tabular-nums">{value}</dd>
 			</div>
 		{/each}

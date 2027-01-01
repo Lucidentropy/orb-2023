@@ -23,7 +23,7 @@
 	]}
 >
 	{#each stats as { label, value, most, unit = '', was } (label)}
-		<dt class="text-orb-muted">{label}</dt>
+		<dt class="text-orb-highlight">{label}</dt>
 		<dd class="m-0"><Meter {value} {most} {was} /></dd>
 		<dd class="m-0 text-right text-white tabular-nums">{value.toLocaleString('en-US')}{unit}</dd>
 		{#if compared}

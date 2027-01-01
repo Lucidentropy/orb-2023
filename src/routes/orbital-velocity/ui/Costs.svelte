@@ -46,7 +46,7 @@
 	}
 
 	dt {
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 	}
 
 	dd {

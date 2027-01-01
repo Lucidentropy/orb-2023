@@ -83,7 +83,7 @@
 		border-radius: 0;
 		background: none;
 		outline: none;
-		color: var(--orb-subtle);
+		color: var(--orb-highlight);
 		font-size: 0.75rem;
 		letter-spacing: 0.08em;
 		/* A dark edge, so it can be read over a bright planet. */

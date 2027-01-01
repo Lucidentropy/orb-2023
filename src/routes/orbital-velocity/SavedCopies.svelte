@@ -28,7 +28,7 @@
 {#if copies.length}
 	<section class="flex flex-col gap-0.5">
 		<h3 class="game-heading">Copies of your pilot</h3>
-		<p class="m-0 text-sm text-orb-subtle">
+		<p class="m-0 text-sm text-(--orb-subtle)">
 			This browser keeps one for each of the last few days you played. If you lose progress, send
 			one in and tell an admin. They can put it back
 		</p>
@@ -36,7 +36,7 @@
 			<div class="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1">
 				<span class="text-orb-highlight">
 					{when(at)}
-					{#if name}<span class="block text-sm text-orb-subtle">From {name}</span>{/if}
+					{#if name}<span class="block text-sm text-(--orb-subtle)">From {name}</span>{/if}
 				</span>
 				<button
 					class="game-btn-secondary game-btn-small"
@@ -51,7 +51,7 @@
 		{#if problem}
 			<p class="m-0 text-sm text-danger" role="alert">{problem}</p>
 		{:else if sent}
-			<p class="m-0 text-sm text-orb-highlight" role="status">
+			<p class="m-0 text-sm text-(--orb-muted)" role="status">
 				Got it. Nothing changes until an admin puts it back. Sending in another one replaces it
 			</p>
 		{/if}

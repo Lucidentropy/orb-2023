@@ -48,10 +48,10 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 
 | Role | Token | Value | Tailwind |
 | --- | --- | --- | --- |
-| Names, values, titles, whatever is on | white | `#fff` | `text-white` |
-| Reading text, lines that light up | `--orb-highlight` | `#66ccff` | `text-orb-highlight` |
-| Secondary text, labels of settings | `--orb-muted` | highlight toward gray | `text-orb-muted` |
-| Metadata, units, captions | `--orb-subtle` | dimmer still | `text-orb-subtle` |
+| Values, titles, whatever is on | white | `#fff` | `text-white` |
+| Names of settings and values, tabs, reading text, lines that light up | `--orb-highlight` | `#66ccff` | `text-orb-highlight` |
+| Notes, anything only read beside something else | `--orb-muted` | light gray | `text-orb-muted` |
+| Metadata, units | `--orb-subtle` | darker gray | `text-orb-subtle` |
 | Text in fields, links | `--orb-link` | `#c1e6ff` | |
 | Lines | `--orb-border-faint`, `--orb-border`, `--orb-border-strong` | highlight at 15, 40 and 80% | `border-border-faint` … |
 | Window surface, solid so that nothing underneath shows through | `--game-panel` | `--orb-bg-deep` (`#02070e`) | |
@@ -71,7 +71,8 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 | Tools only testers have | `--game-tester` | `#c77dff` | `game-tone-tester` |
 | Tools only admins have, or only the dev machine | `--game-admin` | `#ff9a4d` | `game-tone-admin` |
 | The Sandbox window's second color | `--game-tool` | `#f2c98a` | |
-| Section headings | `--game-heading` | white | |
+| Section headings | `--game-heading` | `--game-accent` | `text-(--game-heading)` |
+| The warm color beside the blue: section headings, the open tab | `--game-accent` | `#e8b45a` | `text-(--game-accent)` |
 | Edge and fill of whatever is on | `--game-on` | `--orb-highlight` | |
 | Solid buttons, picked tiles | `--game-solid` | `--orb-highlight` | |
 | Text on them | `--game-solid-ink` | `#04121f` | |
@@ -83,10 +84,12 @@ Rules:
 - Blue is the interface. Other colors always mean something: green is a course or something friendly, yellow is a mission, red is danger, amber is caution, and the instrument colors below belong to their bars.
 - **Choices show how they go down.** Where a player picks between things to do to or say to someone, friendly ones are green (`--orb-success`), hostile ones red (`--orb-danger`), and business and anything neutral stays blue. Color only the edge, icon and small line (`game-tile-friendly`, `game-tile-hostile`), never the whole box, and keep the wording clear without the color. Do this in anything new, and in older windows as they’re worked on.
 - **Names have colors.** Special captains are periwinkle, elite captains pink and other players teal, wherever their names show in flight (`names.ts`). Use none of them for anything else outside the card game.
+- The warm gold (`--game-accent`) is for section headings and the open tab, everywhere. Headings over a picture, as on the landing screen, are white. The large tabs of a place (`PlaceTabs`) show the open one with a gold line, a gold icon and a faint tint, never a solid fill. Keep it off buttons, links and anything else that’s picked or on, which stay blue, and don’t use it for cautions.
 - White is for the thing being looked at or the state that's on. If everything is white, nothing is.
 - **Tester tools are purple, creator tools pink and admin tools orange, everywhere.** Everything only they can see gets the color, so it's plain at a glance that players don't have it. Pink is for what creators use to edit or update the game, such as Ship Studio and the Codex's Edit, and ranks between the other two. `game-tone-tester`, `game-tone-creator` or `game-tone-admin` on a button, or around a few controls, changes the lines, text and fills inside. Entries in `RadialMenu`, `SpaceMenu` and `MainMenu` take a `tone`, and so does `GameWindow`, which colors only its kicker and streak, so what's in it still reads as usual. Something several have goes by who it's meant for. Never use them for anything players have.
-- The Sandbox window (`game-sandbox`) is the one place with a second color. Sand is for headings and whatever is on, gray for labels, and blue only for what can be pressed.
-- Report an issue (`ReportIssue.svelte`) tries out a clearer split: questions are white, what's only read is neutral gray, and blue is only for what can be pressed or is on. How bad goes from blue over amber to red, and the bounty is green, as credits coming in are.
+- The Sandbox window (`game-sandbox`) is the one place with a second color. Sand is for headings and whatever is on, gray for notes, and blue for names and what can be pressed.
+- **Text goes by its job.** Headings are gold, names and labels full blue, what they’re set to white, and notes gray (`text-orb-muted`, `text-orb-subtle`). Anything that can be pressed is blue, white or solid, never gray. The grays take on the color inside a `game-tone-*`.
+- In Report an issue (`ReportIssue.svelte`), questions are white, How bad goes from blue over amber to red, and the bounty is green, as credits coming in are.
 - The room of a bar is a picture, so it has lights of its own, a set for each radio station that bars play (`barRooms.ts`). It's also the one place with pixel art. Both stay in the picture and the holograms over it: the words use the usual colors. What can be clicked in it has a name tag and glows when it's pointed at.
 - No hard-coded colors in components. If a color is missing, add a token.
 
@@ -236,7 +239,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `ScreenHeader` | The title, hint and ✕ of a full-screen viewer |
 | `TunePanel` | A tool's sidebar with a picker, Save, Reset and Randomize |
 | `LikePlanet` | Like for a planet's seed, with a tooltip that says where it goes |
-| `TuneTabs` | Tabs, with a count on each if wanted, and those in `alerts` in yellow. Left and right move between them |
+| `TuneTabs` | Tabs, with a count on each if wanted, and those in `alerts` in yellow. `large` puts them in bigger boxes with the open one filled in gold, for the main parts of a window. Left and right move between them |
 | `PlaceTabs` | The parts of a place in a port, such as the Port authority, as a row of large buttons with an icon and a line about what's there. `icon` draws each picture, and `news` marks one with something for the pilot. More than five are in rows of three on narrow screens, and of two on a phone. For editors and long lists, use `TuneTabs` |
 | `StarsCard` | An Arcadian Stars card. With `missing`, dashed and gray, for one the pilot hasn’t got |
 | `HoverTip` | Shows its `tip` next to it while the pointer is on it, in front of everything. With `reachable` and a button in it, a tap or keyboard focus shows it too |
@@ -307,7 +310,7 @@ The site's classes (`btn-*`, `tab`, `field-*`, `badge-*`, `orb-card`) and `Modal
 
 - **Esc** closes whatever is in front, one layer at a time: a panel, the map, then the menu. In port it takes off.
 - **Every action has a key**, shown on its button with `game-key`, and listed in `controlsGuide.ts`. Players can change their keys, so never write one into the page: use `Key.svelte`, `keyName`, or `padWords` for a hint that names the usual key.
-- **Selected, pressed and focused** each look the same everywhere: selected is a lit fill with a bright edge, or solid blue with dark text on tiles and buttons, hover is a fainter fill with white text, or one shade lighter on what's already solid blue, focus is a 1px bright outline. State is never shown by color alone, since the edge or fill changes too.
+- **Selected, pressed and focused** each look the same everywhere: selected is a lit fill with a bright edge, or solid blue with dark text on tiles and buttons, an open tab is gold, hover is a fainter fill with white text, or one shade lighter on what's already solid blue, focus is a 1px bright outline. State is never shown by color alone, since the edge or fill changes too.
 - **Settings apply as they change.** Player options have no Save button, only Reset. Tools that write game data do have Save, and say "Not saved" until it's pressed.
 - **Disabled** controls are 45% see-through and say why nearby, in muted text ("Needs 12 t of space").
 - **Empty states** are one plain line in muted text where the content would be. When that leaves a whole page or a large panel with nothing else in it, the line is a `game-empty`, which is larger and in the middle of the room that's left. Each sentence is a `<span>` that starts on its own line, so none leaves a last word behind. Waiting for the server looks the same, so nothing jumps.

@@ -11,7 +11,7 @@
 <dl class="changes m-0 tabular-nums">
 	{#each changes as change (change.label)}
 		{@const { label, value, unit, was } = change}
-		<dt class="text-orb-muted">{label}</dt>
+		<dt class="text-orb-highlight">{label}</dt>
 		<dd class="text-orb-muted">
 			{#if value !== was}
 				<span class="sr-only">From</span>

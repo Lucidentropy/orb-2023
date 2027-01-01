@@ -166,7 +166,7 @@
 		<span>
 			{label}
 			{#if note}
-				<span id="option-{key}-note" class="block text-sm text-orb-subtle">{note}</span>
+				<span id="option-{key}-note" class="block text-sm text-(--orb-subtle)">{note}</span>
 			{/if}
 		</span>
 		<input
@@ -187,7 +187,7 @@
 
 <GameWindow title="Options" flush beside={stats ? performance : undefined} {onclose}>
 	<div class="px-4 sm:px-5">
-		<TuneTabs tabs={TABS} {tab} label="Options" sticky={false} onpick={ontab} />
+		<TuneTabs tabs={TABS} {tab} label="Options" large sticky={false} onpick={ontab} />
 	</div>
 	{#if tab === 'controls'}
 		<ControlsTab {options} bind:news />
@@ -217,7 +217,7 @@
 									<span class="game-text text-xl leading-none text-white uppercase">{name}</span>
 									<span class="w-16"><Blocks lit={at + 1} of={PRESETS.length} /></span>
 								</span>
-								<span class="text-sm text-orb-muted max-sm:hidden">{QUALITY_NOTES[name]}</span>
+								<span class="text-sm text-(--orb-muted) max-sm:hidden">{QUALITY_NOTES[name]}</span>
 							</button>
 						{/each}
 					</div>
@@ -305,7 +305,7 @@
 								<label class="setting cursor-pointer">
 									<span>
 										Get news about the game from Orbot
-										<span id="option-news-note" class="block text-sm text-orb-subtle">
+										<span id="option-news-note" class="block text-sm text-(--orb-subtle)">
 											{#if newsFailed}
 												<span class="text-danger" role="alert">That didn’t save. Try again</span>
 											{:else if discord.linked}
@@ -402,5 +402,9 @@
 		border-left-color: white;
 		background: var(--game-lit);
 		color: white;
+	}
+
+	.setting :global(label) {
+		color: inherit;
 	}
 </style>

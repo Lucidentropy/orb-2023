@@ -820,7 +820,7 @@
 				{@const { needs, nearest, reach } = PROJECTS[rebuilding]}
 				{@const range = nearest === reach ? reach : `${nearest} to ${reach}`}
 				{@const count = deliveriesTo(rebuilding)}
-				<section class="flex max-w-xl flex-col gap-1.5">
+				<section class="flex max-w-xl flex-col gap-1.5 [--game-heading:white]">
 					<h3 class="game-heading mb-1">Rebuilding</h3>
 					<p class="m-0 text-white tabular-nums">{count} of {needs} deliveries</p>
 					<Meter value={count} most={needs} />
@@ -830,7 +830,10 @@
 					</p>
 				</section>
 			{:else}
-				<nav class="grid gap-x-5 gap-y-4 md:grid-cols-3" aria-label="Places to go">
+				<nav
+					class="grid gap-x-5 gap-y-4 [--game-heading:white] md:grid-cols-3"
+					aria-label="Places to go"
+				>
 					{#each districts as { name, stops } (name)}
 						<section class="flex flex-col gap-1.5">
 							<h3 class="game-heading mb-1">{name}</h3>

@@ -328,7 +328,7 @@
 		min-height: 2.75rem;
 		padding: var(--game-gap-sm) var(--game-gap);
 		border-inline-start: 2px solid transparent;
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 		text-align: start;
 	}
 

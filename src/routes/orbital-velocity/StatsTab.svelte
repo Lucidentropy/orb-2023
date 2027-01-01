@@ -75,8 +75,8 @@
 		{#each entries as { label, amount } (label)}
 			<div>
 				<div class="flex justify-between gap-3 text-sm">
-					<span class="text-orb-muted">{label}</span>
-					<span class="text-orb-highlight tabular-nums">{formatCredits(amount)}</span>
+					<span class="text-orb-highlight">{label}</span>
+					<span class="text-white tabular-nums">{formatCredits(amount)}</span>
 				</div>
 				<Blocks lit={Math.max(1, Math.round((amount / most) * BLOCKS))} of={BLOCKS} />
 			</div>
@@ -116,7 +116,7 @@
 			<dl class="counts m-0 grid gap-2">
 				{#each counts as [label, count] (label)}
 					<div class="game-item flex flex-col justify-between gap-1">
-						<dt class="text-sm leading-tight text-orb-muted">{label}</dt>
+						<dt class="text-sm leading-tight text-orb-highlight">{label}</dt>
 						<dd class="game-text m-0 text-xl leading-none text-white tabular-nums">
 							{whole(count)}
 						</dd>

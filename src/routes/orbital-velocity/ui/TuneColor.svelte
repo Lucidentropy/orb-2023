@@ -21,7 +21,7 @@
 </script>
 
 <div class="game-row">
-	<label class="text-orb-muted" for={id}>{label}</label>
+	<label class="text-orb-highlight" for={id}>{label}</label>
 	<span class="ml-auto text-xs text-orb-subtle uppercase tabular-nums">{toHex(value)}</span>
 	<input
 		{id}

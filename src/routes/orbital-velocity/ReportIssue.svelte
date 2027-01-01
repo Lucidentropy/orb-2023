@@ -314,12 +314,6 @@
 </GameWindow>
 
 <style>
-	/* Gray for what's only read, so that blue is left for what can be pressed. */
-	.report {
-		--orb-muted: color-mix(in srgb, white 60%, #8f9bab);
-		--orb-subtle: color-mix(in srgb, white 12%, #8f9bab);
-	}
-
 	.report .game-field::placeholder {
 		color: color-mix(in srgb, var(--orb-subtle) 80%, black);
 	}

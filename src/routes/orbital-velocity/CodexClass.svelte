@@ -65,7 +65,7 @@
 </script>
 
 <article class="m-0 flex flex-col gap-7">
-	<div class="grays flex flex-col gap-6 lg:flex-row lg:gap-8">
+	<div class="flex flex-col gap-6 lg:flex-row lg:gap-8">
 		{#if ship && shown}
 			<div class="flex w-full max-w-sm shrink-0 flex-col gap-2 max-lg:order-1 lg:w-88">
 				<div class="relative">
@@ -169,27 +169,11 @@
 		<CodexList title="Mentioned in" found={mentions} {onopen} />
 	{/if}
 	{#if comments}
-		<div class="grays">
-			<CodexComments page="{section.id}:{entry.id}" {admin} wide />
-		</div>
+		<CodexComments page="{section.id}:{entry.id}" {admin} wide />
 	{/if}
 </article>
 
 <style>
-	/* Gray for what's only read, so that blue is left for what can be pressed. */
-	.grays {
-		--orb-muted: color-mix(in srgb, white 60%, #8f9bab);
-		--orb-subtle: color-mix(in srgb, white 12%, #8f9bab);
-	}
-
-	.grays :global(.text-orb-muted) {
-		color: var(--orb-muted);
-	}
-
-	.grays :global(.text-orb-subtle) {
-		color: var(--orb-subtle);
-	}
-
 	.numbers {
 		grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
 	}

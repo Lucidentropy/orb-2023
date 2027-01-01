@@ -235,7 +235,7 @@
 		padding: 0;
 		border: 1px solid var(--orb-border);
 		background: var(--orb-bg-deep, black);
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 		font-size: 0.75rem;
 		line-height: 1;
 	}

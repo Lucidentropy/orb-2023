@@ -131,7 +131,7 @@
 
 	.label {
 		align-self: start;
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 		white-space: nowrap;
 	}
 

@@ -485,7 +485,7 @@
 	.group {
 		padding: 0.125rem 0.75rem;
 		background: var(--game-lit);
-		color: var(--orb-highlight);
+		color: var(--game-heading);
 		font-size: 0.875rem;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
@@ -595,7 +595,7 @@
 
 	.scale dd {
 		margin: 0;
-		color: var(--orb-highlight);
+		color: white;
 	}
 
 	.amounts :global(.game-segmented) {

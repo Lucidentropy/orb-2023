@@ -76,7 +76,7 @@
 
 {#if control.names && display === undefined}
 	<div class="game-row">
-		<label class="mr-auto text-orb-muted" for={id}>{control.label}</label>
+		<label class="mr-auto text-orb-highlight" for={id}>{control.label}</label>
 		<select
 			{id}
 			class="game-field w-40"
@@ -161,7 +161,7 @@
 	}
 
 	label {
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 		line-height: 1.25;
 	}
 
@@ -240,7 +240,7 @@
 		border: 0;
 		background: none;
 		padding: 0;
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 		cursor: pointer;
 	}
 

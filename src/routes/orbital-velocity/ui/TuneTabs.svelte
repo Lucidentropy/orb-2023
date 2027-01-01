@@ -7,6 +7,8 @@
 		/** Tabs with something in them to look at, which are yellow. */
 		alerts?: readonly Tab[];
 		label?: string;
+		/** Larger, in boxes, for the main parts of a window. */
+		large?: boolean;
 		/** Stays at the top of whatever scrolls. */
 		sticky?: boolean;
 		onpick?: (tab: Tab) => void;
@@ -17,6 +19,7 @@
 		tab = $bindable(),
 		alerts = [],
 		label = 'What to edit',
+		large = false,
 		sticky = true,
 		onpick
 	}: Props = $props();
@@ -37,7 +40,11 @@
 </script>
 
 <div
-	class={['game-tabs shrink-0', sticky && 'sticky top-0 z-10 bg-bg-deep']}
+	class={[
+		'game-tabs shrink-0',
+		large && 'game-tabs-large',
+		sticky && 'sticky top-0 z-10 bg-bg-deep'
+	]}
 	role="tablist"
 	tabindex="-1"
 	aria-label={label}

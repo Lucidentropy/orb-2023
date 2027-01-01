@@ -62,7 +62,7 @@
 	}
 
 	.page[aria-current='true'] {
-		border-left-color: var(--orb-highlight);
+		border-left-color: var(--game-accent);
 		background: var(--game-lit-strong);
 		color: white;
 	}

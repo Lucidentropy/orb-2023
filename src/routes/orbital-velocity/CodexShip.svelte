@@ -154,7 +154,7 @@
 	<dl class="m-0 flex flex-col gap-1.5">
 		{#each rows as { label, value }, at (at)}
 			<div class="flex items-baseline justify-between gap-4">
-				<dt class="text-orb-muted">{label}</dt>
+				<dt class="text-orb-highlight">{label}</dt>
 				<dd class="m-0 text-right text-white">
 					<CodexText parts={links.inList(value, page)} {onopen} />
 				</dd>
@@ -163,7 +163,7 @@
 	</dl>
 {/snippet}
 
-<article class="grays m-0 flex flex-col gap-7">
+<article class="m-0 flex flex-col gap-7">
 	<div class="hero relative flex flex-col">
 		<div class="behind">
 			<div class={['ship', tuning && 'lg:sticky lg:top-0']}>
@@ -322,20 +322,6 @@
 </article>
 
 <style>
-	/* Gray for what's only read, so that blue is left for what can be pressed. */
-	.grays {
-		--orb-muted: color-mix(in srgb, white 60%, #8f9bab);
-		--orb-subtle: color-mix(in srgb, white 12%, #8f9bab);
-	}
-
-	.grays :global(.text-orb-muted) {
-		color: var(--orb-muted);
-	}
-
-	.grays :global(.text-orb-subtle) {
-		color: var(--orb-subtle);
-	}
-
 	.ship {
 		width: min(100%, 22rem);
 		margin-inline: auto;

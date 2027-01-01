@@ -132,7 +132,7 @@
 		{#if state}<span class="state">{state}</span>{/if}
 		{#each all as { label, text, color, alarm }, at (label)}
 			<span class="line" class:alarm>
-				<span class="text-orb-muted">{label}</span>
+				<span class="text-orb-highlight">{label}</span>
 				<Blocks lit={lit[first + at] ?? 0} tone={alarm ? 'var(--orb-danger)' : color} />
 				<span class="text">{text}</span>
 			</span>

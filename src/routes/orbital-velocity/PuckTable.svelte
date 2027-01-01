@@ -415,7 +415,7 @@
 				Use the rails for bank shots. Arrow keys also move the blocker.
 			</p>
 			{#if !puck.match}
-				<label class="flex flex-col gap-1 text-orb-muted">
+				<label class="flex flex-col gap-1 text-orb-highlight">
 					Difficulty
 					<select
 						class="game-well puck-select w-full text-white"
@@ -432,7 +432,7 @@
 				</label>
 			{/if}
 			{#if !puck.match}
-				<label class="flex flex-col gap-1 text-orb-muted">
+				<label class="flex flex-col gap-1 text-orb-highlight">
 					Opponent
 					<select
 						class="game-well puck-select w-full text-white"
@@ -473,7 +473,7 @@
 							>Cancel invitation</button
 						>
 					{:else if available.length}
-						<label class="flex flex-col gap-1 text-orb-muted">
+						<label class="flex flex-col gap-1 text-orb-highlight">
 							Pilot in this bar
 							<select class="game-well puck-select w-full text-white" bind:value={selected}>
 								<option value="">Choose a pilot</option>

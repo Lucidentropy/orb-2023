@@ -164,7 +164,7 @@
 				<div class="grid grid-cols-4 gap-2">
 					{#each parts as [part, label] (part)}
 						<label
-							class="flex min-w-0 cursor-pointer flex-col gap-1 text-center text-sm text-orb-muted"
+							class="flex min-w-0 cursor-pointer flex-col gap-1 text-center text-sm text-orb-highlight"
 						>
 							<input
 								type="color"

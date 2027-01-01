@@ -18,8 +18,8 @@
 	--color-orb-highlight: var(--orb-highlight);
 	--color-orb-accent: var(--orb-accent);
 	--color-orb-link: var(--orb-link);
-	--color-orb-muted: color-mix(in srgb, var(--orb-highlight) 70%, #8f9bab);
-	--color-orb-subtle: color-mix(in srgb, var(--orb-highlight) 50%, #6b7686);
+	--color-orb-muted: var(--orb-muted);
+	--color-orb-subtle: var(--orb-subtle);
 	--color-success: var(--orb-success);
 	--color-danger: var(--orb-danger);
 	--color-danger-muted: var(--orb-danger-muted);

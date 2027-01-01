@@ -77,7 +77,7 @@
 	<div class="ml-auto flex items-center gap-4">
 		{#if playing}
 			<button
-				class="game-text border-0 bg-transparent p-0 text-base whitespace-nowrap text-orb-subtle underline decoration-dotted underline-offset-4 hover:bg-transparent hover:text-white"
+				class="game-text border-0 bg-transparent p-0 text-base whitespace-nowrap text-orb-highlight underline decoration-dotted underline-offset-4 hover:bg-transparent hover:text-white"
 				title="Everyone online and where they are (U)"
 				onclick={ononline}
 			>

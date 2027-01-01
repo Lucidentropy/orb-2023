@@ -806,7 +806,7 @@
 		border-bottom: 2px solid transparent;
 		border-radius: 0;
 		background: none;
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 		font-size: 1rem;
 		outline: none;
 	}
@@ -814,7 +814,7 @@
 	.choice.seed-copy {
 		display: flex;
 		padding: 0.25rem;
-		color: var(--orb-subtle);
+		color: var(--orb-highlight);
 	}
 
 	.seed {
@@ -824,14 +824,14 @@
 		border-bottom: 1px solid transparent;
 		border-radius: 0;
 		background: none;
-		color: var(--orb-subtle);
+		color: var(--orb-highlight);
 		font-size: 0.75rem;
 		letter-spacing: 0.08em;
 		text-align: right;
 	}
 
 	.seed:hover {
-		color: var(--orb-highlight);
+		color: white;
 	}
 
 	.seed:focus {
@@ -845,7 +845,7 @@
 		border: 0;
 		border-radius: 0;
 		background: none;
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 		font-size: inherit;
 		text-decoration: underline;
 		outline: none;

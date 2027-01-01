@@ -1135,7 +1135,7 @@
 							]}
 						>
 							<span class="group-mark" aria-hidden="true"></span>
-							<span class="text-xl tracking-[0.25em] text-white uppercase">{name}</span>
+							<span class="text-xl tracking-[0.25em] text-(--game-heading) uppercase">{name}</span>
 							{#if lengths}
 								<span class="group-range text-sm tracking-wider text-orb-muted">{lengths}</span>
 							{/if}

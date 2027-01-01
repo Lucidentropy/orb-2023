@@ -227,7 +227,7 @@
 				</section>
 			{/each}
 			{#if device === 'pad'}
-				<p class="m-0 text-orb-muted">
+				<p class="m-0 text-(--orb-muted)">
 					In windows, {padName('a')} picks, {padName('b')} goes back, {padName('x')} is a right-click,
 					{padName('lb')} and {padName('rb')} change tab and the right stick scrolls. Those stay the same.
 				</p>
@@ -256,13 +256,13 @@
 				<h3 class="game-text m-0 text-2xl leading-tight text-white">{shown.name}</h3>
 				<p class="m-0">{shown.about}</p>
 				{#if 'input' in shown}
-					<p class="m-0 text-sm text-orb-subtle">This one can’t be changed.</p>
+					<p class="m-0 text-sm text-(--orb-subtle)">This one can’t be changed.</p>
 				{:else if 'action' in shown}
-					<p class="m-0 text-sm text-orb-subtle">
+					<p class="m-0 text-sm text-(--orb-subtle)">
 						Click a key to change it. Right-click clears it.
 					</p>
 				{:else}
-					<p class="m-0 text-sm text-orb-subtle">
+					<p class="m-0 text-sm text-(--orb-subtle)">
 						Click the button to change it. The two buttons trade places.
 					</p>
 				{/if}
@@ -271,18 +271,18 @@
 					Click a key to change it. Everything can have two. If another action has the key you
 					press, it moves over.
 				</p>
-				<p class="m-0 text-orb-muted sm:hidden">On a phone, use the buttons at the bottom.</p>
+				<p class="m-0 text-(--orb-muted) sm:hidden">On a phone, use the buttons at the bottom.</p>
 			{:else}
 				<p class="m-0">
 					Click a button to change it, then press the one you want on the controller. The two trade
 					places.
 				</p>
-				<p class="m-0 text-orb-muted max-md:hidden">
+				<p class="m-0 text-(--orb-muted) max-md:hidden">
 					The game notices a controller once you press a button on it. If nothing happens on a Steam
 					Deck, pick a gamepad layout for the browser in Steam’s controller settings.
 				</p>
 				{#if !pad.sticks}
-					<p class="m-0 text-orb-muted max-md:hidden">
+					<p class="m-0 text-(--orb-muted) max-md:hidden">
 						Without sticks, the D-pad flies the ship, and {flightName('lb')} fires too. Hold
 						{flightName('rb')} for the rest: the D-pad for secondaries, {flightName('lb')} for the afterburner,
 						{flightName('x')} for the closest enemy, {flightName('b')} for a ping, and

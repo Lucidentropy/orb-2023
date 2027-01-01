@@ -276,6 +276,7 @@
 				{tabs}
 				bind:tab
 				label="Parts of the server"
+				large
 				sticky={false}
 				onpick={() => {
 					editing = null;

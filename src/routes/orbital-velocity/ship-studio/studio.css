@@ -39,6 +39,10 @@
 	-webkit-text-stroke: 0;
 }
 
+.studio.studio.studio.studio :is(.game-btn-primary, .game-btn-secondary)::before {
+	display: none;
+}
+
 .studio.studio.studio.studio
 	:is(.game-btn-primary, .game-btn-secondary):is(:hover, :focus-visible):not(:disabled) {
 	background: #1c4f75;

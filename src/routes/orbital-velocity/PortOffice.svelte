@@ -71,7 +71,7 @@
 
 {#snippet fact(label: string, value: string)}
 	<div class="flex items-baseline justify-between gap-3">
-		<dt class="text-orb-muted">{label}</dt>
+		<dt class="text-orb-highlight">{label}</dt>
 		<dd class="m-0 text-right text-white tabular-nums">{value}</dd>
 	</div>
 {/snippet}

@@ -21,8 +21,9 @@
 	--orb-border-faint: color-mix(in srgb, var(--orb-highlight) 15%, transparent);
 	--orb-radius: 0;
 	--orb-radius-sm: 0;
-	--orb-muted: color-mix(in srgb, var(--orb-highlight) 70%, #8f9bab);
-	--orb-subtle: color-mix(in srgb, var(--orb-highlight) 50%, #6b7686);
+	/* Gray for what's only read, so that blue is left for names and what can be pressed. */
+	--orb-muted: color-mix(in srgb, white 60%, #8f9bab);
+	--orb-subtle: color-mix(in srgb, white 12%, #8f9bab);
 	--font-sans: 'Noto Sans', Arial, sans-serif;
 	--font-display: 'Ropa Sans', sans-serif;
 
@@ -38,7 +39,9 @@
 	--game-on: var(--orb-highlight);
 	--game-solid: var(--orb-highlight);
 	--game-solid-ink: #04121f;
-	--game-heading: #fff;
+	/* The warm color beside the blue, for headings and the tab that's open. */
+	--game-accent: #e8b45a;
+	--game-heading: var(--game-accent);
 	/* The Sandbox window's second color. */
 	--game-tool: #f2c98a;
 	/* A plotted course, on the map and anywhere else it shows. */
@@ -235,6 +238,13 @@
 }
 
 @layer components {
+	/* Holds the fill that slides in, which is clipped to it. */
+	.game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-danger, .game-tile):not(.menu *) {
+		position: relative;
+		isolation: isolate;
+		overflow: clip;
+	}
+
 	/* Buttons: one height, the display font, and a bar down the left that lights up. */
 	.game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-danger) {
 		min-height: var(--game-control);
@@ -347,7 +357,7 @@
 		border: 0;
 		border-bottom: 2px solid transparent;
 		background: none;
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 		font-size: 1rem;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -360,9 +370,49 @@
 	}
 
 	.game-ui .game-tab[aria-selected='true'] {
-		border-bottom-color: var(--game-on);
-		background: linear-gradient(transparent, color-mix(in srgb, var(--game-on) 14%, transparent));
+		border-bottom-color: var(--game-accent);
+		background: linear-gradient(
+			transparent,
+			color-mix(in srgb, var(--game-accent) 14%, transparent)
+		);
 		color: white;
+	}
+
+	/* Larger tabs in boxes, for the main parts of a window. */
+	.game-tabs-large {
+		border-bottom: 2px solid var(--game-accent);
+	}
+
+	.game-ui .game-tabs-large .game-tab {
+		min-height: 2.75rem;
+		margin-bottom: 0;
+		padding: 0 1.5rem;
+		border-bottom: 0;
+		background: var(--game-lit);
+		color: var(--orb-highlight);
+		font-size: 1.25rem;
+	}
+
+	.game-ui .game-tabs-large .game-tab:hover {
+		background: var(--game-lit-strong);
+		color: white;
+	}
+
+	.game-ui .game-tabs-large .game-tab[aria-selected='true'] {
+		background: var(--game-accent);
+		color: var(--game-solid-ink);
+	}
+
+	.game-tabs-large .game-tab[aria-selected='true'] .game-tab-count {
+		color: inherit;
+	}
+
+	@media (max-width: 39.99rem) {
+		.game-ui .game-tabs-large .game-tab {
+			flex: 1 0 auto;
+			padding: 0 0.5rem;
+			font-size: 1rem;
+		}
 	}
 
 	.game-tab-count {
@@ -388,7 +438,7 @@
 		padding: 0 0.75rem;
 		border: 0;
 		background: none;
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 		font-size: 0.9375rem;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -457,7 +507,7 @@
 
 	/* The small capitals over a field, a column or a number. */
 	.game-label {
-		color: var(--orb-subtle);
+		color: var(--orb-highlight);
 		font-size: 0.8125rem;
 		letter-spacing: 0.12em;
 		line-height: 1.25;
@@ -469,7 +519,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--game-gap-xs);
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 	}
 
 	/* A setting: what it is on the left, and its control on the right. */
@@ -479,7 +529,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--game-gap);
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 	}
 
 	.game-check {
@@ -488,7 +538,7 @@
 		min-height: var(--game-control-small);
 		align-items: center;
 		gap: var(--game-gap-sm);
-		color: var(--orb-muted);
+		color: var(--orb-highlight);
 		cursor: pointer;
 		user-select: none;
 	}
@@ -500,7 +550,7 @@
 
 	.game-check:has(:disabled) {
 		cursor: not-allowed;
-		opacity: 0.4;
+		opacity: 0.55;
 	}
 
 	.game-check-box,
@@ -637,6 +687,7 @@
 		align-items: center;
 		gap: var(--game-gap);
 		color: var(--game-heading);
+		text-shadow: 0 0 0.25rem var(--orb-bg-deep);
 		font-size: 1rem;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
@@ -1032,12 +1083,12 @@
 	}
 
 	.game-facts dt {
-		color: var(--orb-subtle);
+		color: var(--orb-highlight);
 	}
 
 	.game-facts dd {
 		margin: 0;
-		color: var(--orb-highlight);
+		color: white;
 	}
 
 	/* Over an instrument that's drawn on the canvas, so that it can be pressed. */
@@ -1313,15 +1364,23 @@
 
 .game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-danger, .game-tile):not(.menu *) {
 	--game-fill: color-mix(in srgb, var(--game-solid) 50%, var(--orb-bg-deep));
-	background-image: linear-gradient(100deg, var(--game-fill) 50%, transparent 50%);
-	background-position: 100% 0;
-	background-repeat: no-repeat;
-	background-size: 220% 100%;
 	transition:
 		color var(--game-ease),
 		border-color var(--game-ease),
-		background-color var(--game-ease),
-		background-position var(--game-ease);
+		background-color var(--game-ease);
+}
+
+/* Moved by a transform, so that it stays smooth while the game is busy. */
+.game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-danger, .game-tile):not(.menu *)::before {
+	position: absolute;
+	inset: 0 auto 0 0;
+	z-index: -1;
+	width: 220%;
+	background: linear-gradient(100deg, var(--game-fill) 50%, transparent 50%);
+	content: '';
+	pointer-events: none;
+	transform: translateX(calc(-120% / 2.2));
+	transition: transform var(--game-ease);
 }
 
 .game-ui .game-tile:not(.menu *) {
@@ -1334,6 +1393,18 @@
 
 .game-ui .game-tile.game-tile-community:not(.menu *) {
 	--game-fill: color-mix(in srgb, var(--game-community) 30%, var(--orb-bg-deep));
+}
+
+.game-ui .game-tile.game-tile[role='tab'][aria-selected='true']:not(.menu *) {
+	--game-solid: var(--game-accent);
+	--game-on: var(--game-accent);
+	border-color: color-mix(in srgb, var(--game-accent) 45%, transparent);
+	background-color: color-mix(in srgb, var(--game-accent) 10%, var(--orb-bg-deep));
+	color: white;
+}
+
+.game-ui .game-tile[role='tab'][aria-selected='true']:not(.menu *) > svg {
+	color: var(--game-accent);
 }
 
 .game-ui .game-tile:is(.game-tile-friendly, .game-tile-hostile):not(.menu *) {
@@ -1351,9 +1422,8 @@
 .game-ui
 	.game-tile.game-tile.game-tile:is(
 		[aria-pressed='true'],
-		[aria-current='true'],
-		[aria-selected='true']
-	):not(.menu *) {
+		[aria-current='true']
+	):not(.menu *, [role='tab']) {
 	--game-fill: color-mix(in srgb, var(--game-solid) 60%, white);
 	border-color: var(--game-solid);
 	background-color: var(--game-solid);
@@ -1367,11 +1437,15 @@
 		:focus-visible
 	):not(:disabled, .menu *) {
 	border-color: var(--game-fill);
-	background-image: linear-gradient(100deg, var(--game-fill) 50%, transparent 50%);
-	background-position: 0 0;
-	background-repeat: no-repeat;
-	background-size: 220% 100%;
 	text-shadow: none;
+}
+
+.game-ui
+	:is(.game-btn-primary, .game-btn-secondary, .game-btn-danger, .game-tile):is(
+		:hover,
+		:focus-visible
+	):not(:disabled, .menu *)::before {
+	transform: none;
 }
 
 .game-ui .game-btn-primary:is(:hover, :focus-visible):not(:disabled, .menu *),
@@ -1382,7 +1456,7 @@
 }
 
 .game-ui
-	.game-tile:is([aria-pressed='true'], [aria-current='true'], [aria-selected='true']):not(.menu *) {
+	.game-tile:is([aria-pressed='true'], [aria-current='true']):not(.menu *, [role='tab']) {
 	--orb-highlight: var(--game-solid-ink);
 	--orb-border-faint: rgb(0 0 0 / 0.25);
 	--game-on: var(--game-solid-ink);
@@ -1391,13 +1465,13 @@
 }
 
 .game-ui
-	.game-tile:is([aria-pressed='true'], [aria-current='true'], [aria-selected='true']):not(.menu *)
+	.game-tile:is([aria-pressed='true'], [aria-current='true']):not(.menu *, [role='tab'])
 	:is(span, p, svg):not(.game-key) {
 	color: var(--game-solid-ink);
 }
 
 .game-ui
-	.game-tile:is([aria-pressed='true'], [aria-current='true'], [aria-selected='true']):not(.menu *)
+	.game-tile:is([aria-pressed='true'], [aria-current='true']):not(.menu *, [role='tab'])
 	.game-tag {
 	border-color: var(--game-solid-ink);
 	background: none;
@@ -1408,7 +1482,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-danger, .game-tile):not(.menu *) {
+	.game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-danger, .game-tile):not(.menu *),
+	.game-ui :is(.game-btn-primary, .game-btn-secondary, .game-btn-danger, .game-tile):not(.menu *)::before {
 		transition: none;
 	}
 }

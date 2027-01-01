@@ -22,7 +22,7 @@
 </script>
 
 <div class="game-row">
-	<label class="mr-auto text-orb-muted" for={id}>{label}</label>
+	<label class="mr-auto text-orb-highlight" for={id}>{label}</label>
 	<select
 		{id}
 		class="game-field w-40"
