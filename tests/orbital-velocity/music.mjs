@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { data, page, render } from './game.mjs';
+import { data, logic, page, render } from './game.mjs';
 
 const { FlightMusic } = await page('flightMusic.svelte.ts');
 const { default: MusicPlayer } = await page('MusicPlayer.svelte');
@@ -10,6 +10,7 @@ const { findSystem } = await data('systems/index');
 const { readOptions, DEFAULT_OPTIONS } = await data('options');
 const { BAR_LOOKS } = await data('barRooms');
 const { RADIO_SCENES } = await data('radioScenes');
+const { onAirAt } = await logic('onAir');
 
 function setup(t) {
 	t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
@@ -113,7 +114,8 @@ test('the seek bar and playback controls stay together ahead of the stations', (
 		'Shuffle',
 		'Repeat: all tracks',
 		'Mute',
-		'Radio volume'
+		'Radio volume',
+		'What the radio plays'
 	]);
 	const repeats = ['one', 'off'].map((repeat) => {
 		music.repeat = repeat;
@@ -186,54 +188,110 @@ test('every track is on one station besides Scan, and each station has a story',
 		assert.ok(STATIONS.some(({ id }) => id === station));
 });
 
-test('a bar puts its station on, and the pilot’s own music goes on where it was afterwards', (t) => {
+const LISTED = ({ length }) => length.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
+
+test('a station has the same on for everyone, one track after the other', () => {
+	for (const station of STATIONS) {
+		const { tracks } = station;
+		let at = Date.UTC(2027, 0, 1);
+		at += onAirAt(station, at).left;
+		for (let i = 0; i < tracks.length * 2; i++) {
+			const { index, elapsed, left } = onAirAt(station, at);
+			assert.deepEqual([elapsed, left], [0, LISTED(tracks[index]) * 1000]);
+			const half = onAirAt(station, at + left / 2);
+			assert.deepEqual([half.index, half.elapsed], [index, left / 2000]);
+			assert.equal(onAirAt(station, at + left - 1).index, index);
+			at += left;
+		}
+		const { order } = onAirAt(station, at);
+		assert.equal(new Set(order).size, tracks.length);
+	}
+});
+
+test('the radio joins what’s on, after a pause too, and goes on to what’s next', (t) => {
 	const { music, players, settle } = setup(t);
-	music.tune(STATIONS.findIndex(({ name }) => name === 'Nostalginator'));
+	music.recall('nostalginator');
+	t.mock.timers.tick(1_000_000);
+	const onAir = () => onAirAt(music.station, Date.now());
+	const joined = () => {
+		const { index, elapsed } = onAir();
+		assert.equal(music.index, index);
+		assert.equal(players.at(-1).currentTime, elapsed);
+	};
 	music.toggle();
-	music.shuffle();
-	music.repeat = 'one';
-	music.mute();
-	music.seek(42);
-	const own = music.track;
+	joined();
+	music.toggle();
 	settle();
+	t.mock.timers.tick(400_000);
+	music.toggle();
+	joined();
+	const last = music.index;
+	t.mock.timers.tick(onAir().left - 500);
+	players.at(-1).onended();
+	assert.equal(music.index, (last + 1) % music.tracks.length);
+	assert.equal(players.at(-1).currentTime, 0);
+	assert.ok(music.live);
+});
+
+test('a bar puts its station on live, and the pilot’s own comes back live afterwards', (t) => {
+	const { music, players, settle } = setup(t);
+	music.recall('nostalginator');
+	music.toggle();
+	music.mute();
+	settle();
+	t.mock.timers.tick(500_000);
 	music.setBar('slow-fi');
 	settle();
 	assert.ok(players[0].paused);
-	assert.equal(music.station.name, 'Slow-Fi');
-	assert.deepEqual([music.status, music.shuffled, music.repeat], ['Playing', false, 'all']);
-	music.seek(30);
-	const song = music.track;
-	music.setBar(null);
-	settle();
-	assert.ok(players[1].paused);
-	assert.equal(music.track, own);
-	assert.deepEqual([players[2].src, players[2].currentTime], [own.src, 42]);
-	assert.deepEqual([players[2].paused, players[2].muted], [false, true]);
-	assert.deepEqual([music.shuffled, music.repeat], [true, 'one']);
-	music.setBar('slow-fi');
-	assert.equal(music.track, song);
-	assert.equal(players[3].currentTime, 30);
+	assert.deepEqual([music.station.name, music.status], ['Slow-Fi', 'Playing']);
+	assert.equal(music.index, onAirAt(music.station, Date.now()).index);
 	music.setBar('night-shift');
 	assert.equal(music.station.name, 'Night Shift');
-	assert.equal(music.status, 'Playing');
+	t.mock.timers.tick(500_000);
 	music.setBar(null);
-	assert.equal(music.track, own);
+	assert.equal(music.station.name, 'Nostalginator');
+	assert.equal(music.index, onAirAt(music.station, Date.now()).index);
+	assert.deepEqual([music.playing, music.muted], [true, true]);
 });
 
-test('any station plays in a bar, and a radio that was off is off again outside', (t) => {
+test('a radio that was off is off again outside', (t) => {
 	const { music, players, settle } = setup(t);
 	music.setBar('slow-fi');
 	assert.equal(music.status, 'Playing');
-	music.tune(STATIONS.findIndex(({ name }) => name === 'Broadside'));
-	assert.equal(music.status, 'Playing');
-	assert.equal(players.at(-1).src, music.track.src);
 	music.setBar(null);
 	settle();
 	assert.ok(players.at(-1).paused);
 	assert.deepEqual([music.station.name, music.status], ['Scan', 'Off']);
-	assert.equal(players.length, 2);
-	music.setBar('slow-fi');
-	assert.equal(music.station.name, 'Slow-Fi');
+});
+
+test('once the pilot picks something, bars leave it alone until the radio is live again', (t) => {
+	const picks = [
+		(music) => music.tune(STATIONS.findIndex(({ name }) => name === 'Broadside')),
+		(music) => music.select(2),
+		(music) => music.step(1),
+		(music) => music.seek(42),
+		(music) => music.shuffle(),
+		(music) => music.setRepeat('one'),
+		(music) => music.setLive(false)
+	];
+	const { music, players } = setup(t);
+	for (const pick of picks) {
+		music.setBar('slow-fi');
+		pick(music);
+		assert.equal(music.live, false);
+		const { station, track } = music;
+		const { length } = players;
+		for (const bar of [null, 'night-shift', null]) music.setBar(bar);
+		assert.deepEqual([music.station, music.track, music.playing], [station, track, true]);
+		assert.equal(players.length, length);
+		music.setBar('night-shift');
+		music.setLive(true);
+		assert.equal(music.station.name, 'Night Shift');
+		assert.deepEqual([music.shuffled, music.repeat], [false, 'all']);
+		assert.equal(music.index, onAirAt(music.station, Date.now()).index);
+		music.setBar(null);
+		assert.equal(music.station, station);
+	}
 });
 
 test('other music holds the track, which goes on afterwards only if it was playing', (t) => {

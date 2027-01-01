@@ -9,6 +9,8 @@
 		titleColor?: string;
 		/** A larger title, for the name of a place. */
 		prominent?: boolean;
+		/** The head keeps its height whatever the title is, which gets up to two lines, or one on a phone. */
+		steady?: boolean;
 		/** A small title, for a window with a headline of its own inside. */
 		caption?: boolean;
 		/** A short line over the title. */
@@ -43,6 +45,7 @@
 		title,
 		titleColor,
 		prominent = false,
+		steady = false,
 		caption = false,
 		kicker,
 		tone,
@@ -128,7 +131,13 @@
 		aria-labelledby={id}
 	>
 		<div class="game-window-back surface" aria-hidden="true"></div>
-		<header class={['game-window-head px-4 sm:px-5', caption ? 'pt-2' : 'pt-4']}>
+		<header
+			class={[
+				'game-window-head px-4 sm:px-5',
+				caption ? 'pt-2' : 'pt-4',
+				steady && 'steady max-sm:h-36 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 sm:h-28'
+			]}
+		>
 			<div class="min-w-0">
 				{#if kicker}
 					<p class={['game-kicker', toneClass(tone)]}>{kicker}</p>
@@ -207,6 +216,16 @@
 
 	:global(.game-ui:has(.game-window-layer) > .game-foot) {
 		z-index: 31;
+	}
+
+	@media (width < 40rem) {
+		.steady .game-title {
+			max-width: 100%;
+			overflow: hidden;
+			font-size: 1.375rem;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
 	}
 
 	.window {

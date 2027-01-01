@@ -1,15 +1,15 @@
 import { SCAN, STATIONS } from '$lib/data/orbitalVelocity/flightMusic';
+import { onAirAt } from '$lib/orbitalVelocity/onAir';
 
-/** What's on and how it's set, to come back to later. */
-type Listening = Pick<
-	FlightMusic,
-	'tuned' | 'index' | 'elapsed' | 'playing' | 'muted' | 'shuffled' | 'repeat' | 'order'
->;
+/** What the pilot had on, to come back to later. */
+type Listening = Pick<FlightMusic, 'tuned' | 'playing' | 'muted'>;
 
 /** How long a track has to start before the station counts as off the air, in ms. */
 const PATIENCE = 20_000;
 /** How long a track takes to come up and to go, in ms, so that neither is a pop. */
 const FADE = { up: 200, down: 150 };
+/** How far off the live time is still fine, in seconds. */
+const CLOSE = 1;
 
 /** Moves how loud a player is to a level that may change meanwhile. Returns what stops it. */
 function fade(audio: HTMLAudioElement, to: () => number, ms: number, done: () => void) {
@@ -35,6 +35,11 @@ function drop(audio: HTMLAudioElement) {
 export class FlightMusic {
 	/** Which of the stations it's tuned to. */
 	tuned = $state(0);
+	/**
+	 * Plays what's on the station at this moment, the same for everyone, and bars put their own on.
+	 * Otherwise it only plays what the pilot picks. Each session starts with this on.
+	 */
+	live = $state(true);
 	index = $state(0);
 	playing = $state(false);
 	waiting = $state(false);
@@ -62,12 +67,9 @@ export class FlightMusic {
 	private volume = $state(0);
 	/** What the pilot had on before they walked into the bar. */
 	private own: Listening | null = null;
-	/** Where each bar station was when they last left it, so the next bar with it carries on from there. */
-	private barSpots = new Map<string, { index: number; elapsed: number }>();
 
 	constructor() {
-		this.index = Math.floor(Math.random() * this.tracks.length);
-		this.arrange();
+		this.rest();
 	}
 
 	get inBar() {
@@ -111,42 +113,73 @@ export class FlightMusic {
 	}
 
 	/**
-	 * A bar puts its own station on, by its ID. What the pilot had on goes on where it was once they
-	 * leave, with null.
+	 * A bar puts its own station on, by its ID, unless the pilot picks the music. With null they've
+	 * left, and the station they had on comes back.
 	 */
 	setBar(id: string | null) {
-		const { bar, own, tuned, index, elapsed } = this;
-		if (bar === id) return;
-		if (bar && this.station.id === bar) this.barSpots.set(bar, { index, elapsed });
+		if (this.bar === id) return;
 		this.bar = id;
-		if (id) {
-			const { playing, muted, shuffled, repeat, order } = this;
-			this.own = own ?? { tuned, index, elapsed, playing, muted, shuffled, repeat, order };
-			const station = STATIONS.findIndex((one) => one.id === id);
-			const { tracks } = STATIONS[station];
-			this.change({
-				tuned: station,
-				...(this.barSpots.get(id) ?? {
-					index: Math.floor(Math.random() * tracks.length),
-					elapsed: 0
-				}),
-				playing: true,
-				muted: false,
-				shuffled: false,
-				repeat: 'all',
-				order: tracks.map((_, at) => at)
-			});
-		} else if (own) {
-			this.change(own);
+		if (!this.live) return;
+		if (id) this.playBar(id);
+		else if (this.own) {
+			const { tuned, playing, muted } = this.own;
 			this.own = null;
+			this.tuned = tuned;
+			this.muted = muted;
+			if (playing) this.join();
+			else this.rest();
 		}
 	}
 
-	private change(to: Listening) {
+	private playBar(id: string) {
+		const { tuned, playing, muted } = this;
+		this.own ??= { tuned, playing, muted };
+		this.tuned = STATIONS.findIndex((one) => one.id === id);
+		this.muted = false;
+		this.join();
+	}
+
+	setLive(on: boolean) {
+		if (this.live === on) return;
+		this.live = on;
+		if (!on) {
+			this.own = null;
+			return;
+		}
+		this.shuffled = false;
+		this.repeat = 'all';
+		if (this.bar) this.playBar(this.bar);
+		else if (this.playing) this.join();
+		else this.rest();
+	}
+
+	/** Puts on what the station has on right now, or what comes next once a track is over. */
+	private join(over = false) {
+		const now = Date.now();
+		let spot = onAirAt(this.station, now);
+		if (over && spot.index === this.index) spot = onAirAt(this.station, now + spot.left);
+		this.letGo();
+		this.index = spot.index;
+		this.order = spot.order;
+		this.elapsed = over && spot.elapsed < CLOSE ? 0 : spot.elapsed;
+		this.playing = true;
+		this.resume();
+	}
+
+	/** Stops, showing what the station has on. */
+	private rest() {
 		this.letGo();
 		this.clear();
-		Object.assign(this, to);
-		if (this.playing) this.resume();
+		const { index, order } = onAirAt(this.station, Date.now());
+		this.index = index;
+		this.order = order;
+	}
+
+	/** Makes up for the time a track took to load. */
+	private catchUp(audio: HTMLAudioElement) {
+		const { index, elapsed } = onAirAt(this.station, Date.now());
+		if (this.live && index === this.index && elapsed - audio.currentTime > CLOSE)
+			audio.currentTime = elapsed;
 	}
 
 	/** Holds it for other music, and lets it go on afterwards if the pilot still wants it. */
@@ -154,13 +187,18 @@ export class FlightMusic {
 		if (this.hushed === on) return;
 		this.hushed = on;
 		if (on) this.pause();
-		else if (this.playing) this.resume();
+		else if (this.playing) this.play();
 	}
 
 	toggle() {
 		this.playing = !this.playing;
-		if (this.playing) this.resume();
+		if (this.playing) this.play();
 		else this.pause();
+	}
+
+	private play() {
+		if (this.live) this.join();
+		else this.resume();
 	}
 
 	private pause() {
@@ -204,20 +242,23 @@ export class FlightMusic {
 	}
 
 	seek(seconds: number) {
-		if (this.player && this.duration) {
-			this.player.currentTime = seconds;
-			this.elapsed = seconds;
-		}
+		if (!this.player || !this.duration) return;
+		this.setLive(false);
+		this.player.currentTime = seconds;
+		this.elapsed = seconds;
 	}
 
 	/** Puts on the station the pilot had on last time. */
 	recall(id: string) {
 		const station = STATIONS.findIndex((one) => one.id === id);
-		if (this.inBar || station < 0 || station === this.tuned) return;
-		this.tune(station);
+		if (!this.live || this.inBar || station < 0 || station === this.tuned) return;
+		this.tuned = station;
+		if (this.playing) this.join();
+		else this.rest();
 	}
 
 	tune(station: number) {
+		this.setLive(false);
 		const current = this.track;
 		this.tuned = station;
 		const match = this.tracks.indexOf(current);
@@ -232,6 +273,7 @@ export class FlightMusic {
 	}
 
 	shuffle() {
+		this.setLive(false);
 		this.shuffled = !this.shuffled;
 		this.arrange();
 	}
@@ -250,12 +292,18 @@ export class FlightMusic {
 		this.order = [this.index, ...rest];
 	}
 
+	setRepeat(repeat: FlightMusic['repeat']) {
+		this.setLive(false);
+		this.repeat = repeat;
+	}
+
 	step(by: -1 | 1) {
 		const at = this.order.indexOf(this.index);
 		this.select(this.order[(at + by + this.order.length) % this.order.length]);
 	}
 
 	select(index: number) {
+		this.setLive(false);
 		this.letGo();
 		this.index = index;
 		this.playing = true;
@@ -263,7 +311,8 @@ export class FlightMusic {
 	}
 
 	private ended() {
-		if (this.repeat === 'one') {
+		if (this.live) this.join(true);
+		else if (this.repeat === 'one') {
 			this.seek(0);
 			this.resume();
 		} else if (this.repeat === 'off' && this.order.at(-1) === this.index) {
@@ -281,6 +330,7 @@ export class FlightMusic {
 			audio.muted = this.muted;
 			audio.onplaying = () => {
 				clearTimeout(this.giveUp);
+				if (!this.started) this.catchUp(audio);
 				this.started = true;
 				this.waiting = false;
 				if (this.quiet) this.rise();

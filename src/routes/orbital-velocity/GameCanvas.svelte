@@ -796,10 +796,9 @@
 	});
 	onDestroy(() => music.dispose());
 
-	/** A station picked in a bar is only for that visit, so it isn't saved. */
 	function tuneRadio(station: number) {
 		music.tune(station);
-		if (!music.inBar) options.change({ station: music.station.id }, false);
+		options.change({ station: music.station.id }, false);
 	}
 
 	let portSpot = $state<PortSpot | null>(null);

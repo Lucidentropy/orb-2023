@@ -629,6 +629,22 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'live-radio',
+		group: 'In port',
+		label: 'Live radio in bars',
+		about:
+			'Go to the bar at Static Row, then at the diner. Each has its own station on, in the middle of whatever’s playing. Then pick a station in the radio (Shift+M) and go to either bar again. Yours stays on until you switch back to Radio.',
+		commands: [
+			stationAt('spaceport', 'Static Row', 700),
+			{
+				do: 'add',
+				view: false,
+				things: [{ kind: 'station', type: 'diner', name: 'Side B', x: 0, y: 700 }]
+			},
+			{ do: 'player', ship: 'shuttle', ...START, angle: 90 }
+		]
+	},
+	{
 		id: 'bar-players',
 		group: 'In port',
 		label: 'Players in a bar',

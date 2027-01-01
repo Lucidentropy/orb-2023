@@ -3,6 +3,7 @@
 	import type { FlightMusic } from './flightMusic.svelte';
 	import RadioScene from './RadioScene.svelte';
 	import GameWindow from './ui/GameWindow.svelte';
+	import Segmented from './ui/Segmented.svelte';
 
 	interface Props {
 		music: FlightMusic;
@@ -26,6 +27,19 @@
 	const onScan = $derived(music.tuned === SCAN);
 	const REPEATS = { off: 'off', all: 'all tracks', one: 'this track' } as const;
 	const NEXT_REPEAT = { off: 'all', all: 'one', one: 'off' } as const;
+	const MODES = [
+		{
+			id: 'radio',
+			label: 'Radio',
+			title:
+				'Hear what’s on the air right now, the same as everyone else. Bars put their own station on.'
+		},
+		{
+			id: 'manual',
+			label: 'Manual',
+			title: 'Hear only what you pick, in bars too.'
+		}
+	] as const;
 	const repeatLabel = $derived(`Repeat: ${REPEATS[music.repeat]}`);
 
 	// Seven segments, clockwise from the top with the middle bar last.
@@ -71,7 +85,7 @@
 			station={music.station}
 			offAir={music.offAir}
 			problem={music.problem}
-			inBar={music.inBar}
+			inBar={music.live && music.inBar}
 		>
 			<div
 				class="grid grid-cols-[auto_1fr] items-end gap-x-3 gap-y-1 px-4 pb-2 sm:grid-cols-[auto_1fr_auto] sm:gap-x-4 sm:px-5 sm:pb-3"
@@ -220,7 +234,7 @@
 						aria-label={repeatLabel}
 						title={repeatLabel}
 						aria-pressed={music.repeat !== 'off'}
-						onclick={() => (music.repeat = NEXT_REPEAT[music.repeat])}
+						onclick={() => music.setRepeat(NEXT_REPEAT[music.repeat])}
 					>
 						<svg
 							class={['size-5', music.repeat === 'off' && 'opacity-50']}
@@ -280,6 +294,17 @@
 					>
 				</div>
 			</div>
+		</div>
+		<div class="mb-2 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
+			<Segmented
+				label="What the radio plays"
+				options={MODES}
+				value={music.live ? 'radio' : 'manual'}
+				onpick={(mode) => music.setLive(mode === 'radio')}
+			/>
+			<span class="game-text text-sm text-orb-muted">
+				{music.live ? 'Live, the same for everyone' : 'Stays on what you pick'}
+			</span>
 		</div>
 		<div class="stations mb-1 grid shrink-0 grid-cols-9 gap-1" role="group" aria-label="Stations">
 			{#each STATIONS as { id, name, dial, icon }, index (id)}

@@ -646,7 +646,8 @@
 	kicker={view === 'port'
 		? `${system} system · ${rebuilding ? 'Derelict' : desolate ? 'Desolate' : bare ? 'No port' : port.waystation ? 'Small port' : `Tech ${techOf(port)}`}`
 		: port.name}
-	prominent={outside || view === 'bar'}
+	prominent={outside}
+	steady={view === 'bar'}
 	size={showroom ? 'full' : 'medium'}
 	flush={showroom || outside || view === 'bar'}
 	{aside}
