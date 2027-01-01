@@ -97,11 +97,20 @@ export class Autopilot {
 		/** Lands once it's there. */
 		readonly land = false,
 		/** How far from the middle of its destination it stops, in pixels. */
-		private readonly room = 0
+		private readonly room = 0,
+		/** Where on the object to go instead of its middle, in pixels from there. */
+		private readonly offset: { x: number; y: number } | null = null
 	) {}
 
 	get object(): SystemObject | null {
 		return 'kind' in this.to ? this.to : null;
+	}
+
+	/** The spot it's headed for, or null when that's the middle of an object. */
+	get spot(): { x: number; y: number } | null {
+		const { to, offset } = this;
+		if (offset) return { x: to.x + offset.x, y: to.y + offset.y };
+		return this.object ? null : to;
 	}
 
 	/** Turns the ship and sets its engines. Returns whether it has arrived. */
@@ -112,10 +121,11 @@ export class Autopilot {
 		inTheWay: FindObstacle,
 		retros = false
 	): boolean {
-		const { object } = this;
+		const { object, offset } = this;
+		const to = this.spot ?? this.to;
 		const { acceleration, turnRate, maxSpeed } = stats;
 		const still = object ? motionOf(object) : { vx: 0, vy: 0 };
-		const [toX, toY] = [this.to.x - ship.x, this.to.y - ship.y];
+		const [toX, toY] = [to.x - ship.x, to.y - ship.y];
 		const all = Math.hypot(toX, toY);
 		const share = this.room ? Math.max(0, all - this.room) / (all || 1) : 1;
 		const [dx, dy] = [toX * share, toY * share];
@@ -125,8 +135,9 @@ export class Autopilot {
 		// As good as stopped, which is the least that two frames of braking take off.
 		const slow = Math.max(5, acceleration * dt * 2);
 		// A ship can be longer than the station it docks at, and still has to get within reach of it.
-		const size = object?.radius ?? Infinity;
-		const near = Math.max(CLOSE_ENOUGH, Math.min(stats.length / 2, size), object ? size / 2 : 0);
+		const size = (!offset && object?.radius) || Infinity;
+		const halfway = size < Infinity ? size / 2 : 0;
+		const near = Math.max(CLOSE_ENOUGH, Math.min(stats.length / 2, size), halfway);
 		ship.thrust = false;
 		ship.retro = false;
 

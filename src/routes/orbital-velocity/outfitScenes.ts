@@ -23,7 +23,7 @@ export type Scene =
 	| { kind: 'jam' }
 	/** Bots mend a damaged ship. */
 	| { kind: 'mend' }
-	| { kind: 'fly'; how: 'boost' | 'fast' | 'turn' | 'retro' | 'damp' | 'nose' | 'click' | 'gather' }
+	| { kind: 'fly'; how: 'boost' | 'fast' | 'turn' | 'retro' | 'damp' | 'nose' | 'gather' }
 	| { kind: 'jump'; moving: boolean }
 	| { kind: 'hide'; quick: boolean; escorts: boolean }
 	/** Drawn as a diagram, around the ship if there's one. */
@@ -451,7 +451,6 @@ const SCENES: Record<keyof OutfitEffects, Scene> = {
 	retroThrusters: { kind: 'fly', how: 'retro' },
 	inertiaDampeners: { kind: 'fly', how: 'damp' },
 	inertialess: { kind: 'fly', how: 'nose' },
-	clickToFly: { kind: 'fly', how: 'click' },
 	autoJump: sketch(hops, false),
 	fuelRegen: { kind: 'fly', how: 'gather' },
 	speed: { kind: 'fly', how: 'fast' },

@@ -369,6 +369,25 @@ describe('Autopilot', () => {
 				assert.equal(stops, 1, `${distance}: stopped ${stops} times`);
 			}
 		});
+	test('goes to a spot on a place that moves, and stays with it', () => {
+		const orbit = { parent: null, distance: 1500, speed: 0.01, start: 0, tilt: 0, angle: 0 };
+		const planet = { kind: 'planet', x: 0, y: 0, radius: 300, orbit };
+		const s = ship();
+		const pilot = new Autopilot(planet, false, 0, { x: 200, y: -100 });
+		for (let frame = 0; frame < 60 * 60; frame++) {
+			moveObjects([planet], (frame * 1000) / 60);
+			if (pilot.steer(s, stats, 1 / 60, clear)) {
+				const { x, y } = pilot.spot;
+				assert.deepEqual([x, y], [planet.x + 200, planet.y - 100]);
+				assert.ok(Math.hypot(x - s.x, y - s.y) < 23);
+				const { vx, vy } = motionOf(planet);
+				assert.deepEqual([s.vx, s.vy], [vx, vy]);
+				return;
+			}
+			fly(s, stats.acceleration, stats.maxSpeed, 1 / 60);
+		}
+		assert.fail('Did not arrive in 60 simulated seconds');
+	});
 	test('steers away from a rock just right of the flight path before burning', () => {
 		const s = ship();
 		const pilot = new Autopilot({ x: 0, y: -900 });

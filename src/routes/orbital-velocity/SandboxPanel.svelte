@@ -171,7 +171,7 @@
 			id: 'rules',
 			tab: 'scene',
 			label: 'Sandbox rules',
-			detail: 'Free purchases and losses, fade, click to fly'
+			detail: 'Free purchases and losses, fade'
 		},
 		{
 			id: 'triggers',

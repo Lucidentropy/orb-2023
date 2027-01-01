@@ -9,13 +9,7 @@ export const TEST_SHIPS: TestShip[] = [
 		purpose: 'Small, quick and all guns, for dogfights and flying up close.',
 		shipClass: 'fighter',
 		gun: ['pulse-laser', 'autocannon'],
-		outfits: [
-			'extra-racking',
-			'vectored-thrusters',
-			'engine-tune',
-			'shield-booster',
-			'nav-computer'
-		]
+		outfits: ['extra-racking', 'vectored-thrusters', 'engine-tune', 'shield-booster']
 	},
 	{
 		id: 'bounty-hunter',
@@ -31,7 +25,6 @@ export const TEST_SHIPS: TestShip[] = [
 			'mass-scanner',
 			'faction-scanner',
 			'cloak-scanner',
-			'nav-computer',
 			'area-map'
 		]
 	},
@@ -41,7 +34,7 @@ export const TEST_SHIPS: TestShip[] = [
 		purpose: 'A big hold and a few turrets, for buying, selling and deliveries.',
 		shipClass: 'heavy-freighter',
 		turret: ['autocannon-turret', 'point-defense'],
-		outfits: ['hold-extension', 'fuel-tank', 'shield-booster', 'nav-computer', 'area-map']
+		outfits: ['hold-extension', 'fuel-tank', 'shield-booster', 'area-map']
 	},
 	{
 		id: 'miner',
@@ -50,7 +43,7 @@ export const TEST_SHIPS: TestShip[] = [
 		shipClass: 'grizzly',
 		gun: ['heavy-mining-laser', 'heavy-mining-laser', 'mining-laser', 'mining-laser'],
 		turret: ['mining-turret', 'mining-turret', 'point-defense', 'point-defense'],
-		outfits: ['bulk-scoop', 'ore-pinger', 'hull-plating', 'nav-computer', 'area-map']
+		outfits: ['bulk-scoop', 'ore-pinger', 'hull-plating', 'area-map']
 	},
 	{
 		id: 'smuggler',
@@ -65,7 +58,6 @@ export const TEST_SHIPS: TestShip[] = [
 			'radar-jammer',
 			'wake-masker',
 			'engine-tune',
-			'nav-computer',
 			'area-map'
 		]
 	},
@@ -84,7 +76,6 @@ export const TEST_SHIPS: TestShip[] = [
 			'cargo-scoop',
 			'signal-filter',
 			'faction-scanner',
-			'nav-computer',
 			'area-map'
 		]
 	},
@@ -102,7 +93,6 @@ export const TEST_SHIPS: TestShip[] = [
 			'mass-damper',
 			'fold-coil',
 			'shield-booster',
-			'nav-computer',
 			'area-map'
 		]
 	},
@@ -113,7 +103,7 @@ export const TEST_SHIPS: TestShip[] = [
 			'A cruise ship with an extra deck of cabins, for the biggest groups on the mission boards.',
 		shipClass: 'liner',
 		turret: ['point-defense'],
-		outfits: ['passenger-deck', 'fuel-tank', 'shield-booster', 'nav-computer', 'area-map']
+		outfits: ['passenger-deck', 'fuel-tank', 'shield-booster', 'area-map']
 	},
 	{
 		id: 'warship',
@@ -131,7 +121,6 @@ export const TEST_SHIPS: TestShip[] = [
 			'reactive-armor',
 			'repair-drones',
 			'faction-scanner',
-			'nav-computer',
 			'area-map'
 		]
 	},
@@ -150,7 +139,6 @@ export const TEST_SHIPS: TestShip[] = [
 			'reactive-armor',
 			'repair-drones',
 			'faction-scanner',
-			'nav-computer',
 			'area-map'
 		]
 	}

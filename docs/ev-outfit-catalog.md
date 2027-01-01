@@ -30,7 +30,7 @@ The ship systems, upgrades and passes in Escape Velocity (1996), EV Override (19
 | Maps | Area map | Area map, exploration map. The engine can also reveal all inhabited independent systems, or a faction's |
 | More outfit space | Extra racking | Mass Addition (Sigma): 5 tons more, twice at most |
 
-Ours with no matching item in EV: nav computer, retro thrusters, inertia dampeners, reactive armor.
+Ours with no matching item in EV: retro thrusters, inertia dampeners, reactive armor.
 
 Not needed: Auto-recharger and Autorefueler, since landing already refuels for free. They'd make sense once fuel costs something.
 
@@ -111,7 +111,7 @@ Nova has these as settings on any item. Ours have none of them yet, and they do 
 Not from the EV games. Most are choices about how to play, so they work as rewards without making a ship much stronger.
 
 - **Flight computer:** a key that switches between drifting, dampened and inertialess flight.
-- **Course computer:** flies a whole course on its own, jump after jump. Fits beside the nav computer.
+- **Course computer:** flies a whole course on its own, jump after jump.
 - **Dock clearance:** landing from farther out or at a higher speed.
 - **Long-range scanner:** shows what's in the next system before jumping there.
 - **Gateway pass:** plots courses through gateways, which a course never uses now.

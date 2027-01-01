@@ -31,15 +31,15 @@
 				{
 					input: 'Click in space',
 					action:
-						'With a nav computer, fly to that spot and stop there. Flying by hand takes over again.'
+						'Fly to that spot and stop there. On a planet or station, it targets that too. Flying by hand takes over again. You can turn flying by mouse off in Options.'
 				},
 				{
 					input: 'Hold the mouse button',
-					action: 'With a nav computer, keep flying toward the pointer. Let go to coast.'
+					action: 'Keep flying toward the pointer. Let go to coast.'
 				},
 				{
 					input: 'Double-click',
-					action: 'With a nav computer, fly to a planet or station.'
+					action: 'Fly to the middle of a planet or station.'
 				},
 				{ input: 'Mouse wheel', action: 'Zoom in and out.' }
 			]
@@ -50,7 +50,7 @@
 				{
 					keys: ['L'],
 					action:
-						'Ask the planet or station you’ve picked for clearance to land. Press it again to land, once you’re over it and flying slowly. With a nav computer, the ship flies there first. With none picked, it asks the closest. In port, take off. Gateways, wormholes and places where nobody lives don’t need asking.'
+						'Ask the planet or station you’ve picked for clearance to land. Press it again to land, once you’re over it and flying slowly. The ship flies there first if it’s too far away. With none picked, it asks the closest. In port, take off. Gateways, wormholes and places where nobody lives don’t need asking.'
 				},
 				{
 					keys: ['M'],
@@ -123,7 +123,7 @@
 				{
 					input: 'Click the radar',
 					action:
-						'Open a map of the system you’re in. Click anything on it, or its name, to target it. Zoom with the mouse wheel, drag to look around once you’re zoomed in, and right-click a spot to fly there with a nav computer. Right-clicking the radar does the same for that spot.'
+						'Open a map of the system you’re in. Click anything on it, or its name, to target it. Zoom with the mouse wheel, drag to look around once you’re zoomed in, and right-click a spot to fly there. Right-clicking the radar does the same for that spot.'
 				},
 				{ input: 'Click', action: 'Target a ship, crate, planet or station.' },
 				{ input: 'Click a message', action: 'Target the ship it came from.' },

@@ -13,6 +13,9 @@ export const CHANGELOG: Release[] = [
 		changes: [
 			'The fuel gauge moved from your ship’s panel to the panel for your course, right below it. That panel no longer has a title, so your destination is at the top.',
 			'When you arrive in a system, its name comes up in large letters, with the region it’s in underneath.',
+			'Every ship can fly where you click now, so the nav computer is gone from the outfitter. Following ships, Match Speed and flying in to land with L work on every ship too.',
+			'Options has a Click to fly switch. With it off, clicking only picks targets, and you can still send your ship places from the right-click menu.',
+			'Clicking a planet or station flies to the spot you clicked as well as targeting it. Double-click to fly to the middle of it.',
 			'The Report issue window lists the three players who’ve sent the most reports.',
 			'The Cloaking device and the Shroud only fit Freelancer, Fighter pilot, Patrol captain, Commander and Fleet captain class ships now. If you have one on another ship, it’s in your storage at Orb Station.'
 		]

@@ -2171,7 +2171,7 @@
 		if (panel !== 'system' && beaconAt(offsetX, offsetY)) return;
 		if (panel !== 'system') {
 			// Holding a finger down opens the right-click menu instead.
-			if (event.pointerType !== 'mouse' || !fliesByClick()) return;
+			if (event.pointerType !== 'mouse' || !options.current.clickToFly) return;
 			held = { x: offsetX, y: offsetY, since: performance.now() };
 			canvas.setPointerCapture(event.pointerId);
 			return;
@@ -2258,26 +2258,26 @@
 		const crate = panel === 'system' ? null : crateAt(event.offsetX, event.offsetY);
 		const wreck = panel === 'system' ? null : hulkAt(event.offsetX, event.offsetY);
 		const object = objectUnder(event);
+		const flies = panel !== 'system' && options.current.clickToFly;
 		if (ship && !(object && panel !== 'system' && passesShip(ship, object))) aimAtShip(ship);
 		else if (beacon) openBeacon(beacon);
 		else if (crate) aimAtCrate(crate);
-		else if (object) aimAt(object);
-		else if (wreck) aimAtHulk(wreck.id);
-		else if (panel !== 'system' && fliesByClick()) flyTo(toSystem(event.offsetX, event.offsetY));
+		else if (object) {
+			aimAt(object);
+			if (flies && isHarbor(object)) flyOnto(object, toSystem(event.offsetX, event.offsetY));
+		} else if (wreck) aimAtHulk(wreck.id);
+		else if (flies) flyTo(toSystem(event.offsetX, event.offsetY));
 	}
 
 	function onDoubleClick(event: MouseEvent) {
 		if (speakerAt(event.offsetX, event.offsetY)) return;
 		const object = objectUnder(event);
-		if (object && panel !== 'system' && fliesByClick()) flyTo(object);
+		if (object && panel !== 'system' && options.current.clickToFly) flyTo(object);
 	}
-
-	const fliesByClick = () => gameRules.allFlyByClick || effectsOf(ownShip).clickToFly;
 
 	/** Sends the ship off on its own, until a key is pressed. */
 	function flyTo(to: { x: number; y: number } | SystemObject, landThere = false) {
 		if (port || jump) return;
-		if (!fliesByClick()) return reply('Flying on its own needs a nav computer, from an outfitter');
 		follow = null;
 		if ('kind' in to) aimAt(to);
 		else {
@@ -2289,9 +2289,18 @@
 		autopilot = new Autopilot(to, landThere, room);
 	}
 
-	const canMatch = (object: SystemObject) =>
-		fliesByClick() &&
-		(object.kind === 'station' || (object.kind === 'planet' && object.surface.type !== 'star'));
+	/** Whether a place is safe to stop at, which stars and phenomena aren't. */
+	const isHarbor = (object: SystemObject) =>
+		object.kind === 'station' || (object.kind === 'planet' && object.surface.type !== 'star');
+
+	/** Goes to a spot on a place, and keeps to it while the place moves. */
+	function flyOnto(object: SystemObject, spot: { x: number; y: number }) {
+		if (port || jump) return;
+		follow = null;
+		const [x, y] = [spot.x - object.x, spot.y - object.y];
+		const inside = Math.min(1, object.radius / Math.max(1, Math.hypot(x, y)));
+		autopilot = new Autopilot(object, false, 0, { x: x * inside, y: y * inside });
+	}
 
 	const matching = (object: SystemObject) =>
 		autopilot instanceof MatchSpeed && autopilot.object === object;
@@ -2317,7 +2326,7 @@
 	const steering = () => !!stick || keys.left || keys.right || keys.thrust || keys.reverse;
 
 	const canFollow = (id: string) =>
-		fliesByClick() && !combat.wingmateOf(id) && !combat.isEscort(id) && !combat.downOf(id);
+		!combat.wingmateOf(id) && !combat.isEscort(id) && !combat.downOf(id);
 
 	/** The ship that's being followed, while it's in sight. */
 	const followed = () =>
@@ -4534,7 +4543,7 @@
 			{ label: 'Target', action: () => aimAtHulk(id) },
 			{ label: towLabel(towsHulk(id)), action: () => towHulk(id) }
 		];
-		if (fliesByClick() && !towsHulk(id))
+		if (!towsHulk(id))
 			items.push({ label: 'Fly there', action: () => flyTo({ x: ship.x, y: ship.y }) });
 		return items;
 	}
@@ -4898,7 +4907,7 @@
 				}
 			});
 			const ship = shown.find(([other]) => other === id)?.[1];
-			if (ship && !tow.hooked && fliesByClick())
+			if (ship && !tow.hooked)
 				items.push({ label: 'Fly there', action: () => flyTo({ x: ship.x, y: ship.y }) });
 		}
 		if (mayPull(id))
@@ -4937,8 +4946,8 @@
 						hailTarget();
 					}
 				});
-			if (fliesByClick()) items.push({ label: 'Fly there', action: () => flyTo(object) });
-			if (canMatch(object))
+			items.push({ label: 'Fly there', action: () => flyTo(object) });
+			if (isHarbor(object))
 				items.push(
 					matching(object)
 						? { label: 'Stop matching speed', action: () => stopMatching(object) }
@@ -4992,9 +5001,10 @@
 		for (const id of shipsUnder(x, y))
 			sections.push({ title: nameOf(id), known: knownAs(id), items: shipActions(id) });
 		if (crate) {
-			const items = [{ label: 'Target', action: () => aimAtCrate(crate) }];
-			if (fliesByClick())
-				items.push({ label: 'Fly there', action: () => flyTo({ x: crate.x, y: crate.y }) });
+			const items = [
+				{ label: 'Target', action: () => aimAtCrate(crate) },
+				{ label: 'Fly there', action: () => flyTo({ x: crate.x, y: crate.y }) }
+			];
 			sections.push({ title: crateText(crate), items });
 		}
 		if (wreck) sections.push({ title: hulkTitle(wreck), items: hulkActions(wreck) });
@@ -5011,8 +5021,7 @@
 		for (const object of objects)
 			sections.push({ title: object.name, items: objectActions(object, place) });
 		if (!objects.length && !port) {
-			const items: SpaceMenuItem[] = [];
-			if (fliesByClick()) items.push({ label: 'Fly here', action: () => flyTo(place) });
+			const items: SpaceMenuItem[] = [{ label: 'Fly here', action: () => flyTo(place) }];
 			// Just past a planet's edge, where a probe swings around to its far side.
 			const past = effectsOf(ownShip).probes && planetNear(place.x, place.y);
 			if (past)
@@ -5146,8 +5155,7 @@
 				: object
 					? objectActions(object)
 					: [{ label: 'Target', action: pick }];
-		if (crate && fliesByClick())
-			items.push({ label: 'Fly there', action: () => flyTo({ x: crate.x, y: crate.y }) });
+		if (crate) items.push({ label: 'Fly there', action: () => flyTo({ x: crate.x, y: crate.y }) });
 		const edge = canvas.getBoundingClientRect();
 		menuRow = currentTarget;
 		spaceMenu = {
@@ -5310,12 +5318,12 @@
 		const items = wreck
 			? hulkActions(wreck)
 			: targetShip
-			? shipActions(targetShip)
-			: target
-				? objectActions(target)
-				: crate && fliesByClick()
-					? [{ label: 'Fly there', action: () => flyTo({ x: crate.x, y: crate.y }) }]
-					: [];
+				? shipActions(targetShip)
+				: target
+					? objectActions(target)
+					: crate
+						? [{ label: 'Fly there', action: () => flyTo({ x: crate.x, y: crate.y }) }]
+						: [];
 		const edge = canvas.getBoundingClientRect();
 		spaceMenu = {
 			x: clientX - edge.left,
@@ -5578,9 +5586,9 @@
 			);
 		const drifting = crate ?? hulks.withId(wreck)?.ship;
 		const place = object ?? (drifting && { x: drifting.x, y: drifting.y });
-		if (!targetShip && place && fliesByClick())
+		if (!targetShip && place)
 			items.push({ label: 'Fly there', icon: RADIAL_ICONS.fly, action: () => flyTo(place) });
-		if (!targetShip && object && canMatch(object))
+		if (!targetShip && object && isHarbor(object))
 			items.push(
 				matching(object)
 					? {
@@ -5880,8 +5888,7 @@
 	function pickLanding(place: SystemObject) {
 		aimAt(place);
 		if (canDecideToLand() && mustAsk(place) && !askToLand(place)) return;
-		if (fliesByClick()) flyTo(place, true);
-		else land();
+		flyTo(place, true);
 	}
 
 	/** Lands on the target, flying there first if it's out of reach. Without one, targets the closest place to land. Takes off when landed. */
@@ -5908,7 +5915,7 @@
 			if (target.gateway) return enterGate(target);
 			const refusal = refusalOf(target);
 			if (refusal) return notify(refusal, 'alert');
-			if (occluded) return fliesByClick() ? flyTo(target, true) : reply(OCCLUDED);
+			if (occluded) return flyTo(target, true);
 			if (siege) combat.callOff(`siege:${sieges}`);
 			loseSiege();
 			clearance = null;
@@ -5926,10 +5933,8 @@
 				retro: false,
 				landed: target.id
 			});
-		} else if (target?.landable || target?.gateway) {
-			if (fliesByClick()) flyTo(target, true);
-			else reply(`${target.name} is too far away. Get closer and press L again`);
-		} else aimAt(closestLandable(system.objects, me));
+		} else if (target?.landable || target?.gateway) flyTo(target, true);
+		else aimAt(closestLandable(system.objects, me));
 	}
 
 	/** Out of port at once, without taking off. */
@@ -9798,9 +9803,10 @@
 		onScreen: (place: { x: number; y: number }) => [number, number],
 		now: number
 	) {
-		if (!autopilot || autopilot.object) return;
+		const spot = autopilot?.spot;
+		if (!spot) return;
 		const pulse = isCalm() ? 0 : (now / 1200) % 1;
-		const [x, y] = onScreen(autopilot.to);
+		const [x, y] = onScreen(spot);
 		ctx.save();
 		ctx.lineWidth = 2;
 		ctx.beginPath();

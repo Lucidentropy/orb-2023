@@ -386,18 +386,6 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		effects: { shieldRecharge: 3 }
 	},
-	'nav-computer': {
-		id: 'nav-computer',
-		group: 'electronics',
-		name: 'Nav computer',
-		description:
-			'Click anywhere in space, or double-click a planet, and the ship flies itself there. Right-click another ship to follow it. Good to have near a black hole, where nothing is where it seems.',
-		mass: 1,
-		price: 12000,
-		mount: null,
-		weapon: null,
-		effects: { clickToFly: true }
-	},
 	'hyperspace-computer': {
 		id: 'hyperspace-computer',
 		group: 'electronics',
@@ -2176,7 +2164,6 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		acceleration: 0,
 		turning: 0,
 		healthRepair: 0,
-		clickToFly: false,
 		autoJump: false,
 		fade: false,
 		probes: 0,
@@ -2225,7 +2212,6 @@ export function effectsOf(ship: ShipFit & { shipClass?: ShipClassId }): Required
 		all.acceleration += effects.acceleration ?? 0;
 		all.turning += effects.turning ?? 0;
 		all.healthRepair += effects.healthRepair ?? 0;
-		all.clickToFly ||= effects.clickToFly ?? false;
 		all.autoJump ||= effects.autoJump ?? false;
 		all.fade ||= effects.fade ?? false;
 		all.probes = Math.max(all.probes, effects.probes ?? 0);

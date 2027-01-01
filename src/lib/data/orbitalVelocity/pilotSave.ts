@@ -84,7 +84,7 @@ export const NEW_PILOT: PilotSave = {
 	lastPort: HOME_PORT,
 	loss: null,
 	internals: 1,
-	ship: { ...newShip(STARTING_SHIP), outfits: ['nav-computer', 'area-map'] },
+	ship: { ...newShip(STARTING_SHIP), outfits: ['area-map'] },
 	quest: null,
 	credits: MARKET.startingCredits,
 	cargo: {},

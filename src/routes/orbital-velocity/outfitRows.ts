@@ -112,7 +112,6 @@ const ROWS: {
 	retroThrusters: inWords('Braking', 'Without turning around'),
 	inertiaDampeners: inWords('Without thrust', 'Slows to a stop'),
 	inertialess: inWords('Always flies', 'Where it points'),
-	clickToFly: inWords('Autopilot', 'Flies where you click'),
 	fuel: (value, change) =>
 		adds(
 			'fuel',

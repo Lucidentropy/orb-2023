@@ -13,8 +13,7 @@
 	const RULES: Record<keyof GameRules, string> = {
 		freeShops: 'Buy without the credits',
 		freeLosses: 'Lose ships for free',
-		allFade: 'Fade on every ship',
-		allFlyByClick: 'Click to fly on every ship'
+		allFade: 'Fade on every ship'
 	};
 
 	export function selectSceneTool(

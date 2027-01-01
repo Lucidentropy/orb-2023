@@ -59,7 +59,6 @@ const DRAWN: [keyof OutfitEffects, Shape][] = [
 	['inertiaDampeners', 'brake'],
 	['probes', 'probe'],
 	['charts', 'map'],
-	['clickToFly', 'map'],
 	['autoJump', 'jump'],
 	['scoop', 'crate'],
 	['fishing', 'fish'],

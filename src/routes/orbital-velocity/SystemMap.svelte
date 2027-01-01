@@ -1339,8 +1339,8 @@
 			{/if}
 			{#if hasBlackHole(system) && seen(system)}
 				<p class="m-0 text-(--orb-warning)">
-					A black hole bends the light here, so places aren’t where they seem. Bring a nav computer,
-					which can fly and land you anyway.
+					A black hole bends the light here, so places aren’t where they seem. Target one and press
+					L, and your ship finds its way there.
 				</p>
 			{/if}
 			{#each happening as event (event.id)}

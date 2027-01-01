@@ -118,6 +118,7 @@
 		| 'metrics'
 		| 'ownRing'
 		| 'directional'
+		| 'clickToFly'
 		| 'autoLoad'
 		| 'reducedMotion',
 	label: string,
@@ -225,6 +226,14 @@
 				{@render level('flightMusic')}
 				{@render level('music')}
 				{@render level('crowd')}
+			</section>
+			<section class="group">
+				<h3 class="game-heading">Mouse</h3>
+				{@render flag(
+					'clickToFly',
+					'Click to fly',
+					'The ship flies where you click or hold the mouse. When off, clicking only picks targets'
+				)}
 			</section>
 			<section class="group">
 				<h3 class="game-heading">Controller</h3>

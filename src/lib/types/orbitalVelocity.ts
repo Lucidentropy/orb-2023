@@ -2151,7 +2151,6 @@ export type OutfitId =
 	| 'vectored-thrusters'
 	| 'repair-drones'
 	| 'shield-capacitor'
-	| 'nav-computer'
 	| 'hyperspace-computer'
 	| 'fade'
 	| 'pulse-laser'
@@ -2323,8 +2322,6 @@ export interface OutfitEffects {
 	turning?: number;
 	/** Hull mended each second. */
 	healthRepair?: number;
-	/** Clicking in space flies the ship there on its own. */
-	clickToFly?: boolean;
 	autoJump?: boolean;
 	/** F fades the ship out of sight for a moment, and everyone after it loses track of it. */
 	fade?: boolean;
@@ -3852,6 +3849,8 @@ export interface GameOptions {
 	radarRange: RadarRange;
 	/** A controller's stick or D-pad points where the ship goes. Otherwise it turns the ship, like the arrow keys. */
 	directional: boolean;
+	/** Clicking or holding the mouse in space flies the ship there. */
+	clickToFly: boolean;
 	/** Loads the game as soon as the page opens, rather than when it's started. */
 	autoLoad: boolean;
 	/** Null follows the device. */
@@ -3893,6 +3892,7 @@ export type GraphicsQuality = Omit<
 	| 'shipFlipped'
 	| 'radarRange'
 	| 'directional'
+	| 'clickToFly'
 	| 'autoLoad'
 	| 'reducedMotion'
 	| 'flightMusic'
@@ -4985,8 +4985,6 @@ export interface GameRules {
 	freeLosses: boolean;
 	/** Every ship can fade without the outfit for it. */
 	allFade: boolean;
-	/** Every ship flies by click without a nav computer. */
-	allFlyByClick: boolean;
 }
 
 export interface SandboxScene {

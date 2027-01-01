@@ -193,7 +193,7 @@ describe('Quest ship on the server', () => {
 		await game.update({ landed: 'orb-station', shipClass: 'dreadnought', gratis: true });
 		assert.match(game.last('refused').text, /borrowed/);
 		await game.say({ type: 'hangar', keep: 'shuttle' });
-		await game.say({ type: 'spares', do: 'stow', id: 'nav-computer', to: 'port' });
+		await game.say({ type: 'spares', do: 'stow', id: 'area-map', to: 'port' });
 		const save = await game.leave();
 		assert.deepEqual([save.ship.shipClass, save.hangar], ['corvette', []]);
 	});

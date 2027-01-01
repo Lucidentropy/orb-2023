@@ -709,10 +709,9 @@ export class OutfitRange {
 		else if (how === 'turn')
 			host.angle +=
 				stats.turnRate * (1 + (effects.turning ?? 0)) * Math.sign(Math.sin(t * 1.6)) * dt;
-		else if (how === 'click') host.angle = Math.sin(t * 0.8) * 1.2;
 		else host.angle = Math.sin(t * 0.7) * 0.25;
 		const [ax, ay] = [Math.sin(host.angle), -Math.cos(host.angle)];
-		if (how === 'nose' || how === 'click') [host.vx, host.vy] = [ax * top * 0.8, ay * top * 0.8];
+		if (how === 'nose') [host.vx, host.vy] = [ax * top * 0.8, ay * top * 0.8];
 		else if (host.thrust) {
 			host.vx += ax * push * dt;
 			host.vy += ay * push * dt;
@@ -837,8 +836,7 @@ export class OutfitRange {
 		if (!ctx) return;
 		ctx.translate(left, above);
 		if (scene?.kind === 'sketch') scene.draw({ ctx, w, h, t, ink, outfit: show.outfit });
-		else if (scene?.kind === 'fly' && (scene.how === 'click' || scene.how === 'gather'))
-			this.markFlight(ctx, scene.how, w, h, t, ink);
+		else if (scene?.kind === 'fly' && scene.how === 'gather') this.markFlight(ctx, w, h, t, ink);
 	}
 
 	private drawTarget(show: Show, target: ShipState, cx: number, cy: number): void {
@@ -957,10 +955,9 @@ export class OutfitRange {
 		}
 	}
 
-	/** Where a click sends the ship, or the gas a scoop takes in. */
+	/** The gas a scoop takes in. */
 	private markFlight(
 		ctx: CanvasRenderingContext2D,
-		how: 'click' | 'gather',
 		w: number,
 		h: number,
 		t: number,
@@ -968,20 +965,6 @@ export class OutfitRange {
 	): void {
 		ctx.strokeStyle = ink;
 		ctx.fillStyle = ink;
-		if (how === 'click') {
-			const angle = Math.sin(t * 0.8 + 0.4) * 1.2;
-			const [x, y] = [w / 2 + Math.sin(angle) * h * 0.4, h / 2 - Math.cos(angle) * h * 0.4];
-			ctx.lineWidth = 2;
-			ctx.beginPath();
-			ctx.arc(x, y, 7 + (t % 1) * 9, 0, Math.PI * 2);
-			ctx.globalAlpha = 1 - (t % 1);
-			ctx.stroke();
-			ctx.globalAlpha = 1;
-			ctx.beginPath();
-			ctx.arc(x, y, 3, 0, Math.PI * 2);
-			ctx.fill();
-			return;
-		}
 		for (let i = 0; i < 26; i++) {
 			const through = ((t * 0.7 + i * 0.381) % 1) ** 2;
 			const from = w / 2 + (((i * 0.618) % 1) - 0.5) * w * 0.9;

@@ -311,7 +311,6 @@ const SYSTEMS_DO: {
 			? does(`Turns ${percent(share)} faster.`)
 			: { bad: [`Turns ${percent(share)} slower.`] },
 	healthRepair: (amount) => does(`Mends ${amount} hull a second.`),
-	clickToFly: () => does('Click in space and the ship flies there by itself.'),
 	autoJump: () => does('Makes every jump after the first on your course by itself.'),
 	fade: () => does('Anyone after you loses track of you when you use it.'),
 	probes: (grade) => {
