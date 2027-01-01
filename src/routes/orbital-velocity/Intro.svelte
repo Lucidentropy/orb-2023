@@ -108,17 +108,32 @@
 				{#if now.note}
 					<p class="m-0 max-w-prose text-orb-muted">{now.note}</p>
 				{/if}
-				{#if now.keys}
-					<dl class="game-facts max-w-prose">
-						{#each now.keys as { actions, does } (does)}
-							<dt class="flex gap-1 self-start">
-								{#each actions as action (action)}
-									<Key {action} unset="No key" />
+				{#if now.keys || now.mouse}
+					<div class="grid max-w-5xl items-start gap-x-8 gap-y-3 lg:grid-cols-[2fr_3fr]">
+						{#if now.keys}
+							<dl class="game-facts">
+								{#each now.keys as { actions, does } (does)}
+									<dt class="flex gap-1 self-start">
+										{#each actions as action (action)}
+											<Key {action} unset="No key" />
+										{/each}
+									</dt>
+									<dd>{does}</dd>
 								{/each}
-							</dt>
-							<dd>{does}</dd>
-						{/each}
-					</dl>
+							</dl>
+						{/if}
+						{#if now.mouse}
+							<div class="flex flex-col gap-1">
+								<h3 class="game-heading m-0">With the mouse</h3>
+								<dl class="game-facts">
+									{#each now.mouse as { how, does } (how)}
+										<dt>{how}</dt>
+										<dd>{does}</dd>
+									{/each}
+								</dl>
+							</div>
+						{/if}
+					</div>
 				{/if}
 				{#if facts.length}
 					<dl class="game-facts">

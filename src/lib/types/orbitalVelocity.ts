@@ -2995,6 +2995,8 @@ export interface StoryEvent {
 	artifact?: boolean;
 	/** Offers a mission, so it's in the color of one. */
 	mission?: boolean;
+	/** The port whose bar the pilot has to walk into before it comes up. Others don't wait for it. */
+	bar?: string;
 	/** At least one has to work whatever the pilot has. */
 	choices: [StoryChoice, StoryChoice?, StoryChoice?];
 }

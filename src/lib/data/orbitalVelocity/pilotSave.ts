@@ -9,6 +9,7 @@ import type {
 	MissionKind,
 	MissionPlace,
 	MissionPatrol,
+	MissionRescue,
 	MissionSearch,
 	MissionShips,
 	MissionSource,
@@ -354,6 +355,12 @@ function readTour(value: unknown): MissionTour | null {
 	return stops.length && days ? { stops, tip: wholeTons(value.tip), days } : null;
 }
 
+function readRescue(value: unknown): MissionRescue | null {
+	const hole = readScan(value);
+	const who = isObject(value) && text(value.who);
+	return hole && who ? { who, ...hole } : null;
+}
+
 function readFavor(value: unknown): Mission['favor'] {
 	if (!isObject(value) || typeof value.faction !== 'string') return null;
 	const amount = number(value.amount);
@@ -404,6 +411,7 @@ export function readMissionParts(value: unknown): Mission[] {
 	const search = readSearch(value.search);
 	const tour = readTour(value.tour);
 	const tow = readTow(value.tow);
+	const rescue = readRescue(value.rescue);
 	const career = CAREERS.find(({ id }) => id === value.career)?.id;
 	const mission: Mission = {
 		id,
@@ -435,6 +443,7 @@ export function readMissionParts(value: unknown): Mission[] {
 		...(search ? { search } : {}),
 		...(tour ? { tour } : {}),
 		...(tow ? { tow } : {}),
+		...(rescue ? { rescue } : {}),
 		pay: Math.max(0, Math.round(pay)),
 		favor: readFavor(value.favor),
 		...(isLicense(value.license) ? { license: value.license } : {}),
@@ -455,6 +464,7 @@ export function readMissionParts(value: unknown): Mission[] {
 			: {}),
 		...(value.patrolDone === true ? { patrolDone: true } : {}),
 		...(tow && value.towed === true ? { towed: true } : {}),
+		...(rescue && value.rescued === true ? { rescued: true } : {}),
 		...(search && wholeTons(value.found) ? { found: wholeTons(value.found) } : {}),
 		...(tour && wholeTons(value.homeBy) ? { homeBy: wholeTons(value.homeBy) } : {}),
 		...(tour && Array.isArray(value.seen)

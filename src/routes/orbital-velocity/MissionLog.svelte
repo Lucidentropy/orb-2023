@@ -75,7 +75,7 @@
 								<span class={[mission.kind === 'project' && 'text-(--game-community)']}
 									>{MISSION_KINDS[mission.kind]}</span
 								>
-								· {formatCredits(mission.pay)}{#if mission.deadline !== null}
+								{#if mission.pay}· {formatCredits(mission.pay)}{/if}{#if mission.deadline !== null}
 									· <span class={late ? 'text-(--orb-danger)' : 'text-(--orb-warning)'}
 										>{timeLeft(mission, day)}</span
 									>{/if}

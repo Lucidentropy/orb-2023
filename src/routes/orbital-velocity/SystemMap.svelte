@@ -16,6 +16,7 @@
 	import { isCalm } from './graphics';
 	import { afterPaint } from '$lib/client/afterPaint';
 	import { exitsOf, findSystem, pathBetween, SYSTEMS } from '$lib/data/orbitalVelocity/systems';
+	import { FAR_SIDE_SYSTEM } from '$lib/data/orbitalVelocity/systems/farSide';
 	import { GALAXY, type NetworkId } from '$lib/data/orbitalVelocity/systems/galaxy';
 	import { factionOf, MAP_NEBULAE, regionOf, REGIONS } from '$lib/data/orbitalVelocity/regions';
 	import { COLONIES } from '$lib/data/orbitalVelocity/prison';
@@ -266,7 +267,9 @@
 		adrift: { name: 'Drifting wormholes', color: '#9a6bff' }
 	};
 
-	const byId = new Map(SYSTEMS.map((system) => [system.id, system]));
+	/** Every system that can be on the map. The far side only is once the pilot has been there. */
+	const CHARTABLE = [...SYSTEMS, FAR_SIDE_SYSTEM];
+	const byId = new Map(CHARTABLE.map((system) => [system.id, system]));
 
 	/** Pairs of systems with a gate or wormhole between them, and one end of each. */
 	const gates = (Object.keys(NETWORKS) as NetworkId[]).flatMap((network) =>
@@ -339,7 +342,7 @@
 	let visibleIds = $derived.by(() => {
 		if (live && showWhole) return SYSTEMS.map(({ id }) => id).join();
 		const ids = new Set<string>();
-		for (const system of SYSTEMS) {
+		for (const system of CHARTABLE) {
 			const here = system === current;
 			if (
 				here ||
@@ -355,7 +358,7 @@
 			for (const object of system.objects)
 				if (!object.adrift) for (const exit of exitsOf(object)) ids.add(exit.system);
 		}
-		return SYSTEMS.flatMap(({ id }) => (ids.has(id) ? [id] : [])).join();
+		return CHARTABLE.flatMap(({ id }) => (ids.has(id) ? [id] : [])).join();
 	});
 	let visible = $derived(visibleIds.split(',').map((id) => byId.get(id)!));
 	let visibleSet = $derived(new Set(visible));
@@ -557,7 +560,7 @@
 	const factionColor = (id: FactionId | null) => (id ? toHex(FACTIONS[id].color) : '#aab7c4');
 	/** Systems with nowhere to land or dock, which the map shows as small dots in the color of their star once it knows them. */
 	const PORTLESS = new Set(
-		SYSTEMS.filter(({ objects }) => !objects.some((one) => one.landable && !one.gateway))
+		CHARTABLE.filter(({ objects }) => !objects.some((one) => one.landable && !one.gateway))
 	);
 	const portless = (system: StarSystem) => seen(system) && PORTLESS.has(system);
 	const payersIn = (system: StarSystem) =>
@@ -565,7 +568,7 @@
 	const DARK_COLOR = '#667385';
 	const PIRATE_COLOR = NETWORKS.pirate.color;
 	const looks = new Map(
-		SYSTEMS.map((system) => {
+		CHARTABLE.map((system) => {
 			const sun = system.objects.find(isSun);
 			const star =
 				sun?.kind === 'planet' && sun.surface.type === 'star' ? sun.surface.colors.light : null;

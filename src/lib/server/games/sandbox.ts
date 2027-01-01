@@ -19,6 +19,7 @@ import {
 import { ASTEROID_SETUPS, rocksFrom } from '$lib/data/orbitalVelocity/asteroidSetups';
 import { readDefenses } from '$lib/data/orbitalVelocity/defenses';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
+import { FAR_SIDE } from '$lib/data/orbitalVelocity/farSide';
 import { DISSONANT_PLACES, LIVABLE, SECTORS } from '$lib/data/orbitalVelocity/dissonant';
 import {
 	cloudsLike,
@@ -961,6 +962,7 @@ function offerIn(mission: Mission): MissionOffer {
 	for (const key of [
 		'deadline',
 		'loaded',
+		'rescued',
 		'visited',
 		'shipsDone',
 		'scanDone',
@@ -1034,6 +1036,7 @@ function mission(scene: SandboxScene, command: Values): void {
 		offer.to?.port,
 		offer.back?.port,
 		offer.scan?.object,
+		...(offer.rescue ? [offer.rescue.object, FAR_SIDE.object] : []),
 		...(offer.search?.trail.map(({ port }) => port) ?? []),
 		...sights.map(({ object }) => object)
 	];
@@ -1066,6 +1069,7 @@ function mission(scene: SandboxScene, command: Values): void {
 			scan: offer.scan && { ...offer.scan, system: SANDBOX_SYSTEM },
 			...(offer.patrol && { patrol: { ...offer.patrol, system: SANDBOX_SYSTEM } }),
 			...(offer.tow && { tow: { ...offer.tow, system: SANDBOX_SYSTEM } }),
+			...(offer.rescue && { rescue: { ...offer.rescue, system: SANDBOX_SYSTEM } }),
 			...(offer.search && {
 				search: {
 					...offer.search,

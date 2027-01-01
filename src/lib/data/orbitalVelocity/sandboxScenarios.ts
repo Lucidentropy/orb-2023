@@ -6,6 +6,7 @@ export const SANDBOX_GROUPS = [
 	'Flying',
 	'In port',
 	'Landing',
+	'Story',
 	'Tractor beams'
 ] as const;
 
@@ -23,6 +24,7 @@ export interface SandboxScenario {
 }
 
 const START = { x: 0, y: 0, angle: 0 };
+const SHUTTLE = { do: 'player', ship: 'shuttle', ...START };
 
 /** Ships that are blown up on the spot, for their wrecks and cargo. */
 const wrecksOf = (...ships: [ship: string, bearing: number, distance: number][]) => [
@@ -1102,5 +1104,79 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 			{ do: 'player', ship: 'corvette', mounts: ['autocannon', null, null, null, null, null, null, 'bomb-rack'], ...START },
 			{ do: 'spawn', ship: 'light-freighter', count: 3, faction: 'pirates', stance: 'idle', bearing: 0, distance: 2600 }
 		]
+	},
+	{
+		id: 'story-errand',
+		group: 'Story',
+		label: '1. The errand',
+		about:
+			'Wilma is in the bar on Orb Station with a box for her sister. Take the job, then hail Low Ember Spaceport and land there.',
+		commands: [SHUTTLE, { do: 'mission', what: 'errand', from: 'orb-station' }]
+	},
+	{
+		id: 'story-stranger',
+		group: 'Story',
+		label: '2. The stranger’s job',
+		about:
+			'Lucan Vey is in the bar on Orb Station. Take his job, then right-click the black hole at Hollow Crown and pick Enter. Ping for the wreck around the one you come out of, give Dov a seat and go back to get paid.',
+		commands: [SHUTTLE, { do: 'mission', what: 'into-the-dark', from: 'orb-station' }]
+	},
+	{
+		id: 'story-wreck',
+		group: 'Story',
+		label: '3. The far side with the wreck',
+		about:
+			'You’re past the black hole, and a wreck is hidden near your ship. Ping from a few spots to find it, then fly over it. Once Dov is aboard, the black hole stays shut until he has a seat.',
+		commands: [
+			SHUTTLE,
+			{ do: 'mission', what: 'into-the-dark', from: 'orb-station' },
+			{ do: 'player', x: 6600, y: 1800, angle: 180 },
+			{ do: 'signal', what: 'wreck' }
+		]
+	},
+	{
+		id: 'story-way-back',
+		group: 'Story',
+		label: '4. The way back with Dov seated',
+		about:
+			'Dov has a seat, so both black holes let you in, and each comes out of the other. Have him sit out, on the Crew tab of the Status window, and they don’t anymore. Somebody’s equipment is adrift out here too.',
+		commands: [
+			SHUTTLE,
+			{
+				do: 'pilot',
+				bits: ['errand', 'into-the-dark'],
+				crew: { days: { dov: 0 }, seats: ['dov'] }
+			},
+			{ do: 'mission', what: 'into-the-dark', from: 'orb-station' },
+			{ do: 'player', x: 6600, y: 1800, angle: 180 }
+		]
+	},
+	{
+		id: 'story-equipment',
+		group: 'Story',
+		label: '5. Somebody’s equipment',
+		about:
+			'Something is adrift near your ship. Ping from a few spots to find it, and fly over it to pick it up. It comes with a mission, and needs no room in the hold.',
+		commands: [
+			SHUTTLE,
+			{ do: 'pilot', bits: ['errand', 'into-the-dark'] },
+			{ do: 'signal', what: 'equipment' }
+		]
+	},
+	{
+		id: 'story-tracker',
+		group: 'Story',
+		label: '6. Bring the equipment back',
+		about:
+			'Hail the ship next to you to get the equipment, then land at Tarazed Observatory and go to the bar. Somebody there has been looking for it.',
+		commands: [SHUTTLE, { do: 'mission', what: 'farcall-part' }]
+	},
+	{
+		id: 'story-science',
+		group: 'Story',
+		label: '7. Farcall’s first science mission',
+		about:
+			'Imke Solberg is in the bar on Tarazed Observatory. Take her ship to the black hole, stay close until it’s done, and bring it back.',
+		commands: [SHUTTLE, { do: 'mission', what: 'farcall-science-1', from: 'partyline-observatory' }]
 	}
 ];

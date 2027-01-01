@@ -55,7 +55,8 @@ export const CREW_BONUSES: Record<CrewBonusId, (value: number) => string> = {
 	missions: (value) => `+${share(value)} mission pay`,
 	surveys: (value) => `+${share(value)} pay for survey data`,
 	lessons: (value) => `Language lessons teach ${share(value)} more`,
-	income: (value) => `+${share(value)} from tribute and salaries`
+	income: (value) => `+${share(value)} from tribute and salaries`,
+	pings: (value) => `Radar pings are ready ${share(value)} sooner`
 };
 
 /** Everyone who can join a pilot's crew. There's only one of each, and no two have the same bonus. */
@@ -373,6 +374,19 @@ export const CREW: Record<CrewId, CrewMember> = {
 		find: { in: 'record', count: 'portsDominated', chance: 1, sure: 1 },
 		hint: 'Works for whoever is owed the most. Make a station pay you tribute and he’ll offer his services.',
 		quote: 'I understand this port pays you now. Allow me to make sure that it does.'
+	},
+	dov: {
+		name: 'Dov Marlin',
+		role: 'Test pilot',
+		about: 'Flies into places to see if they come out somewhere. So far they all have.',
+		helmet: {
+			id: 'dummy',
+			colors: { shell: '#e0c23a', trim: '#2f3440', visor: '#8fe0e8', suit: '#56606e' }
+		},
+		bonus: { kind: 'pings', from: 0.05, to: 0.25 },
+		find: { in: 'story' },
+		hint: 'Nobody has heard from him in a while. A friend of his drinks in the bars around Home.',
+		quote: 'I know the way back out. I’ll need a proper seat, though, and something to hold on to.'
 	}
 };
 
@@ -454,7 +468,7 @@ function search(
 	let after = crew;
 	for (const id of CREW_IDS) {
 		const { find } = CREW[id];
-		if (id in crew.days || find.in === 'bar') continue;
+		if (id in crew.days || find.in === 'bar' || find.in === 'story') continue;
 		for (let left = times(find); left > 0; left--) {
 			const tries = (after.tries[id] ?? 0) + 1;
 			if (tries >= find.sure || Math.random() < find.chance) {

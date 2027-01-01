@@ -8,11 +8,15 @@ import type {
 	StoryEventId
 } from '$lib/types/orbitalVelocity';
 import { joined } from './allies';
+import { CREW } from './crew';
+import { PATHFINDER, withRescued } from './farSide';
 import { formatCredits } from './goods';
 import { isObject } from './lookTuning';
 import { cargoText } from './missions';
 import { colonyOf, daysOff, lockUp, shiftWorked, withFavors } from './prison';
+import { shiftStanding } from './record';
 import { ENCOUNTER_EVENTS } from './spaceEncounters';
+import { SCIENTIST_HELMET, STRANGER_HELMET } from './storyHelmets';
 
 const LOAN = 500;
 
@@ -27,6 +31,9 @@ const DISSONANT_SPACE: StoryEvent = {
 	],
 	choices: [{ label: 'Continue' }]
 };
+
+/** What Farcall pays for its equipment, and the standing with them that comes with it. */
+const RETURNED = { pay: 5000, standing: 6 };
 
 /** Every event that can come up. Those starting with `sample` are only for the Sandbox. */
 export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
@@ -66,6 +73,97 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 		title: 'Paid in full',
 		kicker: 'Sample event',
 		text: ['They count it twice, nod, and go to settle up.'],
+		choices: [{ label: 'OK' }]
+	},
+	'wreck-found': {
+		title: 'Somebody knocks back',
+		kicker: 'Aboard the wreck',
+		mission: true,
+		helmet: CREW[PATHFINDER].helmet,
+		text: [
+			'The ship has no power and not much hull. You knock on what’s left of the airlock, and after a while somebody knocks back.',
+			`“You’re real? I’ve had nine days to think about who’d turn up, and you weren’t on the list. I’m ${CREW[PATHFINDER].name}. I’ve been watching that hole the whole time, and I’ve worked out how to fly it. I can’t do it in this, though.”`,
+			'The moment he’s across, what’s left of his ship comes apart.'
+		],
+		choices: [{ label: 'Come aboard', does: withRescued }]
+	},
+	'stranger-asks': {
+		title: 'Lucan Vey has some questions',
+		kicker: 'In the bar',
+		mission: true,
+		helmet: STRANGER_HELMET,
+		text: [
+			`“There he is. Good to see you, ${CREW[PATHFINDER].name.split(' ')[0]}.” He’s looking at you when he says it.`,
+			'“So what’s over there? Any patrols? How wide is it, at the narrowest? Say you had something bigger than yours, a freighter for instance. Would it fit?”'
+		],
+		choices: [
+			{
+				label: 'There’s nothing there at all',
+				note: 'He writes that down, and looks pleased',
+				does: (save) => withEvent(save, 'pathfinder-stays')
+			},
+			{
+				label: 'Why do you ask?',
+				note: '“No reason. I like to know things.”',
+				does: (save) => withEvent(save, 'pathfinder-stays')
+			}
+		]
+	},
+	'pathfinder-stays': {
+		title: `${CREW[PATHFINDER].name} waits until he’s gone`,
+		kicker: 'In the bar',
+		mission: true,
+		helmet: CREW[PATHFINDER].helmet,
+		text: [
+			'“He didn’t ask how I was. Did you notice that?”',
+			'“If it’s all the same to you, I’d sooner stay on. I get into less trouble with you than I do with him. And as long as I’ve got a seat, I can take us through that black hole again, either way.”'
+		],
+		choices: [{ label: 'Glad to have you' }]
+	},
+	'equipment-found': {
+		title: 'Somebody’s equipment',
+		kicker: 'Adrift',
+		mission: true,
+		text: [
+			'It’s a metal case with a cable hanging off it, and one light on it is still blinking. You strap it in behind your seat.',
+			'There’s no name on it, only half of a shipping label. It says “Tarazed Observatory”, and the rest is burned off.'
+		],
+		choices: [{ label: 'OK' }]
+	},
+	'farcall-tracker': {
+		title: 'A handset beeps at you',
+		kicker: 'In the bar on Tarazed Observatory',
+		mission: true,
+		bar: 'partyline-observatory',
+		helmet: SCIENTIST_HELMET,
+		text: [
+			'You haven’t even picked a seat in the bar when a woman walks straight up to you, holding a handset that beeps faster with every step.',
+			'“Our equipment tracker led us to you. Can you return our part, please?”'
+		],
+		choices: [
+			{
+				label: 'Here you go',
+				does: (save) =>
+					withEvent(
+						{
+							...save,
+							credits: save.credits + RETURNED.pay,
+							standing: shiftStanding(save.standing, 'rose', RETURNED.standing)
+						},
+						'farcall-thanks'
+					)
+			}
+		]
+	},
+	'farcall-thanks': {
+		title: 'Imke Solberg, Farcall',
+		kicker: 'In the bar on Tarazed Observatory',
+		mission: true,
+		helmet: SCIENTIST_HELMET,
+		text: [
+			'She turns the case over twice and holds it up to the light. “It went into Hollow Crown months ago, and it’s been going places ever since. We thought the tracker was broken.”',
+			`She pays you ${formatCredits(RETURNED.pay)} for the trouble. “I have work for somebody who finds things like this. Ask for me here.”`
+		],
 		choices: [{ label: 'OK' }]
 	},
 	'arrested-crate': {
@@ -360,10 +458,19 @@ export const withMissionEvents = (
 			: after;
 	}, save);
 
+/** The next event to ask a pilot about, given the port whose bar they're in, if any. Those for the bar come first there. */
+export const nextEvent = (events: PendingEvent[], bar: string | null): PendingEvent | null =>
+	events.find(({ id }) => bar !== null && STORY_EVENTS[id].bar === bar) ??
+	events.find(({ id }) => !STORY_EVENTS[id].bar) ??
+	null;
+
 /** A pilot's save once they've picked a choice, why they can't, or null if they weren't being asked that. */
 export function answered(save: PilotSave, id: unknown, choice: unknown): PilotSave | string | null {
-	const [asked, ...events] = save.events;
-	if (!asked || asked.id !== id || typeof choice !== 'number') return null;
+	const asked = [save.landed, null]
+		.map((bar) => nextEvent(save.events, bar))
+		.find((next) => next?.id === id);
+	if (!asked || typeof choice !== 'number') return null;
+	const events = save.events.filter((waiting) => waiting !== asked);
 	const picked = STORY_EVENTS[asked.id].choices[choice];
 	if (!picked) return null;
 	const after = { ...save, events };

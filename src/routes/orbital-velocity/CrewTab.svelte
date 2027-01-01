@@ -17,13 +17,15 @@
 	interface Props {
 		ship: SavedShip;
 		holdings: PilotHoldings;
-		/** Seats only change hands in port. */
+		/** Seats only change hands in port, or where there's no port to go to. */
 		landed: boolean;
+		/** Someone who's needed in a seat right here. */
+		needed?: CrewId | null;
 		onseat: (id: CrewId) => void;
 		onrest: (id: CrewId) => void;
 	}
 
-	let { ship, holdings, landed, onseat, onrest }: Props = $props();
+	let { ship, holdings, landed, needed = null, onseat, onrest }: Props = $props();
 
 	const BLOCKS = 20;
 
@@ -69,6 +71,21 @@
 {/snippet}
 
 <div class="flex flex-col gap-6">
+	{#if needed && needed in crew.days && !seated.includes(needed)}
+		<div class="game-item game-item-on flex flex-wrap items-center justify-between gap-3">
+			<p class="m-0 text-white">
+				{CREW[needed].name} knows the way through the black hole, but needs a seat.
+				{seated.length >= seats ? 'Have someone sit out first. They stay with you.' : ''}
+			</p>
+			<button
+				class="game-btn-primary game-btn-small"
+				disabled={seated.length >= seats}
+				onclick={() => onseat(needed)}
+			>
+				Give {CREW[needed].name} a seat
+			</button>
+		</div>
+	{/if}
 	<section class="m-0 flex flex-col gap-3">
 		<h3 class="game-heading m-0">
 			Aboard, {seated.length} of {seats}

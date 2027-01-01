@@ -1,5 +1,6 @@
 import { hashText, seededRandom, type Random } from '$lib/orbitalVelocity/random';
 import type {
+	Mission,
 	MissionGiver,
 	MissionOffer,
 	PilotSave,
@@ -19,6 +20,7 @@ import {
 	placeAt,
 	huntingGrounds,
 	portsWithin,
+	taken,
 	tonsFor,
 	type Reach
 } from './missions';
@@ -207,10 +209,21 @@ export function storyOffer(step: StoryStep, scene: StoryScene): MissionOffer | n
 			...offer,
 			id: `story:${step.id}`,
 			kind: 'story',
-			source: step.source,
+			source: step.source === 'bar' ? 'bar' : 'ship',
 			story: step.id
 		}
 	);
+}
+
+/** The mission that comes with something a pilot has found, as theirs, or null if they've had it. */
+export function foundMission(
+	id: string,
+	system: StarSystem,
+	{ bits, missions, day }: Pilot & Pick<PilotSave, 'day'>
+): Mission | null {
+	const step = openSteps('find', bits, missions).find((one) => one.id === id);
+	const offer = step && storyOffer(step, sceneAt(Math.random, system, null, MISSIONS.reach));
+	return offer ? taken(offer, day) : null;
 }
 
 /**

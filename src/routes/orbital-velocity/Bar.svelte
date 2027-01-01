@@ -356,6 +356,7 @@
 			id,
 			name: giver?.name ?? 'Someone at the bar',
 			look: giver?.look ?? 'They wave you over.',
+			helmet: giver?.helmet,
 			wants: 'Has work',
 			mission: true
 		}));

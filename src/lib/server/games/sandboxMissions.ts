@@ -23,6 +23,7 @@ import { regionOf } from '$lib/data/orbitalVelocity/regions';
 import type { RandomMission } from '$lib/data/orbitalVelocity/sandboxMissions';
 import { stationLook } from '$lib/data/orbitalVelocity/stationTuning';
 import { SYSTEMS } from '$lib/data/orbitalVelocity/systems';
+import { FAR_SIDE_SYSTEM } from '$lib/data/orbitalVelocity/systems/farSide';
 import type {
 	CargoTrait,
 	MissionOffer,
@@ -59,7 +60,9 @@ const oneOf = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)]
 
 /** Anything in the real game, by its ID. */
 export const realObject = (id: string): SystemObject | undefined =>
-	SYSTEMS.flatMap(({ objects }) => objects).find((object) => object.id === id);
+	[...SYSTEMS, FAR_SIDE_SYSTEM]
+		.flatMap(({ objects }) => objects)
+		.find((object) => object.id === id);
 
 /** Whether a new pilot can land at a port, if there is one. */
 function isOpen(id: string | undefined): boolean {

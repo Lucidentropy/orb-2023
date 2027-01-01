@@ -1,8 +1,18 @@
 import type { Random } from '$lib/orbitalVelocity/random';
-import type { MissionOffer, StarSystem, SystemObject } from '$lib/types/orbitalVelocity';
+import type {
+	MissionGiver,
+	MissionOffer,
+	StarSystem,
+	SystemObject
+} from '$lib/types/orbitalVelocity';
+import { CREW } from './crew';
+import { EQUIPMENT_STEP, HOLLOW_CROWN, PATHFINDER } from './farSide';
+import { FIRST_JOB, INTRO_SPEAKER } from './intro';
 import { portFaction } from './law';
 import { isSafeTrip, MISSIONS, offerOf, pick, placeAt, type Reach } from './missions';
+import { SCIENTIST_HELMET, STRANGER_HELMET } from './storyHelmets';
 import { findSystem, pathBetween } from './systems';
+import { HOME_SYSTEM } from './systems/home';
 
 /** Where a story step is being offered, and what's around it. */
 export interface StoryScene {
@@ -20,12 +30,15 @@ export interface StoryScene {
  * One mission of a story. Like the Bible's control bits, finishing a step sets its `id`, and a step
  * is only offered once everything in `needs` is set and its own `id` isn't. Steps offered in a bar
  * turn up there with `chance` each time the bar changes; steps offered by a ship take the place of
- * whatever job that ship would have had, with `chance`.
+ * whatever job that ship would have had, with `chance`. Those to `find` come with something the
+ * pilot picks up.
  */
 export interface StoryStep {
 	id: string;
 	needs: string[];
-	source: 'bar' | 'ship';
+	/** The ID of a mission that it waits for the end of, however that one goes. */
+	after?: string;
+	source: 'bar' | 'ship' | 'find';
 	chance: number;
 	/** The mission, or null where it can't be offered, such as with nowhere to send the pilot. */
 	offer: (scene: StoryScene) => Omit<MissionOffer, 'id' | 'source' | 'kind' | 'story'> | null;
@@ -39,6 +52,21 @@ const far = (places: Reach[], least: number) => {
 /** Where Cartwright Fleetworks builds its flagships, and the fewest jumps from there that it asks for help. */
 const CARTWRIGHT = { system: 'quartermaster', port: 'quartermaster-3', least: 4 };
 
+/** Where Farcall's scientists drink. */
+const TARAZED = { system: 'partyline', port: 'partyline-observatory' };
+
+const VEY: MissionGiver = {
+	name: 'Lucan Vey',
+	look: 'An expensive coat, a cheap drink, and a smile that turns up a moment after he does.',
+	helmet: STRANGER_HELMET
+};
+
+const IMKE: MissionGiver = {
+	name: 'Imke Solberg',
+	look: 'A Farcall scientist with a notebook, a second notebook and a handset that won’t stop beeping.',
+	helmet: SCIENTIST_HELMET
+};
+
 const ODILE = {
 	name: 'Odile Ferrant',
 	look: 'A relay engineer with a toolkit on the stool beside her, as if it had bought its own drink.'
@@ -50,6 +78,109 @@ const POSTMASTER = {
 };
 
 export const STORY_STEPS: StoryStep[] = [
+	// The stranger's friend: an errand next door, then somebody to fetch out of a black hole.
+	{
+		id: 'errand',
+		needs: [],
+		after: FIRST_JOB.id,
+		source: 'bar',
+		chance: 1,
+		offer({ system, port }) {
+			if (!port || system.id !== HOME_SYSTEM.id) return null;
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'A box for Hester',
+				description:
+					'“My sister Hester works the desk at Low Ember Spaceport, and she’s not answering my calls. Take her this box, would you? It’s one jump. Open the star map, click Low Ember, then press Jump. Right-click the spaceport and hail it when you’re there, or she’ll say nobody told her you were coming.”',
+				done: 'Hester looks in the box, sighs and closes it again. “Tell Wilma I’m still not talking to her.” She pays you anyway, then nods at the bar. “There’s a man in there asking for a pilot who can follow directions. I suppose that’s you.”',
+				giver: {
+					name: INTRO_SPEAKER.name,
+					look: 'Off duty, with a clipboard in one hand and a drink in the other.',
+					helmet: INTRO_SPEAKER.helmet
+				},
+				from: placeAt({ system, port }),
+				to: { system: 'ember', port: 'ember-station-1' },
+				pay: 2500,
+				jumps: 1
+			});
+		}
+	},
+	{
+		id: 'into-the-dark',
+		needs: ['errand'],
+		source: 'bar',
+		chance: 1,
+		offer({ system, port }) {
+			const away = pathBetween(HOME_SYSTEM, system)?.length ?? Infinity;
+			const hole = findSystem(HOLLOW_CROWN.system);
+			if (!port || !hole || away > 1) return null;
+			const { name } = CREW[PATHFINDER];
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'Into the dark',
+				description: `“You look like somebody who gets there. My friend ${name} flew into the black hole at Hollow Crown nine days ago, and I still get a signal from him. A faint one. So it comes out somewhere, and I’d like him back. I won’t lie to you, it could go badly. That’s why it pays what it does. Fly in close, go through, and find his ship.” He’s already put the money on the table, which is a bit odd.`,
+				done: `${VEY.name} pays all of it. He has some questions, too.`,
+				giver: VEY,
+				from: placeAt({ system, port }),
+				back: placeAt({ system, port }),
+				rescue: { who: name, ...HOLLOW_CROWN },
+				events: { done: 'stranger-asks' },
+				pay: 40_000,
+				jumps: pathBetween(system, hole)?.length ?? 0
+			});
+		}
+	},
+
+	// Farcall's science: a part that drifted off, then company for a closer look.
+	{
+		id: EQUIPMENT_STEP,
+		needs: [],
+		source: 'find',
+		chance: 1,
+		offer: ({ system }) =>
+			offerOf({
+				id: '',
+				kind: 'story',
+				title: 'Somebody’s equipment',
+				description:
+					'You found it drifting a very long way from anywhere. There’s no name on it, only half of a shipping label: “Tarazed Observatory”, and then it’s burned off. Somebody there might know what it is.',
+				done: 'Nobody on the docks has ever seen one of these. Try the bar.',
+				from: { system: system.id, port: '' },
+				to: TARAZED,
+				events: { done: 'farcall-tracker' },
+				jumps: 1
+			})
+	},
+	{
+		id: 'farcall-science-1',
+		needs: [EQUIPMENT_STEP],
+		source: 'bar',
+		chance: 1,
+		offer({ system, port }) {
+			if (port?.id !== TARAZED.port) return null;
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'A closer look',
+				description:
+					'“The part you brought back was still recording, and the numbers don’t make sense. I’d like to get some better ones at Hollow Crown. Our ship, the Margin of Error, has every instrument there is and not one gun. Fly with her, stay near the black hole until she’s done, and bring her home.”',
+				arrived: 'The Margin of Error has what it came for. Take it back to Tarazed Observatory.',
+				done: 'Imke reads the numbers, turns the page over and reads them again. “Good news, we weren’t wrong the first time. Bad news, we weren’t wrong the first time.” She pays you and says there’ll be more of this.',
+				failed: 'The Margin of Error is gone, and so is everything it had written down.',
+				giver: IMKE,
+				from: placeAt({ system, port }),
+				back: placeAt({ system, port }),
+				tour: { stops: [HOLLOW_CROWN], tip: 0, days: 5 },
+				escorts: [{ shipClass: 'sounding', name: 'Margin of Error' }],
+				pay: 9000,
+				favor: { faction: 'rose', amount: 6 },
+				jumps: 1
+			});
+		}
+	},
+
 	// The quiet relay: an engineer, a stolen part and the people who stole it.
 	{
 		id: 'relay-1',
@@ -365,14 +496,14 @@ export const STORY_STEPS: StoryStep[] = [
 export function openSteps(
 	source: StoryStep['source'],
 	bits: string[],
-	active: { story?: string }[]
+	active: { id?: string; story?: string }[]
 ): StoryStep[] {
 	return STORY_STEPS.filter(
 		(step) =>
 			step.source === source &&
 			!bits.includes(step.id) &&
 			step.needs.every((bit) => bits.includes(bit)) &&
-			!active.some(({ story }) => story === step.id)
+			!active.some(({ id, story }) => story === step.id || (!!step.after && id === step.after))
 	);
 }
 

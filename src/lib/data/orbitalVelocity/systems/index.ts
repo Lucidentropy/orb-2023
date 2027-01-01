@@ -3,6 +3,7 @@ import { hiddenLanes, isDissonant } from '../dissonant';
 import { ASHFALL_SYSTEM } from './ashfall';
 import { CHARTED_SYSTEMS } from './newSystems';
 import { dissonantSystem } from './dissonant';
+import { FAR_SIDE_SYSTEM } from './farSide';
 import { HOME_SYSTEM } from './home';
 import { laidOut } from './layout';
 import { OUTER_SYSTEMS } from './outer';
@@ -50,6 +51,7 @@ export const apartWith = (port: SystemObject): StarSystem | null =>
 	apart?.objects.some(({ id }) => id === port.id) ? apart : null;
 
 export function findSystem(id: unknown): StarSystem | null {
+	if (id === FAR_SIDE_SYSTEM.id) return FAR_SIDE_SYSTEM;
 	return byId.get(id as string) ?? (apart?.id === id ? apart : dissonantSystem(id));
 }
 

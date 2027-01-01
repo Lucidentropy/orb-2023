@@ -1,7 +1,7 @@
 import { ARTIFACT_MAKERS } from '$lib/data/orbitalVelocity/artifacts';
 import { SIGNAL_KINDS, SIGNALS } from '$lib/data/orbitalVelocity/signals';
 import { distanceText } from '$lib/orbitalVelocity/units';
-import type { LinearColor, PingStats, Signal } from '$lib/types/orbitalVelocity';
+import type { LinearColor, PingStats, ShipClassId, Signal } from '$lib/types/orbitalVelocity';
 import type { HudPalette } from './hud';
 import { traceRing, type Placing } from './radarScale';
 import type { Stage } from './stage';
@@ -37,9 +37,16 @@ interface Tracked {
 const COLORS: Record<Signal['kind'], LinearColor> = {
 	artifact: ARTIFACT_MAKERS.quiet.color,
 	strongbox: [0.95, 0.75, 0.3],
-	recorder: [1, 0.45, 0.2]
+	recorder: [1, 0.45, 0.2],
+	wreck: [0.5, 0.8, 1],
+	equipment: [1, 0.35, 0.7]
 };
-const MODELS = { artifact: 'relic', strongbox: 'strongbox', recorder: 'recorder' } as const;
+const MODELS = {
+	artifact: 'relic',
+	strongbox: 'strongbox',
+	recorder: 'recorder',
+	equipment: 'recorder'
+} as const;
 
 const away = (one: Spot, other: Spot) => Math.hypot(one.x - other.x, one.y - other.y);
 
@@ -108,7 +115,9 @@ export class SignalTracker {
 			if (one.found || away(one.signal, ship) > SIGNALS.near) continue;
 			one.found = true;
 			this.told.add(one.signal.id);
-			news.push(`${SIGNAL_KINDS[one.signal.kind].name} is adrift here. Fly over it to pick it up`);
+			const { kind } = one.signal;
+			const then = kind === 'wreck' ? 'look inside' : 'pick it up';
+			news.push(`${SIGNAL_KINDS[kind].name} is adrift here. Fly over it to ${then}`);
 		}
 		for (const echo of this.echoes) echo.in -= dt;
 		for (const echo of this.echoes.filter((echo) => echo.in <= 0)) {
@@ -165,6 +174,10 @@ export class SignalTracker {
 			const color = COLORS[kind];
 			const own = (id.length * 0.37 + Math.abs(x) * 0.013) % 1;
 			const lamp = calm ? 0.7 : 0.55 + Math.sin(seconds * 1.7) * 0.35;
+			if (kind === 'wreck') {
+				stage.lights.glow(cx + x, cy + y, size * 2, color, lamp * 0.25);
+				continue;
+			}
 			const pose = { heading: own * 0.8, age: calm ? 0 : seconds, seed: own, lamp, motor: 0 };
 			stage.shotModels.add(
 				MODELS[kind],
@@ -204,6 +217,16 @@ export class SignalTracker {
 		ctx.restore();
 	}
 }
+
+/** How a lost ship looks where it drifts. */
+export const LOST_SHIP = {
+	shipClass: 'scout' as ShipClassId,
+	accent: [0.35, 0.3, 0.06] as LinearColor,
+	angle: 2.2,
+	damage: 0.55,
+	/** The share of it that's still there. */
+	left: 0.7
+};
 
 /** Draws echo rings on a radar or map. */
 export function drawEchoes(

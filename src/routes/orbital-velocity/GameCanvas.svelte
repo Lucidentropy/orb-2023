@@ -546,6 +546,7 @@
 	import { isVintage, MERCHANT, VINTAGE_FPS } from '$lib/data/orbitalVelocity/cosmetics';
 	import { DEEDS } from '$lib/data/orbitalVelocity/deeds';
 	import { stampNews } from '$lib/data/orbitalVelocity/stamps';
+	import { nextEvent } from '$lib/data/orbitalVelocity/storyEvents';
 	import { titled, TITLES } from '$lib/data/orbitalVelocity/titles';
 	import { crewHelmet, HELMETS, helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
@@ -4579,6 +4580,7 @@
 		const joins = `${name} (${role.toLowerCase()}) has joined your crew`;
 		if (!seated && hasFarHole(system)) {
 			addNews(`${joins}. “${quote}”`);
+			mapOpen = false;
 			panel = 'status';
 			statusTab = 'crew';
 			return notify(`Give ${name} a crew seat, and you can fly back into the black hole`);
@@ -6256,6 +6258,7 @@
 		const blocked = holeWay(gate)?.blocked;
 		if (blocked) {
 			if (PATHFINDER in holdings.crew.days) {
+				mapOpen = false;
 				panel = 'status';
 				statusTab = 'crew';
 			}
@@ -6400,7 +6403,7 @@
 				escorts: carriers
 			} = data;
 			const had = holdings.deeds;
-			const read = holdings.events[0];
+			const over = holdings.events.find(({ id }) => id === 'encounter-over');
 			earned = [...earned, ...deeds.filter((id) => !had.includes(id))];
 			const withAdded = (news: StampId[], now: PilotSave['stamps'], had: PilotSave['stamps']) => [
 				...news,
@@ -6452,7 +6455,7 @@
 				escorts: carriers
 			};
 			counter.set(credits);
-			if (read?.id === 'encounter-over' && waiting[0]?.id !== read.id) leaveEncounter(read.words);
+			if (over && !waiting.some(({ id }) => id === over.id)) leaveEncounter(over.words);
 		} else if (data.type === 'online') online = data.pilots;
 		else if (data.type === 'elites') {
 			elitesAway = data.away;
@@ -9392,20 +9395,24 @@
 		void tick().then(() => canvas.focus({ preventScroll: true }));
 	}
 
+	let eventNext = $derived(
+		nextEvent(holdings.events, port && portView === 'bar' ? port.id : null)
+	);
+
 	/** The dialog over everything else. It makes way for the menu, and comes back after a dropped connection. */
 	let eventShown = $derived(
 		!menuOpen &&
 			!inHyperspace &&
 			!deathReport &&
 			status === 'open' &&
-			holdings.events[0]?.id === eventOpen
-			? (holdings.events[0] ?? null)
+			eventNext?.id === eventOpen
+			? eventNext
 			: null
 	);
 
 	/** Asks the pilot about the next event at a quiet moment, so it never takes the controls away in a fight. */
 	function offerEvent() {
-		const next = holdings.events[0]?.id ?? null;
+		const next = eventNext?.id ?? null;
 		if (next === eventOpen) return;
 		const talking = panel === 'hail' || !!radial;
 		const fighting =

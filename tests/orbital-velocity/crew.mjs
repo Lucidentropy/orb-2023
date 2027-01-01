@@ -45,12 +45,12 @@ const PORTS = SYSTEMS.flatMap((system) =>
 const with_ = (days, seats = Object.keys(days)) => ({ ...NEW_CREW, days, seats });
 
 describe('Crew', () => {
-	test('there are 20 people, each with their own bonus and a way to find them', () => {
-		assert.equal(CREW_IDS.length, 20);
+	test('there are 21 people, each with their own bonus and a way to find them', () => {
+		assert.equal(CREW_IDS.length, 21);
 		const people = Object.values(CREW);
-		assert.equal(new Set(people.map(({ name }) => name)).size, 20);
-		assert.equal(new Set(people.map(({ bonus }) => bonus.kind)).size, 20);
-		assert.equal(Object.keys(CREW_BONUSES).length, 20);
+		assert.equal(new Set(people.map(({ name }) => name)).size, 21);
+		assert.equal(new Set(people.map(({ bonus }) => bonus.kind)).size, 21);
+		assert.equal(Object.keys(CREW_BONUSES).length, 21);
 		for (const { name, find, helmet, bonus, hint, quote } of people) {
 			assert.ok(hint && quote, name);
 			assert.ok(HELMETS[helmet.id] && !HELMETS[helmet.id].reserved, name);
@@ -60,6 +60,7 @@ describe('Crew', () => {
 				assert.ok(place && !isDerelict(place.port), `${name} drinks somewhere that's open`);
 				continue;
 			}
+			if (find.in === 'story') continue;
 			assert.ok(find.chance > 0 && find.sure >= 1, name);
 			if (find.in === 'record') assert.ok(RECORD_IDS.includes(find.count), name);
 			if (find.in === 'missions') assert.ok(find.kinds.every((kind) => MISSION_KINDS[kind]));

@@ -63,7 +63,11 @@ export const CHANGELOG: Release[] = [
 			'The Codex’s Classes page has a part for every class now, with what it’s for, its bonuses, its ships and what they cost. Sizes shows a ship of each size at the same scale, the equipment that needs a bigger ship, and how close ships have to be to lock onto each other.',
 			'Pages in the Codex have a new layout. The name is at the top left, with the pictures in a row under it, the main numbers in large type and the rest in groups. Comments are beside that, and a button at the top goes to them.',
 			'Captains have their ship next to them in the Codex, in its own colors and in pixel art. Their pages say a lot more too: how they fight, where to find them, what they say, who they get along with and their card in Arcadian Stars. Beat them at cards and you can see their whole deck there.',
-			'The Codex’s Ammunition page shows the missiles, torpedoes, mines and shells themselves now instead of icons, and most of them turn in 3D on their own page.'
+			'The Codex’s Ammunition page shows the missiles, torpedoes, mines and shells themselves now instead of icons, and most of them turn in 3D on their own page.',
+			'New pilots get the mouse controls next to the keys for flying.',
+			'After the coffee, the dockmaster has one more errand for new pilots, one jump away. Look for it in the bars in the Home system. If you’ve been flying for a while, you can take it too.',
+			'Once that’s done, someone in a bar around there has a job that isn’t on any board.',
+			'There’s one more person who can join your crew.'
 		]
 	},
 	{

@@ -72,6 +72,19 @@ export const INTRO: IntroStep[] = [
 			},
 			{ actions: ['controls'], does: 'See every key, and change them' }
 		],
+		mouse: [
+			{ how: 'Take off or Undock', does: 'Use the button on the port’s screen' },
+			{ how: 'Click in space', does: 'Fly to that spot and stop there' },
+			{
+				how: 'Right-click a planet',
+				does: 'Pick Land, and your ship flies over, slows down and lands'
+			},
+			{ how: 'Right-click anything', does: 'See what else you can do, such as hail it' },
+			{
+				how: 'Click “No course set”',
+				does: 'Open the star map. Click a system there, then Jump'
+			}
+		],
 		choices: [
 			{ label: 'I’ll take it', opens: 'port', takesJob: true },
 			{ label: 'I’ll find my own work', opens: 'missions' }

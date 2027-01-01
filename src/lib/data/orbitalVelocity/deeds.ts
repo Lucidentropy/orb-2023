@@ -12,6 +12,7 @@ import type {
 import { CAPTAIN_CARD_IDS, cardsOf, SHARKS } from './arcadian';
 import { CARD_GAME } from './arcadianCards';
 import { isDissonant, LIVABLE } from './dissonant';
+import { FAR_SIDE } from './farSide';
 import { GOOD_IDS, GOODS } from './goods';
 import { EARNED_HELMETS, HELMETS } from './helmets';
 import { RATINGS } from './law';
@@ -491,7 +492,8 @@ function runsAfter(change: Change): PilotSave['runs'] {
 	return after;
 }
 
-const isSystem = (id: unknown) => SYSTEMS.some((system) => system.id === id);
+const isSystem = (id: unknown) =>
+	id === FAR_SIDE.system || SYSTEMS.some((system) => system.id === id);
 
 /** Gives a pilot what they've done enough for, with the helmets that come with it. */
 function withDone(save: PilotSave): PilotSave {

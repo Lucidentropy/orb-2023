@@ -787,7 +787,7 @@
 								<li class="mission game-item m-0">
 									<span class="game-label block text-(--game-mission)">Mission done</span>
 									<span class="game-text block text-lg text-white">
-										{mission.title} · {formatCredits(mission.pay)}
+										{mission.title}{mission.pay ? ` · ${formatCredits(mission.pay)}` : ''}
 									</span>
 									<span class="text-white">{mission.done}</span>
 									{#if mission.license}

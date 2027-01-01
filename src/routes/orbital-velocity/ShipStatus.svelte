@@ -33,6 +33,7 @@
 	import { ARTIFACT_IDS } from '$lib/data/orbitalVelocity/artifacts';
 	import { dateOf } from '$lib/data/orbitalVelocity/calendar';
 	import { aboard, seatsOn } from '$lib/data/orbitalVelocity/crew';
+	import { hasFarHole, PATHFINDER } from '$lib/data/orbitalVelocity/farSide';
 	import { shipNameOf } from '$lib/data/orbitalVelocity/hangar';
 	import { helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import { ratingOf } from '$lib/data/orbitalVelocity/law';
@@ -337,7 +338,14 @@
 				{:else if tab === 'cargo'}
 					<CargoTab {ship} {holdings} {landed} {onjettison} />
 				{:else if tab === 'crew'}
-					<CrewTab {ship} {holdings} {landed} {onseat} {onrest} />
+					<CrewTab
+						{ship}
+						{holdings}
+						landed={landed || hasFarHole(current)}
+						needed={hasFarHole(current) ? PATHFINDER : null}
+						{onseat}
+						{onrest}
+					/>
 				{:else if tab === 'escorts'}
 					<EscortList
 						{escorts}

@@ -14,11 +14,13 @@ export interface CrewRoom {
 	saveOf(id: string): PilotSave | null;
 	/** The port a pilot is landed at. */
 	portOf(id: string): SystemObject | null;
+	/** Whether a pilot can change seats where they are without landing. */
+	canReseat(id: string): boolean;
 	keep(id: string, save: PilotSave): void;
 	refuse(id: string, text: string): void;
 }
 
-/** Who pilots take on, and who gets a seat. Seats only change hands in port. */
+/** Who pilots take on, and who gets a seat. Seats only change hands in port, or where there's no port to go to. */
 export class Crews {
 	/** The ships each pilot has looked around this visit, as each only has one chance of someone aboard. */
 	private searched = new Map<string, Set<string>>();
@@ -34,8 +36,9 @@ export class Crews {
 		if (!save) return;
 		if ('searched' in update) return this.search(id, save, update.searched, update.faction);
 		const port = this.room.portOf(id);
-		if (!port) return this.room.refuse(id, 'Land somewhere to change who has a seat');
-		if (isCrew(update.join)) return this.join(id, save, port, update.join);
+		if (!port && !this.room.canReseat(id))
+			return this.room.refuse(id, 'Land somewhere to change who has a seat');
+		if (port && isCrew(update.join)) return this.join(id, save, port, update.join);
 		if (isCrew(update.seat)) return this.seat(id, save, update.seat);
 		if (isCrew(update.rest)) return this.rest(id, save, update.rest);
 	}

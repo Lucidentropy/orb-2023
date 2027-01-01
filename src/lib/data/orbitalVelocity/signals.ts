@@ -1,7 +1,9 @@
 import { between, hashText, seededRandom } from '$lib/orbitalVelocity/random';
 import type { PilotSave, Signal, SignalKind, StarSystem } from '$lib/types/orbitalVelocity';
 import { ARTIFACT_MAKERS, ARTIFACTS, artifactsLeft, madeBy } from './artifacts';
+import { EQUIPMENT_STEP } from './farSide';
 import { formatCredits } from './goods';
+import { foundMission } from './missionEncounters';
 import { regionOf } from './regions';
 import { sweptAreas } from './orbits';
 import { WORLDS_RADIUS } from './space';
@@ -44,7 +46,9 @@ const KINDS: [SignalKind, number][] = [
 export const SIGNAL_KINDS: Record<SignalKind, { name: string }> = {
 	artifact: { name: 'Something old' },
 	strongbox: { name: 'A strongbox' },
-	recorder: { name: 'A flight recorder' }
+	recorder: { name: 'A flight recorder' },
+	wreck: { name: 'A wrecked ship' },
+	equipment: { name: 'Somebody’s equipment' }
 };
 
 const PAY: Record<'strongbox' | 'recorder', [number, number]> = {
@@ -129,6 +133,14 @@ export function withSignal(
 	{ id, kind }: Signal,
 	system: StarSystem
 ): { save: PilotSave; note?: string } {
+	if (kind === 'wreck') return { save: withEvent(save, 'wreck-found') };
+	if (kind === 'equipment') {
+		const mission = foundMission(EQUIPMENT_STEP, system, save);
+		if (!mission) return { save };
+		return {
+			save: withEvent({ ...save, missions: [...save.missions, mission] }, 'equipment-found')
+		};
+	}
 	const random = seededRandom(hashText(`found:${id}`));
 	const found = { ...save, signals: [...save.signals, id].slice(-REMEMBERED) };
 	const left = kind === 'artifact' ? artifactsLeft(save.artifacts, regionKind(system)) : [];

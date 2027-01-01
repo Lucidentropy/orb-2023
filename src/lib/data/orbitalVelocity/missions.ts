@@ -658,6 +658,7 @@ export function stillThere(mission: MissionOffer): boolean {
 	if (mission.scan && !planetAt(mission.scan)) return false;
 	if (mission.patrol && !findSystem(mission.patrol.system)) return false;
 	if (mission.tow && !findSystem(mission.tow.system)) return false;
+	if (mission.rescue && !sightAt(mission.rescue)) return false;
 	if (mission.search && !mission.search.trail.every(portAt)) return false;
 	if (mission.tour && !mission.tour.stops.every(sightAt)) return false;
 	return !mission.ships || !!findSystem(mission.ships.system);
@@ -1004,6 +1005,7 @@ export function landWith(
 		(!next.ships || next.shipsDone) &&
 		(!next.scan || next.scanDone) &&
 		(!next.patrol || next.patrolDone) &&
+		(!next.rescue || !!next.rescued) &&
 		!nextFind(next) &&
 		!sightsLeft(next).length &&
 		(!cargo || cargo.pickup === 'start' || next.loaded);
@@ -1065,6 +1067,15 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 			system: tow.system,
 			port: null
 		};
+	if (mission.rescue && !mission.rescued) {
+		const { who, system } = mission.rescue;
+		const hole = sightAt(mission.rescue)?.name ?? 'the system';
+		return {
+			text: `Fly into the black hole at ${hole} and look for ${who} on the other side`,
+			system,
+			port: null
+		};
+	}
 	if (ships && !mission.shipsDone) {
 		const system = findSystem(ships.system);
 		const where = system ? `the ${system.name} system` : 'a system that is gone';
@@ -1128,13 +1139,23 @@ export function nextStep(mission: Mission): { text: string; system: string | nul
 }
 
 /** The systems an offer says it would send the pilot to, for the map. */
-export const systemsOf = ({ to, back, ships, scan, patrol, tour, tow }: MissionOffer): string[] => [
+export const systemsOf = ({
+	to,
+	back,
+	ships,
+	scan,
+	patrol,
+	tour,
+	tow,
+	rescue
+}: MissionOffer): string[] => [
 	...new Set(
 		[
 			ships?.system,
 			scan?.system,
 			patrol?.system,
 			tow?.system,
+			rescue?.system,
 			...(tour?.stops ?? []).map(({ system }) => system),
 			to?.system,
 			back?.system
@@ -1168,6 +1189,11 @@ export function factsOf(mission: MissionOffer | Mission, day: number): [string, 
 			`${tow.name}, ${SHIPS[tow.shipClass].name}, ${hooked ? 'on your tow line' : where}`
 		]);
 	}
+	if (mission.rescue)
+		facts.push([
+			'Looking for',
+			`${mission.rescue.who}, ${'rescued' in mission && mission.rescued ? 'aboard' : 'past the black hole'}`
+		]);
 	if (search) {
 		const found = 'found' in mission ? (mission.found ?? 0) : 0;
 		if (found) facts.push(['Ports found', `${found}`]);
@@ -1275,6 +1301,7 @@ export function tagsOf(
 			? [{ label: 'Your ship needs more days than this', warning: true }]
 			: []),
 		...(mission.hunter || mission.ships ? [{ label: fight, warning: true }] : []),
+		...(mission.rescue ? [{ label: 'You may not come back', warning: true }] : []),
 		{ label: distanceOf(mission) }
 	];
 }
