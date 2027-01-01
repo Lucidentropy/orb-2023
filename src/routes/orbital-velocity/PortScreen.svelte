@@ -107,6 +107,7 @@
 		/** The last throw of the dice in the bar. */
 		dice: Extract<OvOutcome, { type: 'gambled' }> | null;
 		cards: Omit<ComponentProps<typeof Bar>['cards'], 'refused'>;
+		puck: ComponentProps<typeof Bar>['puck'];
 		arena: Omit<ComponentProps<typeof Arena>, 'record' | 'preview'>;
 		ongamble: (stake: number, table: number) => void;
 		/** The pilot overheard a language. */
@@ -208,6 +209,7 @@
 		star,
 		dice,
 		cards,
+		puck,
 		arena,
 		ongamble,
 		onlanguage,
@@ -273,6 +275,7 @@
 	let bar = $derived(barAt(port));
 	let place = $state<BarPlace>(null);
 	let sorting = $state(false);
+	let atPuck = $derived(view === 'bar' && place === 'puck');
 	let battling = $derived(view === 'bar' && place === 'cards' && !!cards.table);
 	/** Who's waiting for the pilot's turn in a card game. */
 	let rival = $derived(cards.table?.view && opponentIn(cards.table.view).name);
@@ -504,6 +507,12 @@
 			return;
 		}
 		if (view === 'bar' && place && !battling && !covered && event.key === 'Escape') {
+			if (
+				atPuck &&
+				(document.pointerLockElement ||
+					(event.target instanceof HTMLCanvasElement && event.target.dataset.puckControl))
+			)
+				return;
 			event.stopPropagation();
 			place = null;
 			return;
@@ -641,7 +650,7 @@
 	flush={showroom || outside || view === 'bar'}
 	{aside}
 	tools={view === 'bar' ? music : showroom ? shopTech : undefined}
-	status={battling ? undefined : status}
+	status={battling || atPuck ? undefined : status}
 	actions={battling ? undefined : actions}
 >
 	{#if view === 'shipyard'}
@@ -724,6 +733,7 @@
 			{escorts}
 			{dice}
 			cards={{ ...cards, refused }}
+			{puck}
 			{onaccept}
 			{onrefuse}
 			{onhire}

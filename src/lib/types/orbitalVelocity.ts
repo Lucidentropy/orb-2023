@@ -12,6 +12,8 @@ import type {
 	DuelState,
 	ManeuverId
 } from './ovArcadian';
+import type { PuckWin } from '$lib/orbitalVelocity/puckTable';
+import type { PuckAction, PuckMessage } from './ovPuck';
 import type { Flag } from './auth';
 import type { LanguageId, Voice } from './ovLanguages';
 import type { LogEntry } from './ovLog';
@@ -265,6 +267,7 @@ export interface ShipState {
  * run in the pilots' browsers, so what became of a mission's ships is taken on trust.
  */
 export type OrbitalVelocityClientMessage =
+	| ({ type: 'puck' } & PuckAction)
 	| OvShipMessage
 	| { type: 'trade'; good: GoodId; tons: number }
 	| { type: 'mission'; accept: string }
@@ -701,6 +704,7 @@ export type PilotHoldings = Pick<
 	| 'notes'
 	| 'talk'
 	| 'rounds'
+	| 'puckWins'
 	| 'helmet'
 	| 'helmets'
 	| 'title'
@@ -722,6 +726,7 @@ export type PilotHoldings = Pick<
 export type SavingState = 'works' | 'stuck' | 'unread';
 
 export type OrbitalVelocityServerMessage =
+	| PuckMessage
 	| OvShipsMessage
 	| OvMovesMessage
 	| OvFightMessage
@@ -991,6 +996,7 @@ export type PortSpot =
 	| 'dice'
 	| 'cards'
 	| 'deck'
+	| 'puck'
 	| 'cell';
 
 /** Someone playing, for the list of who's online. */
@@ -2759,6 +2765,7 @@ export interface PilotSave {
 	talk: HeardTalk[];
 	/** The bars where the pilot has bought everyone a round, with the turn of the talk they last did. */
 	rounds: HeardTalk[];
+	puckWins: PuckWin[];
 	/** Null until the pilot has picked one. Until then their name decides. */
 	helmet: PilotHelmet | null;
 	/** The helmets the pilot has earned. They keep them whatever happens to their standing. */

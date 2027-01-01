@@ -480,8 +480,10 @@ export function paintBar(
 		talking.push({ seat: 'At the bar', ...guest(x + 2, front + 11, 10, { away: true }) });
 	}
 
-	block({ x: 60, y: 108, wide: 5, deep: 5, high: 14 }, INK);
-	block({ x: 54, y: 102, z: 14, wide: 17, deep: 17, high: 2 }, mix(STEEL, INK, 0.5), {
+	const puckLeg = { x: 60, y: 108, wide: 5, deep: 5, high: 14 };
+	const puckTop = { x: 54, y: 102, z: puckLeg.high, wide: 17, deep: 17, high: 2 };
+	block(puckLeg, INK);
+	block(puckTop, mix(STEEL, INK, 0.5), {
 		top: (u, v) =>
 			u % 16 === 0 || v % 16 === 0
 				? { color: mix(neon, WHITE, 0.3), shines: true }
@@ -489,6 +491,9 @@ export function paintBar(
 	});
 	const lantern = at(62, 110, 16);
 	shine(lantern[0], lantern[1], 44, lamp, 1.1, 0.12);
+	const puckLeft = at(puckTop.x, puckTop.y + puckTop.deep)[0];
+	const puckUpper = at(puckTop.x, puckTop.y, puckTop.z + puckTop.high)[1];
+	const puckFoot = at(puckLeg.x + puckLeg.wide, puckLeg.y + puckLeg.deep)[1];
 
 	/** A taller window has more floor in front, so the card table is further into it. */
 	const nearer = Math.max(0, Math.floor((height - ROOM.height) * 0.45));
@@ -674,6 +679,12 @@ export function paintBar(
 			radio: { x: radio[0] - 16, y: radio[1] - 50, width: 32, height: 52 },
 			bartender: { x: tender[0] - 13, y: tender[1] - 38, width: 27, height: 32 },
 			cards: { x: table.x - 46, y: table.y - 38, width: 92, height: 74 },
+			puck: {
+				x: puckLeft - 1,
+				y: puckUpper - 1,
+				width: puckTop.wide + puckTop.deep + 2,
+				height: puckFoot - puckUpper + 2
+			},
 			dice: { x: at(230, 0)[0] - 3, y: at(230, 0, 72)[1], width: 40, height: 90 }
 		},
 		things,

@@ -1,3 +1,4 @@
+import { isPuckWin } from '$lib/orbitalVelocity/puckTable';
 import { randomUUID } from 'node:crypto';
 import { type LooseCrate, putAstern, scatter } from '$lib/orbitalVelocity/drift';
 import { approach } from '$lib/orbitalVelocity/flight';
@@ -233,6 +234,7 @@ import { HOME_SYSTEM } from '$lib/data/orbitalVelocity/systems/home';
 import { readTitle } from '$lib/data/orbitalVelocity/titles';
 import { isTrader, Traffic, type Party } from '$lib/server/games/orbitalVelocityTraffic';
 import { billFor, Dealings, isDealing, paidForDay } from '$lib/server/games/ovDealings';
+import { PuckTables } from '$lib/server/games/ovPuck';
 import { CardTables, keptGames } from '$lib/server/games/ovArcadian';
 import { Arena } from '$lib/server/games/ovArena';
 import { Beacons } from '$lib/server/games/ovBeacons';
@@ -1087,6 +1089,7 @@ export const orbitalVelocity = {
 			notes,
 			talk,
 			rounds,
+			puckWins,
 			helmet,
 			helmets,
 			title,
@@ -1128,6 +1131,7 @@ export const orbitalVelocity = {
 			notes,
 			talk,
 			rounds,
+			puckWins,
 			helmet,
 			helmets,
 			title,
@@ -1374,6 +1378,34 @@ export const orbitalVelocity = {
 			refuse
 		});
 
+		const pucks = new PuckTables(
+			(id) => {
+				const player = room.players.get(id);
+				const account = accounts.get(id);
+				const pilot = pilots.get(id);
+				const port = pilot && portOf(pilot);
+				if (
+					!player?.connected ||
+					!account?.save ||
+					!pilot?.system ||
+					!port ||
+					!isInBar(account.spot) ||
+					account.spot === 'cards' ||
+					arena.fighting(id) ||
+					isHeld(account.save)
+				)
+					return null;
+				return {
+					id,
+					name: player.name,
+					helmet: helmetOf(account.save.helmet, player.name),
+					bar: JSON.stringify([pilot.system.id, port.id]),
+					atTable: account.spot === 'puck'
+				};
+			},
+			(id, message) => room.send(id, message)
+		);
+
 		const tables = new CardTables({
 			kept: sandbox ? keptGames() : cardGames,
 			saveOf: (id) => accounts.get(id)?.save ?? null,
@@ -1391,7 +1423,10 @@ export const orbitalVelocity = {
 				return { id, name, helmet: helmetOf(save.helmet, name), shipClass };
 			},
 			inBar: (id) =>
-				!!pilots.get(id)?.ship.landed && !arena.fighting(id) && isInBar(accounts.get(id)?.spot),
+				!!pilots.get(id)?.ship.landed &&
+				!arena.fighting(id) &&
+				accounts.get(id)?.spot !== 'puck' &&
+				isInBar(accounts.get(id)?.spot),
 			flierOf(id, ship) {
 				const { system } = pilots.get(id) ?? {};
 				const trader = system && traffic.get(system)?.traders.find((one) => one.id === ship);
@@ -3089,6 +3124,7 @@ export const orbitalVelocity = {
 				dealings.forget(player.id);
 				crews.forget(player.id);
 				tables.dropped(player.id);
+				pucks.dropped(player.id);
 				if (!account) return;
 				if (account.save) account.save = arena.dropped(player.id, account.save);
 				if (account.save?.quest) account.changed = account.keeps;
@@ -3104,6 +3140,7 @@ export const orbitalVelocity = {
 				if (update.type === 'check') return void sayReady(player, account);
 				if (update.type === 'spot') {
 					account.spot = readSpot(update.spot);
+					if (!isInBar(account.spot)) pucks.left(player.id);
 					return;
 				}
 				if (!account.save) return;
@@ -3155,6 +3192,21 @@ export const orbitalVelocity = {
 				}
 				if (update.type === 'escort') return escort(player.id, account, update);
 				if (update.type === 'crew') return crews.handle(player.id, update);
+				if (update.type === 'puck') {
+					if ('soloWin' in update) {
+						const { soloWin } = update;
+						const save = account.save;
+						if (
+							account.spot === 'puck' &&
+							pilots.get(player.id)?.ship.landed &&
+							isPuckWin(soloWin) &&
+							!save.puckWins.includes(soloWin)
+						)
+							keep(player.id, account, { ...save, puckWins: [...save.puckWins, soloWin] });
+						return;
+					}
+					return pucks.handle(player.id, update);
+				}
 				if (update.type === 'cards') return tables.handle(player.id, update);
 				if (update.type === 'mail') return readLetter(player.id, account, update.read);
 				if (update.type === 'gift') return gift(player, account, update);
@@ -3333,6 +3385,7 @@ export const orbitalVelocity = {
 				rollAnomalies();
 				fights.step();
 				tables.step(Date.now());
+				pucks.tick(Date.now());
 				elites.step();
 				for (const system of changed) sendShips(system);
 				changed.clear();

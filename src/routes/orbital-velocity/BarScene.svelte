@@ -153,8 +153,15 @@
 	});
 
 	$effect(() => {
-		view.scrollLeft = 0;
-		view.scrollTop = listening ? 0 : spare.y / 2;
+		const table = bar?.spots.puck;
+		const center = table ? (table.x + table.width / 2) * pixel : 0;
+		const foot = table ? (table.y + table.height) * pixel : 0;
+		const available = view.clientHeight;
+		const tableHeight = (table?.height ?? 0) * pixel;
+		const foreground = Math.max(0, (260 - available) * 0.65);
+		const below = Math.max(32, Math.min(32 + foreground, available - tableHeight - 8));
+		view.scrollLeft = listening ? 0 : Math.max(0, center + 62 - view.clientWidth);
+		view.scrollTop = listening ? 0 : Math.max(spare.y / 2, foot + below - available);
 	});
 
 	/** Everyone in the part of the room they're in, as far as there's a place for them. The card table has four chairs, and more than that aren't drawn. */
@@ -437,6 +444,15 @@
 
 	.cards .tag {
 		bottom: -1.25rem;
+	}
+
+	.spot.puck {
+		z-index: 2;
+	}
+
+	.puck .tag {
+		top: 100%;
+		bottom: auto;
 	}
 
 	.dice .tag {

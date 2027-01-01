@@ -574,6 +574,17 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'puck-table',
+		group: 'In port',
+		label: 'Cyberpuck 2070',
+		about:
+			'Press Land to select Rail Nine and again to dock. Open Bar and click the square Cyberpuck 2070. Click the playfield to take control, then flick the puck to play Rook to seven.',
+		commands: [
+			stationAt('spaceport', 'Rail Nine', 700),
+			{ do: 'player', ship: 'shuttle', ...START, x: 600, angle: 90 }
+		]
+	},
+	{
 		id: 'bar-players',
 		group: 'In port',
 		label: 'Players in a bar',

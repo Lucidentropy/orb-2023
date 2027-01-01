@@ -8,6 +8,15 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.83',
+		date: '2026-12-31',
+		changes: [
+			'Bars have a Cyberpuck 2070 table. Click the square table in the room to play. Flick the puck past the other paddle to score, off the side rails if you like. First to seven wins.',
+			'There are nine opponents, from Dockbot, who’s there for practice, to Knuckle, and three difficulties. The puck is slower on Easy and your paddle is a little wider. On Hard the puck is faster. The list marks who you’ve beaten on each.',
+			'You can also invite another player in the same bar to a game of Cyberpuck. Those games have their own Multiplayer difficulty, with the puck as slow as on Easy.'
+		]
+	},
+	{
 		version: 'v0.004.82',
 		date: '2026-12-31',
 		changes: [

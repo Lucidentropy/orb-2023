@@ -28,6 +28,10 @@ export const GUEST = { width: 26, height: 36, bust: 26 };
 const FINER = 4;
 /** Which ways a head can be turned: ahead, and to either side. */
 const TURNS = [0, -0.55, 0.5];
+const IDLE_TURNS = [0, 0, 1, 0, 0, 2, 0];
+export const BAR_IDLE_MS = 250;
+export const idleTurn = (tick: number) => IDLE_TURNS[Math.floor(tick / 9) % IDLE_TURNS.length];
+export const idleBreath = (tick: number) => (tick % 12 < 5 ? 1 : 0);
 /** How far down a bust its shoulders start, which are out of the lamp's light. */
 const SHOULDERS = 46 / BUST;
 const SHADOW: Rgb = [26, 12, 52];
@@ -125,9 +129,10 @@ export const bustsOf = (
 	studio: HelmetStudio,
 	helmet: PilotHelmet,
 	palette: BarPalette,
-	flipped: boolean
+	flipped: boolean,
+	size = BUST
 ): HTMLCanvasElement[] =>
-	TURNS.map((turn) => bustOf(studio, helmet, palette, BUST, turn, flipped ? -1 : 1));
+	TURNS.map((turn) => bustOf(studio, helmet, palette, size, turn, flipped ? -1 : 1));
 
 /** Stands in for a helmet until it's drawn, and where it can't be. */
 export function plainBust(
@@ -238,7 +243,8 @@ export function drawGuest(
 	bust: HTMLCanvasElement,
 	{ colors }: PilotHelmet,
 	palette: BarPalette,
-	sitting: boolean
+	sitting: boolean,
+	breath = 0
 ): void {
 	const { width, height, bust: size } = GUEST;
 	const middle = width / 2;
@@ -255,7 +261,7 @@ export function drawGuest(
 		}
 		box(ctx, neon, middle - 5, size - 2, 1, height - size);
 	}
-	ctx.drawImage(bust, 0, 0, size, size, 0, sitting ? height - size : 0, size, size);
+	ctx.drawImage(bust, 0, 0, size, size, 0, sitting ? height - size - breath : 0, size, size);
 }
 
 /** How deep the top of the long table looks. */

@@ -55,6 +55,7 @@
 		BarThing
 	} from '$lib/types/ovBars';
 	import type { LanguageId } from '$lib/types/ovLanguages';
+	import type { PuckAction, PuckInvite, PuckMatch } from '$lib/types/ovPuck';
 	import { onDestroy, untrack, type ComponentProps } from 'svelte';
 	import ArcadianStars from './ArcadianStars.svelte';
 	import BarDice from './BarDice.svelte';
@@ -64,6 +65,7 @@
 	import Bartender from './Bartender.svelte';
 	import BarTalk from './BarTalk.svelte';
 	import CardAsks from './CardAsks.svelte';
+	import PuckTable from './PuckTable.svelte';
 	import Hires from './Hires.svelte';
 	import type Missions from './Missions.svelte';
 
@@ -86,6 +88,14 @@
 			ComponentProps<typeof ArcadianStars>,
 			'star' | 'port' | 'holdings' | 'shipClass' | 'now' | 'onleave' | 'sorting' | 'guests'
 		>;
+		puck: {
+			wins: PilotHoldings['puckWins'];
+			match: PuckMatch | null;
+			invite: PuckInvite | null;
+			note: string;
+			connected: boolean;
+			onaction: (action: PuckAction) => boolean;
+		};
 		languages: PilotHoldings['languages'];
 		/** The pilot overheard a language. */
 		onlanguage: (language: LanguageId) => void;
@@ -134,6 +144,7 @@
 		port,
 		pilot,
 		cards,
+		puck,
 		languages,
 		onlanguage,
 		notes,
@@ -168,6 +179,7 @@
 		bartender: 'room',
 		talk: 'talk',
 		dice: 'dice',
+		puck: 'room',
 		cards: 'cards',
 		deck: 'cards'
 	};
@@ -175,7 +187,7 @@
 		others.flatMap(({ id, name, at, spot, sandbox, helmet }): BarGuest[] => {
 			const stand = spot && STANDS[spot];
 			if (!stand || sandbox || at?.system !== star.id || at.landed !== port.id) return [];
-			const busy = spot === 'cards';
+			const busy = spot === 'cards' || spot === 'puck';
 			const doing = PORT_SPOTS[spot];
 			return [{ id, name, stand, spot, helmet: helmetOf(helmet, name), doing, busy }];
 		})
@@ -190,6 +202,21 @@
 		if (!view?.rival || view.id === seated) return;
 		seated = view.id;
 		place = 'cards';
+	});
+
+	let puckSeated = 0;
+	$effect(() => {
+		if (!puck.match || puck.match.id === puckSeated) return;
+		puckSeated = puck.match.id;
+		place = 'puck';
+	});
+	$effect(() => {
+		if (place !== 'puck') return;
+		return () => {
+			const { match, invite, onaction } = untrack(() => puck);
+			if (match) onaction({ leave: match.id });
+			if (invite && !invite.incoming) onaction({ cancel: true });
+		};
 	});
 
 	/** How much of a turn of the talk the pilot has heard already. */
@@ -254,7 +281,8 @@
 
 	$effect(() => {
 		if (place === 'cards') onspot(cards.table ? 'cards' : 'deck');
-		else if (place === 'talk' || place === 'dice' || place === 'bartender') onspot(place);
+		else if (place === 'talk' || place === 'dice' || place === 'bartender' || place === 'puck')
+			onspot(place);
 		else onspot(hire ? 'pilots' : person ? 'person' : 'room');
 	});
 
@@ -364,6 +392,7 @@
 			visit: () => (place = 'cards')
 		},
 		dice: { label: 'Space dice', visit: () => (place = 'dice') },
+		puck: { label: 'Cyberpuck 2070', visit: () => (place = 'puck') },
 		radio: { label: 'Radio', note: `${station.name} ${station.dial}`, visit: onradio },
 		bartender: { label: 'Bartender', visit: () => (place = 'bartender') }
 	} satisfies Record<BarSpot, unknown>);
@@ -381,6 +410,18 @@
 	onanswer={(answer, yes) => cards.onask({ answer, yes })}
 	onwithdraw={() => cards.onask({ withdraw: true })}
 />
+{#if puck.invite?.incoming}
+	{@const { id, name } = puck.invite.player}
+	<div class="game-window-foot flex flex-wrap items-center gap-2 px-4 py-2">
+		<p class="m-0 mr-auto text-white" role="status">{name} invites you to play Cyberpuck 2070.</p>
+		<button class="game-btn-primary" onclick={() => puck.onaction({ answer: id, yes: true })}
+			>Play</button
+		>
+		<button class="game-btn-secondary" onclick={() => puck.onaction({ answer: id, yes: false })}
+			>Decline</button
+		>
+	</div>
+{/if}
 {#if place !== 'dice' && place !== 'cards'}
 	<BarScene
 		{look}
@@ -391,7 +432,7 @@
 		onguest={(challenge) => cards.onask({ challenge })}
 		said={said && { ...said, keep }}
 		onlook={(id) => say(id, BAR_THINGS[id].lines)}
-		dim={!!person || place === 'bartender'}
+		dim={!!person || place === 'bartender' || place === 'puck'}
 		listening={place === 'talk'}
 		{talker}
 		onswitch={dev ? step : undefined}
@@ -415,6 +456,10 @@
 						{pixel}
 						{width}
 					/>
+				{/key}
+			{:else if place === 'puck'}
+				{#key puck.match?.id}
+					<PuckTable {puck} {guests} {me} palette={look.palette} />
 				{/key}
 			{:else if place === 'bartender'}
 				<Bartender

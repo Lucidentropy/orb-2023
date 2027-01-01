@@ -2,7 +2,7 @@ import type { TableThing } from '$lib/data/orbitalVelocity/barSprites';
 import type { PilotHelmet, PortSpot } from './orbitalVelocity';
 
 /** Something in a bar that can be clicked, apart from the people at the long table. */
-export type BarSpot = 'talk' | 'cards' | 'dice' | 'radio' | 'bartender';
+export type BarSpot = 'talk' | 'cards' | 'dice' | 'radio' | 'bartender' | 'puck';
 
 /** Where in a bar something can be: behind the counter, on a wall, on the floor or on the counter. */
 export type BarThingPlace = 'back' | 'wall' | 'floor' | 'counter';
@@ -55,7 +55,7 @@ export interface BarGuest {
 }
 
 /** Where the pilot is in a bar: at one of its spots or with someone at the table, by their ID, or null for the room. */
-export type BarPlace = 'talk' | 'cards' | 'dice' | 'bartender' | `person:${string}` | null;
+export type BarPlace = 'talk' | 'cards' | 'dice' | 'bartender' | 'puck' | `person:${string}` | null;
 
 export type BarRoomId = `station-${0 | 1 | 2 | 3 | 4}` | `planet-${0 | 1 | 2 | 3 | 4}` | 'diner';
 

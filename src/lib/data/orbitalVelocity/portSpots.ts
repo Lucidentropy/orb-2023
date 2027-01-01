@@ -18,6 +18,7 @@ export const PORT_SPOTS: Record<PortSpot, string> = {
 	bartender: 'Talking to the bartender',
 	dice: 'Playing Space dice at the bar',
 	cards: 'Playing Arcadian Stars at the bar',
+	puck: 'Playing Cyberpuck 2070',
 	deck: 'Looking for a card game at the bar',
 	cell: 'Locked up'
 };
@@ -33,6 +34,7 @@ const BAR_SPOTS: PortSpot[] = [
 	'bartender',
 	'dice',
 	'cards',
+	'puck',
 	'deck'
 ];
 

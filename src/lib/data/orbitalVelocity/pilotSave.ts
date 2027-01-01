@@ -1,3 +1,4 @@
+import { isPuckWin } from '$lib/orbitalVelocity/puckTable';
 import type {
 	FactionId,
 	GoodId,
@@ -77,6 +78,7 @@ export function newShip(shipClass: ShipClassId): SavedShip {
 const HOME_PORT = { system: STARTING_SYSTEM.id, port: 'orb-station' };
 
 export const NEW_PILOT: PilotSave = {
+	puckWins: [],
 	system: STARTING_SYSTEM.id,
 	landed: 'orb-station',
 	lastPort: HOME_PORT,
@@ -198,6 +200,7 @@ export function readPilot(value: unknown): { save: PilotSave; removed: Spare[] }
 		notes: readNotes(value.notes),
 		talk: readTalk(value.talk),
 		rounds: readTalk(value.rounds),
+		puckWins: Array.isArray(value.puckWins) ? [...new Set(value.puckWins.filter(isPuckWin))] : [],
 		helmet: helmet && !HELMETS[helmet.id].reserved ? helmet : null,
 		helmets: readEarned(value.helmets),
 		title: readTitle(value.title),

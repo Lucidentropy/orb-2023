@@ -50,6 +50,7 @@ The Sandbox's Tests tab (`/orbital-velocity/test`) sets up a scene for each mech
 | `tribute.mjs`     | Which stations can be made to pay, the rating it takes, their defenders, pay and discount, and the server’s checks |
 | `encounters.mjs`  | Stars and scoops, spare equipment, plundered equipment, effects of hits and languages                             |
 | `bar.mjs`         | Dice odds under any house rules, dice that land on the thrown faces, five different things to overhear, how long heard talk lasts, and notes |
+| `puck.mjs`        | Cyberpuck 2070: paddles, rails, scoring, serves, opponents, difficulty, saved wins, and games between two players  |
 | `music.mjs`       | Radio credits, stations, shuffle, repeat, pausing in bars, volume and unavailable tracks                          |
 | `arcadian.mjs`    | Arcadian Stars: battle rules, what each kind of card does, decks, opponents, where cards come from, and saves     |
 | `duels.mjs`       | Arcadian Stars between two players: both sides alike, hidden hands, challenges, the turn clock, and leaving         |

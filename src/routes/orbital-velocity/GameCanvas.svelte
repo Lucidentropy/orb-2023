@@ -823,6 +823,7 @@
 		notes: saved.notes,
 		talk: saved.talk,
 		rounds: saved.rounds,
+		puckWins: saved.puckWins,
 		helmet: saved.helmet,
 		helmets: saved.helmets,
 		title: saved.title,
@@ -946,6 +947,9 @@
 	let cardTable = $state.raw<CardTable | null>(null);
 	/** Who said they'd meet the pilot in a bar for a game. */
 	let cardInvites = $state.raw<CardInvite[]>([]);
+	let puckMatch = $state.raw<import('$lib/types/ovPuck').PuckMatch | null>(null);
+	let puckInvite = $state.raw<import('$lib/types/ovPuck').PuckInvite | null>(null);
+	let puckNote = $state('');
 	/** Challenges to a card game between the pilot and other players in the bar. */
 	let cardAsks = $state.raw<CardAsk[]>([]);
 	/** How far the turn is in a card game with another player. */
@@ -5960,6 +5964,9 @@
 			);
 		cardTable = cardDuel = null;
 		cardAsks = [];
+		puckMatch = null;
+		puckInvite = null;
+		puckNote = '';
 	}
 
 	/** Flies into a gateway, once the system on its other side has loaded. */
@@ -6031,6 +6038,27 @@
 	function receive(
 		data: Exclude<OrbitalVelocityServerMessage, OvShipsMessage | OvMovesMessage | OvFightMessage>
 	) {
+		if (data.type === 'puck-invite') {
+			puckInvite = data.invite;
+			puckNote = data.note ?? '';
+			return;
+		}
+		if (data.type === 'puck-start') {
+			if (port && portView === 'bar') puckMatch = data.match;
+			else sendToServer({ type: 'puck', leave: data.match.id });
+			return;
+		}
+		if (data.type === 'puck-state') {
+			if (puckMatch?.id === data.match) puckMatch = { ...puckMatch, state: data.state };
+			return;
+		}
+		if (data.type === 'puck-end') {
+			if (puckMatch?.id === data.match) {
+				puckMatch = null;
+				puckNote = data.note ?? '';
+			}
+			return;
+		}
 		if (data.type === 'hits') {
 			if (inHyperspace) return;
 			for (const hit of data.hits) combat.hitFrom(data.by, hit, inReach());
@@ -6066,6 +6094,7 @@
 				notes,
 				talk,
 				rounds,
+				puckWins,
 				helmet,
 				helmets,
 				title,
@@ -6117,6 +6146,7 @@
 				notes,
 				talk,
 				rounds,
+				puckWins,
 				helmet,
 				helmets,
 				title,
@@ -10563,7 +10593,12 @@
 					statusReason = reason ?? '';
 					if (s !== 'open') ready = astray = false;
 					if (s !== 'open') saving = 'works';
-					if (s !== 'open') connection = null;
+					if (s !== 'open') {
+						connection = null;
+						if (puckMatch) puckNote = 'Connection lost. The match ended.';
+						puckMatch = null;
+						puckInvite = null;
+					}
 					if (s !== 'open' && bout) {
 						bout = null;
 						notify('The connection dropped, so the bout is over', 'alert');
@@ -12453,6 +12488,14 @@
 								system={system.name}
 								star={system}
 								{dice}
+								puck={{
+									wins: holdings.puckWins,
+									match: puckMatch,
+									invite: puckInvite,
+									note: puckNote,
+									connected: status === 'open',
+									onaction: (action) => sendToServer({ type: 'puck', ...action })
+								}}
 								cards={{
 									table: cardTable,
 									invites: cardInvites,
