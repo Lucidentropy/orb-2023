@@ -25,6 +25,7 @@ export const CHANGELOG: Release[] = [
 			'You can change the keys now, and the buttons on a controller. Controls is a tab of Options: click a key, then press the one you want. Each action can have two, and hints around the game show the keys you picked.',
 			'Options has tabs for Graphics, Sound, Game and Controls, and Reset only sets back the tab you’re on.',
 			'New pilots get the keys for flying as a list, one to a line, instead of a paragraph.',
+			'The boxes at the bottom for your secondaries have a new look. They’re bigger, the key to press is much easier to see, and each box has a color of its own. Bombs have a new icon. When your ship loses power, the boxes go gray and glitch.',
 			'The Report issue window lists the three players who’ve sent the most reports.',
 			'The Cloaking device and the Shroud only fit Freelancer, Fighter pilot, Patrol captain, Commander and Fleet captain class ships now. If you have one on another ship, it’s in your storage at Orb Station.',
 			'Mining lasers and mining turrets reach past your own escorts and fighters now, so those don’t get in the way or get hurt. Other ships still block them.',

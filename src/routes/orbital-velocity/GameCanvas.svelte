@@ -1242,10 +1242,13 @@
 	/** Pixels a controller's stick turns the wheel by in a second. */
 	const PAD_ZOOM = 900;
 	let craftHeld: ReturnType<typeof setTimeout> | null = null;
+	/** What the internals count as for the text on those tiles while the ship has no power. */
+	const DEAD_TEXT = 0.5;
 	/** How the secondaries and the ship's craft are doing, for their tiles. */
 	let slotsNow = $state.raw<SlotNow[]>([]);
 	let craftNow = $state.raw<CraftNow | null>(null);
 	let slotsHeight = $state(0);
+	let slotsDead = $state(false);
 	/** Rounds on the own hardpoints, bought in port, and the charge its energy weapons fire on. */
 	const condition = new Condition(saved.ship);
 	const loadMagazine = (ship: SavedShip, rounds: SavedShip['rounds']) =>
@@ -1276,6 +1279,7 @@
 		const take = () => {
 			slotsNow = secondaries.map(slotNow);
 			craftNow = combat.craftNow();
+			slotsDead = condition.derelict;
 		};
 		take();
 		const timer = setInterval(take, 100);
@@ -11941,11 +11945,13 @@
 		{#if slotsShown}
 			<div
 				bind:clientHeight={slotsHeight}
-				{@attach scrambleText(() => 1 - malfunctions.distortion)}
+				{@attach scrambleText(() => (slotsDead ? DEAD_TEXT : 1 - malfunctions.distortion))}
 				class="pointer-events-none absolute inset-x-0"
 				style:bottom="{boxed ? 8 : barHeight}px"
 			>
 				<SecondaryBar
+					dead={slotsDead}
+					glitches={!isCalm()}
 					slots={slotsNow}
 					craft={craftNow}
 					gear={gearShip || minesAside ? gearOn : null}

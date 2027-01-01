@@ -1,10 +1,10 @@
 <script module lang="ts">
-	import type { AmmoShape } from '$lib/data/orbitalVelocity/ammo';
+	import type { SlotShape } from './ui/SlotIcon.svelte';
 
 	/** How one of the own ship's secondaries is doing. Without a `shape` there's nothing in it. */
 	export interface SlotNow {
 		label: string;
-		shape: AmmoShape | null;
+		shape: SlotShape | null;
 		tone?: string;
 		left: number;
 		/** How far along it is to being ready again, 0 to 1. */
@@ -22,6 +22,10 @@
 	import { flightName, pad } from './gamepad.svelte';
 
 	interface Props {
+		/** The ship has no power, so nothing here works. */
+		dead?: boolean;
+		/** Whether the tiles flicker and break up while it's dead. */
+		glitches?: boolean;
 		slots: SlotNow[];
 		/** The ship's own fighters or drones, or null where it has none. */
 		craft: CraftNow | null;
@@ -36,6 +40,8 @@
 	}
 
 	let {
+		dead = false,
+		glitches = true,
 		slots,
 		craft,
 		gear = null,
@@ -90,7 +96,11 @@
 </script>
 
 <div
-	class="flex justify-center gap-1.5 select-none *:pointer-events-auto"
+	class={[
+		'flex justify-center gap-2 pt-4 select-none *:pointer-events-auto',
+		dead && 'game-slots-dead',
+		dead && glitches && 'game-slots-glitch'
+	]}
 	role="group"
 	aria-label="Secondaries"
 >
@@ -116,7 +126,7 @@
 			{tone}
 			{ready}
 			note={auto === undefined ? '' : auto ? 'Auto' : 'Off'}
-			count={shape ? String(left) : ''}
+			count={shape ? `×${left}` : ''}
 			spent={!!shape && (!left || auto === false)}
 			title={shape ? `${label}: ${left} left${inBrackets(keyOn(slot))}` : `Slot ${slot + 1} is empty`}
 			onclick={(event) => tapped(event, slot)}
@@ -131,7 +141,7 @@
 			shape="craft"
 			label={craft.doing === 'docked' ? `${label} ${kind}` : label}
 			{note}
-			count={craft.doing === 'docked' ? String(craft.most) : `${craft.out}/${craft.most}`}
+			count={craft.doing === 'docked' ? `×${craft.most}` : `${craft.out}/${craft.most}`}
 			title="Your {kind}: launch them, call them close, or hold to dock them{inBrackets(
 				keyOn(CRAFT)
 			)}"

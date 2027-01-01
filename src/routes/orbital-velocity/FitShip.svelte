@@ -708,7 +708,7 @@
 					{#each boxes as { index, number } (index)}
 						{@const id = ship.mounts[index]}
 						{@const stores = id && storesOf(ship, OUTFITS[id])}
-						<li class={['m-0 w-22 min-w-0', index === over && 'over', lit({ on: 'slot', index })]}>
+						<li class={['m-0 w-29 min-w-0', index === over && 'over', lit({ on: 'slot', index })]}>
 							<SlotTile
 								key={number}
 								shape={stores ? stores.ammo.shape : null}
@@ -981,13 +981,8 @@
 
 	.boxes :global(.game-slot) {
 		width: 100%;
-		height: 5.5rem;
-		background: color-mix(in srgb, var(--orb-bg-deep) 92%, transparent);
+		height: 7.5rem;
 		touch-action: auto;
-	}
-
-	.boxes :global(.game-slot[aria-pressed='true']) {
-		background: color-mix(in srgb, var(--orb-highlight) 40%, var(--orb-bg-deep));
 	}
 
 	.boxes .over > :global(.game-slot) {
