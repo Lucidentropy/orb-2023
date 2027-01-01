@@ -51,7 +51,7 @@
 					{@const { name, about, found } = HELMETS[id]}
 					<li class="game-item m-0 flex items-center gap-3">
 						<img
-							class="block size-24 shrink-0"
+							class="block size-32 shrink-0 [image-rendering:pixelated]"
 							src={helmetPicture(id)}
 							alt=""
 							loading="lazy"

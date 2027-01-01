@@ -28,11 +28,18 @@
 		if (picture?.kind === 'place') return objectPicture(picture.tile);
 		return null;
 	});
+	const pixels = $derived(picture?.kind === 'helmet' || picture?.kind === 'pilot');
 </script>
 
 <span class="thumb" aria-hidden="true">
 	{#if source}
-		<img class="size-full object-contain" src={source} alt="" loading="lazy" draggable="false" />
+		<img
+			class={['size-full object-contain', pixels && '[image-rendering:pixelated]']}
+			src={source}
+			alt=""
+			loading="lazy"
+			draggable="false"
+		/>
 	{:else if picture?.kind === 'maker'}
 		<MakerMark maker={picture.id} class="size-3/5" />
 	{:else if picture?.kind === 'ammo'}

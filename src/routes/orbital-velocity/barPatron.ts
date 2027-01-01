@@ -1,19 +1,8 @@
 import { TABLE_THINGS } from '$lib/data/orbitalVelocity/barSprites';
 import type { PilotHelmet } from '$lib/types/orbitalVelocity';
 import type { BarFigure, BarPalette } from '$lib/types/ovBars';
-import {
-	box,
-	css,
-	INK,
-	mix,
-	rgb,
-	sheet,
-	stamp,
-	threshold,
-	WHITE,
-	type Rgb,
-	type Sheet
-} from './barPixels';
+import { box, css, INK, mix, rgb, sheet, stamp, threshold, WHITE, type Rgb } from './barPixels';
+import { pixelHelmet, SHADOW } from './helmetPixels';
 import { PORTRAIT, type HelmetStudio } from './helmetRenderer';
 
 /** Someone at the long table, in pixels, and how far down them the table's edge is. */
@@ -24,87 +13,12 @@ export const LEAN = 18;
 export const BUST = 68;
 /** Another player in the room, from their helmet down to their boots. */
 export const GUEST = { width: 26, height: 36, bust: 26 };
-/** Each pixel is made from this many across, so thin parts of a helmet aren't lost. */
-const FINER = 4;
 /** Which ways a head can be turned: ahead, and to either side. */
 const TURNS = [0, -0.55, 0.5];
 const IDLE_TURNS = [0, 0, 1, 0, 0, 2, 0];
 export const BAR_IDLE_MS = 250;
 export const idleTurn = (tick: number) => IDLE_TURNS[Math.floor(tick / 9) % IDLE_TURNS.length];
 export const idleBreath = (tick: number) => (tick % 12 < 5 ? 1 : 0);
-/** How far down a bust its shoulders start, which are out of the lamp's light. */
-const SHOULDERS = 46 / BUST;
-const SHADOW: Rgb = [26, 12, 52];
-
-/** The few colors one person is drawn with. */
-function inks({ colors }: PilotHelmet): Rgb[] {
-	const ramps = Object.values(colors).flatMap((hex) => {
-		const color = rgb(hex);
-		return [
-			mix(SHADOW, color, 0.16),
-			mix(SHADOW, color, 0.4),
-			mix(SHADOW, color, 0.7),
-			color,
-			mix(color, WHITE, 0.45)
-		];
-	});
-	return [...ramps, INK, WHITE, [52, 48, 70], [104, 104, 132]];
-}
-
-const nearest = (list: Rgb[], r: number, g: number, b: number): Rgb => {
-	let best = list[0];
-	let least = Infinity;
-	for (const ink of list) {
-		const off = (ink[0] - r) ** 2 * 0.3 + (ink[1] - g) ** 2 * 0.59 + (ink[2] - b) ** 2 * 0.2;
-		if (off < least) [best, least] = [ink, off];
-	}
-	return best;
-};
-
-/** Turns the game's own picture of a helmet into pixel art, lit by the bar's neon from both sides. */
-function pixelate(
-	large: HTMLCanvasElement,
-	helmet: PilotHelmet,
-	palette: BarPalette,
-	size: number
-): Sheet {
-	const small = sheet(size, size);
-	small.ctx.imageSmoothingQuality = 'high';
-	small.ctx.drawImage(large, 0, 0, size, size);
-	const image = small.ctx.getImageData(0, 0, size, size);
-	const { data } = image;
-	const solid = (x: number, y: number) =>
-		y >= size || (x >= 0 && x < size && y >= 0 && from[(y * size + x) * 4 + 3] > 110);
-	const from = data.slice();
-	const thick = size > 40;
-	const list = inks(helmet);
-	const [neon, second, lamp] = [palette.neon, palette.second, palette.lamp].map(rgb);
-	for (let y = 0; y < size; y++)
-		for (let x = 0; x < size; x++) {
-			const at = (y * size + x) * 4;
-			let color: Rgb | null = null;
-			if (solid(x, y)) {
-				const jitter = (threshold(x, y) - 0.5) * 26;
-				const shade = y > SHOULDERS * size ? 0.62 : 0.95;
-				const [r, g, b] = [0, 1, 2].map(
-					(part) => 255 * (from[at + part] / 255) ** 1.2 * shade + jitter
-				);
-				color = nearest(list, r, g, b);
-				if (!solid(x - 1, y) || (thick && !solid(x - 2, y))) color = mix(color, neon, 0.72);
-				else if (!solid(x + 1, y) || (thick && !solid(x + 2, y))) color = mix(color, second, 0.72);
-				else if (!solid(x, y - 1)) color = mix(color, lamp, 0.6);
-				else if (thick && !solid(x - 4, y) && threshold(x, y) < 0.5) color = mix(color, neon, 0.4);
-				else if (thick && !solid(x + 4, y) && threshold(x, y) < 0.5)
-					color = mix(color, second, 0.4);
-			} else if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))
-				color = INK;
-			if (color) data.set(color, at);
-			data[at + 3] = color ? 255 : 0;
-		}
-	small.ctx.putImageData(image, 0, 0);
-	return small;
-}
-
 /** Someone's head and shoulders in pixels, with their head turned this far. */
 export function bustOf(
 	studio: HelmetStudio,
@@ -114,14 +28,12 @@ export function bustOf(
 	turn = 0,
 	side = 1
 ): HTMLCanvasElement {
-	const large = document.createElement('canvas');
 	const pose = {
 		...PORTRAIT,
 		turn: PORTRAIT.turn * side,
 		headTurn: (PORTRAIT.headTurn + turn) * side
 	};
-	studio.draw(large, helmet, pose, size * FINER);
-	return pixelate(large, helmet, palette, size).canvas;
+	return pixelHelmet(studio, helmet, pose, size, palette);
 }
 
 /** The same head turned each way, in pixels. */

@@ -1,14 +1,16 @@
 import type { PilotHelmet } from '$lib/types/orbitalVelocity';
 import { isCalm } from './graphics';
+import { pixelHelmet } from './helmetPixels';
 import { borrowStudio, PORTRAIT, returnStudio, type HelmetStudio } from './helmetRenderer';
 
-const SIZE = 128;
-const FRAME_MS = 1000 / 24;
+/** Pixels across a head, each of which shows as two. */
+const SIZE = 26;
+const FRAME_MS = 1000 / 15;
 /** How long the studio is kept after the last picture was asked for, in ms. */
 const KEPT = 60_000;
 
 interface Picture {
-	canvas: HTMLCanvasElement;
+	canvas: HTMLCanvasElement | undefined;
 	ready: boolean;
 	drawnAt: number;
 }
@@ -31,7 +33,7 @@ export class HelmetPictures {
 		if (!studio) return void this.open();
 		let picture = this.pictures.get(helmet);
 		if (!picture) {
-			const made = { canvas: document.createElement('canvas'), ready: false, drawnAt: -Infinity };
+			const made: Picture = { canvas: undefined, ready: false, drawnAt: -Infinity };
 			void studio.ready(helmet.id).then(() => (made.ready = true));
 			this.pictures.set(helmet, (picture = made));
 		}
@@ -39,7 +41,7 @@ export class HelmetPictures {
 		const first = picture.drawnAt === -Infinity;
 		if (first || (!isCalm() && now - picture.drawnAt >= FRAME_MS)) {
 			picture.drawnAt = now;
-			studio.draw(picture.canvas, helmet, this.poseAt(now / 1000), SIZE);
+			picture.canvas = pixelHelmet(studio, helmet, this.poseAt(now / 1000), SIZE);
 		}
 		return picture.canvas;
 	}

@@ -299,7 +299,10 @@ export class Radio {
 			const color = block.hostile ? palette.low : calmColor;
 			ctx.globalAlpha = alpha;
 			const face = helmet?.();
-			if (face) ctx.drawImage(face, x + PAD, y, PORTRAIT, PORTRAIT);
+			if (face) {
+				ctx.imageSmoothingEnabled = false;
+				ctx.drawImage(face, Math.round(x + PAD), Math.round(y), PORTRAIT, PORTRAIT);
+			}
 			const wire = helmet && face !== null ? null : portrait?.();
 			ctx.strokeStyle = color;
 			if (wire) drawWire(ctx, wire, x + PAD + PORTRAIT / 2, y + PORTRAIT / 2, PORTRAIT / 2, 0);

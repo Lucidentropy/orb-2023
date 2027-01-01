@@ -29,6 +29,7 @@ import type {
 	WeaponId
 } from '$lib/types/orbitalVelocity';
 import { helmetShape, shouldersShape } from './helmetModels';
+import { pixelHelmet } from './helmetPixels';
 import { borrowStudio, PORTRAIT, returnStudio, type HelmetStudio } from './helmetRenderer';
 import { blending, feather } from './objectPoster';
 import { nextFrame } from './pause';
@@ -48,6 +49,8 @@ const LARGEST = 4096;
 /** The share of its tile that a ship fills. */
 const FITS = 0.94;
 const QUALITY = 0.9;
+/** Pixels across a helmet, which are shown larger and saved exactly as they are. */
+const HELMET_PIXELS = 64;
 /** Pixels to a ship's length for measuring it. */
 const MEASURED = 400;
 /** How many objects are made at a time, how far apart, and the milliseconds they take to fade in. */
@@ -191,7 +194,7 @@ export async function makePictures(
 						};
 			let version = '';
 			for (const [size, canvas] of Object.entries(canvases)) {
-				const blob = webpOf(canvas);
+				const blob = webpOf(canvas, kind === 'helmets' ? 1 : QUALITY);
 				version += await blob.text();
 				await save(kind, id, size as PictureSize, blob);
 			}
@@ -336,9 +339,7 @@ function touchesEdge(ctx: CanvasRenderingContext2D, size: number): boolean {
 
 async function drawHelmet(studio: HelmetStudio, id: HelmetId): Promise<HTMLCanvasElement> {
 	await studio.ready(id);
-	const canvas = document.createElement('canvas');
-	studio.draw(canvas, helmetOnShow(id), PORTRAIT, TILE * FINER);
-	return shrunk(canvas, TILE, TILE);
+	return pixelHelmet(studio, helmetOnShow(id), PORTRAIT, HELMET_PIXELS);
 }
 
 const isStar = (object: SystemObject | Asteroid) =>
@@ -425,8 +426,8 @@ function shrunk(from: HTMLCanvasElement, width: number, height: number): HTMLCan
 }
 
 /** Made at once, as `toBlob` hardly gets a turn in a tab that's behind another. */
-function webpOf(canvas: HTMLCanvasElement): Blob {
-	const [head, data] = canvas.toDataURL('image/webp', QUALITY).split(',');
+function webpOf(canvas: HTMLCanvasElement, quality: number): Blob {
+	const [head, data] = canvas.toDataURL('image/webp', quality).split(',');
 	if (!head.includes('image/webp')) throw new Error('This browser can’t save WebP pictures');
 	return new Blob([Uint8Array.from(atob(data), (char) => char.charCodeAt(0))], {
 		type: 'image/webp'

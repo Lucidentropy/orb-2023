@@ -3,6 +3,7 @@
 	import type { ClassValue } from 'svelte/elements';
 	import type { PilotHelmet } from '$lib/types/orbitalVelocity';
 	import { isCalm } from '../graphics';
+	import { drawPixelHelmet } from '../helmetPixels';
 	import { borrowStudio, PORTRAIT, returnStudio, type HelmetStudio } from '../helmetRenderer';
 
 	interface Props {
@@ -30,7 +31,7 @@
 		class: extra
 	}: Props = $props();
 
-	const FRAME_MS = 1000 / 40;
+	const FRAME_MS = 1000 / 15;
 	/** How far the head turns and nods by itself, in radians. */
 	const REACH = { turn: 0.75, tilt: 0.4 };
 	/** The furthest it can be tipped by dragging. */
@@ -54,7 +55,7 @@
 	let shown = $state.raw<PilotHelmet | null>(null);
 	const paint = () => {
 		if (!shown || !canvas || !studio) return;
-		studio.draw(canvas, shown, pose);
+		drawPixelHelmet(studio, canvas, shown, pose);
 		ondrawn?.();
 	};
 
