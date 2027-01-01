@@ -137,7 +137,9 @@ export class Autopilot {
 		// A ship can be longer than the station it docks at, and still has to get within reach of it.
 		const size = (!offset && object?.radius) || Infinity;
 		const halfway = size < Infinity ? size / 2 : 0;
-		const near = Math.max(CLOSE_ENOUGH, Math.min(stats.length / 2, size), halfway);
+		const reach = Math.max(CLOSE_ENOUGH, Math.min(stats.length / 2, size), halfway);
+		const onIt = this.room > 0 && this.room < size;
+		const near = onIt ? Math.min(reach, Math.max(CLOSE_ENOUGH, size - this.room)) : reach;
 		ship.thrust = false;
 		ship.retro = false;
 

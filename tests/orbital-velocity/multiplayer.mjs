@@ -347,8 +347,9 @@ describe('NPC traffic', () => {
 			t.mock.method(Math, 'random', seededRandom(11));
 			let now = 100000;
 			let traffic = new Traffic(busy('home'), now);
-			while (traffic.traders[0]?.plan.kind !== 'dock') traffic.step((now += 50), 0.05);
-			let trader = traffic.traders[0];
+			const ordinary = () => traffic.traders.find((one) => !isWorkboat(one));
+			while (ordinary()?.plan.kind !== 'dock') traffic.step((now += 50), 0.05);
+			let trader = ordinary();
 			assert.equal(traffic.partyOf(trader.id), null);
 			assert.equal(traffic.partyOf('trader-none'), null);
 			traffic.leave(trader);

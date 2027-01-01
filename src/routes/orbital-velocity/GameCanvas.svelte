@@ -158,6 +158,7 @@
 		driftWith,
 		fly,
 		keepInSystem,
+		landingSpot,
 		shortestTurn
 	} from '$lib/orbitalVelocity/flight';
 	import { Follow, type WayOut } from '$lib/orbitalVelocity/follow';
@@ -9625,9 +9626,12 @@
 				return;
 			}
 			const glide = Math.min(1, dt * 8);
-			// Moves along with the port, then closes in on it from where it was.
-			me.x += vx * dt + (port.x - vx * dt - me.x) * glide;
-			me.y += vy * dt + (port.y - vy * dt - me.y) * glide;
+			// Moves along with the port, and all the way over it if it landed from beside it.
+			me.x += vx * dt;
+			me.y += vy * dt;
+			const spot = landingSpot(port, me, landingRoom(SHIPS[shipClass], port));
+			me.x += (spot.x - me.x) * glide;
+			me.y += (spot.y - me.y) * glide;
 			return;
 		}
 		checkGate();

@@ -2,8 +2,17 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { close, data, logic, page, ship } from './game.mjs';
 
-const { fly, brake, coast, driftWith, keepInSystem, approach, shortestTurn, distanceTo } =
-	await logic('flight');
+const {
+	fly,
+	brake,
+	coast,
+	driftWith,
+	keepInSystem,
+	approach,
+	shortestTurn,
+	distanceTo,
+	landingSpot
+} = await logic('flight');
 const { Autopilot, lead } = await logic('autopilot');
 const { Jump, clearPlace, distanceToJumpRange } = await logic('jump');
 const { Follow, wayOutOf } = await logic('follow');
@@ -19,7 +28,7 @@ const { contactLook } = await page('radar.ts');
 const { dragMap, markAt, placeOnMap, WHOLE_SYSTEM, zoomMap } = await page('localMap.ts');
 const { SHIPS } = await data('ships');
 const { SYSTEM_RADIUS } = await data('space');
-const { sizeClassOf } = await data('sizeClasses');
+const { landingRoom, sizeClassOf } = await data('sizeClasses');
 const {
 	bearingTo,
 	findSystem,
@@ -156,6 +165,27 @@ describe('Flight and docking', () => {
 		assert.ok(new Autopilot(port, true).steer(s, stats, 1 / 60, clear));
 		close(s.vy, 150);
 		close(s.vx, motionOf(port).vx);
+	});
+
+	test('the autopilot sets a ship down on the side of a planet it comes from', () => {
+		const planet = { kind: 'planet', radius: 300, x: 0, y: 0, id: 'planet' };
+		const room = landingRoom(SHIPS.shuttle, planet);
+		for (const angle of [0, 2, 4]) {
+			const s = ship({ x: Math.sin(angle) * 2000, y: -Math.cos(angle) * 2000 });
+			const pilot = new Autopilot(planet, true, room);
+			let seconds = 0;
+			while (!pilot.steer(s, stats, 1 / 60, clear)) {
+				fly(s, stats.acceleration, stats.maxSpeed, 1 / 60);
+				assert.ok((seconds += 1 / 60) < 60);
+			}
+			const out = Math.hypot(s.x, s.y);
+			assert.ok(out > 200 && out < 300, `${out} from the middle`);
+			assert.ok((s.x * Math.sin(angle) - s.y * Math.cos(angle)) / out > 0.99);
+		}
+		assert.equal(landingRoom(SHIPS.shuttle, { ...planet, gateway: {} }), 0);
+		const beside = landingSpot(planet, { x: 330, y: 0 }, room);
+		close(beside.x, room);
+		close(landingSpot(planet, { x: 0, y: 50 }, room).y, 50);
 	});
 
 	test('nearest destination uses edge distance, skips scenery and includes gateways', () => {

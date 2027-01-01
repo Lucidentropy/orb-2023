@@ -16,6 +16,7 @@ export const CHANGELOG: Release[] = [
 			'Every ship can fly where you click now, so the nav computer is gone from the outfitter. Following ships, Match Speed and flying in to land with L work on every ship too.',
 			'Options has a Click to fly switch. With it off, clicking only picks targets, and you can still send your ship places from the right-click menu.',
 			'Clicking a planet or station flies to the spot you clicked as well as targeting it. Double-click to fly to the middle of it.',
+			'Ships land on whatever part of a planet they reach first, and take off from there again. They used to all go for the middle. It’s the same when your own ship flies in by itself, and at stations, where ships stay a bit further in from the edge.',
 			'The Report issue window lists the three players who’ve sent the most reports.',
 			'The Cloaking device and the Shroud only fit Freelancer, Fighter pilot, Patrol captain, Commander and Fleet captain class ships now. If you have one on another ship, it’s in your storage at Orb Station.'
 		]

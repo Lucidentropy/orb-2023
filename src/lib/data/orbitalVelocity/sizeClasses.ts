@@ -1,4 +1,4 @@
-import type { ShipClass, SizeClassId } from '$lib/types/orbitalVelocity';
+import type { ShipClass, SizeClassId, SystemObject } from '$lib/types/orbitalVelocity';
 
 /**
  * How big a kind of ship is, and what that means in the game. A ship's class follows from its real
@@ -150,6 +150,19 @@ export const sendsShuttle = (ship: Pick<ShipClass, 'meters'>) =>
 /** How far past a port's edge, as a share of its length, a ship that sends a shuttle stops. */
 const STAND_OFF = 0.75;
 
-/** How far from the middle of a port a ship stops to land there: on it, or well clear if it sends a shuttle. */
-export const landingRoom = (ship: Pick<ShipClass, 'stats' | 'meters'>, port: { radius: number }) =>
-	sendsShuttle(ship) ? port.radius + ship.stats.length * STAND_OFF : 0;
+/** How far out ships set down, as a share of a place's radius. Stations are mostly gaps near their edge. */
+const LANDING_AREA = { planet: 0.9, station: 0.6, phenomenon: 0 };
+
+/**
+ * How far from the middle of a port a ship stops to land there: as soon as all of it is over the
+ * port, or well clear if it sends a shuttle. Gateways are entered through the middle.
+ */
+export function landingRoom(
+	ship: Pick<ShipClass, 'stats' | 'meters'>,
+	port: Pick<SystemObject, 'kind' | 'radius' | 'gateway'>
+): number {
+	const { length } = ship.stats;
+	if (sendsShuttle(ship)) return port.radius + length * STAND_OFF;
+	if (port.gateway) return 0;
+	return Math.max(0, port.radius * LANDING_AREA[port.kind] - length / 2);
+}

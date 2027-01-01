@@ -476,6 +476,25 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'land-anywhere',
+		group: 'Landing',
+		label: 'Land anywhere on a planet',
+		about:
+			'Two planets with ships coming and going, and no stations. Watch them land on the side they come from and take off from the same place. Land on either planet yourself, near the edge or in the middle: you take off from where you came down.',
+		commands: [
+			{
+				do: 'add',
+				view: false,
+				things: [
+					{ kind: 'planet', type: 'earthlike', random: 11, name: 'Near Shore', x: 700, y: 0 },
+					{ kind: 'planet', type: 'desert', random: 5, name: 'Far Shore', x: 2600, y: 700 }
+				]
+			},
+			{ do: 'setting', traffic: { most: 8, every: [2, 6] } },
+			{ do: 'player', ship: 'shuttle', ...START, angle: 90 }
+		]
+	},
+	{
 		id: 'full-complement',
 		group: 'Careers',
 		subgroup: 'Passenger pilot',

@@ -38,7 +38,7 @@ import {
 	workboatsFor
 } from '$lib/data/orbitalVelocity/traffic';
 import { Autopilot, lead } from '$lib/orbitalVelocity/autopilot';
-import { brake, fly } from '$lib/orbitalVelocity/flight';
+import { brake, fly, landingSpot } from '$lib/orbitalVelocity/flight';
 import {
 	comeAround,
 	keepPlace,
@@ -92,8 +92,9 @@ const SALVAGE_SECONDS = 600;
 const CATCHABLE = 0.6;
 /** Ships come in to dock with this share of their engines' power, so they brake early and gently. */
 const GENTLE = 0.4;
-/** How far out from the middle of a port a ship can dock, as a share of its radius, and how fast, in pixels per second. */
+/** How far out from the middle of a port a ship can dock, as a share of its radius, or past where it would stop, in pixels, and how fast, in pixels per second. */
 const DOCK_REACH = 0.5;
+const DOCK_MARGIN = 10;
 const DOCK_SPEED = 25;
 /** The share of its top speed that the slowest escort needs to keep up, with some to spare for catching up. */
 const ESCORT_PACE = 0.6;
@@ -852,9 +853,11 @@ export class Traffic {
 		const port = pick(open);
 		if (!port) return false;
 		const { name, stats } = SHIPS[shipClass];
-		const { x, y } = port;
 		const { vx, vy } = motionOf(port);
 		const angle = Math.random() * Math.PI * 2;
+		const out = Math.sqrt(Math.random()) * landingRoom(SHIPS[shipClass], port);
+		const x = port.x + Math.sin(angle) * out;
+		const y = port.y - Math.cos(angle) * out;
 		this.traders.push({
 			id: `${TRADER}${++count}`,
 			name: `${name} ${whole(WORKBOAT_UNITS)}`,
@@ -973,16 +976,16 @@ export class Traffic {
 			return true;
 		}
 		if (plan.kind === 'wait') {
-			const { x, y } = plan.port;
 			const { vx, vy } = motionOf(plan.port);
+			Object.assign(ship, { x: ship.x + vx * dt, y: ship.y + vy * dt, vx, vy });
 			if (staysOut(trader)) {
-				Object.assign(ship, { x: ship.x + vx * dt, y: ship.y + vy * dt, vx, vy });
 				// It waits for the shuttle to come back up before it goes.
 				if (now >= plan.until - SHUTTLE_SECONDS * 1000) ship.landed = null;
 				return now < plan.until || !!trader.staying || this.proceed(trader, now);
 			}
 			if (now < plan.until) return true;
-			Object.assign(ship, { x, y, vx, vy, landed: null });
+			const spot = landingSpot(plan.port, ship, roomAt(trader, plan.port));
+			Object.assign(ship, { ...spot, landed: null });
 			return this.proceed(trader, now);
 		}
 
@@ -1089,15 +1092,14 @@ export class Traffic {
 		return true;
 	}
 
-	/** Well over the port and as good as stopped next to it. */
+	/** All of it over the port, and as good as stopped next to it. */
 	private canDock(port: SystemObject, trader: Trader): boolean {
 		if (staysOut(trader)) return false;
 		const { ship } = trader;
 		const { vx, vy } = motionOf(port);
 		const distance = Math.hypot(port.x - ship.x, port.y - ship.y);
-		return (
-			distance < port.radius * DOCK_REACH && Math.hypot(ship.vx - vx, ship.vy - vy) < DOCK_SPEED
-		);
+		const reach = Math.max(port.radius * DOCK_REACH, roomAt(trader, port) + DOCK_MARGIN);
+		return distance < reach && Math.hypot(ship.vx - vx, ship.vy - vy) < DOCK_SPEED;
 	}
 
 	private jumpTo(trader: Trader, to: StarSystem): void {

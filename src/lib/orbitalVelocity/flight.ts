@@ -28,6 +28,17 @@ export function approach(object: SystemObject, ship: ShipState, extra = 0): Appr
 	return Math.hypot(ship.vx - vx, ship.vy - vy) > LANDING_SPEED ? 'fast' : 'ready';
 }
 
+/** The place on an object closest to a ship, at most `room` from the middle of it. */
+export function landingSpot(
+	object: SystemObject,
+	ship: Pick<ShipState, 'x' | 'y'>,
+	room: number
+): { x: number; y: number } {
+	const [dx, dy] = [ship.x - object.x, ship.y - object.y];
+	const share = Math.min(1, room / (Math.hypot(dx, dy) || 1));
+	return { x: object.x + dx * share, y: object.y + dy * share };
+}
+
 /** Share of a ship's acceleration that its inertia dampeners slow it by while the engines are off. */
 export const INERTIA_DAMPENING = 0.25;
 
