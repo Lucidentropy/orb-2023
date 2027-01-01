@@ -437,6 +437,7 @@
 	},
 	"camper": {
 		"finish": 2,
+		"texture": 0.35,
 		"panelLines": 0,
 		"wear": 0.15
 	},

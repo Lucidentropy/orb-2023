@@ -1,6 +1,5 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
-import { capitalDrive } from './capitalParts';
-import { dressed, drum, lamps } from './hullForms';
+import { drum, lamps } from './hullForms';
 import { clutter, ribs, type Span } from './kitParts';
 import { block, mast, MIRROR, pair, slab, type ShipDesign } from './shipParts';
 import { add, beam, between, solid, type Paint, type Point } from './solidParts';
@@ -62,6 +61,55 @@ function glazing(
 	};
 }
 
+/** The engine pods' middle line, and the slab wings' two ends: x, y from front to back, z and half the thickness. */
+const POD = { x: 0.485, z: 0.14 };
+const ROOT = { x: 0.56, ys: [-0.335, -0.73], z: 0.146, thick: 0.017 };
+const TIP = { x: 1.02, ys: [-0.665, -0.85], z: 0.192, thick: 0.006 };
+
+/** A loop around a pod: flat above and below, with half circles for sides. */
+function oval(y: number, wide: number, tall: number, x = POD.x, z = POD.z): Point[] {
+	const flat = Math.max(0, wide - tall);
+	const points = Array.from({ length: 28 }, (_, i): Point => {
+		const a = ((i + 0.5) / 28) * Math.PI * 2;
+		return [x + Math.sign(Math.cos(a)) * flat + Math.cos(a) * tall, y, z + Math.sin(a) * tall];
+	});
+	return [...points, points[0]];
+}
+
+/** A pod's skin through slices of y, half width and half height, front first. A slice given twice makes a sharp edge. */
+const podSkin = (color: Paint, slices: number[][], more = {}): ModelPart => ({
+	color,
+	skin: slices.map(([y, wide, tall]) => oval(y, wide, tall)),
+	mirror: true,
+	...more
+});
+
+/** A stretch of a slab wing between two shares of its span and two of its chord, `lift` out of it on each side. */
+function wingPart(
+	color: Paint,
+	[from, to]: Span,
+	[fore, aft]: Span = [0, 1],
+	lift = 0,
+	more = {}
+): ModelPart {
+	const at = (span: number) => {
+		const mix = (a: number, b: number) => a + (b - a) * span;
+		const half = mix(ROOT.thick, TIP.thick);
+		const top = (chord: number) => half * Math.min(1, 0.25 + chord * 7, 0.15 + (1 - chord) * 2.4);
+		const spot = (chord: number, side: number): Point => [
+			mix(ROOT.x, TIP.x),
+			mix(
+				ROOT.ys[0] + (ROOT.ys[1] - ROOT.ys[0]) * chord,
+				TIP.ys[0] + (TIP.ys[1] - TIP.ys[0]) * chord
+			),
+			mix(ROOT.z, TIP.z) + side * (top(chord) + lift)
+		];
+		const chords = [fore, ...[0.11, 0.64].filter((c) => c > fore && c < aft), aft];
+		return [...chords.map((c) => spot(c, 1)), ...chords.reverse().map((c) => spot(c, -1))];
+	};
+	return solid(color, at(from), at(to), { ...MIRROR, surface: undefined, ...more });
+}
+
 export const CAMPER: ShipDesign = {
 	id: 'camper',
 	name: 'Star Camper',
@@ -84,7 +132,6 @@ export const CAMPER: ShipDesign = {
 		build: () => {
 			const k = yard();
 			const { parts, box, link } = k;
-			const main = capitalDrive(0, [[0.29, -0.8, 0.04, 0.066]]);
 			const out = (x: number) => WIDE + x;
 
 			// The body, with its edges rolled over into each side.
@@ -99,40 +146,16 @@ export const CAMPER: ShipDesign = {
 			const stripe = (color: Paint, side: Span[], lift = 0.0015) =>
 				parts.push(slab(color, side, WIDE, 0.004 + lift, MIRROR));
 			stripe('crates', [
-				[-0.44, -0.02],
-				[-0.44, 0.022],
+				[-0.925, -0.02],
+				[-0.925, 0.022],
 				[0.915, 0.022],
 				[0.93, -0.02]
 			]);
 			stripe('otherCrates', [
-				[-0.4, -0.046],
-				[-0.4, -0.028],
+				[-0.925, -0.046],
+				[-0.925, -0.028],
 				[0.93, -0.028],
 				[0.935, -0.046]
-			]);
-			stripe('crates', [
-				[-0.44, -0.02],
-				[-0.44, 0.022],
-				[-0.7, 0.2],
-				[-0.76, 0.2]
-			]);
-			stripe('otherCrates', [
-				[-0.4, -0.046],
-				[-0.4, -0.028],
-				[-0.44, -0.028],
-				[-0.44, -0.046]
-			]);
-			stripe('otherCrates', [
-				[-0.44, -0.046],
-				[-0.44, -0.028],
-				[-0.77, 0.2],
-				[-0.796, 0.2]
-			]);
-			stripe('crates', [
-				[-0.62, -0.046],
-				[-0.62, -0.028],
-				[-0.92, 0.176],
-				[-0.92, 0.152]
 			]);
 
 			// The front: two big panes, a visor with marker lights, and wipers.
@@ -257,7 +280,6 @@ export const CAMPER: ShipDesign = {
 			pane(0.33, 0.115, 0.17, 0.085, true);
 			pane(0.07, 0.115, 0.15, 0.085, true);
 			pane(-0.16, 0.125, 0.09, 0.06, false);
-			pane(-0.35, 0.115, 0.11, 0.085, true);
 
 			// The door, with a step, a handle and a porch light.
 			box('nozzles', out(0.001), 0.56, 0.02, 0.005, 0.146, 0.33);
@@ -288,8 +310,8 @@ export const CAMPER: ShipDesign = {
 				box('trim', out(0.007), y, -0.078, 0.006, 0.026, 0.008, 0.001);
 			}
 			parts.push(wheel('trim', 0.44, 0.045, 0.017, [out(0), out(0.007)], 12));
-			box('plating', out(0.012), 0.12, 0.188, 0.034, 0.84, 0.034, 0.008);
-			for (let i = 0; i < 12; i++)
+			box('plating', out(0.012), 0.19, 0.188, 0.034, 0.7, 0.034, 0.008);
+			for (let i = 0; i < 10; i++)
 				box(
 					i % 2 ? 'crates' : 'hull',
 					out(0.018),
@@ -300,9 +322,9 @@ export const CAMPER: ShipDesign = {
 					0.026,
 					0.008
 				);
-			for (const y of [0.54, -0.3]) {
+			for (const y of [0.54, -0.16]) {
 				box('trim', out(0.014), y, 0.188, 0.04, 0.012, 0.04, 0.008);
-				link([out(0.024), y, 0.18], [out(0.012), y * 0.82, 0.05], 0.0035, 'trim');
+				link([out(0.024), y, 0.18], [out(0.012), y * 0.82 - 0.02, 0.05], 0.0035, 'trim');
 			}
 
 			// Wheels in their arches, doubled up at the back.
@@ -468,72 +490,302 @@ export const CAMPER: ShipDesign = {
 			] as const)
 				parts.push(block(color, [x, -0.9725, -0.134], [w, 0.003, 0.018]));
 
-			// Stub wings, with a rocket strapped into the root of each.
-			parts.push(
-				...dressed(
-					{
-						front: [
-							[0.18, 0.08, -0.055],
-							[0.36, -0.14, -0.035],
-							[0.53, -0.4, -0.01]
-						],
-						back: [
-							[0.18, -0.6, -0.055],
-							[0.36, -0.64, -0.035],
-							[0.53, -0.7, -0.01]
-						],
-						thick: [0.04, 0.016]
-					},
-					{ marked: 0.16, seed: 431 }
-				),
-				slab(
-					'crates',
-					[
-						[-0.4, -0.02],
-						[-0.6, 0.12],
-						[-0.76, 0.12],
-						[-0.72, -0.05]
-					],
-					0.53,
-					0.014,
-					{ ...MIRROR, lean: 0.24, foot: -0.01 }
-				),
-				slab(
-					'hull',
-					[
-						[-0.46, 0.022],
-						[-0.504, 0.053],
-						[-0.744, 0.053],
-						[-0.737, 0.022]
-					],
-					0.53,
-					0.017,
-					{ ...MIRROR, lean: 0.24, foot: -0.01 }
-				)
-			);
-			const rocket = drum(
-				[0.29, 0.04],
+			// Two sheets from each side to an engine pod, with mesh across the gap between them.
+			const inner = 0.415;
+			const sheets: [Point, Point][] = [
 				[
-					[-0.02, 0.012],
-					[-0.07, 0.05],
-					[-0.16, 0.078],
-					[-0.66, 0.08],
-					[-0.8, 0.062]
+					[WIDE - 0.02, 0, 0.2],
+					[inner, 0, 0.178]
+				],
+				[
+					[WIDE - 0.02, 0, 0.046],
+					[inner, 0, 0.106]
 				]
-			);
-			parts.push(
-				...rocket.body('hull'),
-				rocket.patch('crates', [-0.16, -0.02], [0, 360], 0.002),
-				rocket.hoop('otherCrates', [-0.2, -0.175], 0.003),
-				...rocket.louvre(5, [-0.62, -0.5], [60, 120])
-			);
-			for (const y of [-0.28, -0.44, -0.7]) {
-				parts.push(rocket.hoop('trim', [y - 0.012, y + 0.012], 0.008));
-				box('plating', 0.215, y, 0.04, 0.05, 0.05, 0.07, 0.008);
-				box('trim', 0.29, y, 0.128, 0.026, 0.03, 0.014, 0.003);
+			];
+			const [fore, aft] = [-0.235, -0.8];
+			for (const [i, [root, end]] of sheets.entries()) {
+				const spot = (u: number, y: number, lift: number): Point => {
+					const [x, , z] = between(root, end, u);
+					return [x, y, z + lift];
+				};
+				const way = i ? -1 : 1;
+				const piece = (color: Paint, [a, b]: Span, [c, d]: Span, lift: number, more = {}) => {
+					const at = (z: number): Point[] => [
+						spot(a, c, z),
+						spot(b, c, z),
+						spot(b, d, z),
+						spot(a, d, z)
+					];
+					parts.push(
+						solid(color, at(0), at(way * lift), { ...MIRROR, surface: undefined, ...more })
+					);
+				};
+				piece('hull', [0, 1], [aft, fore], 0.011);
+				piece('hull', [0, 1], [aft, fore], -0.006);
+				parts.push(
+					beam(
+						'hull',
+						spot(0, fore, way * 0.0025),
+						spot(1, fore, way * 0.0025),
+						0.0095,
+						0.0095,
+						MIRROR
+					),
+					beam(
+						'hull',
+						spot(0, aft, way * 0.0025),
+						spot(1, aft, way * 0.0025),
+						0.0095,
+						0.0095,
+						MIRROR
+					)
+				);
+				for (const [n, y] of [-0.33, -0.43, -0.53, -0.63, -0.73].entries()) {
+					piece('hull', [0.16, 0.88], [y - 0.045, y + 0.045], 0.0135, { closeUp: true });
+					piece(n % 2 ? 'trim' : 'plating', [0.28, 0.42], [y - 0.02, y + 0.02], 0.0165, {
+						closeUp: true
+					});
+					piece('hull', [0.56, 0.62], [y - 0.03, y + 0.01], 0.018, { closeUp: true });
+					piece('hull', [0.7, 0.76], [y - 0.03, y + 0.01], 0.018, { closeUp: true });
+				}
 			}
-			link([0.2, -0.36, 0.1], [0.26, -0.4, 0.105], 0.008, 'nozzles');
-			link([0.2, -0.34, -0.02], [0.24, -0.38, -0.01], 0.008, 'nozzles');
+			const gap = (x: number): Span => {
+				const u = (x - sheets[0][0][0]) / (inner - sheets[0][0][0]);
+				return [between(...sheets[1], u)[2], between(...sheets[0], u)[2]];
+			};
+			const [left, right] = [WIDE, inner];
+			for (const [y, way] of [
+				[fore - 0.014, 1],
+				[aft + 0.014, -1]
+			]) {
+				const corner = (x: number, end: 0 | 1, at: number): Point => [x, at, gap(x)[end]];
+				const wall = (at: number) => [
+					corner(left, 0, at),
+					corner(right, 0, at),
+					corner(right, 1, at),
+					corner(left, 1, at)
+				];
+				parts.push(solid('nozzles', wall(y - way * 0.02), wall(y - way * 0.008), MIRROR));
+				for (let i = 1; i < 18; i++) {
+					const x = left + ((right - left) * i) / 18;
+					const near = { ...MIRROR, closeUp: i % 3 !== 0 };
+					parts.push(beam('trim', corner(x, 0, y), corner(x, 1, y), 0.0013, 0.0013, near));
+				}
+				for (let i = 0; i < 13; i++) {
+					const z = 0.056 + i * 0.0115;
+					const near = { ...MIRROR, closeUp: i % 3 !== 0 };
+					const low = z < 0.106 ? left + ((z - 0.046) / 0.06) * (right - left) : right;
+					const high = z > 0.178 ? left + ((0.2 - z) / 0.022) * (right - left) : right;
+					const end = Math.min(low, high, right);
+					if (end > left + 0.01)
+						parts.push(beam('trim', [left, y, z], [end, y, z], 0.0013, 0.0013, near));
+				}
+			}
+
+			// The pods: an intake with a grille, a ribbed collar, and a bell in an oval housing.
+			const ridges = Array.from({ length: 11 }, (_, i) => -0.655 - i * 0.0115);
+			parts.push(
+				podSkin('hull', [
+					[-0.16, 0.088, 0.05],
+					[-0.16, 0.088, 0.05],
+					[-0.3, 0.09, 0.052],
+					[-0.3, 0.09, 0.052],
+					[-0.303, 0.085, 0.047],
+					[-0.311, 0.085, 0.047],
+					[-0.314, 0.09, 0.052],
+					[-0.314, 0.09, 0.052],
+					[-0.64, 0.088, 0.05]
+				]),
+				podSkin('crates', [
+					[-0.14, 0.066, 0.034],
+					[-0.116, 0.071, 0.039],
+					[-0.116, 0.071, 0.039],
+					[-0.112, 0.078, 0.044],
+					[-0.116, 0.086, 0.05],
+					[-0.124, 0.091, 0.053],
+					[-0.16, 0.091, 0.053],
+					[-0.16, 0.091, 0.053],
+					[-0.16, 0.084, 0.046]
+				]),
+				podSkin('nozzles', [
+					[-0.138, 0.0001, 0.0001],
+					[-0.138, 0.07, 0.038]
+				]),
+				podSkin('nozzles', [
+					[-0.64, 0.088, 0.05],
+					[-0.64, 0.088, 0.05],
+					[-0.79, 0.088, 0.05],
+					[-0.79, 0.088, 0.05],
+					[-0.79, 0.0001, 0.0001]
+				]),
+				...ridges.map((y) =>
+					podSkin('otherCrates', [
+						[y + 0.0042, 0.086, 0.048],
+						[y + 0.003, 0.095, 0.057],
+						[y + 0.003, 0.095, 0.057],
+						[y - 0.003, 0.095, 0.057],
+						[y - 0.003, 0.095, 0.057],
+						[y - 0.0042, 0.086, 0.048]
+					])
+				),
+				podSkin('hull', [
+					[-0.785, 0.0001, 0.0001],
+					[-0.785, 0.084, 0.046],
+					[-0.785, 0.084, 0.046],
+					[-0.815, 0.082, 0.045],
+					[-0.845, 0.068, 0.041],
+					[-0.872, 0.064, 0.039],
+					[-0.872, 0.064, 0.039]
+				]),
+				podSkin('trim', [
+					[-0.868, 0.05, 0.03],
+					[-0.872, 0.078, 0.046],
+					[-0.872, 0.078, 0.046],
+					[-0.985, 0.085, 0.052],
+					[-0.99, 0.084, 0.051],
+					[-0.99, 0.08, 0.047],
+					[-0.985, 0.078, 0.045],
+					[-0.985, 0.078, 0.045],
+					[-0.93, 0.074, 0.042]
+				]),
+				podSkin('nozzles', [
+					[-0.935, 0.076, 0.044],
+					[-0.935, 0.0001, 0.0001]
+				]),
+				...[
+					{
+						color: 'trim',
+						rows: [
+							[-0.935, 0.045],
+							[-0.984, 0.045],
+							[-0.984, 0.045],
+							[-0.986, 0.043],
+							[-0.984, 0.041],
+							[-0.984, 0.041],
+							[-0.967, 0.031],
+							[-0.95, 0.023]
+						]
+					},
+					{
+						color: 'nozzles',
+						rows: [
+							[-0.95, 0.0235],
+							[-0.944, 0.0001]
+						]
+					}
+				].map(({ color, rows }) =>
+					podSkin(
+						color as Paint,
+						rows.map(([y, r]) => [y, r, r])
+					)
+				),
+				...Array.from({ length: 10 }, (_, i) => {
+					const a = (i / 10) * Math.PI * 2;
+					const at = (y: number, r: number): Point => [
+						POD.x + Math.cos(a) * r,
+						y,
+						POD.z + Math.sin(a) * r
+					];
+					return beam('plating', at(-0.982, 0.0395), at(-0.953, 0.0245), 0.0008, 0.0006, {
+						...MIRROR,
+						closeUp: true
+					});
+				})
+			);
+			for (let i = -6; i <= 6; i++) {
+				const x = i * 0.0098;
+				const h = 0.034 * Math.sqrt(1 - Math.max(0, (Math.abs(x) - 0.032) / 0.034) ** 2);
+				box('trim', POD.x + x, -0.126, POD.z, 0.0022, 0.005, h * 2, 0, i % 3 !== 0);
+			}
+			for (let i = -3; i <= 3; i++) {
+				const z = i * 0.0092;
+				const w = 0.032 + Math.sqrt(0.034 ** 2 - z ** 2);
+				box('trim', POD.x, -0.126, POD.z + z, w * 2, 0.005, 0.0022, 0, i % 3 !== 0);
+			}
+			for (let i = -8; i <= 8; i++) {
+				const x = i * 0.0085;
+				if (Math.abs(x) < 0.04) continue;
+				const h = 0.042 * Math.sqrt(1 - Math.max(0, (Math.abs(x) - 0.034) / 0.042) ** 2);
+				box('plating', POD.x + x, -0.944, POD.z, 0.003, 0.012, h * 2, 0, true);
+			}
+
+			// Hatches, a spine and a strap on each pod.
+			box('hull', POD.x, -0.47, POD.z + 0.051, 0.05, 0.24, 0.01, 0.004);
+			box('plating', POD.x, -0.47, POD.z + 0.057, 0.026, 0.19, 0.004, 0.001);
+			ribs(k, 'trim', POD.x, [-0.56, -0.38], POD.z + 0.06, 0.024, 0.003, 9, 0.006, true);
+			box('hull', POD.x, -0.235, POD.z + 0.051, 0.07, 0.07, 0.006, 0.002);
+			box('trim', POD.x + 0.02, -0.235, POD.z + 0.055, 0.01, 0.03, 0.004, 0, true);
+			box('plating', POD.x, -0.45, POD.z - 0.052, 0.06, 0.28, 0.01, 0.004);
+			ribs(k, 'nozzles', POD.x, [-0.57, -0.33], POD.z - 0.058, 0.05, 0.004, 9, 0.01, true);
+
+			for (const [y, l] of [
+				[-0.235, 0.11],
+				[-0.39, 0.13],
+				[-0.55, 0.13]
+			]) {
+				box('nozzles', POD.x - 0.0885, y, POD.z + 0.02, 0.004, l + 0.006, 0.026, 0, true);
+				box('hull', POD.x - 0.089, y, POD.z + 0.02, 0.006, l, 0.02, 0.002, true);
+			}
+			box('nozzles', POD.x + 0.089, -0.245, POD.z, 0.004, 0.09, 0.034);
+			ribs(k, 'trim', POD.x + 0.091, [-0.285, -0.205], POD.z, 0.005, 0.032, 7, 0.004, true);
+			for (const y of [-0.332, -0.632]) {
+				parts.push(
+					podSkin('trim', [
+						[y + 0.004, 0.088, 0.05],
+						[y + 0.003, 0.092, 0.054],
+						[y + 0.003, 0.092, 0.054],
+						[y - 0.003, 0.092, 0.054],
+						[y - 0.003, 0.092, 0.054],
+						[y - 0.004, 0.088, 0.05]
+					])
+				);
+			}
+			for (let i = 0; i < 10; i++) {
+				const a = ((i + 0.5) / 10) * Math.PI * 2;
+				const flat = Math.sign(Math.cos(a)) * 0.0315;
+				box(
+					'plating',
+					POD.x + flat + Math.cos(a) * 0.0475,
+					-0.878,
+					POD.z + Math.sin(a) * 0.0475,
+					0.006,
+					0.007,
+					0.006,
+					0.001,
+					true
+				);
+			}
+			// Feet where the sheets meet the van, and a fuel line along the lower ones.
+			for (const y of [-0.3, -0.52, -0.74]) {
+				box('trim', WIDE + 0.012, y, 0.2, 0.034, 0.05, 0.022, 0.004);
+				box('plating', WIDE + 0.016, y, 0.212, 0.014, 0.03, 0.006, 0.001, true);
+				box('trim', WIDE + 0.01, y, 0.036, 0.026, 0.05, 0.02, 0.004);
+			}
+			link([WIDE, -0.6, 0.028], [inner - 0.03, -0.6, 0.083], 0.0055, 'plating');
+			link([WIDE, -0.62, 0.028], [inner - 0.03, -0.62, 0.083], 0.004, 'crates');
+
+			// Flat wings on out from the pods, with the van's stripes carried across them.
+			parts.push(
+				wingPart('hull', [0, 0.85]),
+				wingPart('faction', [0.85, 1]),
+				wingPart('trim', [0, 0.045], [0, 1], 0.004),
+				wingPart('crates', [0.09, 0.15], [0, 1], 0.0014),
+				...[0.17, 0.195, 0.22, 0.245].map((at) =>
+					wingPart('otherCrates', [at, at + 0.011], [0, 1], 0.0014)
+				),
+				wingPart('nozzles', [0.3, 0.8], [0.735, 0.75], 0.0008),
+				wingPart('hull', [0.31, 0.545], [0.765, 0.985], 0.0016),
+				wingPart('hull', [0.555, 0.79], [0.765, 0.985], 0.0016),
+				wingPart('hull', [0.3, 0.52], [0.14, 0.4], 0.0014, { closeUp: true }),
+				wingPart('hull', [0.53, 0.8], [0.14, 0.4], 0.0014, { closeUp: true }),
+				wingPart('hull', [0.3, 0.66], [0.43, 0.7], 0.0014, { closeUp: true }),
+				wingPart('plating', [0.68, 0.79], [0.45, 0.68], 0.0014, { closeUp: true })
+			);
+			for (const span of [0.34, 0.4, 0.46, 0.57, 0.63, 0.69])
+				parts.push(
+					wingPart('plating', [span, span + 0.03], [0.17, 0.2], 0.0019, { closeUp: true }),
+					wingPart('plating', [span, span + 0.008], [0.9, 0.95], 0.0024, { closeUp: true })
+				);
 
 			// Underneath: chassis rails, a drive shaft, tanks, an exhaust and four lifters.
 			const floor = -0.155;
@@ -556,13 +808,14 @@ export const CAMPER: ShipDesign = {
 				box('windows', 0.15, y, floor - 0.054, 0.03, 0.036, 0.006);
 			}
 			clutter(k, 433, [0.02, 0.15], [-0.86, 0.84], floor - 0.01, 0.022, 22, -1);
-			parts.push(...main.nozzles, ...lamps(0.56, -0.62, 0.06, 0.55));
+			parts.push(...lamps(TIP.x + 0.006, -0.76, TIP.z, 0.5));
 			return {
 				parts,
-				engines: main.engines,
+				engines: pair(POD.x, -0.951, POD.z).map((at) => ({ at, radius: 0.023 })),
 				hardpoints: {
-					guns: pair(0.12, 1, -0.157),
-					turrets: [[0, 0.2, roof + 0.006]]
+					guns: pair(0.78, -0.48, 0.168),
+					turrets: pair(POD.x, -0.47, POD.z + 0.058).reverse(),
+					size: 0.075
 				}
 			};
 		}
