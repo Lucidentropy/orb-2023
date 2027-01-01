@@ -54,7 +54,8 @@ Two colors carry most of it. Lines, lit edges and bars are mixed from `--orb-hig
 | Metadata, units, captions | `--orb-subtle` | dimmer still | `text-orb-subtle` |
 | Text in fields, links | `--orb-link` | `#c1e6ff` | |
 | Lines | `--orb-border-faint`, `--orb-border`, `--orb-border-strong` | highlight at 15, 40 and 80% | `border-border-faint` … |
-| Window surface | `--game-panel` | `--orb-bg-deep` (`#02070e`) at 95% | |
+| Window surface, solid so that nothing underneath shows through | `--game-panel` | `--orb-bg-deep` (`#02070e`) | |
+| Shadow around windows, menus and tips | `--game-shadow` | a thin black edge and a wide black shadow | `shadow-(--game-shadow)` |
 | Window header and footer bars | `--game-bar` | highlight at 5% | |
 | Picture wells | `--game-well` | black at 55% | |
 | Behind a window | `--game-scrim` | black at 40% | |
@@ -145,7 +146,7 @@ A 4px grid. Use the tokens, or the matching Tailwind steps (`gap-1` to `gap-6`).
 
 - Every control is one of the two heights, so rows of mixed controls line up. Don't pad a control by hand: use `game-btn-small` for the short one.
 - Corners are square everywhere. Lines are 1px, and 2px only for the three identity marks and for what's selected.
-- No shadows except the soft one under a window. No gradients except the streak, a heading's line and the fade behind a full-screen title.
+- No shadows except `--game-shadow`, the heavy one around windows, menus and tips. No gradients except the streak, a heading's line and the fade behind a full-screen title.
 - Transitions are 0.15s on color only (`--game-quick`), except on buttons and tiles, where a lighter fill with a crisp, slanted edge slides in from the left over 0.5s (`--game-ease`). Nothing else slides, nothing bounces or glows on hover, and all of it stops under reduced motion (`isCalm()`).
 
 ## Layout

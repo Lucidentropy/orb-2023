@@ -27,7 +27,8 @@
 	--font-display: 'Ropa Sans', sans-serif;
 
 	/* Surfaces, from the window itself down to what sits in it. */
-	--game-panel: color-mix(in srgb, var(--orb-bg-deep) 95%, transparent);
+	--game-panel: var(--orb-bg-deep);
+	--game-shadow: 0 0 0 1px rgb(0 0 0 / 0.8), 0 0.5rem 3rem 0.75rem rgb(0 0 0 / 0.9);
 	--game-bar: color-mix(in srgb, var(--orb-highlight) 5%, transparent);
 	--game-well: rgb(0 0 0 / 0.55);
 	--game-scrim: rgb(0 0 0 / 0.4);
@@ -942,7 +943,7 @@
 	flex-direction: column;
 	border: 1px solid var(--orb-border-faint);
 	background: var(--game-panel);
-	box-shadow: 0 0 2.5rem rgb(0 0 0 / 0.6);
+	box-shadow: var(--game-shadow);
 }
 
 .game-frame::before,

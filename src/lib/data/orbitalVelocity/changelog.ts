@@ -22,7 +22,8 @@ export const CHANGELOG: Release[] = [
 			'Options has tabs for Graphics, Sound, Game and Controls, and Reset only sets back the tab you’re on.',
 			'New pilots get the keys for flying as a list, one to a line, instead of a paragraph.',
 			'The Report issue window lists the three players who’ve sent the most reports.',
-			'The Cloaking device and the Shroud only fit Freelancer, Fighter pilot, Patrol captain, Commander and Fleet captain class ships now. If you have one on another ship, it’s in your storage at Orb Station.'
+			'The Cloaking device and the Shroud only fit Freelancer, Fighter pilot, Patrol captain, Commander and Fleet captain class ships now. If you have one on another ship, it’s in your storage at Orb Station.',
+			'Windows, menus and tips have a solid background and a heavier shadow, so what’s underneath doesn’t show through when they’re stacked.'
 		]
 	},
 	{

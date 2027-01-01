@@ -67,7 +67,7 @@
 	</button>
 	{#if open}
 		<div
-			class="flyout absolute top-full right-0 z-1 mt-1 flex flex-col border border-border-faint bg-bg-deep font-display"
+			class="flyout absolute top-full right-0 z-1 mt-1 flex flex-col border border-border-faint bg-bg-deep font-display shadow-(--game-shadow)"
 			role="group"
 			aria-label={label}
 		>

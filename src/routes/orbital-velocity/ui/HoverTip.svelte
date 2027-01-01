@@ -60,7 +60,7 @@
 		border: 0;
 		border-radius: 0.5rem;
 		background: none;
-		box-shadow: 0 0 1.5rem black;
+		box-shadow: var(--game-shadow);
 		inset: auto;
 		margin: 0;
 		overflow: visible;
