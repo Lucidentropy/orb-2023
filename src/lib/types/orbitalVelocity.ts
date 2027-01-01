@@ -5330,6 +5330,11 @@ export type IssueArea =
 export type IssueSeverity = 'minor' | 'annoying' | 'blocking' | 'crash';
 export type IssueHappens = 'once' | 'sometimes' | 'always' | 'na';
 
+export interface TopReporter {
+	name: string;
+	reports: number;
+}
+
 /** A problem a tester reported from the game, with what the game knew at the time in `context`. */
 export interface IssueReport {
 	kind: IssueKind;

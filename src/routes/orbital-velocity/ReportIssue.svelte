@@ -11,7 +11,12 @@
 	} from '$lib/data/orbitalVelocity/issueReports';
 	import { BOUNTY } from '$lib/data/orbitalVelocity/mail';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
-	import type { IssueArea, IssueSeverity, ShipClassId } from '$lib/types/orbitalVelocity';
+	import type {
+		IssueArea,
+		IssueSeverity,
+		ShipClassId,
+		TopReporter
+	} from '$lib/types/orbitalVelocity';
 	import { untrack } from 'svelte';
 	import { loadDiscordChoice } from './discordNews';
 	import { reportDraft as draft } from './reportDraft.svelte';
@@ -47,6 +52,7 @@
 	let summaryField = $state<HTMLInputElement>();
 	/** Null until it's known. */
 	let linked = $state<boolean | null>(null);
+	let topReporters = $state.raw<TopReporter[]>([]);
 	let error = $state('');
 	let sent = $state<{ id: number; mayMessage: boolean } | null>(null);
 
@@ -64,6 +70,13 @@
 		(choice) => (linked = choice.linked),
 		() => {}
 	);
+
+	fetch('/api/orbital-velocity/reports/top', { signal: AbortSignal.timeout(10_000) })
+		.then((res) => (res.ok ? res.json() : []))
+		.then(
+			(top: TopReporter[]) => (topReporters = top),
+			() => {}
+		);
 
 	function toggleArea(area: IssueArea) {
 		draft.areas = draft.areas.includes(area)
@@ -244,7 +257,20 @@
 						{/if}
 					</p>
 				</div>
-				<HoverTip reachable class="mt-auto self-end">
+				{#if topReporters.length}
+					<div class="mt-auto text-sm leading-tight text-(--orb-subtle)">
+						<span id="top-reporters">Top 3 Bug Reporters</span>
+						<ol class="m-0 mt-1 list-none p-0" aria-labelledby="top-reporters">
+							{#each topReporters as { name, reports }, i (i)}
+								<li class="flex justify-between gap-3">
+									<span class="truncate">{name}</span>
+									<span class="tabular-nums">{reports}</span>
+								</li>
+							{/each}
+						</ol>
+					</div>
+				{/if}
+				<HoverTip reachable class={['self-end', !topReporters.length && 'mt-auto']}>
 					<button type="button" class="bounty">
 						<span class="game-label">Bug bounty</span>
 						<span class="text-2xl leading-none text-(--orb-success) tabular-nums"

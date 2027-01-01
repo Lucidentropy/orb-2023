@@ -12,7 +12,8 @@ export const CHANGELOG: Release[] = [
 		date: '2026-12-31',
 		changes: [
 			'The fuel gauge moved from your ship’s panel to the panel for your course, right below it. That panel no longer has a title, so your destination is at the top.',
-			'When you arrive in a system, its name comes up in large letters, with the region it’s in underneath.'
+			'When you arrive in a system, its name comes up in large letters, with the region it’s in underneath.',
+			'The Report issue window lists the three players who’ve sent the most reports.'
 		]
 	},
 	{

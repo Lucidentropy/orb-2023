@@ -1,5 +1,5 @@
 import { sql } from '$lib/server/db';
-import type { IssueReport } from '$lib/types/orbitalVelocity';
+import type { IssueReport, TopReporter } from '$lib/types/orbitalVelocity';
 
 export interface StoredReport extends IssueReport {
 	id: number;
@@ -56,6 +56,18 @@ export async function openReportIds(game: string): Promise<number[]> {
 		SELECT id FROM game_reports WHERE game = ${game} AND status = 'open' ORDER BY id
 	`;
 	return rows.map(({ id }) => id);
+}
+
+/** Who sent the most reports, by the name on their newest one. Guests aren't counted. */
+export async function topReporters(game: string, limit: number): Promise<TopReporter[]> {
+	return sql<TopReporter[]>`
+		SELECT (array_agg(reporter ORDER BY created_at DESC))[1] AS name, count(*)::int AS reports
+		FROM game_reports
+		WHERE game = ${game} AND user_id IS NOT NULL
+		GROUP BY user_id
+		ORDER BY reports DESC, max(created_at)
+		LIMIT ${limit}
+	`;
 }
 
 export async function getReport(game: string, id: number): Promise<StoredReport | null> {
