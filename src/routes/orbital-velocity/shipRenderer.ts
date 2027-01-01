@@ -46,6 +46,7 @@ import { deckHeights } from './deckHeights';
 import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
 import { graphics, isCalm } from './graphics';
+import { GRIME_GLSL } from './grime';
 import {
 	armsAtRest,
 	atRest,
@@ -217,6 +218,8 @@ ${DAMAGE_GLSL}
 
 ${SURFACE_GLSL}
 
+${GRIME_GLSL}
+
 ${CAST_GLSL}
 
 /** Where this is on the hull, with both sides of the ship the same. */
@@ -373,12 +376,8 @@ void main() {
 			base *= 1.0 + 0.4 * uTexture * max(worn.x, worn.y);
 		}
 	}
-	if (uWear > 0.0 && painted && !golden) {
-		float grime = noise((vObject + uScar) * 5.0) * 0.65 + noise((vObject + uScar) * 13.0) * 0.35;
-		matte = smoothstep(0.6 - 0.4 * uWear, 0.8 - 0.35 * uWear, grime) * (0.5 + 0.5 * uWear);
-		vec3 gray = vec3(dot(base, vec3(0.3, 0.6, 0.1)));
-		base = mix(base, mix(base, gray, 0.6) * vec3(0.4, 0.34, 0.28), matte);
-	}
+	if (uWear > 0.0 && painted && !golden)
+		matte = weathered(base, vObject, vObjectNormal, vFace, uPanels, surface.seam, uScar);
 	float ember = 0.0;
 	float inside = 0.0;
 	if (uDamage > 0.0 && vLook.w < 0.5) {

@@ -43,6 +43,7 @@
 	import PartPanel from './PartPanel.svelte';
 	import Performance, { DETAILS, type Detail } from './Performance.svelte';
 	import { sceneOf } from './sceneOf';
+	import Section from './Section.svelte';
 	import ShipTuner, { hasDraft } from './ShipTuner.svelte';
 	import {
 		describe,
@@ -114,6 +115,8 @@
 	let tool = $state<(typeof TOOLS)[number][0]>('move');
 	/** Bumped when one of the ship's parts has changed. */
 	let moved = $state(0);
+	/** Bumped when its wear and dirt have changed. */
+	let grimed = $state(0);
 	/** How long the ship took to build last time, in milliseconds. */
 	let meshTime = 0;
 	const parts = $derived.by(() => {
@@ -176,7 +179,9 @@
 	let tab = $state<Tab>('model');
 	const flying = $derived(tab === 'movement');
 	const waiting = $derived(
-		TABS.map(([id]) => id).filter((id) => (id === 'model' ? unsaved : hasDraft(picked, id)))
+		TABS.map(([id]) => id).filter((id) =>
+			id === 'model' ? unsaved || hasDraft(picked, 'look') : hasDraft(picked, id)
+		)
 	);
 
 	let view = $state<Angle | null>('Angled');
@@ -719,6 +724,7 @@
 	$effect(() => {
 		if (!shown || !width || !height || trouble || flying) return;
 		void moved;
+		void grimed;
 		const [drawer, id, worn, now, fine] = [shown, picked, look, framing, level];
 		const [again, wires] = [running, wireframe];
 		let frame = requestAnimationFrame(function draw() {
@@ -800,6 +806,15 @@
 								else variations.delete(picked);
 							}}
 						/>
+						<Section title="Wear and dirt">
+							<ShipTuner
+								ship={picked}
+								part="look"
+								admin={data.admin}
+								onchange={() => grimed++}
+								onsave={() => grimed++}
+							/>
+						</Section>
 					{:else}
 						<ShipTuner ship={picked} part={tab} admin={data.admin} onsave={() => version++} />
 					{/if}

@@ -64,7 +64,7 @@ export const LOOK_NUMBERS: Record<
 	...SURFACE_NUMBERS,
 	shine: { label: 'Shine', min: 0, max: 3, step: 0.05 },
 	panelLines: { label: 'Panel lines', min: 0, max: 1, step: 0.01 },
-	wear: { label: 'Wear', min: 0, max: 1, step: 0.01 },
+	wear: { label: 'Wear and dirt', min: 0, max: 1, step: 0.01 },
 	damage: { label: 'Damage', min: 0, max: 1, step: 0.01 },
 	seed: { ...SEED, label: 'Wear and damage seed' }
 };

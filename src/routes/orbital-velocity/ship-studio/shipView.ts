@@ -67,8 +67,10 @@ export class ShipView {
 			this.shown = id;
 			this.moves = moves;
 			this.details = details;
-			classes[id] = { ...SHIPS[id], look, stats: { ...SHIPS[id].stats } };
+			classes[id] = { ...SHIPS[id], look: { ...look }, stats: { ...SHIPS[id].stats } };
 		}
+		const { wear, seed } = SHIPS[id].look;
+		Object.assign(classes[id].look, { wear, seed });
 		const length = shipLength(width, height, framing.zoom);
 		classes[id].stats.length = length;
 		const state: ShipState = {

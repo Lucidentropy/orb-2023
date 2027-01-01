@@ -2,7 +2,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import type { EditValue, ShipClassId } from '$lib/types/orbitalVelocity';
 
-	export type TunedPart = 'movement' | 'stats' | 'text';
+	export type TunedPart = 'look' | 'movement' | 'stats' | 'text';
 	type Draft = Record<string, EditValue>;
 
 	/** Changes that aren't saved yet, kept while another tab or ship is open. */
@@ -31,10 +31,11 @@
 		ship: ShipClassId;
 		admin: boolean;
 		part: TunedPart;
+		onchange?: () => void;
 		onsave: () => void;
 	}
 
-	let { ship, admin, part, onsave }: Props = $props();
+	let { ship, admin, part, onchange, onsave }: Props = $props();
 
 	interface Row {
 		path: string;
@@ -62,12 +63,15 @@
 	/** Few ships come near a spec's limits, so its slider goes up to about three times what the ship has. */
 	function reachable({ path, control }: EditField, saved: number, own: number): NumberControl {
 		const { max, step } = control!;
-		if (path.startsWith('stats.')) return control!;
+		if (/^(stats|look)\./.test(path)) return control!;
 		return { ...control!, max: Math.min(max, roundUp(Math.max(saved * 3, own * 3, step * 10))) };
 	}
 
-	const partOf = ({ path, type }: EditField): TunedPart =>
-		type !== 'number' ? 'text' : path.startsWith('stats.') ? 'movement' : 'stats';
+	function partOf({ path, type }: EditField): TunedPart {
+		if (type !== 'number') return 'text';
+		if (path.startsWith('look.')) return 'look';
+		return path.startsWith('stats.') ? 'movement' : 'stats';
+	}
 
 	function put(path: string, value: EditValue) {
 		const keys = path.split('.');
@@ -110,6 +114,7 @@
 		if (value === saved) delete draft[path];
 		else draft[path] = value;
 		drafts.set(key, { ...draft });
+		onchange?.();
 	}
 
 	const undoLabel = ({ path }: Row) =>
@@ -124,6 +129,7 @@
 		draft = {};
 		drafts.delete(key);
 		trouble = '';
+		onchange?.();
 	}
 
 	async function save() {

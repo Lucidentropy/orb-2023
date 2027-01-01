@@ -15,7 +15,7 @@ import { PART_MOVES } from './partMoves';
 import { forgetShipPrices } from './prices';
 import { REGIONS } from './regions';
 import { SHIPS } from './ships';
-import { SPEC_NUMBERS, STAT_NUMBERS } from './shipTuning';
+import { LOOK_NUMBERS, SPEC_NUMBERS, STAT_NUMBERS } from './shipTuning';
 import { SIZE_CLASSES } from './sizeClasses';
 import { SPECIAL_PILOTS } from './specialPilots';
 import { isAllowed, type NumberControl } from './tuning';
@@ -93,7 +93,8 @@ const EDITABLE: Record<Exclude<EditKind, 'story'>, EditableRecords> = {
 		numbers: {
 			tier: { label: 'Tier', min: 0, max: 20, step: 1 },
 			...under('stats', stats),
-			...under('specs', SPEC_NUMBERS)
+			...under('specs', SPEC_NUMBERS),
+			...under('look', { wear: LOOK_NUMBERS.wear, seed: LOOK_NUMBERS.seed })
 		}
 	},
 	parts: { records: PART_MOVES, texts: [] },

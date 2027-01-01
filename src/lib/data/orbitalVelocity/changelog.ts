@@ -18,6 +18,7 @@ export const CHANGELOG: Release[] = [
 			'Options has a Click to fly switch. With it off, clicking only picks targets, and you can still send your ship places from the right-click menu.',
 			'Clicking a planet or station flies to the spot you clicked as well as targeting it. Double-click to fly to the middle of it.',
 			'Ships land on whatever part of a planet they reach first, and take off from there again. They used to all go for the middle. It’s the same when your own ship flies in by itself, and at stations, where ships stay a bit further in from the edge.',
+			'Ships can get properly dirty now, with streaks down the hull, grime in the seams, soot near the engines and chipped paint. How dirty varies from ship to ship, and workboats get the worst of it.',
 			'You can change the keys now, and the buttons on a controller. Controls is a tab of Options: click a key, then press the one you want. Each action can have two, and hints around the game show the keys you picked.',
 			'Options has tabs for Graphics, Sound, Game and Controls, and Reset only sets back the tab you’re on.',
 			'New pilots get the keys for flying as a list, one to a line, instead of a paragraph.',
