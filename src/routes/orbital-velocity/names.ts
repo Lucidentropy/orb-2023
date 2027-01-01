@@ -32,9 +32,15 @@ export interface Mention {
 const inWord = (character: string | undefined) => !!character && /[\p{L}\p{N}]/u.test(character);
 
 /** Finds the names of special captains and of these players in a text, in the order they're in it. */
-export function mentionsIn(text: string, players: { name: string }[]): Mention[] {
+export function mentionsIn(
+	text: string,
+	players: { name: string }[],
+	around: (string | undefined)[]
+): Mention[] {
 	const names = [
-		...SPECIAL_PILOTS.map(({ id, name }) => ({ name, known: knownPilot(id)! })),
+		...SPECIAL_PILOTS.filter(({ id, everydayName }) => !everydayName || around.includes(id)).map(
+			({ id, name }) => ({ name, known: knownPilot(id)! })
+		),
 		...players.map(({ name }) => ({ name, known: 'player' as const }))
 	].toSorted((a, b) => b.name.length - a.name.length);
 	const found: Mention[] = [];

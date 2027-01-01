@@ -8,6 +8,7 @@ import { SPECIAL_SHIP_PILOTS } from './specialShipPilots';
 export interface SpecialPilot {
 	id: string;
 	name: string;
+	everydayName?: boolean;
 	/** What they wear, shown when they're hailed. */
 	helmet: PilotHelmet;
 	ship: ShipClassId;

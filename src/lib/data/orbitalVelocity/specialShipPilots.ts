@@ -11,6 +11,7 @@ export const SPECIAL_SHIP_PILOTS: SpecialPilot[] = [
 		greeting: '… … Hello. Has it been long?',
 		opener: '{player}. We have a cabin with your name on it. It has always been there.',
 		name: 'Nobody',
+		everydayName: true,
 		ship: 'threshold',
 		rarity: 'mythical',
 		look: {}

@@ -7837,7 +7837,11 @@
 
 	/** The special captains and other players that a message is about. */
 	const namesIn = (text: string) =>
-		mentionsIn(text, untrack(() => players).filter(({ id }) => id !== myId));
+		mentionsIn(
+			text,
+			untrack(() => players).filter(({ id }) => id !== myId),
+			[...traders.values()].map(({ pilot }) => pilot)
+		);
 
 	/** Tells the pilot something in the box at the top of the view. */
 	function notify(text: string, weight?: EventWeight, speaker?: string) {
