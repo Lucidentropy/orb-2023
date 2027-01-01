@@ -20,7 +20,7 @@ import type {
 import { AILMENTS } from './ailments';
 import { AMMO, ammoOf, type AmmoId } from './ammo';
 import { BEHAVIOR_CLASSES } from './behaviorClasses';
-import { CAREERS, careerShips } from './careers';
+import { careerNames, CAREERS, careerShips } from './careers';
 import { fuelPrice, sellsFuel } from './fuel';
 import {
 	ammoNotes,
@@ -314,7 +314,7 @@ const notInNotes = ([label]: [string, string]) => !IN_NOTES.includes(label);
 function outfitEntry(outfit: Outfit): CodexEntry {
 	const { id, group, name, description, mass, price, mount, needs, onlyOn, illegal, notSold } =
 		outfit;
-	const { weapon } = outfit;
+	const { weapon, careers } = outfit;
 	const ammo = weapon ? ammoOf(WEAPONS[weapon]) : null;
 	return {
 		id,
@@ -346,6 +346,7 @@ function outfitEntry(outfit: Outfit): CodexEntry {
 						] as [string, string]
 					]
 				: []),
+			...(careers ? [['Classes', careerNames(careers).join(', ')] as [string, string]] : []),
 			...(ammo ? [['Ammunition', AMMO[ammo].name] as [string, string]] : []),
 			...(illegal?.length ? [['Illegal with', named(illegal)] as [string, string]] : []),
 			...(weapon

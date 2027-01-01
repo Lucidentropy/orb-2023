@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { close, data, page } from './game.mjs';
 
-const { newPilot, newShip, NEW_PILOT, readPilotSave, startingShipOf, statsOf } =
+const { newPilot, newShip, NEW_PILOT, readPilot, readPilotSave, startingShipOf, statsOf } =
 	await data('pilotSave');
 const { FIRST_JOB } = await data('intro');
 const { boardAt, cantTake, landWith, MISSIONS, portsOf, systemsOf, taken } = await data('missions');
@@ -23,6 +23,7 @@ const { SHIP_KINDS } = await data('shipKinds');
 const { readShipTuning } = await data('shipTuning');
 const { readOptions, DEFAULT_OPTIONS, PRESETS } = await data('options');
 const {
+	canCarry,
 	effectsOf,
 	spaceUsed,
 	jumpDistanceOf,
@@ -37,6 +38,8 @@ const {
 	toughnessOf
 } = await data('outfits');
 const { gearOf } = await data('plunder');
+const { storedAt } = await data('spares');
+const { cantFit } = await page('outfitting.ts');
 const { contrabandIn, npcScanner } = await data('scanners');
 const { TargetScan } = await page('targetScan.ts');
 const { Condition } = await page('shipCondition.ts');
@@ -382,6 +385,33 @@ describe('Shipyard and equipment', () => {
 		assert.ok(readFit('courier', kit));
 		assert.equal(effectsOf(newShip('courier')).inertiaDampeners, false);
 		assert.equal(effectsOf({ ...newShip('courier'), ...kit }).inertiaDampeners, true);
+	});
+	test('cloaks only fit some classes, and one on another ship goes into storage at its price', () => {
+		const allowed = ['freelancer', 'fighter-pilot', 'patrol-captain', 'commander', 'fleet-captain'];
+		const cloaks = ['cloaking-device', 'shroud'];
+		for (const { id, career } of Object.values(SHIPS))
+			for (const cloak of cloaks)
+				assert.equal(canCarry(id, OUTFITS[cloak]), allowed.includes(career), id);
+		const ship = { ...newShip('belvedere'), outfits: ['shield-booster', ...cloaks] };
+		assert.match(cantFit(newShip('belvedere'), { id: 'shroud' }, -1), /only fits Freelancer/);
+		const at = { system: NEW_PILOT.system, port: NEW_PILOT.landed };
+		const deals = { 'cloaking-device': [150_000] };
+		const { save, removed } = readPilot({
+			...NEW_PILOT,
+			ship,
+			hangar: [{ id: 'ship-1', ship, ...at }],
+			deals
+		});
+		const loose = removed.map(({ id }) => id).sort();
+		assert.deepEqual(loose, ['cloaking-device', 'cloaking-device', 'shroud', 'shroud']);
+		assert.deepEqual(storedAt(save.storage, at.port), removed);
+		for (const kept of [save.ship, save.hangar[0].ship]) {
+			assert.deepEqual(kept.outfits, ['shield-booster']);
+			assert.deepEqual(kept.mounts, ship.mounts);
+		}
+		assert.deepEqual([save.deals, save.credits], [deals, NEW_PILOT.credits]);
+		const kept = { ...NEW_PILOT, ship: { ...newShip('destroyer'), outfits: ['cloaking-device'] } };
+		assert.deepEqual(readPilot(kept).removed, []);
 	});
 	test('engine bonuses add before multiplying personal stats, leaving the class untouched', () => {
 		const base = { ...SHIPS.miner.stats };

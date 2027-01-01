@@ -1,4 +1,5 @@
 import { AMMO, ammoOf, fullRounds, magazinesOf } from '$lib/data/orbitalVelocity/ammo';
+import { careerNames } from '$lib/data/orbitalVelocity/careers';
 import { passengersAboard } from '$lib/data/orbitalVelocity/missions';
 import {
 	canCarry,
@@ -14,6 +15,7 @@ import {
 	spaceOf,
 	spaceUsed,
 	spareMass,
+	suitsCareer,
 	toughnessOf
 } from '$lib/data/orbitalVelocity/outfits';
 import { statsOf } from '$lib/data/orbitalVelocity/pilotSave';
@@ -338,10 +340,17 @@ export function fittedWith(ship: SavedShip, { id, edition }: Spare, at: number):
 	};
 }
 
+/** Why a ship isn't built for an outfit. */
+export function misfit(id: ShipClassId, outfit: Outfit): string {
+	if (!outfit.careers || suitsCareer(id, outfit)) return 'It doesn’t fit this ship';
+	const names = new Intl.ListFormat('en-US').format(careerNames(outfit.careers));
+	return `It only fits ${names} class ships`;
+}
+
 /** Why a spare can't go on a ship, on the hardpoint `at` if it's for one, or null if it can. */
 export function cantFit(ship: SavedShip, spare: Spare, at: number): string | null {
 	const outfit = OUTFITS[spare.id];
-	if (!canCarry(ship.shipClass, outfit)) return 'It doesn’t fit this ship';
+	if (!canCarry(ship.shipClass, outfit)) return misfit(ship.shipClass, outfit);
 	if (outfit.mount && at < 0)
 		return outfit.mount === 'secondary'
 			? 'This ship has no slots for secondaries'

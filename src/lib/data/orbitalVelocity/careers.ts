@@ -260,6 +260,9 @@ export const CAREERS: Career[] = [
 	}
 ];
 
+export const careerNames = (ids: CareerId[]): string[] =>
+	ids.map((id) => CAREERS.find((career) => career.id === id)!.name);
+
 /** The regular ships built for a career, the best last. Its first stat decides between equal tiers. */
 export const careerShips = ({ id, stats: [main] }: Career): ShipClass[] =>
 	Object.values(SHIPS)

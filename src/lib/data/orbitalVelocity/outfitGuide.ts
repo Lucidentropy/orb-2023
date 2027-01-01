@@ -7,6 +7,7 @@ import type {
 	Weapon
 } from '$lib/types/orbitalVelocity';
 import { AMMO, WEAPON_AMMO } from './ammo';
+import { careerNames } from './careers';
 import { weaponFacts } from './codex';
 import { FACTIONS } from './factions';
 import { LOCK_KINDS, LOCK_NAMES, lockOf } from './jamming';
@@ -148,6 +149,7 @@ const NEEDS: Partial<Record<keyof ShipFlags, string>> = {
 
 function entryOf(outfit: Outfit): GuideEntry {
 	const { name, description, group, mass, price, mount, onlyOn, needs, illegal = [] } = outfit;
+	const { careers } = outfit;
 	const weapon = outfit.weapon && WEAPONS[outfit.weapon];
 	const license = outfitLicense(outfit);
 	const ammo = weapon && WEAPON_AMMO[weapon.id];
@@ -172,6 +174,7 @@ function entryOf(outfit: Outfit): GuideEntry {
 		['Sold from', outfit.notSold ? 'Nowhere' : `Tech level ${outfitTech(outfit)}`]
 	);
 	if (onlyOn) facts.push(['Fits', `Only the ${listed(onlyOn.map((id) => SHIPS[id].name))}`]);
+	else if (careers) facts.push(['Fits', `Only ${listed(careerNames(careers))} class ships`]);
 	else if (needs) facts.push(['Fits', NEEDS[needs] ?? 'Ships built for it']);
 	if (illegal.length) facts.push(['Illegal to', listed(illegal.map((id) => FACTIONS[id].name))]);
 	const words = [name, description, OUTFIT_GROUPS[group], ...tags.map(({ label }) => label)];

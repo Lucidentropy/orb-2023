@@ -2407,6 +2407,8 @@ export interface Outfit {
 	needs?: keyof ShipFlags;
 	/** The only ships it goes on, for a weapon built into one design. Any ship with the hardpoint if left out. */
 	onlyOn?: ShipClassId[];
+	/** The only classes whose ships it goes on. Ships of any class if left out. */
+	careers?: CareerId[];
 	/** The lowest tech level of a port that sells it. Worked out from its price if left out. */
 	tech?: number;
 	/** The class of ship it's made for. Worked out from its weight if left out. */

@@ -54,6 +54,7 @@
 		amount,
 		compare,
 		letterOf,
+		misfit,
 		mounted,
 		namedHardpoints,
 		ownedOf,
@@ -554,7 +555,7 @@
 	function problem(outfit: Outfit, at = placeFor(outfit)): string | null {
 		const refused = unsold(outfit);
 		if (refused) return refused;
-		if (!canCarry(ship.shipClass, outfit)) return 'Doesn’t fit this ship';
+		if (!canCarry(ship.shipClass, outfit)) return misfit(ship.shipClass, outfit);
 		let freed = 0;
 		if (outfit.mount) {
 			if (at < 0)

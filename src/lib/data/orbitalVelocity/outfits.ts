@@ -2,6 +2,7 @@ import { sharesEnergy } from '$lib/orbitalVelocity/energy';
 import { heatSpecs, type HeatSpecs } from '$lib/orbitalVelocity/heat';
 import { applyCodexEdits } from './codexEdits';
 import type {
+	CareerId,
 	CloakEffect,
 	DamageType,
 	Jamming,
@@ -66,6 +67,15 @@ export function mapReach(ship: SavedShip, systemId: string): number {
 	const reach = region && zoneMaps.includes(region) ? Math.max(ZONE_MAP_REACH, charts) : charts;
 	return SHIPS[ship.shipClass].career === 'explorer' ? Math.max(EXPLORER_REACH, reach + 1) : reach;
 }
+
+/** The classes whose ships can carry a cloak. */
+const CLOAK_CAREERS: CareerId[] = [
+	'freelancer',
+	'fighter-pilot',
+	'patrol-captain',
+	'commander',
+	'fleet-captain'
+];
 
 /** Everything a ship can be fitted with, in the order the outfitter lists it. */
 export const OUTFITS: Record<OutfitId, Outfit> = {
@@ -1497,6 +1507,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		tech: 6,
 		illegal: ['blue', 'white'],
+		careers: CLOAK_CAREERS,
 		effects: { cloak: { fuel: 4, shield: 0, fade: 1.6, dropsShield: true, breaksOnHit: true } }
 	},
 	shroud: {
@@ -1511,6 +1522,7 @@ export const OUTFITS: Record<OutfitId, Outfit> = {
 		weapon: null,
 		tech: 7,
 		illegal: ['blue', 'white', 'gold'],
+		careers: CLOAK_CAREERS,
 		effects: { cloak: { fuel: 0, shield: 0.04, fade: 0.9, dropsShield: false, breaksOnHit: false } }
 	},
 	'cloak-scanner': {
@@ -1827,10 +1839,18 @@ export const OUTFIT_GROUPS: Record<OutfitGroup, string> = {
 	cabins: 'Passenger cabins'
 };
 
+/** Whether a ship's class is one an outfit is for. */
+export function suitsCareer(id: ShipClassId, { careers }: Outfit): boolean {
+	const { career } = SHIPS[id];
+	return !careers || (!!career && careers.includes(career));
+}
+
 /** Whether a ship is built in a way that takes an outfit, whatever room it has left. */
-export function canCarry(id: ShipClassId, { needs, effects, onlyOn }: Outfit): boolean {
+export function canCarry(id: ShipClassId, outfit: Outfit): boolean {
+	const { needs, effects, onlyOn } = outfit;
 	const { flags } = SHIPS[id];
 	if (onlyOn && !onlyOn.includes(id)) return false;
+	if (!suitsCareer(id, outfit)) return false;
 	if (effects.retroThrusters && flags.hasRetroThrusters) return false;
 	if (effects.inertiaDampeners && flags.hasInertiaDampeners) return false;
 	if (effects.afterburner && sharesEnergy(SHIPS[id])) return false;

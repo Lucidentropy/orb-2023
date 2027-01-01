@@ -1417,6 +1417,7 @@ The rules are data in `src/lib/data/orbitalVelocity/`, the server side is `Deali
 ### Cloaking
 
 - **The pilot's** (`Cloak` in `cloak.ts`): F switches a cloaking device or shroud on and off. The ship fades to a ghost to its own pilot, the shield drops with the cheaper device, whoever was chasing loses it, and firing or (with the cheaper one) being hit drops it. One that burns fuel drops when the tank is empty. Nobody hails or greets a cloaked pilot, and their jumps leave no ripple.
+- **Who can have one:** only ships of the classes in `CLOAK_CAREERS` (`outfits.ts`) can be fitted with the Cloaking device or the Shroud, through `careers` on the outfit, which `canCarry` checks. That leaves out ships with no class too. One that's on any other ship in a save comes off when the pilot is opened and goes into storage (`salvageFit`). Ships nobody is playing don't go by this.
 - **Others'** (`NpcCloaks`, `hasCloak`): 14% of pirate ships up to tier 4 are cloaked until they're within 620 px of a pilot they're after. Cloaked ships are off the radar and can't be targeted. A cloak scanner draws them as a faint outline.
 - Other players don't see each other's cloak yet: it isn't sent.
 
