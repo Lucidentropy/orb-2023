@@ -47,7 +47,8 @@ export const CHANGELOG: Release[] = [
 			'Windows, menus and tips have a solid background and a heavier shadow, so what’s underneath doesn’t show through when they’re stacked.',
 			'Helmets are pixel art everywhere now, like the ones in bars.',
 			'Headings and the open tab are gold in every window, and text is easier to read: names are blue, values are white and notes are gray.',
-			'The Codex sorts ships by class now, in a row with a column for every tier, so you can see what to save up for next. The icons beside a class are its bonuses, and its name opens its page. You can still sort by size.'
+			'The Codex sorts ships by class now, in a row with a column for every tier, so you can see what to save up for next. The icons beside a class are its bonuses, and its name opens its page. You can still sort by size.',
+			'The Codex knows where the rarer kinds of planets and stars are now. It used to say “Nowhere yet” for most of them.'
 		]
 	},
 	{

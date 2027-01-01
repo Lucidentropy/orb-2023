@@ -19,6 +19,8 @@ import { placeStation, STATIONS } from './stations';
 import { relicOf, RELICS } from './relics';
 import { savedClasses } from './systemClasses';
 import { SYSTEMS } from './systems';
+import { looksIn } from './systems/charted';
+import { GALAXY } from './systems/galaxy';
 import { HOME_SYSTEM } from './systems/home';
 
 export type ObjectGroup = 'planets' | 'stations' | 'phenomena' | 'asteroids';
@@ -315,8 +317,15 @@ const ASTEROIDS: Record<AsteroidMaterial, { name: string; description: string; r
 	}
 };
 
-/** The ready-made look a planet is closest to. */
-function styleOf({ surface, rings }: Planet): PlanetStyle {
+const MAP_STYLES = new Map<string, PlanetStyle>(GALAXY.systems.flatMap(looksIn));
+
+/** The ready-made look a planet has on the map, or else the one it's closest to. */
+function styleOf({ id, surface, rings, features }: Planet): PlanetStyle {
+	if (features?.broken) return 'shatteredWorld';
+	const named = MAP_STYLES.get(id);
+	// One that was edited in the game can be something else by now.
+	if (named && EVERY_LOOK[named].surface.type === surface.type)
+		return named === 'gasGiant' && rings ? 'ringedGiant' : named;
 	switch (surface.type) {
 		case 'terran':
 			return surface.water > 0.9 ? 'waterWorld' : 'earthlike';

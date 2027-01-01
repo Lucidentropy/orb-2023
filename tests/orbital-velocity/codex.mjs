@@ -104,6 +104,19 @@ describe('the Codex', () => {
 		}
 	});
 
+	test('knows the rarer kinds of planets and stars', () => {
+		const seenIn = (id) =>
+			entriesOf(everywhere, 'planets')
+				.find((entry) => entry.id === id)
+				.facts.find(([label]) => label === 'Seen in')[1];
+		assert.match(seenIn('novaStar'), /T Coronae Borealis/);
+		assert.match(seenIn('iceGiant'), /T Coronae Borealis/);
+		assert.match(seenIn('shatteredWorld'), /Moradesh/);
+		assert.match(seenIn('waterWorld'), /Albireo/);
+		assert.doesNotMatch(seenIn('star'), /T Coronae Borealis/);
+		assert.doesNotMatch(seenIn('desert'), /Moradesh/);
+	});
+
 	test('names nothing secret in those lines', () => {
 		const secret = [
 			...Object.values(SHIPS).filter(({ special }) => special),

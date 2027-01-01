@@ -325,6 +325,15 @@ function middleOf(
 	return { ...placed, description: about ?? placed.description };
 }
 
+/** The looks that the map gives to a system's star and worlds, by their IDs. */
+export function looksIn({ id, star, worlds = [] }: ChartedSystem): [string, WorldLook][] {
+	const looks: [string, WorldLook | undefined][] = [
+		[`${id}-star`, star && GRAND_STARS[star]?.look],
+		...worlds.map(({ look }, i): [string, WorldLook] => [`${id}-${i + 1}`, look])
+	];
+	return looks.filter((pair): pair is [string, WorldLook] => pair[1] !== undefined);
+}
+
 function lookOf(
 	world: ChartedWorld,
 	random: Random,
