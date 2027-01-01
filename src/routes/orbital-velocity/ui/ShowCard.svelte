@@ -35,6 +35,8 @@
 		large?: boolean;
 		/** Sets the name in bigger, bolder letters, and the line under it in a font to match. */
 		headings?: boolean;
+		/** Leaves out its frame. */
+		frameless?: boolean;
 		/** A low tile instead, with a small picture beside the name. */
 		compact?: boolean;
 		ondown?: (event: PointerEvent) => void;
@@ -58,6 +60,7 @@
 		badge,
 		large = false,
 		headings = false,
+		frameless = false,
 		compact = false,
 		ondown,
 		onmenu
@@ -87,7 +90,13 @@
 </script>
 
 <button
-	class={['game-tile', compact ? 'low' : 'game-card', large && 'large', headings && 'scales']}
+	class={[
+		'game-tile',
+		compact ? 'low' : 'game-card',
+		large && 'large',
+		headings && 'scales',
+		frameless && !picked && 'frameless'
+	]}
 	title={corner ? `Size ${corner}` : undefined}
 	aria-pressed={picked}
 	onclick={onpick}
@@ -114,11 +123,11 @@
 		</span>
 	{/if}
 	{#if art}
-		<span class={['block', shape]}>{@render art()}</span>
+		<span class={['art block', shape]}>{@render art()}</span>
 	{:else if image}
-		<img class={['block', shape]} src={image} alt="" loading="lazy" draggable="false" />
+		<img class={['art block', shape]} src={image} alt="" loading="lazy" draggable="false" />
 	{:else}
-		<canvas class={['block', shape]} aria-hidden="true" {@attach drawn}></canvas>
+		<canvas class={['art block', shape]} aria-hidden="true" {@attach drawn}></canvas>
 	{/if}
 	<span class={['min-w-0', large && 'over relative', compact && 'flex-1']}>
 		{#if large && status}
@@ -318,6 +327,66 @@
 			var(--game-solid-ink) calc(50% + 0.5px)
 		);
 		color: white !important;
+	}
+
+	.frameless.frameless.frameless {
+		border-color: transparent !important;
+		background: none !important;
+	}
+
+	/* A glow in place of the fill that slides into other tiles. */
+	.frameless.frameless.frameless.frameless::before {
+		inset: 0;
+		width: auto;
+		background: radial-gradient(closest-side, var(--game-lit-strong), transparent);
+		opacity: 0;
+		transform: none;
+		transition: opacity var(--game-ease);
+	}
+
+	.frameless.frameless.frameless.frameless:is(:hover, :focus-visible)::before {
+		opacity: 1;
+	}
+
+	.frameless.frameless.frameless:focus-visible {
+		outline: 1px solid var(--orb-highlight);
+	}
+
+	.frameless .heading {
+		text-wrap: balance;
+		white-space: normal;
+	}
+
+	.frameless > .corner {
+		padding-bottom: 0.5625rem;
+		background: none;
+	}
+
+	.frameless > .art {
+		transition: scale var(--game-ease);
+	}
+
+	.frameless:is(:hover, :focus-visible) > .art {
+		scale: 1.05;
+	}
+
+	.frameless > .backdrop {
+		transition: opacity var(--game-ease);
+	}
+
+	.frameless:is(:hover, :focus-visible) > .backdrop {
+		opacity: 0.42;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.frameless.frameless.frameless.frameless::before,
+		.frameless > :is(.art, .backdrop) {
+			transition: none;
+		}
+
+		.frameless:is(:hover, :focus-visible) > .art {
+			scale: none;
+		}
 	}
 
 	@media (height < 50rem) {

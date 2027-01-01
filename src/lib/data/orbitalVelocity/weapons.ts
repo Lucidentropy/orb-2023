@@ -19,32 +19,37 @@ export const DAMAGE_TYPES: Record<DamageType, DamageKind> = {
 		id: 'energy',
 		name: 'Energy',
 		description: 'Lasers and beams. Even against shields and hulls.',
-		shield: [0.16, 0.48, 1]
+		shield: [0.16, 0.48, 1],
+		tone: '#6cb6ff'
 	},
 	kinetic: {
 		id: 'kinetic',
 		name: 'Kinetic',
 		description: 'Slugs and shells. Shields shrug most of it off, and hulls don’t.',
-		shield: [0.55, 0.75, 1]
+		shield: [0.55, 0.75, 1],
+		tone: '#dccfb8'
 	},
 	explosive: {
 		id: 'explosive',
 		name: 'Explosive',
 		description: 'Warheads. Hard on hulls, and on everything else nearby.',
-		shield: [1, 0.6, 0.25]
+		shield: [1, 0.6, 0.25],
+		tone: '#ff8468'
 	},
 	thermal: {
 		id: 'thermal',
 		name: 'Thermal',
 		description: 'Plasma and cutting beams. Slow to arrive, and burns through plating.',
-		shield: [0.4, 1, 0.6]
+		shield: [0.4, 1, 0.6],
+		tone: '#5fe08a'
 	},
 	emp: {
 		id: 'emp',
 		name: 'EMP',
 		description:
 			'Strips shields and keeps them from coming back for a while. Most of it does next to nothing to a hull.',
-		shield: [0.7, 0.85, 1]
+		shield: [0.7, 0.85, 1],
+		tone: '#d9f25f'
 	}
 };
 

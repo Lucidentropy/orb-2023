@@ -190,7 +190,7 @@ Everything a player opens is a `GameWindow`. It's always the same four parts, in
 - **The travelling merchant's shop** (`MerchantWindow`) is a list beside a detail, opened from a hail while flying. His portrait and what he says are on top, the list is under a heading for each kind, and the picture is the pilot's own ship with the exhaust, paint or confetti on it, so they see what they'd get. It turns by itself in a `ShowStage`, which can be dragged and zoomed with the wheel, and the curiosities zoom too. Buy has the price on it, and once it's theirs the same button puts it on or takes it off.
 
 - **Status** is a rail beside a page: cards with a picture for the pilot and the ship, and the other pages under short headings, each with an icon. The pages read at a glance, like an inventory: pictures, large numbers, `Blocks` and squares with dashed ones for what's free, rather than lists of names and values. On a phone the rail lies flat along the top.
-- **The Codex** is a rail beside a page too, under chapter headings, with cards for a section and an article for an entry: the picture on the left, and beside it the text, + and − lines for what helps and what costs, and a table of facts. Comments are at the bottom. Names of other entries are underlined links. On narrow screens the rail is a row at the top.
+- **The Codex** is a rail beside a page too, under chapter headings, with cards without frames for a section and an article for an entry: its name and description at the top left, the views in one row under that, the main facts in large type, then Good and Bad, and the other facts as plain rows under headings. The comments are beside those, and a button at the top goes to them. They're at the bottom for places and on narrow screens. Names of other entries are underlined links. On narrow screens the rail is a row at the top.
 
 Full-screen viewers (Ships, Outfitting, Space objects) use `ScreenHeader` instead: the same title, streak and ✕ over the view, a hint line under it, and a `game-frame` panel on the right for the picked entry.
 
@@ -276,6 +276,7 @@ Use these before writing markup. If something is needed twice and isn't here, ad
 | `ShowRail` | A row of `ShowCard`s that scrolls sideways, also with the mouse wheel. `image` gives the address of a ready-made picture and `picture` draws one. `card` draws the whole card instead, such as a `ShipCard`, and `onmenu` hears a right-click |
 | `ShowCard` | One card with a picture. `tag` puts a few words over the picture, such as an outfit’s size, and `backdropTag` puts them behind it on a `large` card, in big, faint capitals. `tier` goes in the top right corner in the tier's color, and `corner` puts a letter in the bottom right one. `large` gives the picture most of the card. With `headings`, its words grow with a card wider than a rail's |
 | `ShipCard` | The card for a ship, wherever ships are shown as thumbnails to pick from: a large `ShowCard` with its class, tier and size. Give it the ship and the line under its name. Never build another one. Rows with a small picture beside text, such as escorts, are too small for it |
+| `ObjectCard` | The same card for planets, stars, stations, phenomena and asteroids: a large `ShowCard` with the object's type behind its ready-made picture. Give it the picture's `tile`, a name and the line under it. It never has a frame. Never build another one |
 
 | Class | For |
 | --- | --- |
@@ -324,6 +325,7 @@ The site's classes (`btn-*`, `tab`, `field-*`, `badge-*`, `orb-card`) and `Modal
 - Buttons are a verb, or a verb and its object: "Clear course", "Swap to the courier".
 - Sentence case in sentences, and let the stylesheet do the capitals. Don't type labels in uppercase.
 - Units go after the number with a space (`12 t`), except `%` and `°`.
+- Don't put a count beside a heading. In a list of links, such as the Codex's sidebar, one is fine.
 - Say what to do, not only what's wrong: "Needs 12 t of space", "M for the map".
 
 ## Adding to it

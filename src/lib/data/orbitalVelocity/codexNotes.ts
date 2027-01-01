@@ -609,49 +609,59 @@ export function cargoNotes(id: CargoGroupId): CodexNotes[] {
 	});
 }
 
-/** What to expect from a ship that behaves this way. */
-export function behaviorNotes({
-	id,
-	shuns,
-	helps = [],
-	skill = 1,
-	seeks,
-	show,
-	temperament
-}: BehaviorClass): CodexNotes[] {
+/** What to expect from a ship that behaves this way, or from one `captain` whose ship does. */
+export function behaviorNotes(
+	{ id, shuns, helps = [], skill = 1, seeks, show, temperament }: BehaviorClass,
+	captain?: { faction?: FactionId }
+): CodexNotes[] {
 	const { joins, runs, breaks, patience, temper } = temperamentIn(id);
 	const good: string[] = [];
 	const bad: string[] = [];
-	const pirates = show?.faction === 'pirates';
+	const faction = captain ? captain.faction : show?.faction;
+	const pirates = faction === 'pirates';
+	const [its, itHas] = captain ? ['their', 'they have'] : ['its', 'it has'];
+	const never = `Never gives up a fight, however little hull ${itHas} left.`;
 	if (seeks)
 		return asNotes({
 			good: [
 				'Comes to help you.',
-				...(breaks ? [] : ['Never gives up a fight, however little hull it has left.']),
+				...(breaks ? [] : [never]),
 				...(skill > 1 ? [`Speeds up and turns ${percent(skill - 1)} quicker than most.`] : [])
 			]
 		});
 	const often = percent(AID.chance + (pirates ? LAW.pirateFriend * AID.liking : 0));
 	const terms = pirates
-		? `if you have ${LAW.pirateFriend} standing with pirates`
-		: 'if its faction has nothing against you';
+		? ` or more if you have ${LAW.pirateFriend} standing with pirates`
+		: captain && !faction
+			? ''
+			: ` or more if ${its} faction has nothing against you`;
 	if (helps.includes('supply'))
 		good.push(
-			`Brings you fuel or charges your shield when you’re in trouble, ${often} of the time or more ${terms}.`
+			`Brings you fuel or charges your shield when you’re in trouble, ${often} of the time${terms}.`
 		);
 	if (helps.includes('defend'))
-		good.push(`Joins a fight on your side, ${often} of the time or more ${terms}.`);
+		good.push(`Joins a fight on your side, ${often} of the time${terms}.`);
 	if (runs)
 		good.push(runs === 1 ? 'Always runs from a fight.' : `Runs from ${percent(runs)} of fights.`);
-	if (temper > 1) good.push(`Puts up with ${times(temper)} the usual before it shoots back.`);
+	if (temper > 1)
+		good.push(
+			`Puts up with ${times(temper)} the usual before ${captain ? 'they shoot' : 'it shoots'} back.`
+		);
 	else bad.push(`Shoots back after ${percent(temper)} of what others put up with.`);
-	if (breaks && runs < 1) good.push(`Gives up a fight at ${percent(breaks)} of its hull.`);
-	if (!breaks) bad.push('Never gives up a fight, however little hull it has left.');
+	if (breaks && runs < 1) good.push(`Gives up a fight at ${percent(breaks)} of ${its} hull.`);
+	if (!breaks) bad.push(never);
 	if (shuns) good.push(`Stays ${shuns} m away from you.`);
-	if (joins === 1) bad.push('Always joins in when one of its own is attacked close by.');
+	if (joins === 1 && !captain)
+		bad.push('Always joins in when one of its own is attacked close by.');
+	if (joins === 1 && captain?.faction)
+		bad.push('Always joins in when a ship of their faction is attacked close by.');
 	if (skill > 1) bad.push(`Speeds up and turns ${percent(skill - 1)} quicker than most.`);
-	if (runs < 1) bad.push(`Stays after you for ${patience} s once you’re out of its reach.`);
-	if (temperament === 'warship' && !pirates && id !== 'craft')
-		bad.push(`${percent(LAW.scans)} of them scan your hold for anything illegal.`);
+	if (runs < 1) bad.push(`Stays after you for ${patience} s once you’re out of ${its} reach.`);
+	if (temperament === 'warship' && !pirates && id !== 'craft' && (!captain || faction))
+		bad.push(
+			captain
+				? `Scans your hold for anything illegal ${percent(LAW.scans)} of the times you meet.`
+				: `${percent(LAW.scans)} of them scan your hold for anything illegal.`
+		);
 	return asNotes({ good, bad });
 }

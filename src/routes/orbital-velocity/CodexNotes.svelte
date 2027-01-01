@@ -13,6 +13,9 @@
 
 	let { notes, links, page, onopen }: Props = $props();
 
+	const good = $derived(notes.flatMap(({ good = [] }) => good));
+	const bad = $derived(notes.flatMap(({ bad = [] }) => bad));
+
 	/** A name in front of a colon can be the page of what the rest is about. */
 	function partsOf(text: string) {
 		const name = /^[^:.]+(?=: )/.exec(text)?.[0] ?? '';
@@ -23,21 +26,18 @@
 	}
 </script>
 
-{#snippet line(sign: '+' | '−', text: string)}
-	<li class="m-0 flex gap-2">
-		<span
-			class={['w-3 shrink-0', sign === '+' ? 'text-(--orb-success)' : 'text-(--orb-danger)']}
-			aria-hidden="true">{sign}</span
-		>
-		<span><CodexText parts={partsOf(text)} {onopen} /></span>
-	</li>
+{#snippet side(title: string, lines: string[], tone: string)}
+	<section class="m-0 flex flex-col gap-1.5">
+		<h4 class="game-label m-0" style:color={tone}>{title}</h4>
+		<ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+			{#each lines as text, at (at)}
+				<li class="m-0"><CodexText parts={partsOf(text)} {onopen} /></li>
+			{/each}
+		</ul>
+	</section>
 {/snippet}
 
-<div class="flex max-w-3xl flex-col gap-4 text-lg text-orb-highlight">
-	{#each notes as { good = [], bad = [] }, at (at)}
-		<ul class="m-0 flex list-none flex-col gap-1 p-0">
-			{#each good as text (text)}{@render line('+', text)}{/each}
-			{#each bad as text (text)}{@render line('−', text)}{/each}
-		</ul>
-	{/each}
+<div class="grid max-w-4xl gap-x-10 gap-y-4 text-lg text-white sm:grid-cols-2">
+	{#if good.length}{@render side('Good', good, 'var(--orb-success)')}{/if}
+	{#if bad.length}{@render side('Bad', bad, 'var(--orb-danger)')}{/if}
 </div>

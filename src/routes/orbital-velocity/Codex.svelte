@@ -14,13 +14,16 @@
 	import CodexBrowser from './CodexBrowser.svelte';
 	import CodexCards from './CodexCards.svelte';
 	import CodexClass from './CodexClass.svelte';
+	import CodexClasses from './CodexClasses.svelte';
 	import CodexDates from './CodexDates.svelte';
 	import CodexHome from './CodexHome.svelte';
 	import CodexLatest from './CodexLatest.svelte';
 	import CodexMap from './CodexMap.svelte';
+	import CodexPlaces from './CodexPlaces.svelte';
 	import CodexRail from './CodexRail.svelte';
 	import CodexShip from './CodexShip.svelte';
 	import CodexShips from './CodexShips.svelte';
+	import CodexSizes from './CodexSizes.svelte';
 	import type CodexStage from './CodexStage.svelte';
 	import { loadStories } from './saveTuning';
 	import { holdRange } from './sharedRange';
@@ -31,7 +34,9 @@
 	const LATEST = 'comments';
 	const MAP = 'systems';
 	const CLASSES = 'classes';
+	const SIZES = 'sizes';
 	const SHIPS = 'ships';
+	const PLACES = 'places';
 	/** The most that a search shows. */
 	const MOST_FOUND = 120;
 
@@ -53,6 +58,8 @@
 		/** Where the player is, and where they've been. */
 		current: StarSystem;
 		explored: string[];
+		/** Who the player has beaten at cards. */
+		beaten: string[];
 		/** Called when a slider is let go. */
 		onrelease: () => void;
 		onclose: () => void;
@@ -66,6 +73,7 @@
 		start,
 		current,
 		explored,
+		beaten,
 		preview,
 		previewWeapon,
 		previewCaptain,
@@ -100,7 +108,8 @@
 		return codexSections({
 			admin: admin && !asPlayer,
 			dates: admin && !asPlayer ? dates : null,
-			explored: known
+			explored: known,
+			beaten
 		}).map((section) => ({
 			...section,
 			entries: section.entries.map((entry) => {
@@ -395,6 +404,12 @@
 					{/key}
 				{:else if section?.id === SHIPS}
 					<CodexShips {section} bind:sort={shipSort} onopen={open} />
+				{:else if section?.id === CLASSES}
+					<CodexClasses {section} {links} onopen={open} />
+				{:else if section?.id === SIZES}
+					<CodexSizes {section} {sections} {links} {preview} onopen={open} />
+				{:else if section?.id === PLACES}
+					<CodexPlaces {section} onopen={open} />
 				{:else if section}
 					<CodexBrowser {section} onopen={open} />
 				{:else if page}

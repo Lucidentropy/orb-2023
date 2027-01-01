@@ -8564,7 +8564,7 @@
 				...guards,
 				...wrecks.ids(),
 				...hulks.ids(),
-				...[myId, 'pod', 'preview', 'fitting', 'diagram']
+				...[myId, 'pod', 'preview', 'fitting', 'diagram', shownCaptain]
 			])
 		);
 		for (const ids of [docking, markings, factions])
@@ -12557,6 +12557,7 @@
 								start={codexStart}
 								current={system}
 								{explored}
+								beaten={Object.keys(holdings.cards.beaten)}
 								preview={drawPreview}
 								previewWeapon={drawWeapon}
 								previewCaptain={drawCaptainShip}

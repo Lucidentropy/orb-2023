@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { AMMO, PICTURED_AMMO } from '$lib/data/orbitalVelocity/ammo';
 import { HELMETS } from '$lib/data/orbitalVelocity/helmets';
 import { isObject } from '$lib/data/orbitalVelocity/lookTuning';
 import {
@@ -13,6 +14,7 @@ import {
 	type SavedPicture
 } from '$lib/data/orbitalVelocity/pictures';
 import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { PAINTED_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 import { objectLine, tileOf } from '$lib/data/orbitalVelocity/spaceObjects';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import { isLocalhostRequest } from '$lib/server/adminAccess';
@@ -22,7 +24,9 @@ import { writeTuning } from '$lib/server/tuningFile';
 
 const SUBJECTS: Record<PictureKind, object> = {
 	ships: SHIPS,
+	captains: Object.fromEntries(PAINTED_PILOTS.map((pilot) => [pilot.id, pilot])),
 	weapons: WEAPONS,
+	ammo: Object.fromEntries(PICTURED_AMMO.map((id) => [id, AMMO[id]])),
 	helmets: HELMETS,
 	objects: Object.fromEntries(
 		objectLine(true, true).slots.map((slot) => [tileOf(slot.group, slot.id), slot])

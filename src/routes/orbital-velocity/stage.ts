@@ -534,8 +534,11 @@ export class Stage {
 		};
 	}
 
-	/** Draws something out of sight, then puts it on a 2D canvas, at the scale that has. */
-	print(ctx: CanvasRenderingContext2D, draw: () => void): void {
+	/**
+	 * Draws something out of sight, then puts it on a 2D canvas, at the scale that has. With `glowing`
+	 * light that's on nothing solid shows too.
+	 */
+	print(ctx: CanvasRenderingContext2D, draw: () => void, glowing = false): void {
 		const { gl, view } = this;
 		const { width, height } = ctx.canvas;
 		if (!width || !height || this.lost) return;
@@ -547,7 +550,7 @@ export class Stage {
 		this.startFull();
 		const bytes = new Uint8Array(width * height * 4);
 		gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-		ctx.putImageData(upright(bytes, width, height), 0, 0);
+		ctx.putImageData(upright(bytes, width, height, glowing), 0, 0);
 		this.output = null;
 		this.view = view;
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -561,15 +564,20 @@ export class Stage {
 	}
 }
 
-/** WebGL's pixels start at the bottom and are darkened by their alpha, unlike those of an image. */
-function upright(bytes: Uint8Array, width: number, height: number): ImageData {
+/**
+ * WebGL's pixels start at the bottom and are darkened by their alpha, unlike those of an image. Light
+ * has no alpha, so with `glowing` it gets as much as it's bright.
+ */
+function upright(bytes: Uint8Array, width: number, height: number, glowing: boolean): ImageData {
 	const image = new ImageData(width, height);
 	const { data } = image;
 	for (let row = 0; row < height; row++) {
 		let from = (height - 1 - row) * width * 4;
 		let to = row * width * 4;
 		for (let i = 0; i < width; i++, from += 4, to += 4) {
-			const alpha = bytes[from + 3];
+			const alpha = glowing
+				? Math.max(bytes[from], bytes[from + 1], bytes[from + 2], bytes[from + 3])
+				: bytes[from + 3];
 			if (!alpha) continue;
 			const solid = 255 / alpha;
 			data[to] = bytes[from] * solid;

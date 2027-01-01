@@ -163,6 +163,23 @@ export const WEAPON_AMMO: Partial<Record<WeaponId, { ammo: AmmoId; rounds: numbe
 /** What a weapon fires, or null if it never runs out. */
 export const ammoOf = ({ id }: Pick<Weapon, 'id'>): AmmoId | null => WEAPON_AMMO[id]?.ammo ?? null;
 
+const FIRED_BY = Object.fromEntries(
+	Object.entries(WEAPON_AMMO)
+		.reverse()
+		.map(([weapon, { ammo }]) => [ammo, weapon])
+) as Record<AmmoId, WeaponId>;
+
+/** The first weapon that fires a kind of ammunition. */
+export const weaponFiring = (id: AmmoId): Weapon => WEAPONS[FIRED_BY[id]];
+
+/** Shots that don't make a picture: black slugs only show in front of something, and flak is a gray speck. */
+const PLAIN_SHOTS: Weapon['shot'][] = ['dark', 'flak'];
+
+/** The kinds that there's a picture of. The rest have their icon. */
+export const PICTURED_AMMO = (Object.keys(AMMO) as AmmoId[]).filter(
+	(id) => !PLAIN_SHOTS.includes(weaponFiring(id).shot)
+);
+
 /** The share of a secondary's rounds that even the smallest ship has room for. */
 const LEAST_STORES = 0.4;
 

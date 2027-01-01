@@ -17,9 +17,11 @@ import type {
 	WeaponGuidance,
 	WeaponSeeker
 } from '$lib/types/orbitalVelocity';
+import { toHex } from '$lib/orbitalVelocity/colors';
 import { AILMENTS } from './ailments';
 import { AMMO, ammoOf, type AmmoId } from './ammo';
 import { BEHAVIOR_CLASSES } from './behaviorClasses';
+import { captainGuide, cardsOfPerson } from './captainGuide';
 import { careerNames, CAREERS, careerShips } from './careers';
 import { fuelPrice, sellsFuel } from './fuel';
 import {
@@ -55,7 +57,17 @@ import { SHIP_MAKERS } from './makers';
 import { OBJECT_SCIENCE } from './objectScience';
 import { outfitIcon } from './outfitIcons';
 import { kitOf, keysOf } from './fighterKits';
-import { isGunOnMiner, MOUNTS, OUTFIT_GROUPS, OUTFITS, WEAPON_GROUPS } from './outfits';
+import {
+	canCarry,
+	hardpointsOf,
+	isGunOnMiner,
+	MOUNTS,
+	OUTFIT_GROUPS,
+	OUTFITS,
+	readFit,
+	stockFit,
+	WEAPON_GROUPS
+} from './outfits';
 import { isBlackHole, isSun, PHENOMENA } from './phenomena';
 import { shipPrice } from './prices';
 import { RARITIES, type RarityId } from './rarities';
@@ -64,27 +76,36 @@ import { relicOf } from './relics';
 import { hangarBay } from './shipBars';
 import { isMiningShip } from './shipCareers';
 import { escortsOf, SHIPS, tierOf } from './ships';
-import { classLabel, classRange, classTag, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
+import { classLabel, classRange, SIZE_CLASSES, sizeClassOf } from './sizeClasses';
 import { sizeNotes } from './sizeNotes';
+import { SIZE_EXAMPLES } from './sizeGuide';
 import { STAR_SIZE } from './space';
 import { objectLine, roomFor, tileFor, tileOf, type ObjectGroup } from './spaceObjects';
 import { SPECIAL_PILOTS } from './specialPilots';
-import { outfitClass } from './systemClasses';
 import { findSystem, SYSTEMS } from './systems';
 import { TITLES } from './titles';
 import { DAMAGE_TYPES, damageRate, rangeOf, WEAPONS } from './weapons';
 
 export type { CodexEntry, CodexSection } from './codexTypes';
 
+interface Chapter {
+	id: ChapterId;
+	title: string;
+	/** Which of the start page's columns it's in, so that they come out about as tall. */
+	column: 1 | 2 | 3;
+	/** The section whose picture heads its panel. */
+	cover: string;
+}
+
 /** The chapters of the Codex, in order. */
-export const CHAPTERS: { id: ChapterId; title: string }[] = [
-	{ id: 'ships', title: 'Ships' },
-	{ id: 'gear', title: 'Weapons and gear' },
-	{ id: 'worlds', title: 'Space' },
-	{ id: 'people', title: 'People' },
-	{ id: 'trade', title: 'Trade' },
-	{ id: 'pilot', title: 'Your pilot' },
-	{ id: 'play', title: 'How it works' }
+export const CHAPTERS: Chapter[] = [
+	{ id: 'ships', title: 'Ships', column: 1, cover: 'ships' },
+	{ id: 'gear', title: 'Weapons and gear', column: 1, cover: 'weapons' },
+	{ id: 'worlds', title: 'Space', column: 2, cover: 'planets' },
+	{ id: 'people', title: 'People', column: 3, cover: 'pilots' },
+	{ id: 'trade', title: 'Trade', column: 2, cover: 'goods' },
+	{ id: 'pilot', title: 'Your pilot', column: 3, cover: 'helmets' },
+	{ id: 'play', title: 'How it works', column: 3, cover: 'mechanics' }
 ];
 
 /** Where each kind of editable entry lives, by ID. */
@@ -234,9 +255,12 @@ function factionFacts({ id, kind, seat, slogan, work }: Faction): [string, strin
 	];
 }
 
-function placeKind(object: SystemObject): string {
+function placeKind(object: SystemObject, { objects }: StarSystem): string {
 	if (object.kind === 'phenomenon') return PHENOMENA[object.phenomenon].name;
-	return object.kind === 'station' ? 'Station' : 'Planet';
+	if (object.kind === 'station') return 'Station';
+	if (isSun(object)) return 'Star';
+	const parent = objects.find(({ id }) => id === object.orbit?.parent);
+	return parent?.kind === 'planet' && !isSun(parent) ? 'Moon' : 'Planet';
 }
 
 /** The faction of a ship that only one of them flies. */
@@ -313,16 +337,79 @@ const IN_NOTES = [
 ];
 const notInNotes = ([label]: [string, string]) => !IN_NOTES.includes(label);
 
+/** The word behind the pictures of each group of outfits, to go with its heading. */
+const GROUP_TAGS: Record<OutfitGroup, string> = {
+	guns: 'Gun',
+	turrets: 'Turret',
+	launchers: 'Secondary',
+	tools: 'Tool',
+	defense: 'Shield',
+	engines: 'Engine',
+	electronics: 'Electronics',
+	cabins: 'Cabin'
+};
+
+/** What the weapons and tools that do no damage are for. */
+const DOES: Partial<Record<OutfitId, string>> = {
+	'repair-bot-bay': 'Repairs your ship',
+	'salvage-cutter': 'Cuts up wrecks',
+	'salvage-turret': 'Cuts up wrecks',
+	'salvage-arm': 'Pulls wrecks apart',
+	repulsor: 'Pushes rocks away',
+	'tractor-beam': 'Pulls in crates',
+	'tractor-turret': 'Pulls in crates',
+	'tractor-beam-b': 'Pulls in ships',
+	'tractor-turret-b': 'Pulls in ships',
+	'repair-turret': 'Repairs other ships',
+	'ore-pinger': 'Finds ore',
+	'cargo-scoop': 'Picks up ore',
+	'bulk-scoop': 'Picks up ore',
+	'gas-scoop': 'Picks up gas',
+	'boarding-crew': 'Helps with boarding',
+	'hold-extension': 'Adds cargo room',
+	repel: 'Pushes ships away',
+	antiwarp: 'Stops ships jumping',
+	decoy: 'Draws fire'
+};
+
+function cardLine({ id, weapon }: Outfit): CodexEntry['line'] {
+	const does = DOES[id];
+	if (does) return { text: does };
+	if (!weapon) return undefined;
+	const { name, tone } = DAMAGE_TYPES[WEAPONS[weapon].type];
+	return { text: name, tone };
+}
+
+/** The smallest size class with a ship on sale that takes an outfit when nothing else is on it. */
+function smallestFor(outfit: Outfit) {
+	const { id, mount } = outfit;
+	const takes = (ship: ShipClassId): boolean => {
+		if (kitOf(ship)) return stockFit(ship).mounts.includes(id);
+		if (!canCarry(ship, outfit)) return false;
+		if (!mount) return !!readFit(ship, { mounts: [], outfits: [id] });
+		const at = hardpointsOf(ship).findIndex((point) => point.mount === mount);
+		return at >= 0 && !!readFit(ship, { mounts: [...Array(at).fill(null), id], outfits: [] });
+	};
+	const sold = Object.values(SHIPS).filter((ship) => !ship.special && !ship.notSold);
+	return SIZE_CLASSES.find((size) =>
+		sold.some((ship) => sizeClassOf(ship).id === size.id && takes(ship.id))
+	);
+}
+
 function outfitEntry(outfit: Outfit): CodexEntry {
 	const { id, group, name, description, mass, price, mount, needs, onlyOn, illegal, notSold } =
 		outfit;
 	const { weapon, careers } = outfit;
 	const ammo = weapon ? ammoOf(WEAPONS[weapon]) : null;
+	const smallest = smallestFor(outfit);
 	return {
 		id,
 		name,
 		description,
 		group: OUTFIT_GROUPS[group],
+		tag: GROUP_TAGS[group],
+		corner: smallest?.letter,
+		line: cardLine(outfit),
 		picture: weapon
 			? { kind: 'weapon', id: weapon }
 			: { kind: 'drawing', shape: outfitIcon(outfit) },
@@ -333,8 +420,8 @@ function outfitEntry(outfit: Outfit): CodexEntry {
 		leads: weapon ? leadsOf(WEAPONS[weapon]) : undefined,
 		notes: weapon ? weaponNotes(outfit, WEAPONS[weapon]) : systemNotes(outfit),
 		facts: [
-			['Size', classTag(outfitClass(outfit))],
 			['Price', notSold ? 'Not for sale' : formatCredits(price)],
+			...(smallest ? [['Smallest ship', classLabel(smallest)] as [string, string]] : []),
 			['Fits', mount ? `${MOUNTS[mount]} hardpoint` : 'Inside'],
 			...(needs ? [['Only on', 'Ships built for it'] as [string, string]] : []),
 			...(onlyOn
@@ -373,6 +460,8 @@ interface CodexOptions {
 	dates?: DateBook | null;
 	/** IDs of the systems the player has been to. Players only read about those. */
 	explored?: string[];
+	/** IDs of who the player has beaten at cards. Players only see the decks of those. */
+	beaten?: string[];
 }
 
 /** Whether players can read about elite captains in the Codex. Admins always can. */
@@ -389,7 +478,8 @@ const isSecretPilot = ({ id, ship, rarity }: (typeof SPECIAL_PILOTS)[number]): b
 export function codexSections({
 	admin = false,
 	dates = null,
-	explored = []
+	explored = [],
+	beaten = []
 }: CodexOptions = {}): CodexSection[] {
 	const notesOn = (kind: DatedKind, id: string, reference?: string): [string, string][] => {
 		const known = dates?.[kind][id];
@@ -412,6 +502,7 @@ export function codexSections({
 			'None yet'
 		);
 	const seen = new Set(explored);
+	const knowsDeck = (player: string) => admin || beaten.includes(player);
 	const isKnown = ({ id }: Pick<StarSystem, 'id'>) => admin || seen.has(id);
 	const systems = SYSTEMS.filter(isKnown);
 	const knownNames = new Set(systems.map(({ name }) => name));
@@ -504,7 +595,7 @@ export function codexSections({
 				.map(({ name }) => name)
 		);
 
-	return [
+	const sections: CodexSection[] = [
 		{
 			id: 'ships',
 			chapter: 'ships',
@@ -595,11 +686,10 @@ export function codexSections({
 			chapter: 'ships',
 			title: 'Classes',
 			noun: 'class',
+			tag: 'Class',
 			about: 'The career each ship is built for, and what it gets for it.',
 			intro: [
-				'A ship’s class is the career it’s built for. It belongs to the ship, not to you, so you change careers by flying something else.',
-				'Miners dig up ore and tow wrecks home. Traders and Freight barons both move goods, in many small loads or a few huge ones. Passenger pilots fly people around, Explorers survey planets far from home, and Freelancers take the jobs that are in a hurry or against the law. Fighter pilots, Patrol captains, Commanders and Fleet captains do the fighting, in anything from a small fighter to a fleet. Nomad ships are for starting out, before you’ve picked one.',
-				'Most work is open to any ship, so a class doesn’t stop you from doing something else. It helps to have the right one, though. Most classes have a bonus that other ships don’t get, and only Freight barons can take bulk contracts. The ships in a class go up in tiers, so once you like a career, there’s a better ship for it to save up for.'
+				'A ship’s class is the career it’s built for. It belongs to the ship, not to you, so you change careers by flying something else. Most work is open to any ship, but each class has bonuses that the others don’t.'
 			],
 			entries: CAREERS.map((career): CodexEntry => {
 				const own = careerShips(career);
@@ -622,16 +712,20 @@ export function codexSections({
 			chapter: 'ships',
 			title: 'Sizes',
 			noun: 'size',
+			tag: 'Size',
 			about:
 				'How big a ship is decides where it can land, how long it takes to jump and what work it gets.',
+			intro: [
+				'A ship’s size goes by how long it is. It decides what fits on it, whether it can land, how long it takes to jump, and how close others have to get before they can lock onto it.'
+			],
 			entries: SIZE_CLASSES.map((size): CodexEntry => {
-				const example = ships.findLast((ship) => !ship.special && sizeClassOf(ship).id === size.id);
+				const example = SHIPS[SIZE_EXAMPLES[size.id]];
 				return {
 					id: size.id,
 					name: classLabel(size),
 					description: size.description,
-					notes: example && [sizeNotes(example)],
-					picture: example && { kind: 'ship', id: example.id },
+					notes: [sizeNotes(example)],
+					picture: { kind: 'ship', id: example.id },
 					facts: [
 						['Length', classRange(size)],
 						['Ships', shipNames((ship) => sizeClassOf(ship).id === size.id)]
@@ -644,6 +738,7 @@ export function codexSections({
 			chapter: 'ships',
 			title: 'Shipmakers',
 			noun: 'shipmaker',
+			tag: 'Maker',
 			about: 'Who builds the ships, and why theirs look the way they do.',
 			entries: (Object.keys(SHIP_MAKERS) as (keyof typeof SHIP_MAKERS)[]).map((id): CodexEntry => {
 				const { name, description, background, seat, slogan, drive } = SHIP_MAKERS[id];
@@ -687,6 +782,7 @@ export function codexSections({
 			chapter: 'gear',
 			title: 'Ammunition',
 			noun: 'kind of ammunition',
+			tag: 'Ammo',
 			about: 'What has to be bought before some weapons can fire.',
 			entries: (Object.keys(AMMO) as AmmoId[])
 				.filter((id) => admin || firedBy(id).length)
@@ -696,7 +792,7 @@ export function codexSections({
 					return {
 						id,
 						name: AMMO[id].name,
-						picture: { kind: 'ammo', shape: AMMO[id].shape },
+						picture: { kind: 'ammo', id, shape: AMMO[id].shape },
 						shows: fires,
 						leads: weapon ? leadsOf(WEAPONS[weapon]) : undefined,
 						notes: ammoNotes(weapon ? WEAPONS[weapon] : undefined),
@@ -712,15 +808,16 @@ export function codexSections({
 			chapter: 'gear',
 			title: 'Damage and effects',
 			noun: 'entry',
+			tag: 'Damage',
 			about: 'What hits are made of, and what they can leave a ship with.',
 			entries: [
 				...Object.values(DAMAGE_TYPES).map(
-					({ id, name, description, shield }): CodexEntry => ({
+					({ id, name, description, tone }): CodexEntry => ({
 						id,
 						name,
 						description,
 						group: 'Kinds of damage',
-						picture: { kind: 'color', color: shield },
+						picture: { kind: 'color', color: tone },
 						shows: firstWith(({ type }) => type === id),
 						notes: damageNotes(id),
 						facts: [['Weapons', weaponsWith(({ type }) => type === id)]]
@@ -735,6 +832,7 @@ export function codexSections({
 						shows: firstWith(({ effect }) => effect?.kind === id),
 						notes: effectNotes(id as AilmentKind),
 						picture: { kind: 'drawing', shape, tone },
+						tag: 'Effect',
 						facts: [
 							['What it does', does],
 							['Caused by', weaponsWith(({ effect }) => effect?.kind === id)]
@@ -748,6 +846,7 @@ export function codexSections({
 			chapter: 'worlds',
 			title: 'Star map',
 			noun: 'system',
+			tag: 'System',
 			about: 'The systems you’ve been to.',
 			unseen: SYSTEMS.length - systems.length,
 			entries: systems.map((system): CodexEntry => {
@@ -776,6 +875,7 @@ export function codexSections({
 			chapter: 'worlds',
 			title: 'Regions',
 			noun: 'region',
+			tag: 'Region',
 			about: 'The parts of the map, and who is in charge of each.',
 			entries: REGIONS.map((region) => {
 				const { id, name, description, kind, color, faction, maker, systems: own } = region;
@@ -784,7 +884,7 @@ export function codexSections({
 					notes: regionNotes(region),
 					name,
 					description,
-					picture: { kind: 'color', color },
+					picture: { kind: 'color', color: toHex(color) },
 					facts: [
 						['Kind', REGION_KINDS[kind]],
 						['Run by', faction ? FACTIONS[faction].name : 'Nobody'],
@@ -810,7 +910,7 @@ export function codexSections({
 					secret: !!relicOf(object),
 					picture: pictureOf(object),
 					facts: [
-						['Kind', placeKind(object)],
+						['Kind', placeKind(object, system)],
 						['System', system.name],
 						[
 							'Landing',
@@ -866,6 +966,7 @@ export function codexSections({
 			chapter: 'people',
 			title: 'Factions',
 			noun: 'faction',
+			tag: 'Faction',
 			about: 'Who runs what, and who they get along with.',
 			entries: Object.values(FACTIONS).map(
 				(faction): CodexEntry => ({
@@ -874,7 +975,7 @@ export function codexSections({
 					description: faction.description,
 					text: [faction.background],
 					notes: factionNotes(faction),
-					picture: { kind: 'color', color: faction.color },
+					picture: { kind: 'color', color: toHex(faction.color) },
 					edit: 'faction',
 					values: {
 						name: faction.name,
@@ -898,10 +999,12 @@ export function codexSections({
 			chapter: 'people',
 			title: 'Captains',
 			noun: 'captain',
+			tag: 'Captain',
 			about:
 				'People with a name and a ship of their own. There are more out there than are listed here.',
 			entries: pilots.map((pilot): CodexEntry => {
-				const { id, name, ship, faction, greeting, rarity, helmet } = pilot;
+				const { id, name, ship, greeting, rarity, helmet } = pilot;
+				const guide = captainGuide(pilot, admin, knowsDeck);
 				return {
 					id,
 					name,
@@ -910,13 +1013,10 @@ export function codexSections({
 					secret: isSecretPilot(pilot),
 					picture: { kind: 'pilot', helmet },
 					flies: ship,
+					...guide,
 					edit: 'pilot',
 					values: { name, greeting, rarity },
-					facts: [
-						['Ship', SHIPS[ship].name],
-						['Flies for', faction ? FACTIONS[faction].name : 'Nobody'],
-						...(admin ? [rarityFact(rarity)] : [])
-					]
+					facts: [...guide.facts, ...(admin ? [rarityFact(rarity)] : [])]
 				};
 			})
 		},
@@ -925,6 +1025,7 @@ export function codexSections({
 			chapter: 'people',
 			title: 'Crew members',
 			noun: 'crew member',
+			tag: 'Crew',
 			about: 'People you can find and give a seat on your ship.',
 			entries: CREW_IDS.map((id) => ({
 				id,
@@ -932,6 +1033,7 @@ export function codexSections({
 				description: CREW[id].about,
 				note: CREW[id].hint,
 				notes: crewNotes(id),
+				cards: cardsOfPerson('crew', id, knowsDeck),
 				picture: { kind: 'pilot', helmet: CREW[id].helmet },
 				facts: [['Role', CREW[id].role]]
 			}))
@@ -941,6 +1043,7 @@ export function codexSections({
 			chapter: 'people',
 			title: 'Languages',
 			noun: 'language',
+			tag: 'Language',
 			about: 'Nearly everyone speaks some Common. This is what they speak at home.',
 			entries: Object.values(LANGUAGES).map(({ id, name, about, background }) => ({
 				id,
@@ -960,6 +1063,7 @@ export function codexSections({
 			chapter: 'people',
 			title: 'Ship behavior',
 			noun: 'kind of behavior',
+			tag: 'Behavior',
 			about: 'What other ships are up to, and how they act in a fight.',
 			entries: Object.values(BEHAVIOR_CLASSES).map((behavior) => {
 				const { id, name, description, show } = behavior;
@@ -978,6 +1082,7 @@ export function codexSections({
 			chapter: 'trade',
 			title: 'Goods',
 			noun: 'good',
+			tag: 'Goods',
 			about: 'Everything you can carry and sell.',
 			entries: GOOD_IDS.map((id): CodexEntry => {
 				const { name, description, base, illegal, mined, gas, made, turns, rare } = GOODS[id];
@@ -1019,6 +1124,7 @@ export function codexSections({
 			chapter: 'trade',
 			title: 'Kinds of cargo',
 			noun: 'kind of cargo',
+			tag: 'Cargo',
 			about: 'Every ship is built for one of these, and has more room for it.',
 			entries: Object.entries(CARGO_GROUPS).map(([id, { name, goods }]) => ({
 				id,
@@ -1040,6 +1146,7 @@ export function codexSections({
 			chapter: 'pilot',
 			title: 'Helmets',
 			noun: 'helmet',
+			tag: 'Helmet',
 			about: 'What people know you by. Some have to be earned.',
 			unseen: admin ? 0 : FOUND_HELMETS.length,
 			entries: [
@@ -1074,6 +1181,7 @@ export function codexSections({
 			chapter: 'pilot',
 			title: 'Achievements',
 			noun: 'achievement',
+			tag: 'Award',
 			about: 'Things to do, and what you can call yourself afterwards.',
 			entries: ACHIEVEMENTS.map(({ id, name, how, helmet }) => ({
 				id,
@@ -1091,6 +1199,7 @@ export function codexSections({
 			chapter: 'play',
 			title: 'Mechanics',
 			noun: 'mechanic',
+			tag: 'Mechanic',
 			about: 'What happens behind the scenes, with the numbers the game uses.',
 			entries: mechanics()
 		},
@@ -1099,8 +1208,13 @@ export function codexSections({
 			chapter: 'play',
 			title: 'Missions',
 			noun: 'kind of mission',
+			tag: 'Mission',
 			about: 'Every kind of work there is and what it pays.',
 			entries: missionGuide(admin)
 		}
 	];
+	return sections.map((section) => ({
+		...section,
+		entries: section.entries.map((entry) => ({ tag: section.tag, ...entry }))
+	}));
 }

@@ -2125,6 +2125,8 @@ export interface DamageKind {
 	description: string;
 	/** The light a shield gives off when hit by it, which is mixed with the weapon's own color. */
 	shield: LinearColor;
+	/** The color of its name in lists, easier to tell apart than the light. */
+	tone: string;
 }
 
 /** A weapon that isn't quite like the others of its kind. Each has an entry in `WEAPON_EDITIONS`. */

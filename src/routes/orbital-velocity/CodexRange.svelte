@@ -19,13 +19,11 @@
 		/** The pages about what's shown, the one a click on it leads to first. */
 		leads: CodexFound[];
 		onopen: (page: CodexPage) => void;
-		/** Fills the box it's in, with the ships kept out of the view's padding. */
-		fills?: boolean;
 		/** Holds everything still while something covers it. */
 		paused?: boolean;
 	}
 
-	let { outfit, leads, onopen, fills = false, paused = false }: Props = $props();
+	let { outfit, leads, onopen, paused = false }: Props = $props();
 
 	let holder: HTMLElement;
 	let view: HTMLElement;
@@ -140,72 +138,58 @@
 	</span>
 {/snippet}
 
-<div class="flex flex-col gap-2">
-	<button
-		bind:this={view}
-		class={['view game-well', fills ? 'fills' : fired ? 'aspect-2/1' : 'aspect-4/3']}
-		disabled={!leads.length}
-		title={leads.length ? `Read about ${leads[0].entry.name}` : undefined}
-		aria-label="{name}, {fired ? 'firing' : 'at work'}{leads.length
-			? `. Read about ${leads[0].entry.name}`
-			: ''}"
-		bind:clientWidth={width}
-		bind:clientHeight={height}
-		onclick={() => go(leads[0])}
-	>
-		<span
-			{@attach (node) => {
-				holder = node;
-			}}
-			class={[
-				'absolute top-0 transition-opacity duration-500 motion-reduce:transition-none',
-				fired ? 'left-full origin-top-left rotate-90' : 'left-0',
-				shown !== 'drawn' && 'opacity-0'
-			]}
-			style:width="{fired ? height : width}px"
-			style:height="{fired ? width : height}px"
-		></span>
-		{#if !fired}
-			<canvas bind:this={marks} class="absolute inset-0 size-full text-orb-highlight"></canvas>
-		{/if}
-		{#if meters && shown === 'drawn'}
-			<span class="lines" aria-hidden="true">
-				{@render side(meters.own)}
-				{@render side(meters.foe, meters.own.length, meters.state)}
-			</span>
-		{/if}
-		{#if shown !== 'drawn'}
-			<span class="wait game-text absolute inset-0 flex items-center justify-center text-orb-muted">
-				{shown === 'failed' ? 'Couldn’t draw this one' : 'Loading'}
-			</span>
-		{/if}
-	</button>
-	{#if leads.length}
-		<div class="flex flex-wrap gap-2">
-			{#each leads as lead (`${lead.section}:${lead.entry.id}`)}
-				<button class="game-btn-secondary game-btn-small" onclick={() => go(lead)}>
-					{lead.entry.name}
-				</button>
-			{/each}
-		</div>
+<button
+	bind:this={view}
+	class="view game-well"
+	disabled={!leads.length}
+	title={leads.length ? `Read about ${leads[0].entry.name}` : undefined}
+	aria-label="{name}, {fired ? 'firing' : 'at work'}{leads.length
+		? `. Read about ${leads[0].entry.name}`
+		: ''}"
+	bind:clientWidth={width}
+	bind:clientHeight={height}
+	onclick={() => go(leads[0])}
+>
+	<span
+		{@attach (node) => {
+			holder = node;
+		}}
+		class={[
+			'absolute top-0 transition-opacity duration-500 motion-reduce:transition-none',
+			fired ? 'left-full origin-top-left rotate-90' : 'left-0',
+			shown !== 'drawn' && 'opacity-0'
+		]}
+		style:width="{fired ? height : width}px"
+		style:height="{fired ? width : height}px"
+	></span>
+	{#if !fired}
+		<canvas bind:this={marks} class="absolute inset-0 size-full text-orb-highlight"></canvas>
 	{/if}
-</div>
+	{#if meters && shown === 'drawn'}
+		<span class="lines" aria-hidden="true">
+			{@render side(meters.own)}
+			{@render side(meters.foe, meters.own.length, meters.state)}
+		</span>
+	{/if}
+	{#if shown !== 'drawn'}
+		<span class="wait game-text absolute inset-0 flex items-center justify-center text-orb-muted">
+			{shown === 'failed' ? 'Couldn’t draw this one' : 'Loading'}
+		</span>
+	{/if}
+</button>
 
 <style>
+	/* Fills the box it's in, with the ships kept out of its padding. */
 	.view {
-		position: relative;
+		position: absolute;
+		inset: 0;
 		display: block;
 		width: 100%;
+		height: 100%;
+		border: 0;
 		padding: 0;
 		overflow: hidden;
 		cursor: pointer;
-	}
-
-	.view.fills {
-		position: absolute;
-		inset: 0;
-		height: 100%;
-		border: 0;
 	}
 
 	.view:disabled {

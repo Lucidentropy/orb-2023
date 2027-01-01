@@ -1,15 +1,23 @@
 import type { HelmetId, WeaponId, PilotHelmet, ShipClassId } from '$lib/types/orbitalVelocity';
 import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
+import type { AmmoId } from './ammo';
 import { randomHelmet } from './helmets';
 import saved from './pictures.json';
 
 /** What there are ready-made pictures of, each kind in a folder of its own. */
-export const PICTURE_KINDS = ['ships', 'weapons', 'helmets', 'objects'] as const;
+export const PICTURE_KINDS = [
+	'ships',
+	'captains',
+	'weapons',
+	'ammo',
+	'helmets',
+	'objects'
+] as const;
 export type PictureKind = (typeof PICTURE_KINDS)[number];
 
 /**
  * A `tile` is a small square that its subject fills. Ships also have a `sheet` and a `large` one
- * for the Ship catalog, where they're all at the same scale.
+ * for the Ship catalog, where they're all at the same scale. Captains' ships have no `sheet`.
  */
 export const PICTURE_SIZES = ['tile', 'sheet', 'large'] as const;
 export type PictureSize = (typeof PICTURE_SIZES)[number];
@@ -39,7 +47,10 @@ export interface ShipPicture extends SavedPicture {
 
 export interface SavedPictures {
 	ships: Partial<Record<ShipClassId, ShipPicture>>;
+	/** The ships of captains who painted theirs, by the captain's ID. */
+	captains: Partial<Record<string, SavedPicture>>;
 	weapons: Partial<Record<WeaponId, SavedPicture>>;
+	ammo: Partial<Record<AmmoId, SavedPicture>>;
 	helmets: Partial<Record<HelmetId, SavedPicture>>;
 	/** Kinds of planets, stations, phenomena and asteroids, by `tileOf`. */
 	objects: Partial<Record<string, SavedPicture>>;
@@ -57,7 +68,14 @@ function urlOf(kind: PictureKind, id: string, made?: SavedPicture, size?: Pictur
 /** Undefined for a ship that no picture has been made of yet, as are the others. */
 export const shipPicture = (id: ShipClassId, size?: PictureSize) =>
 	urlOf('ships', id, PICTURES.ships[id], size);
+/** The ship a captain flies in their own paint, or as it usually looks. */
+export const captainPicture = (
+	id: string,
+	ship: ShipClassId,
+	size?: Exclude<PictureSize, 'sheet'>
+) => urlOf('captains', id, PICTURES.captains[id], size) ?? shipPicture(ship, size);
 export const weaponPicture = (id: WeaponId) => urlOf('weapons', id, PICTURES.weapons[id]);
+export const ammoPicture = (id: AmmoId) => urlOf('ammo', id, PICTURES.ammo[id]);
 export const helmetPicture = (id: HelmetId) => urlOf('helmets', id, PICTURES.helmets[id]);
 export const objectPicture = (id: string) => urlOf('objects', id, PICTURES.objects[id]);
 

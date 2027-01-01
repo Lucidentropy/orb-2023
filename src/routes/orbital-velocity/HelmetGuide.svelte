@@ -44,7 +44,7 @@
 <GameWindow title="Helmets" {onclose}>
 	{#each groups as [title, note, entries] (title)}
 		<section class="m-0 flex flex-col gap-3">
-			<h3 class="game-heading m-0">{title}, {entries.length}</h3>
+			<h3 class="game-heading m-0">{title}</h3>
 			<p class="m-0 text-sm text-orb-muted">{note}</p>
 			<ul class="m-0 grid list-none gap-2 p-0 md:grid-cols-2">
 				{#each entries as { id, deed } (id)}

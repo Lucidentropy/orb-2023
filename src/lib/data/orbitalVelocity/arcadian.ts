@@ -908,7 +908,8 @@ export function whereToFind(id: CardId): string {
 			: 'Hard to find. Artifacts often have a card with them.';
 }
 
-function whereabouts({ id, name, ship, home, rarity }: SpecialPilot): string {
+/** Where a named pilot flies around, in words. */
+export function whereabouts({ id, name, ship, home, rarity }: SpecialPilot): string {
 	if (id === HECTOR) return 'Somebody who cares a lot about registering.';
 	if (home) return `${name} never leaves ${findSystem(home)?.name}.`;
 	const roamer = ROAMERS.find(({ pilot }) => pilot.id === id);

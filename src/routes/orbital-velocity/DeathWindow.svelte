@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
-	import { PICTURES, shipPicture } from '$lib/data/orbitalVelocity/pictures';
+	import { captainPicture, PICTURES } from '$lib/data/orbitalVelocity/pictures';
 	import type { LossCost } from '$lib/data/orbitalVelocity/shipLoss';
+	import { SPECIAL_PILOTS } from '$lib/data/orbitalVelocity/specialPilots';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import type { DamageEntry, DeathReport, ShipClass } from '$lib/types/orbitalVelocity';
 	import SadMusic from './SadMusic.svelte';
@@ -114,6 +115,7 @@
 	let others = $derived(entries.slice(LISTED));
 	let worst = $derived(listed[0] ? listed[0].shield + listed[0].hull : 0);
 	let total = $derived(report.shield + report.hull);
+	const captainOf = (name: string) => SPECIAL_PILOTS.find((one) => one.name === name)?.id ?? '';
 	let killerShip = $derived(report.killer?.shipClass && SHIPS[report.killer.shipClass]);
 	let shipCount = $derived(report.ships.length + (killerShip ? 1 : 0));
 	/**
@@ -303,7 +305,8 @@
 			</div>
 			<ul class="m-0 grid list-none gap-1.5 p-0 sm:grid-cols-2">
 				{#each listed as entry (`${entry.name}|${entry.detail}|${entry.weapon}`)}
-					{@const hitter = entry.shipClass && shipPicture(entry.shipClass)}
+					{@const hitter =
+						entry.shipClass && captainPicture(captainOf(entry.name), entry.shipClass)}
 					<li class="game-item m-0 flex items-center gap-2.5 p-1.5! pr-3!">
 						{#if hitter}
 							<img src={hitter} alt="" draggable="false" class="size-11 shrink-0 object-contain" />

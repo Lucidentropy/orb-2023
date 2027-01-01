@@ -317,6 +317,51 @@ const ASTEROIDS: Record<AsteroidMaterial, { name: string; description: string; r
 	}
 };
 
+/** A word for what each kind is. */
+const PLANET_TYPES: Record<PlanetStyle, string> = {
+	earthlike: 'Planet',
+	waterWorld: 'Planet',
+	desert: 'Planet',
+	crateredRock: 'Planet',
+	lava: 'Planet',
+	ice: 'Planet',
+	gasGiant: 'Planet',
+	ringedGiant: 'Planet',
+	star: 'Star',
+	redPlanet: 'Planet',
+	frozenDwarf: 'Planet',
+	eyeball: 'Planet',
+	hotGiant: 'Planet',
+	brownDwarf: 'Star',
+	stormGiant: 'Planet',
+	hazyMoon: 'Moon',
+	veiledWorld: 'Planet',
+	metalWorld: 'Planet',
+	carbonWorld: 'Planet',
+	oceanWorld: 'Planet',
+	saltWorld: 'Planet',
+	twoFaced: 'Moon',
+	tigerMoon: 'Moon',
+	basinMoon: 'Moon',
+	iceGiant: 'Planet',
+	paleGiant: 'Planet',
+	volcanic: 'Moon',
+	shatteredWorld: 'Planet',
+	redGiant: 'Star',
+	blueGiant: 'Star',
+	redDwarf: 'Star',
+	youngStar: 'Star',
+	flattenedStar: 'Star',
+	feedingPair: 'Star',
+	whiteDwarf: 'Star',
+	dustyStar: 'Star',
+	twinStars: 'Star',
+	novaStar: 'Star',
+	dimmingStar: 'Star'
+};
+
+const GROUP_TYPES = { stations: 'Station', phenomena: 'Phenomenon', asteroids: 'Asteroid' };
+
 const MAP_STYLES = new Map<string, PlanetStyle>(GALAXY.systems.flatMap(looksIn));
 
 /** The ready-made look a planet has on the map, or else the one it's closest to. */
@@ -356,6 +401,13 @@ const acrossOf = ({ rings, surface }: Planet): number =>
 
 /** The name of the ready-made picture of a kind of object. */
 export const tileOf = (group: ObjectGroup, id: string) => `${group}-${id}`;
+
+/** What sort of thing is in a ready-made picture, in a word. */
+export function typeOfTile(tile: string): string | undefined {
+	const [group, ...id] = tile.split('-');
+	if (group === 'planets') return PLANET_TYPES[id.join('-') as PlanetStyle];
+	return GROUP_TYPES[group as keyof typeof GROUP_TYPES];
+}
 
 /** The picture of the kind that an object in a system is. */
 export function tileFor(object: SystemObject): string {

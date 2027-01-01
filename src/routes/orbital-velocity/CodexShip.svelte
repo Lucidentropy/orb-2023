@@ -17,6 +17,7 @@
 	import CodexForm from './CodexForm.svelte';
 	import CodexList from './CodexList.svelte';
 	import CodexStage from './CodexStage.svelte';
+	import CodexTalkButton from './CodexTalkButton.svelte';
 	import CodexText from './CodexText.svelte';
 	import { TOOLS } from './screens';
 	import Blocks from './ui/Blocks.svelte';
@@ -115,6 +116,7 @@
 	/** Bumped as the tuner changes the ship in place, so the bars follow. */
 	let version = $state(0);
 	let talk = $state<HTMLElement>();
+	let count = $state('');
 
 	const page = $derived({ section: section.id, id: entry.id });
 	const ship = $derived(SHIPS[entry.id as ShipClassId]);
@@ -181,12 +183,7 @@
 				</div>
 				<div class="flex flex-wrap gap-2">
 					{#if comments}
-						<button
-							class={['game-btn-secondary game-btn-small', beside && 'xl:hidden']}
-							onclick={() => talk?.scrollIntoView({ block: 'start' })}
-						>
-							Comments
-						</button>
+						<CodexTalkButton {count} {talk} />
 					{/if}
 					{#if creator}
 						<button
@@ -304,7 +301,7 @@
 		</div>
 		{#if comments}
 			<div class="min-w-0" bind:this={talk}>
-				<CodexComments page="{section.id}:{entry.id}" {admin} />
+				<CodexComments page="{section.id}:{entry.id}" {admin} bind:count />
 			</div>
 		{/if}
 	</div>

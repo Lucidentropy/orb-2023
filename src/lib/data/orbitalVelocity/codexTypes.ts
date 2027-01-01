@@ -1,7 +1,6 @@
 import type {
 	Asteroid,
 	HelmetId,
-	LinearColor,
 	OutfitId,
 	PilotHelmet,
 	ShipClassId,
@@ -9,19 +8,20 @@ import type {
 	SystemObject,
 	WeaponId
 } from '$lib/types/orbitalVelocity';
-import type { AmmoShape } from './ammo';
+import type { AmmoId, AmmoShape } from './ammo';
 import type { CodexEdit, EditableKind } from './codexEdits';
 import type { CodexPage } from './codexLinks';
+import type { CardId } from '$lib/types/ovArcadian';
 import type { Science } from './objectScience';
 
 /** What stands for an entry on its card, and large on its page. */
 export type CodexPicture =
-	| { kind: 'ship'; id: ShipClassId }
+	| { kind: 'ship'; id: ShipClassId; /** Whose paint it's in. */ captain?: string }
 	| { kind: 'weapon'; id: WeaponId }
 	| { kind: 'helmet'; id: HelmetId }
 	| { kind: 'pilot'; helmet: PilotHelmet }
 	| { kind: 'maker'; id: ShipMakerId }
-	| { kind: 'ammo'; shape: AmmoShape }
+	| { kind: 'ammo'; id: AmmoId; shape: AmmoShape }
 	| {
 			kind: 'place';
 			object: SystemObject | Asteroid;
@@ -35,9 +35,9 @@ export type CodexPicture =
 	  }
 	/** A drawing on a 24 by 24 grid. */
 	| { kind: 'drawing'; shape: string; tone?: string }
-	| { kind: 'color'; color: LinearColor };
+	| { kind: 'color'; color: string };
 
-interface CodexTable {
+export interface CodexTable {
 	title: string;
 	head: string[];
 	rows: string[][];
@@ -73,12 +73,20 @@ export interface CodexEntry {
 	flies?: ShipClassId;
 	/** IDs of the captains who fly a ship. */
 	captains?: string[];
+	/** Their own card in the card game, the ID of who they play as if they do, and whether their deck is a secret until they're beaten. */
+	cards?: { own?: CardId; player?: string; unbeaten?: boolean };
 	/** What the real thing is like. */
 	science?: Science;
 	tables?: CodexTable[];
 	/** The heading it's listed under in its section. */
 	group?: string;
 	picture?: CodexPicture;
+	/** The word behind its picture, if it isn't its section's. */
+	tag?: string;
+	/** What its card says under the name, and in which color, if it isn't its first fact. */
+	line?: { text: string; tone?: string };
+	/** The letter of the smallest size class of ship that takes it, for its card's corner. */
+	corner?: string;
 	/** Only the admin's Codex has it. */
 	secret?: boolean;
 	/** Set when the entry can be changed from the Codex, with what it has now. */
@@ -96,6 +104,8 @@ export interface CodexSection {
 	title: string;
 	/** What one of its entries is, such as "ship". */
 	noun: string;
+	/** The word behind the pictures of its entries. */
+	tag?: string;
 	about: string;
 	/** What its own page says in place of `about`, a paragraph each. */
 	intro?: string[];

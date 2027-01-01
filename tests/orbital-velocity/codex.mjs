@@ -41,6 +41,20 @@ describe('the Codex', () => {
 		for (const id of Object.keys(HELMETS)) assert(idsOf(all, 'helmets').has(id), id);
 	});
 
+	test('keeps the deck of whoever you have not beaten at cards to itself', () => {
+		const hidden = (options) =>
+			entriesOf(codexSections({ explored: [HOME], ...options }), 'pilots')
+				.filter(({ cards }) => cards?.unbeaten)
+				.map(({ id }) => id);
+		const unbeaten = hidden({});
+		assert(unbeaten.includes('iron-bettina'));
+		assert.deepEqual(
+			hidden({ beaten: ['iron-bettina'] }),
+			unbeaten.filter((id) => id !== 'iron-bettina')
+		);
+		assert.deepEqual(hidden({ admin: true }), []);
+	});
+
 	test('has a page of its own for each entry, with nothing broken in it', () => {
 		for (const { id, entries } of all) {
 			assert.equal(new Set(entries.map((entry) => entry.id)).size, entries.length, id);

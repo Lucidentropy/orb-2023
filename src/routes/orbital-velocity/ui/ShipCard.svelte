@@ -14,6 +14,8 @@
 		owned?: 'docked' | 'flying' | 'here' | 'away';
 		/** Whether it's the one being looked at. Left out for a card that opens something instead. */
 		picked?: boolean;
+		/** Leaves out its frame. */
+		frameless?: boolean;
 		onpick: () => void;
 		onmenu?: (event: MouseEvent) => void;
 		/** The line under the name, such as its price. */
@@ -27,7 +29,16 @@
 		away: { label: 'Stored' }
 	};
 
-	let { ship, name = ship.name, owned, picked, onpick, onmenu, note }: Props = $props();
+	let {
+		ship,
+		name = ship.name,
+		owned,
+		picked,
+		frameless = false,
+		onpick,
+		onmenu,
+		note
+	}: Props = $props();
 
 	/** The first word of its class, which is all that fits, or what it is instead of having one. */
 	const word = $derived.by(() => {
@@ -49,6 +60,7 @@
 	corner={sizeClassOf(ship).letter}
 	image={shipPicture(ship.id)}
 	{picked}
+	{frameless}
 	{onpick}
 	{onmenu}
 	{note}

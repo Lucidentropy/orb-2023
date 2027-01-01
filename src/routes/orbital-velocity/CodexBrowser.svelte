@@ -28,10 +28,7 @@
 	{#each groups as [group, entries] (group)}
 		<section class="m-0 flex flex-col gap-3">
 			{#if group}
-				<h3 class="game-heading m-0">
-					{group}
-					<span class="text-sm tracking-normal text-orb-subtle tabular-nums">{entries.length}</span>
-				</h3>
+				<h3 class="game-heading m-0">{group}</h3>
 			{/if}
 			<CodexCards
 				label={group || section.title}

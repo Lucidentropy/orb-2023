@@ -393,7 +393,6 @@
 					<div class={['heading', !wide && 'flex items-baseline gap-2 pb-1']}>
 						<h3 class={['m-0 text-(--game-heading)', layout.tile >= 80 ? 'text-base' : 'text-sm']}>
 							{name}
-							<span class="text-sm font-normal text-orb-muted tabular-nums">{items.length}</span>
 						</h3>
 					</div>
 					<div

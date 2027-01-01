@@ -3,14 +3,16 @@
 
 	interface Props {
 		buffs: ReturnType<typeof classBuffs>;
+		/** Leaves out their boxes, one under the other. */
+		plain?: boolean;
 	}
 
-	let { buffs }: Props = $props();
+	let { buffs, plain = false }: Props = $props();
 </script>
 
-<ul class="buffs m-0 grid list-none gap-3 p-0">
+<ul class={['m-0 grid list-none p-0', plain ? 'content-start gap-5' : 'buffs gap-3']}>
 	{#each buffs as { id, name, about, shape, tone } (id)}
-		<li class="game-well m-0 flex items-start gap-4 p-4">
+		<li class={['m-0 flex items-start gap-4', !plain && 'game-well p-4']}>
 			<span class="buff flex size-12 shrink-0 items-center justify-center" style:color={tone}>
 				<svg viewBox="0 0 24 24" class="size-8" aria-hidden="true">
 					<path d={shape} fill="currentColor" fill-rule="evenodd" />

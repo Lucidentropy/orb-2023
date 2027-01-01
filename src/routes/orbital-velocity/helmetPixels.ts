@@ -16,10 +16,9 @@ const FINER = 4;
 const SHOULDERS = 46 / 68;
 export const SHADOW: Rgb = [26, 12, 52];
 
-/** The few colors one person is drawn with. */
-function inks({ colors }: PilotHelmet): Rgb[] {
-	const ramps = Object.values(colors).flatMap((hex) => {
-		const color = rgb(hex);
+/** The few colors something is drawn with, from those it's made of. */
+export function inksOf(colors: Rgb[]): Rgb[] {
+	const ramps = colors.flatMap((color) => {
 		return [
 			mix(SHADOW, color, 0.16),
 			mix(SHADOW, color, 0.4),
@@ -51,17 +50,28 @@ export function pixelHelmet(
 ): HTMLCanvasElement {
 	const large = document.createElement('canvas');
 	studio.draw(large, helmet, pose, size * FINER);
+	const body = lights === LIGHTS ? 0.8 : 0.62;
+	const list = inksOf(Object.values(helmet.colors).map(rgb));
+	return pixelate(large, size, list, lights, (y) => (y > SHOULDERS * size ? body : 0.95));
+}
+
+/** Draws a picture in pixel art, `size` pixels square, with colored light on the edges. `shade` darkens rows of it. */
+export function pixelate(
+	from: CanvasImageSource,
+	size: number,
+	list: Rgb[],
+	lights = LIGHTS,
+	shade: (y: number) => number = () => 0.95
+): HTMLCanvasElement {
 	const { canvas, ctx } = sheet(size, size);
 	ctx.imageSmoothingQuality = 'high';
-	ctx.drawImage(large, 0, 0, size, size);
+	ctx.drawImage(from, 0, 0, size, size);
 	const image = ctx.getImageData(0, 0, size, size);
 	const { data } = image;
-	const from = data.slice();
+	const seen = data.slice();
 	const solid = (x: number, y: number) =>
-		y >= size || (x >= 0 && x < size && y >= 0 && from[(y * size + x) * 4 + 3] > 110);
+		y >= size || (x >= 0 && x < size && y >= 0 && seen[(y * size + x) * 4 + 3] > 110);
 	const thick = size > 56;
-	const body = lights === LIGHTS ? 0.8 : 0.62;
-	const list = inks(helmet);
 	const [neon, second, lamp] = [lights.neon, lights.second, lights.lamp].map(rgb);
 	for (let y = 0; y < size; y++)
 		for (let x = 0; x < size; x++) {
@@ -69,9 +79,9 @@ export function pixelHelmet(
 			let color: Rgb | null = null;
 			if (solid(x, y)) {
 				const jitter = (threshold(x, y) - 0.5) * 26;
-				const shade = y > SHOULDERS * size ? body : 0.95;
+				const light = shade(y);
 				const [r, g, b] = [0, 1, 2].map(
-					(part) => 255 * (from[at + part] / 255) ** 1.2 * shade + jitter
+					(part) => 255 * (seen[at + part] / 255) ** 1.2 * light + jitter
 				);
 				color = nearest(list, r, g, b);
 				if (!solid(x - 1, y) || (thick && !solid(x - 2, y))) color = mix(color, neon, 0.72);
@@ -89,6 +99,29 @@ export function pixelHelmet(
 	return canvas;
 }
 
+/** How many pixels of pixel art go across a square canvas on the page, and how many of its own each takes up. */
+export function gridOn(onto: HTMLCanvasElement) {
+	const ratio = window.devicePixelRatio || 1;
+	const width = Math.round(onto.clientWidth * ratio);
+	const step = Math.round(Math.max(2 * ratio, width / ACROSS));
+	return { width, step, size: Math.ceil(width / step) };
+}
+
+/** Fills a canvas with pixel art that was made for its grid. */
+export function layPixels(
+	onto: HTMLCanvasElement,
+	art: HTMLCanvasElement,
+	{ width, step, size }: ReturnType<typeof gridOn>
+): void {
+	if (onto.width !== width) onto.width = onto.height = width;
+	const ctx = onto.getContext('2d')!;
+	const left = Math.round((width - size * step) / 2);
+	ctx.setTransform(1, 0, 0, 1, 0, 0);
+	ctx.clearRect(0, 0, width, width);
+	ctx.imageSmoothingEnabled = false;
+	ctx.drawImage(art, left, 0, size * step, size * step);
+}
+
 /** Fills a square canvas on the page with a pilot in pixel art, each pixel as large as the next. */
 export function drawPixelHelmet(
 	studio: HelmetStudio,
@@ -96,16 +129,6 @@ export function drawPixelHelmet(
 	helmet: PilotHelmet,
 	pose: HelmetPose
 ): void {
-	const ratio = window.devicePixelRatio || 1;
-	const width = Math.round(onto.clientWidth * ratio);
-	if (!width) return;
-	const step = Math.round(Math.max(2 * ratio, width / ACROSS));
-	const size = Math.ceil(width / step);
-	const art = pixelHelmet(studio, helmet, pose, size);
-	if (onto.width !== width) onto.width = onto.height = width;
-	const ctx = onto.getContext('2d')!;
-	const left = Math.round((width - size * step) / 2);
-	ctx.clearRect(0, 0, width, width);
-	ctx.imageSmoothingEnabled = false;
-	ctx.drawImage(art, left, 0, size * step, size * step);
+	const grid = gridOn(onto);
+	if (grid.width) layPixels(onto, pixelHelmet(studio, helmet, pose, grid.size), grid);
 }

@@ -1,12 +1,13 @@
 <script lang="ts">
 	import type { CodexPicture } from '$lib/data/orbitalVelocity/codexTypes';
 	import {
+		ammoPicture,
+		captainPicture,
 		helmetPicture,
 		objectPicture,
 		shipPicture,
 		weaponPicture
 	} from '$lib/data/orbitalVelocity/pictures';
-	import { toHex } from '$lib/orbitalVelocity/colors';
 	import AmmoIcon from './ui/AmmoIcon.svelte';
 	import MakerMark from './ui/MakerMark.svelte';
 	import StatusIcon, { type StatusIconId } from './ui/StatusIcon.svelte';
@@ -21,8 +22,12 @@
 	let { picture, icon }: Props = $props();
 
 	const source = $derived.by(() => {
-		if (picture?.kind === 'ship') return shipPicture(picture.id);
+		if (picture?.kind === 'ship')
+			return picture.captain
+				? captainPicture(picture.captain, picture.id)
+				: shipPicture(picture.id);
 		if (picture?.kind === 'weapon') return weaponPicture(picture.id);
+		if (picture?.kind === 'ammo') return ammoPicture(picture.id);
 		if (picture?.kind === 'helmet') return helmetPicture(picture.id);
 		if (picture?.kind === 'pilot') return helmetPicture(picture.helmet.id);
 		if (picture?.kind === 'place') return objectPicture(picture.tile);
@@ -51,7 +56,7 @@
 			<path d={picture.shape} fill-rule="evenodd" />
 		</svg>
 	{:else if picture?.kind === 'color'}
-		<span class="color" style:--shown={toHex(picture.color)}></span>
+		<span class="color" style:--shown={picture.color}></span>
 	{:else}
 		<StatusIcon {icon} class="size-2/5" />
 	{/if}

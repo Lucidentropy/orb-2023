@@ -1,4 +1,204 @@
 {
+	"ammo": {
+		"rockets": {
+			"key": "2ihy2u",
+			"version": "xfopeg"
+		},
+		"hammers": {
+			"key": "rw5ypt",
+			"version": "y0wr3l"
+		},
+		"missiles": {
+			"key": "8sbxjc",
+			"version": "5981fs"
+		},
+		"darts": {
+			"key": "10xn9qw",
+			"version": "85zy17"
+		},
+		"stilettos": {
+			"key": "1sqdtiy",
+			"version": "1nqldn5"
+		},
+		"swarms": {
+			"key": "11rjkkr",
+			"version": "b29fbh"
+		},
+		"deluges": {
+			"key": "yq4b45",
+			"version": "1uet0bv"
+		},
+		"clusters": {
+			"key": "1jczp4w",
+			"version": "s2arlz"
+		},
+		"interceptors": {
+			"key": "19m6cjd",
+			"version": "u1bqv5"
+		},
+		"hornets": {
+			"key": "1uun1m2",
+			"version": "1yplbvo"
+		},
+		"cruiseMissiles": {
+			"key": "hbkwcx",
+			"version": "hofeg0"
+		},
+		"javelins": {
+			"key": "h06ai0",
+			"version": "15qvwcs"
+		},
+		"breakers": {
+			"key": "1iwrmfi",
+			"version": "7c5r1x"
+		},
+		"empMissiles": {
+			"key": "u9zldm",
+			"version": "ygaady"
+		},
+		"scorchers": {
+			"key": "158he1a",
+			"version": "x79ybc"
+		},
+		"snares": {
+			"key": "35ut3d",
+			"version": "zhezi5"
+		},
+		"anchors": {
+			"key": "g8uh1o",
+			"version": "qan50p"
+		},
+		"breachSlugs": {
+			"key": "f5a0db",
+			"version": "gthr4t"
+		},
+		"torpedoes": {
+			"key": "13ye5mm",
+			"version": "1tl1km2"
+		},
+		"heavyTorpedoes": {
+			"key": "jzgdmw",
+			"version": "8w3n98"
+		},
+		"empTorpedoes": {
+			"key": "f1scii",
+			"version": "pggp72"
+		},
+		"disablingTorpedoes": {
+			"key": "7j4hed",
+			"version": "1aimj8g"
+		},
+		"bombs": {
+			"key": "h2ilzv",
+			"version": "p12tta"
+		},
+		"mines": {
+			"key": "v22fow",
+			"version": "6ng1fu"
+		},
+		"empMines": {
+			"key": "aqgg3z",
+			"version": "1l0aok0"
+		},
+		"repairBots": {
+			"key": "1msmrad",
+			"version": "1f5u9ra"
+		},
+		"charges": {
+			"key": "1c60m09",
+			"version": "1yj1z16"
+		},
+		"slugs": {
+			"key": "1l8j6vh",
+			"version": "buazv2"
+		},
+		"heavySlugs": {
+			"key": "15xhlr9",
+			"version": "nubwfs"
+		},
+		"driverSlugs": {
+			"key": "1kbn6np",
+			"version": "olqpfx"
+		},
+		"shells": {
+			"key": "c83nfb",
+			"version": "1ndhiny"
+		},
+		"artilleryShells": {
+			"key": "tg3h6f",
+			"version": "qtsce7"
+		},
+		"mortarShells": {
+			"key": "1g1oh9g",
+			"version": "16t9ld3"
+		}
+	},
+	"captains": {
+		"old-marrow": {
+			"key": "125yc6q",
+			"version": "1e7deai"
+		},
+		"captain-vesper": {
+			"key": "15inu7u",
+			"version": "597weh"
+		},
+		"the-duchess": {
+			"key": "19x0bas",
+			"version": "1grxwy4"
+		},
+		"iron-bettina": {
+			"key": "s95vuf",
+			"version": "1j4vq6i"
+		},
+		"the-commodore": {
+			"key": "2uidqq",
+			"version": "27dchw"
+		},
+		"two-penny-joe": {
+			"key": "1bumeta",
+			"version": "1ry0iv5"
+		},
+		"doctor-lumen": {
+			"key": "10rwi65",
+			"version": "zg5tz7"
+		},
+		"grandmother-ash": {
+			"key": "668j36",
+			"version": "1ol7hyx"
+		},
+		"quickstep": {
+			"key": "1dmf85t",
+			"version": "1lasrfw"
+		},
+		"widow-tern": {
+			"key": "brryyn",
+			"version": "1417bmo"
+		},
+		"capn-hector": {
+			"key": "1xqlare",
+			"version": "12jiu8k"
+		},
+		"admiral-merrow": {
+			"key": "1k7vgfd",
+			"version": "9lh27v"
+		},
+		"aunt-verity": {
+			"key": "2m6oj9",
+			"version": "165m8es"
+		},
+		"sir-tobias-quill": {
+			"key": "ee19pd",
+			"version": "8seiv9"
+		},
+		"the-lamplighter": {
+			"key": "141aupx",
+			"version": "17nj9w3"
+		},
+		"brass-magda": {
+			"key": "8udmnu",
+			"version": "15rfj2i"
+		}
+	},
 	"ships": {
 		"patchbay": {
 			"key": "v2lys4",

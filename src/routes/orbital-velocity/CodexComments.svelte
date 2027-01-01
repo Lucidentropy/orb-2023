@@ -13,9 +13,11 @@
 		admin: boolean;
 		/** Puts the comments beside the box to write in, where there's room. */
 		wide?: boolean;
+		/** Set to how many there are once they've loaded, or empty for none. */
+		count?: string;
 	}
 
-	let { page, admin, wide = false }: Props = $props();
+	let { page, admin, wide = false, count = $bindable('') }: Props = $props();
 
 	const signedIn = $derived(!!site.data.user);
 	let comments = $state.raw<Comment[]>([]);
@@ -26,6 +28,9 @@
 	let busy = $state(false);
 	let trouble = $state('');
 	const text = $derived(readCommentText(message));
+	$effect(() => {
+		count = comments.length ? `${comments.length}${more ? '+' : ''}` : '';
+	});
 
 	async function load(before?: string) {
 		try {

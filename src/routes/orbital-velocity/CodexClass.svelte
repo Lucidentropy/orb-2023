@@ -13,6 +13,7 @@
 	import CodexList from './CodexList.svelte';
 	import CodexShipCard from './CodexShipCard.svelte';
 	import CodexStage from './CodexStage.svelte';
+	import CodexTalkButton from './CodexTalkButton.svelte';
 	import CodexText from './CodexText.svelte';
 	import StatusIcon from './ui/StatusIcon.svelte';
 
@@ -50,6 +51,8 @@
 	}: Props = $props();
 
 	let editing = $state(false);
+	let talk = $state<HTMLElement>();
+	let count = $state('');
 	let chosen = $state<ShipClassId>();
 
 	const page = $derived({ section: section.id, id: entry.id });
@@ -65,6 +68,37 @@
 </script>
 
 <article class="m-0 flex flex-col gap-7">
+	<div class="flex flex-col gap-5">
+		<header class="flex flex-wrap items-center gap-x-6 gap-y-3">
+			<div class="flex items-center gap-3">
+				<StatusIcon icon={CAREER_ICONS[career.id]} class="size-10 shrink-0 text-white" />
+				<div>
+					<p class="game-kicker">Class</p>
+					<h3 class="game-title">{entry.name}</h3>
+				</div>
+			</div>
+			<div class="flex flex-wrap gap-2 sm:ml-auto">
+				{#if comments}<CodexTalkButton {count} {talk} />{/if}
+				{#if creator}
+					<button
+						class="game-tone-creator game-btn-secondary game-btn-small"
+						aria-pressed={editing}
+						onclick={() => (editing = !editing)}
+					>
+						Edit
+					</button>
+				{/if}
+			</div>
+		</header>
+		{#if creator && editing}
+			<CodexForm records={recordsOn(section.id, entry)} {onchange} />
+		{/if}
+		{#if entry.description}
+			<p class="m-0 max-w-3xl text-xl leading-relaxed text-white">
+				<CodexText parts={links.inText(entry.description, page)} {onopen} />
+			</p>
+		{/if}
+	</div>
 	<div class="flex flex-col gap-6 lg:flex-row lg:gap-8">
 		{#if ship && shown}
 			<div class="flex w-full max-w-sm shrink-0 flex-col gap-2 max-lg:order-1 lg:w-88">
@@ -100,32 +134,6 @@
 			</div>
 		{/if}
 		<div class="flex min-w-0 flex-1 flex-col gap-5">
-			<header class="flex flex-wrap items-center gap-x-6 gap-y-3">
-				<div class="flex items-center gap-3">
-					<StatusIcon icon={CAREER_ICONS[career.id]} class="size-10 shrink-0 text-white" />
-					<div>
-						<p class="game-kicker">Class</p>
-						<h3 class="game-title">{entry.name}</h3>
-					</div>
-				</div>
-				{#if creator}
-					<button
-						class="game-tone-creator game-btn-secondary game-btn-small"
-						aria-pressed={editing}
-						onclick={() => (editing = !editing)}
-					>
-						Edit
-					</button>
-				{/if}
-			</header>
-			{#if creator && editing}
-				<CodexForm records={recordsOn(section.id, entry)} {onchange} />
-			{/if}
-			{#if entry.description}
-				<p class="m-0 max-w-3xl text-xl leading-relaxed text-white">
-					<CodexText parts={links.inText(entry.description, page)} {onopen} />
-				</p>
-			{/if}
 			{#each entry.story ?? [] as line, at (at)}
 				<p class="m-0 max-w-3xl text-lg leading-relaxed whitespace-pre-line text-orb-muted">
 					<CodexText parts={links.inText(line, page)} {onopen} />
@@ -143,10 +151,7 @@
 	</div>
 	{#if ships.length}
 		<section class="m-0 flex flex-col gap-3">
-			<h4 class="game-heading m-0">
-				Ships
-				<span class="text-sm tracking-normal text-orb-subtle tabular-nums">{ships.length}</span>
-			</h4>
+			<h4 class="game-heading m-0">Ships</h4>
 			<ul
 				class="ships m-0 grid list-none gap-2 p-0"
 				style:--across={Math.max(6, ships.length)}
@@ -169,7 +174,9 @@
 		<CodexList title="Mentioned in" found={mentions} {onopen} />
 	{/if}
 	{#if comments}
-		<CodexComments page="{section.id}:{entry.id}" {admin} wide />
+		<div bind:this={talk}>
+			<CodexComments page="{section.id}:{entry.id}" {admin} wide bind:count />
+		</div>
 	{/if}
 </article>
 

@@ -1,3 +1,4 @@
+import { PICTURED_AMMO, weaponFiring, type AmmoId } from '$lib/data/orbitalVelocity/ammo';
 import { FACTIONS } from '$lib/data/orbitalVelocity/factions';
 import { FINE_WEAPON_MODELS } from '$lib/data/orbitalVelocity/fineWeaponModels';
 import { fitted } from '$lib/data/orbitalVelocity/fittings';
@@ -15,7 +16,9 @@ import {
 	type ShipPicture
 } from '$lib/data/orbitalVelocity/pictures';
 import { COLORS, SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
+import { PAINTED_PILOTS, specialLook } from '$lib/data/orbitalVelocity/specialPilots';
 import { objectLine, roomFor, showSystem, tileOf } from '$lib/data/orbitalVelocity/spaceObjects';
+import { SHOT_MODELS } from '$lib/data/orbitalVelocity/shotModels';
 import { STATION_MODELS } from '$lib/data/orbitalVelocity/stationModels';
 import { weaponReach } from '$lib/data/orbitalVelocity/weaponModels';
 import { WEAPONS } from '$lib/data/orbitalVelocity/weapons';
@@ -24,10 +27,12 @@ import type {
 	Asteroid,
 	HelmetId,
 	ShipClassId,
+	ShipLook,
 	ShipState,
 	SystemObject,
 	WeaponId
 } from '$lib/types/orbitalVelocity';
+import { ammoModel, drawAmmo } from './ammoDrawing';
 import { helmetShape, shouldersShape } from './helmetModels';
 import { pixelHelmet } from './helmetPixels';
 import { borrowStudio, PORTRAIT, returnStudio, type HelmetStudio } from './helmetRenderer';
@@ -78,19 +83,41 @@ const paintOf = (id: ShipClassId) => {
 	return { accent, faction: faction ? FACTIONS[faction].color : accent };
 };
 
-function shipKey(id: ShipClassId): string {
-	const { model, look, stats } = SHIPS[id];
+/** A captain's ship as it's seen in the game. */
+function captainShip(captain: string) {
+	const { ship, faction } = PAINTED_PILOTS.find(({ id }) => id === captain)!;
+	const accent = SHIP_ACCENTS.trader;
+	return {
+		ship,
+		look: specialLook(captain)!,
+		paint: { accent, faction: faction ? FACTIONS[faction].color : accent }
+	};
+}
+
+function captainKey(captain: string): string {
+	const { ship, look, paint } = captainShip(captain);
+	return shipKey(ship, look, paint);
+}
+
+function shipKey(id: ShipClassId, look: ShipLook = SHIPS[id].look, paint = paintOf(id)): string {
+	const { model, stats } = SHIPS[id];
 	const shape = fitted(model.build(look.details), [], stats);
 	const batteries = (shape.hardpoints.heavy ?? []).map(({ outfit }) => {
 		const weapon = outfit && OUTFITS[outfit].weapon;
 		return FINE_WEAPON_MODELS[weapon ? WEAPONS[weapon].look : 'battery'];
 	});
-	return keyOf([look, stats.length, paintOf(id), shape, batteries]);
+	return keyOf([look, stats.length, paint, shape, batteries]);
 }
 
 function weaponKey(id: WeaponId): string {
 	const { look, color } = WEAPONS[id];
 	return keyOf([FINE_WEAPON_MODELS[look], color, COLORS]);
+}
+
+function ammoKey(id: AmmoId): string {
+	const { shot, color, length, width } = weaponFiring(id);
+	const model = ammoModel(id);
+	return keyOf([shot, color, length, width, model && SHOT_MODELS[model]]);
 }
 
 function helmetKey(id: HelmetId): string {
@@ -138,13 +165,19 @@ export async function findSubjects(signal: AbortSignal): Promise<Subject[]> {
 			rested = performance.now();
 		}
 	};
-	await add('ships', Object.keys(SHIPS) as ShipClassId[], shipKey);
+	await add('ships', Object.keys(SHIPS) as ShipClassId[], (id) => shipKey(id));
+	await add(
+		'captains',
+		PAINTED_PILOTS.map(({ id }) => id),
+		captainKey
+	);
 	const armed = Object.values(WEAPONS).filter(({ repairs }) => !repairs);
 	await add(
 		'weapons',
 		armed.map(({ id }) => id),
 		weaponKey
 	);
+	await add('ammo', PICTURED_AMMO, ammoKey);
 	await add('helmets', Object.keys(HELMETS) as HelmetId[], helmetKey);
 	await add('objects', [...objects().keys()], objectKey);
 	return subjects;
@@ -162,7 +195,9 @@ export async function makePictures(
 	const studio = await borrowStudio();
 	const made: Record<PictureKind, Record<string, SavedPicture>> = {
 		ships: {},
+		captains: {},
 		weapons: {},
+		ammo: {},
 		helmets: {},
 		objects: {}
 	};
@@ -174,6 +209,7 @@ export async function makePictures(
 		if (!studio) throw new Error('No WebGL 2');
 		await ships.start([HOLDER.id]);
 		ships.finest = true;
+		await stage.shotModels.start();
 		ships.leaning = false;
 		for (const [index, { kind, id, key }] of subjects.entries()) {
 			if (signal.aborted) return;
@@ -182,16 +218,20 @@ export async function makePictures(
 			const { canvases, ...rest } =
 				kind === 'ships'
 					? drawShip(stage, ships, id as ShipClassId)
-					: {
-							canvases: {
-								tile:
-									kind === 'objects'
-										? await tiles.draw(id)
-										: kind === 'weapons'
-											? drawWeapon(stage, ships, id as WeaponId)
-											: await drawHelmet(studio, id as HelmetId)
-							}
-						};
+					: kind === 'captains'
+						? drawCaptainShip(stage, ships, id)
+						: {
+								canvases: {
+									tile:
+										kind === 'objects'
+											? await tiles.draw(id)
+											: kind === 'weapons'
+												? drawWeapon(stage, ships, id as WeaponId)
+												: kind === 'ammo'
+													? drawAmmoTile(stage, id as AmmoId)
+													: await drawHelmet(studio, id as HelmetId)
+								}
+							};
 			let version = '';
 			for (const [size, canvas] of Object.entries(canvases)) {
 				const blob = webpOf(canvas, kind === 'helmets' ? 1 : QUALITY);
@@ -217,7 +257,21 @@ export async function makePictures(
 	}
 }
 
-function drawShip(stage: Stage, ships: ShipRenderer, id: ShipClassId) {
+function drawCaptainShip(stage: Stage, ships: ShipRenderer, captain: string) {
+	const { ship, look, paint } = captainShip(captain);
+	const key = `captain-${captain}`;
+	ships.dress(key, look);
+	const { tile, large } = drawShip(stage, ships, ship, key, paint).canvases;
+	return { canvases: { tile, large } };
+}
+
+function drawShip(
+	stage: Stage,
+	ships: ShipRenderer,
+	id: ShipClassId,
+	key: string = id,
+	paint = paintOf(id)
+) {
 	const { length } = SHIPS[id].stats;
 	const half = length * 0.75;
 	const whole: Reach = { left: half, right: half, top: half, bottom: half };
@@ -230,7 +284,7 @@ function drawShip(stage: Stage, ships: ShipRenderer, id: ShipClassId) {
 		ships.viewTilt = as.tilt;
 		stage.print(ctx, () => {
 			stage.translate(left, top);
-			ships.draw(id, stateOf(id, as.angle), 0, 0, paintOf(id));
+			ships.draw(key, stateOf(id, as.angle), 0, 0, paint);
 		});
 		return canvas;
 	};
@@ -254,17 +308,8 @@ function drawShip(stage: Stage, ships: ShipRenderer, id: ShipClassId) {
 	const large = finer > 1 ? shrunk(drawn, wide, tall) : drawn;
 	const share = SHEET_SCALES.sheet / largest;
 
-	const fit = measure(TILE_POSE);
-	const across = Math.max(fit.left + fit.right, fit.top + fit.bottom);
-	const spare = (across / FITS - (fit.left + fit.right)) / 2;
-	const over = (across / FITS - (fit.top + fit.bottom)) / 2;
-	const square: Reach = {
-		left: fit.left + spare,
-		right: fit.right + spare,
-		top: fit.top + over,
-		bottom: fit.bottom + over
-	};
-	const tile = print(TILE_POSE, square, (TILE * FINER * FITS) / across);
+	const { square, zoom } = onTile(measure(TILE_POSE));
+	const tile = print(TILE_POSE, square, zoom);
 
 	const canvases = {
 		tile: shrunk(tile, TILE, TILE),
@@ -279,6 +324,41 @@ function drawShip(stage: Stage, ships: ShipRenderer, id: ShipClassId) {
 	return { canvases, reach, stand } satisfies Omit<ShipPicture, keyof SavedPicture> & {
 		canvases: Record<PictureSize, HTMLCanvasElement>;
 	};
+}
+
+/** The square around something that fills its tile, and the pixels to a unit it's drawn with. */
+function onTile({ left, right, top, bottom }: Reach) {
+	const across = Math.max(left + right, top + bottom) / FITS;
+	const spare = (across - (left + right)) / 2;
+	const over = (across - (top + bottom)) / 2;
+	const square: Reach = {
+		left: left + spare,
+		right: right + spare,
+		top: top + over,
+		bottom: bottom + over
+	};
+	return { square, zoom: (TILE * FINER) / across };
+}
+
+function drawAmmoTile(stage: Stage, id: AmmoId): HTMLCanvasElement {
+	const half = weaponFiring(id).length * 3;
+	const print = ({ left, right, top, bottom }: Reach, scale: number) => {
+		const canvas = document.createElement('canvas');
+		canvas.width = Math.round((left + right) * scale);
+		canvas.height = Math.round((top + bottom) * scale);
+		const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+		ctx.setTransform(scale, 0, 0, scale, 0, 0);
+		const draw = () => {
+			stage.translate(left, top);
+			drawAmmo(stage, id, TILE_POSE);
+		};
+		stage.print(ctx, draw, !ammoModel(id));
+		return ctx;
+	};
+	const scale = MEASURED / half;
+	const whole: Reach = { left: half, right: half, top: half, bottom: half };
+	const { square, zoom } = onTile(reachOfPicture(print(whole, scale), half, scale));
+	return shrunk(print(square, zoom).canvas, TILE, TILE);
 }
 
 /** Pixels from the middle of a picture to the furthest part of what's on it. */

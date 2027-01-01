@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { CARDS } from '$lib/data/orbitalVelocity/arcadianCards';
-	import { shipPicture } from '$lib/data/orbitalVelocity/pictures';
+	import { captainPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { BATTLE } from '$lib/orbitalVelocity/arcadian';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
 	import type { PilotHelmet, ShipClassId } from '$lib/types/orbitalVelocity';
@@ -12,6 +12,8 @@
 
 	interface Props {
 		ships: Record<BattleSide, ShipClassId>;
+		/** Who the other one is, whose ship can have its own paint. */
+		opponent: string;
 		helmets: Record<BattleSide, PilotHelmet>;
 		/** What's happening right now, which `step` counts up for. */
 		events: BattleEvent[];
@@ -19,7 +21,7 @@
 		calm: boolean;
 	}
 
-	let { ships, helmets, events, step, calm }: Props = $props();
+	let { ships, opponent, helmets, events, step, calm }: Props = $props();
 
 	const random = seededRandom(7);
 	const STARS = Array.from({ length: 70 }, () => ({
@@ -33,6 +35,11 @@
 	/** Whose ship it shows on: a shot shows on the one it's fired at. */
 	const victimOf = ({ side, what }: BattleEvent): BattleSide =>
 		what === 'hit' || what === 'miss' ? (side === 'me' ? 'foe' : 'me') : side;
+
+	const pictureOf = (side: BattleSide) => {
+		const captain = side === 'foe' ? opponent : '';
+		return captainPicture(captain, ships[side], 'large') ?? captainPicture(captain, ships[side]);
+	};
 
 	let down = $derived(events.find(({ what }) => what === 'down')?.side);
 
@@ -145,7 +152,7 @@
 		<div bind:this={places[side]} class={['ship', side, down === side && 'down']}>
 			{#key at(side).some(({ what }) => what === 'hit') ? step : 0}
 				<img
-					src={shipPicture(ships[side], 'large') ?? shipPicture(ships[side])}
+					src={pictureOf(side)}
 					alt=""
 					class={{ hit: at(side).some(({ what }) => what === 'hit') }}
 				/>

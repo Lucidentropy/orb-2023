@@ -94,7 +94,7 @@
 				</div>
 				{#if id === UNTIERED}
 					<div class="untiered">
-						<CodexCards label={name} entries={own} {onopen} />
+						<CodexCards label={name} entries={own} framed {onopen} />
 					</div>
 				{:else}
 					<div class="tiers grid gap-x-2 gap-y-4">
@@ -106,7 +106,7 @@
 								<h4 class="name game-text m-0">Tier {tier}</h4>
 								{#if ships.length}
 									<div class={['stack', ships.length === 2 && 'pair', ships.length > 2 && 'many']}>
-										<CodexCards label="{name}, tier {tier}" entries={ships} {onopen} />
+										<CodexCards label="{name}, tier {tier}" entries={ships} framed {onopen} />
 									</div>
 								{:else}
 									<p class="none m-0 text-sm text-orb-subtle">None</p>
@@ -120,7 +120,7 @@
 		{#each others as { name, ships } (name)}
 			<section class="m-0 flex flex-col gap-3">
 				<h3 class="game-heading m-0">{name}</h3>
-				<CodexCards label={name} entries={ships} {onopen} />
+				<CodexCards label={name} entries={ships} framed {onopen} />
 			</section>
 		{/each}
 	{/if}

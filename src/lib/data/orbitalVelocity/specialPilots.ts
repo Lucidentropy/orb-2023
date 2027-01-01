@@ -555,3 +555,6 @@ export function specialLook(id: string): ShipLook | null {
 }
 
 applyCodexEdits('pilot', SPECIAL_PILOTS);
+
+/** Those whose ship doesn't look like the others of its class. */
+export const PAINTED_PILOTS = SPECIAL_PILOTS.filter(({ look }) => Object.keys(look).length);

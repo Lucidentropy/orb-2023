@@ -15,7 +15,7 @@
 	} from '$lib/data/orbitalVelocity/arcadian';
 	import { ACES, CARD_GAME, CARD_IDS, DECK_SIZE } from '$lib/data/orbitalVelocity/arcadianCards';
 	import { newTalkIn, turnAt } from '$lib/data/orbitalVelocity/barLife';
-	import { shipPicture } from '$lib/data/orbitalVelocity/pictures';
+	import { captainPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
 	import { BATTLE } from '$lib/orbitalVelocity/arcadian';
@@ -185,8 +185,8 @@
 						<div class="flex items-start justify-between gap-2">
 							<span class="game-text text-xl leading-tight text-white">{name}</span>
 							<div class="-mt-2 -mb-8 flex shrink-0 flex-col items-center">
-								{#if shipPicture(shipClass)}
-									<img src={shipPicture(shipClass)} alt="" class="h-14 -scale-x-100" />
+								{#if captainPicture(id, shipClass)}
+									<img src={captainPicture(id, shipClass)} alt="" class="h-14 -scale-x-100" />
 								{/if}
 								<span class="text-sm leading-tight text-orb-muted">{SHIPS[shipClass].name}</span>
 							</div>
@@ -324,9 +324,9 @@
 			</li>
 			<li class="m-0">
 				<span class="text-white">Other players can play you too.</span> Click one who’s in the same bar
-				to ask. You both use your own deck, and nobody wins or loses anything but the game. A yellow square
-				is then also where they have a target lock on you, and there are no maneuvers. Once one of you ends
-				the turn, the other has a minute and a half to do the same.
+				to ask. You both use your own deck, and nobody wins or loses anything but the game. A yellow
+				square is then also where they have a target lock on you, and there are no maneuvers. Once one
+				of you ends the turn, the other has a minute and a half to do the same.
 			</li>
 		</ul>
 	</section>

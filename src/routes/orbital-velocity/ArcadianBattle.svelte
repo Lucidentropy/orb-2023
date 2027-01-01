@@ -1178,6 +1178,7 @@
 			<div class="field game-well" inert={choosing}>
 				<ArcadianScene
 					ships={{ me: shipClass, foe: opponent.shipClass }}
+					opponent={opponent.id}
 					helmets={{ me: helmet, foe: opponent.helmet }}
 					events={playing?.events ?? []}
 					step={playing?.key ?? 0}

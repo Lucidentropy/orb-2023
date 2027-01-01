@@ -9,15 +9,16 @@
 		/** Whether only admins have its page. */
 		secret?: boolean;
 		picked?: boolean;
+		frameless?: boolean;
 		/** Shown under its name instead of its price. */
 		subtitle?: string;
 		onpick: () => void;
 	}
 
-	let { ship, secret = false, picked, subtitle, onpick }: Props = $props();
+	let { ship, secret = false, picked, frameless = false, subtitle, onpick }: Props = $props();
 </script>
 
-<ShipCard {ship} {picked} {onpick}>
+<ShipCard {ship} {picked} {frameless} {onpick}>
 	{#snippet note()}
 		{#if secret}
 			<span class="game-tone-admin text-orb-highlight">Admins only</span>

@@ -24,10 +24,7 @@
 </script>
 
 <section class="m-0 flex flex-col gap-3">
-	<h4 class="game-heading m-0">
-		{title}
-		<span class="text-sm tracking-normal text-orb-subtle tabular-nums">{found.length}</span>
-	</h4>
+	<h4 class="game-heading m-0">{title}</h4>
 	{#if cards.length}
 		<CodexCards label={title} entries={cards} {onopen} />
 	{/if}

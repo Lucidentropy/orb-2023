@@ -219,6 +219,8 @@ export interface ShotPose {
 	seed: number;
 	/** How far it leans into a turn. */
 	bank?: number;
+	/** How far its nose is tipped toward the viewer, for a picture. */
+	tip?: number;
 	/** How bright its lamps and its motor are, from 0 to 1. */
 	lamp: number;
 	motor: number;
@@ -319,7 +321,7 @@ export class ShotModels {
 			batch.data = larger;
 		}
 		const { roll = 0, tumble = 0, girth = 1 } = SHOT_MODELS[id];
-		const { age, seed, bank = 0 } = pose;
+		const { age, seed, bank = 0, tip = 0 } = pose;
 		batch.data.set(
 			[
 				px,
@@ -327,7 +329,7 @@ export class ShotModels {
 				length * scale,
 				width * girth * scale,
 				pose.heading,
-				tumble * age + (tumble ? seed * 6.28 : 0),
+				tumble * age + (tumble ? seed * 6.28 : 0) + tip,
 				roll * age + seed * 6.28 * (roll ? 1 : 0) + bank,
 				pose.lamp,
 				...color,

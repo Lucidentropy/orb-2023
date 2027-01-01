@@ -913,13 +913,7 @@
 				>
 					{#if running}
 						<div class={['pointer-events-none absolute inset-0', fired ? 'firing' : 'working']}>
-							<CodexRange
-								outfit={running}
-								leads={[]}
-								onopen={() => {}}
-								fills
-								paused={buying !== null}
-							/>
+							<CodexRange outfit={running} leads={[]} onopen={() => {}} paused={buying !== null} />
 						</div>
 					{/if}
 					<div class="over pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-3 p-4">
