@@ -1297,6 +1297,13 @@ make the changes, and the mesh worker gets them with each request. A part that's
 the code gets a new ID, so its changes stop counting. Games already running show it after a reload. Belts
 and salvage arms can't be picked.
 
+**Animations** (`Animations.svelte`), also in the Model tab, has a button for each thing the picked ship can show
+(`animationsOf` in `animations.ts`): engines, afterburner, retro thrusters, mining and salvage gear, cutting up a wreck,
+firing guns, shield hits and hull damage. They work from any side, and several can be on at once. `animator.ts` runs them
+with the game's own `ShipRenderer` and `Shots`, and the weapons the ship comes with. Guns fire at a target nobody sees that
+circles the ship. The flames are drawn for this view only. The game's own exhaust trails are flat, so they show in the test
+flight. Nothing here is saved.
+
 Under the parts, `Variations.svelte` has a control for each of the model's `details`, with Randomize and a way back to
 the usual look. It only changes what the page shows. A part that a detail reshapes or moves has another ID in each
 variation, so its changes count only where it looks the same.

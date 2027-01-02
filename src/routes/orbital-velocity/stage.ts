@@ -62,6 +62,9 @@ interface Copy {
 	height: number;
 }
 
+/** What shots and lights need of a camera to show in its view. */
+export type EffectCamera = Pick<ChaseCamera, 'project' | 'segment' | 'rotate'>;
+
 /** Pixels for each unit, where the units start from in pixels, and how solid things are. */
 interface View {
 	scale: number;
@@ -69,7 +72,7 @@ interface View {
 	top: number;
 	alpha: number;
 	clarity?: number;
-	projection?: { camera: ChaseCamera; cx: number; cy: number; pixels: number };
+	projection?: { camera: EffectCamera; cx: number; cy: number; pixels: number };
 }
 
 /** A framebuffer with a texture to draw into. */
@@ -220,7 +223,7 @@ export class Stage {
 		this.view.scale *= scale;
 	}
 
-	projectEffects(camera: ChaseCamera, cx: number, cy: number): void {
+	projectEffects(camera: EffectCamera, cx: number, cy: number): void {
 		this.view.projection = { camera, cx, cy, pixels: this.view.scale };
 	}
 

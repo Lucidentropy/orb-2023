@@ -24,6 +24,8 @@
 	import { gpuReport } from '../gpuMeter';
 	import { shipLength } from './framing';
 	import './studio.css';
+	import { animationsOf, type Animation } from './animations';
+	import Animations from './Animations.svelte';
 	import MoveArrows from './MoveArrows.svelte';
 	import {
 		bringPartsBack,
@@ -105,6 +107,12 @@
 		const own = SHIPS[picked].look;
 		return { ...own, details: { ...own.details, ...variations.get(picked) } };
 	});
+	const possible = $derived.by(() => {
+		void version;
+		return animationsOf(picked);
+	});
+	let chosen = $state.raw<readonly Animation[]>([]);
+	const animations = $derived(new Set(chosen.filter((one) => possible.includes(one))));
 	let picks = $state.raw<PartPick[]>([]);
 	const TOOLS = [
 		['select', 'Select', '', 'M6 3l12 9-5.5 1L16 19l-2.5 1.5-3.5-6L6 18z'],
@@ -658,6 +666,9 @@
 	const stats = new FrameStats();
 	const METER_KEY = 'orbital-velocity-ship-studio-meter';
 	const COUNT_MS = 250;
+	/** How long the gear takes to fold away after it's switched off. */
+	const SETTLE_MS = 3000;
+	let settled = 0;
 	let detail = $state<Detail>('Full');
 	let running = $state(true);
 	let wireframe = $state(false);
@@ -727,13 +738,14 @@
 		void moved;
 		void grimed;
 		const [drawer, id, worn, now, fine] = [shown, picked, look, framing, level];
-		const [again, wires] = [running, wireframe];
+		const [moving, again, wires] = [animations, running, wireframe];
 		let frame = requestAnimationFrame(function draw() {
 			try {
 				stats.begin();
-				drawer.draw(id, worn, width, height, now, fine, wires);
+				drawer.draw(id, worn, width, height, now, fine, wires, moving);
 				stats.end(() => sceneOf(width, height), null);
-				if (again) frame = requestAnimationFrame(draw);
+				if (moving.size) settled = performance.now() + SETTLE_MS;
+				if (again || performance.now() < settled) frame = requestAnimationFrame(draw);
 			} catch (error) {
 				console.error('[orbital-velocity] ship studio:', error);
 				trouble = 'Could not draw the ship.';
@@ -799,6 +811,7 @@
 							onsave={() => version++}
 							onclose={() => (picks = [])}
 						/>
+						<Animations {possible} bind:chosen />
 						<Variations
 							ship={picked}
 							values={look.details}

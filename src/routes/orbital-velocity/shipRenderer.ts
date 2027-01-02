@@ -1422,14 +1422,18 @@ export class ShipRenderer {
 	}
 
 	/** Where the claws are that a ship is cutting with, in pixels from its middle, as last drawn. */
-	burns(id: string, ship: ShipState): { at: [number, number]; biting: boolean }[] {
+	burns(
+		id: string,
+		ship: ShipState,
+		view?: ShipCameraView
+	): { at: [number, number]; biting: boolean }[] {
 		const burning = this.burning.get(id) ?? [];
-		return burning.map(({ at, biting }) => ({ at: this.spot(id, ship, at), biting }));
+		return burning.map(({ at, biting }) => ({ at: this.spot(id, ship, at, view), biting }));
 	}
 
 	/** Where the lights are that go around while a ship's gear is on, in pixels from its middle. */
-	beacons(id: string, ship: ShipState): [number, number][] {
-		return (this.lamps.get(id) ?? []).map((at) => this.spot(id, ship, at));
+	beacons(id: string, ship: ShipState, view?: ShipCameraView): [number, number][] {
+		return (this.lamps.get(id) ?? []).map((at) => this.spot(id, ship, at, view));
 	}
 
 	/** The end of the arm that a ship's cutter fires from, if it has one for it. */
@@ -1776,7 +1780,8 @@ export class ShipRenderer {
 		ship: ShipState,
 		shown: ShownWeapon,
 		shot: number,
-		drawn = false
+		drawn = false,
+		view?: ShipCameraView
 	): [number, number] {
 		const { at, aim, recoil = 0 } = shown;
 		const { length } = this.ships[ship.shipClass].stats;
@@ -1786,9 +1791,9 @@ export class ShipRenderer {
 		const end: Hardpoint['at'] = [x, y - recoil * RECOIL, z];
 		const heading = drawn ? this.drawnHeading(ship.angle) : ship.angle;
 		const torch = this.torchOf(id, ship, shown);
-		if (torch) return this.spot(id, ship, torch, undefined, heading);
-		const turned = modelAim(heading, drawn ? this.drawnHeading(aim) : aim);
-		return this.spot(id, ship, onWeapon(at, turned, end, scale), undefined, heading);
+		if (torch) return this.spot(id, ship, torch, view, heading);
+		const turned = view ? aim : modelAim(heading, drawn ? this.drawnHeading(aim) : aim);
+		return this.spot(id, ship, onWeapon(at, turned, end, scale), view, heading);
 	}
 
 	/** Draws a ship centred on (`x`, `y`). */

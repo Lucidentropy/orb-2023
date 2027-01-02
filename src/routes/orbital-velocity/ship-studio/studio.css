@@ -54,6 +54,12 @@
 	color: #04121f;
 }
 
+.studio.studio.studio.studio
+	.game-btn-secondary[aria-pressed='true']:is(:hover, :focus-visible):not(:disabled) {
+	background: #8cd9ff;
+	color: #04121f;
+}
+
 .studio.studio.studio.studio .studio-save:not(:disabled) {
 	background: #3fa35f;
 	color: white;

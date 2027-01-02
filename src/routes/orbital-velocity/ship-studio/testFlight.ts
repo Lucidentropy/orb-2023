@@ -11,6 +11,7 @@ import {
 	shortestTurn
 } from '$lib/orbitalVelocity/flight';
 import type { ShipClassId, ShipState } from '$lib/types/orbitalVelocity';
+import { Effects } from '../effects/effects';
 import { shipLightAt } from '../lighting';
 import { nextFrame } from '../pause';
 import { ShipRenderer } from '../shipRenderer';
@@ -77,6 +78,7 @@ export class TestFlight {
 	]);
 	private scene: SystemScene;
 	private ships: ShipRenderer;
+	private effects: Effects;
 	private traffic: Passerby[];
 	me: ShipState;
 
@@ -88,6 +90,7 @@ export class TestFlight {
 		this.scene = new SystemScene(stage, this.system, widest, nextFrame);
 		this.ships = new ShipRenderer(stage, SHIPS);
 		this.ships.lazy = true;
+		this.effects = new Effects(stage);
 		this.me = still(id, 0, -320 - SHIPS[id].stats.length / 2);
 		this.me.angle = Math.PI / 2;
 		const small = Object.values(SHIPS).filter(
@@ -113,7 +116,7 @@ export class TestFlight {
 		if (!stage) throw new Error('The test flight needs WebGL 2.');
 		const flight = new TestFlight(stage, id);
 		try {
-			await flight.ships.start([id]);
+			await Promise.all([flight.ships.start([id]), flight.effects.start()]);
 			if (active()) return flight;
 			flight.dispose();
 			return null;
@@ -167,7 +170,7 @@ export class TestFlight {
 	}
 
 	draw(width: number, height: number, zoom: number): void {
-		const { stage, scene, ships, system, me } = this;
+		const { stage, scene, ships, effects, system, me } = this;
 		const { canvas } = stage;
 		const pixels = Math.min(2, window.devicePixelRatio);
 		const [w, h] = [Math.round(width * pixels), Math.round(height * pixels)];
@@ -177,6 +180,10 @@ export class TestFlight {
 		}
 		stage.begin(pixels);
 		scene.draw(me.x, me.y, width, height, { x: 0, y: 0 }, zoom);
+		effects.begin(me.x, me.y, width / zoom, height / zoom);
+		for (const { id, ship } of this.traffic) ships.exhaust(effects, id, ship);
+		ships.exhaust(effects, OWN, me);
+		effects.draw();
 		const place = (id: string, ship: ShipState, accent: (typeof SHIP_ACCENTS)['own']) =>
 			stage.within(() => {
 				stage.translate(width / 2, height / 2);
@@ -192,6 +199,7 @@ export class TestFlight {
 	dispose(): void {
 		this.scene.dispose();
 		this.ships.dispose();
+		this.effects.dispose();
 		this.stage.dispose();
 	}
 }

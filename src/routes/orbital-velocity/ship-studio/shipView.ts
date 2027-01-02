@@ -4,14 +4,18 @@ import { SHIP_ACCENTS, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import type { ShipClassId, ShipLook, ShipState } from '$lib/types/orbitalVelocity';
 import { ShipRenderer } from '../shipRenderer';
 import { Stage } from '../stage';
+import type { Animation } from './animations';
+import { Animator } from './animator';
 import { PERSPECTIVE, shipLength, type Framing } from './framing';
 
+const DAMAGE = 0.3;
 const PAINT = { accent: SHIP_ACCENTS.own, faction: SHIP_ACCENTS.own };
 
 /** Draws one ship of the game at a time, from any side and at full detail. */
 export class ShipView {
 	private classes = { ...SHIPS };
 	private renderer: ShipRenderer;
+	private animator: Animator;
 	private shown: ShipClassId | null = null;
 	private moves = '';
 	private details = '';
@@ -20,6 +24,7 @@ export class ShipView {
 		this.renderer = new ShipRenderer(stage, this.classes);
 		this.renderer.leaning = false;
 		this.renderer.finest = true;
+		this.animator = new Animator(stage, this.renderer, this.classes);
 	}
 
 	static async create(canvas: HTMLCanvasElement, active: () => boolean): Promise<ShipView | null> {
@@ -29,7 +34,7 @@ export class ShipView {
 		if (!stage) throw new Error('The Ship Studio needs WebGL 2.');
 		const view = new ShipView(stage);
 		try {
-			await view.renderer.start([]);
+			await Promise.all([view.renderer.start([]), stage.shotModels.start()]);
 			if (active()) return view;
 			view.dispose();
 			return null;
@@ -47,7 +52,8 @@ export class ShipView {
 		height: number,
 		framing: Framing,
 		level: number | null,
-		wireframe: boolean
+		wireframe: boolean,
+		animations: ReadonlySet<Animation>
 	): void {
 		const { stage, renderer, classes } = this;
 		renderer.level = level;
@@ -64,13 +70,18 @@ export class ShipView {
 		const details = JSON.stringify(look.details);
 		if (this.shown !== id || this.moves !== moves || this.details !== details) {
 			if (this.shown) renderer.forget(this.shown);
+			if (this.shown !== id) this.animator.reset(this.shown);
 			this.shown = id;
 			this.moves = moves;
 			this.details = details;
 			classes[id] = { ...SHIPS[id], look: { ...look }, stats: { ...SHIPS[id].stats } };
 		}
-		const { wear, seed } = SHIPS[id].look;
-		Object.assign(classes[id].look, { wear, seed });
+		const { wear, seed, damage } = SHIPS[id].look;
+		Object.assign(classes[id].look, {
+			wear,
+			seed,
+			damage: animations.has('damage') ? Math.max(damage, DAMAGE) : damage
+		});
 		const length = shipLength(width, height, framing.zoom);
 		classes[id].stats.length = length;
 		const state: ShipState = {
@@ -87,21 +98,23 @@ export class ShipView {
 			jumping: false
 		};
 		stage.begin(pixels);
-		renderer.draw(
-			id,
-			state,
-			width / 2 + framing.x,
-			height / 2 + framing.y,
-			PAINT,
-			undefined,
-			undefined,
-			undefined,
-			{
-				heading: framing.azimuth,
-				tilt: Math.PI / 2 - framing.elevation,
-				inverseDepth: PERSPECTIVE / length,
-				rotate: (x, y, z) => [x, y, z]
-			}
+		this.animator.draw(id, state, width, height, framing, animations, (weapons) =>
+			renderer.draw(
+				id,
+				state,
+				width / 2 + framing.x,
+				height / 2 + framing.y,
+				PAINT,
+				undefined,
+				weapons,
+				undefined,
+				{
+					heading: framing.azimuth,
+					tilt: Math.PI / 2 - framing.elevation,
+					inverseDepth: PERSPECTIVE / length,
+					rotate: (x, y, z) => [x, y, z]
+				}
+			)
 		);
 	}
 
