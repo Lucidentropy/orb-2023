@@ -8,7 +8,7 @@ import { shipRandom, type ShipPlan } from './settings';
 import { shellFor } from './shell';
 
 // Stations for raised decks. Beam is a share of the hull beneath, height is above its roof.
-const UPPERWORKS: Record<ShipPlan['role'], [number, number, number][]> = {
+const UPPERWORKS: Record<Exclude<ShipPlan['role'], 'mining'>, [number, number, number][]> = {
 	combat: [
 		[0.45, 0.33, 0.016],
 		[0.3, 0.46, 0.07],
@@ -47,17 +47,19 @@ export function upperworks(plan: ShipPlan, { at, depth }: Hull): ModelPart[] {
 	const cut = detailed ? between(shipRandom(plan.seeds.hull, 'deck bevel'), [0.39, 0.75]) : 0.56;
 	const height = between(random, [0.84, 1.24]) * depth * (plan.meters < 70 ? 0.63 : 1);
 	const profile = detailed ? { flush: 0.46, stepped: 0.83, tall: 1.4 }[plan.deck] : 1;
-	const rows: Station[] = UPPERWORKS[plan.role].map(([y, width, rise]) => {
-		const [, beam, roof] = at(y);
-		return [y, beam * width, roof + rise * height * profile, roof - 0.028, cut];
-	});
+	const rows: Station[] = UPPERWORKS[plan.role === 'mining' ? 'freight' : plan.role].map(
+		([y, width, rise]) => {
+			const [, beam, roof] = at(y);
+			return [y, beam * width, roof + rise * height * profile, roof - 0.028, cut];
+		}
+	);
 	const deck = shellFor(plan, rows, 0, 0.73);
 	const parts: ModelPart[] = deck.body('hull');
 	for (let i = 1; i < rows.length; i++) {
 		const [rear, fore] = [rows[i][0], rows[i - 1][0]];
 		const span = fore - rear;
 		const patch: [number, number] = [rear + span * 0.08, fore - span * 0.08];
-		if (plan.version !== '5' || i % 2 === 0)
+		if (Number(plan.version) < 5 || i % 2 === 0)
 			parts.push(
 				deck.panel(plan.role === 'combat' ? 'plating' : 'trim', patch, 0, [0.14, 0.86], 0.007),
 				deck.panel('plating', patch, 1, [0.09, 0.91], 0.005),

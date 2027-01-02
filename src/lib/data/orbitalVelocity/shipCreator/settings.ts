@@ -3,8 +3,8 @@ import { SHIP_METERS } from '../shipMeters';
 import specs from '../shipSpecs.json';
 import { SIZE_CLASSES, sizeClassOf } from '../sizeClasses';
 
-export const GENERATOR_VERSION = '5';
-const VERSIONS = ['1', '2', '3', '4', GENERATOR_VERSION] as const;
+export const GENERATOR_VERSION = '6';
+const VERSIONS = ['1', '2', '3', '4', '5', GENERATOR_VERSION] as const;
 export const DEFAULT_SEED = 'wayfarer';
 export const SEED_LENGTH = 64;
 export const MIN_LENGTH = SHIP_METERS.shuttle;
@@ -30,12 +30,18 @@ export const SHIP_SECTIONS = {
 	hull: ['hull', 'beam', 'depth', 'rounding', 'rake', 'waist', 'wings', 'span', 'deck', 'cockpit'],
 	drives: ['drives', 'mount', 'nozzle', 'engine', 'intakes'],
 	detail: ['kit', 'detail', 'turrets'],
-	color: ['livery', 'wear', 'finish', 'cladding', 'grain', 'sheen', 'seams']
+	color: ['livery', 'scheme', 'wear', 'finish', 'cladding', 'grain', 'sheen', 'seams']
 } as const;
 export type ShipSection = keyof typeof SHIP_SECTIONS;
 
 export const CHOICES = {
-	role: { transport: 'Transport', freight: 'Freighter', survey: 'Survey', combat: 'Combat' },
+	role: {
+		transport: 'Transport',
+		freight: 'Freighter',
+		survey: 'Survey',
+		combat: 'Combat',
+		mining: 'Mining'
+	},
 	hull: {
 		capsule: 'Capsule',
 		wedge: 'Wedge',
@@ -46,7 +52,14 @@ export const CHOICES = {
 		booms: 'Twin boom',
 		cabover: 'Cab-over',
 		catamaran: 'Twin hull',
-		needle: 'Needle'
+		needle: 'Needle',
+		spine: 'Open spine',
+		flatbed: 'Flatbed',
+		hammer: 'Hammerhead',
+		layered: 'Layered armor',
+		drums: 'Segmented drums',
+		ring: 'Ring frame',
+		manta: 'Manta'
 	},
 	wings: {
 		none: 'None',
@@ -59,14 +72,16 @@ export const CHOICES = {
 		forward: 'Forward sweep',
 		gull: 'Gull wings',
 		stub: 'Stub wings',
-		tandem: 'Canards and wings'
+		tandem: 'Canards and wings',
+		panels: 'Radiator panels'
 	},
 	cockpit: {
 		canopy: 'Framed canopy',
 		cab: 'Wraparound cab',
 		split: 'Split windscreen',
 		visor: 'Flush visor',
-		bridge: 'Armored bridge'
+		bridge: 'Armored bridge',
+		tower: 'Command tower'
 	},
 	mount: {
 		bank: 'Stern bank',
@@ -102,7 +117,11 @@ export const CHOICES = {
 		utility: 'Service ports',
 		radiators: 'Radiator banks',
 		sensor: 'Sensor arrays',
-		armor: 'Armor belts'
+		armor: 'Armor belts',
+		tanks: 'Tank farm',
+		cargo: 'Deck cargo',
+		rig: 'Cranes and stacks',
+		hangar: 'Landing deck'
 	},
 	finish: {
 		lacquer: 'Painted alloy',
@@ -118,6 +137,16 @@ export const CHOICES = {
 		belts: 'Armor strakes',
 		service: 'Service bands'
 	},
+	scheme: {
+		plain: 'Plain',
+		band: 'Band',
+		stripe: 'Side stripe',
+		split: 'Two-tone',
+		hazard: 'Hazard stripes',
+		checkers: 'Checkers',
+		patched: 'Patched up',
+		racing: 'Racing stripes'
+	},
 	livery: {
 		survey: 'Survey blue',
 		rescue: 'Rescue red',
@@ -130,6 +159,15 @@ export const CHOICES = {
 		clay: 'Clay and charcoal'
 	}
 } as const;
+
+/** Parts that designs from before version 6 don't know. */
+const NEW_PARTS: Partial<Record<keyof typeof CHOICES, readonly string[]>> = {
+	role: ['mining'],
+	hull: ['spine', 'flatbed', 'hammer', 'layered', 'drums', 'ring', 'manta'],
+	wings: ['panels'],
+	cockpit: ['tower'],
+	kit: ['tanks', 'cargo', 'rig', 'hangar']
+};
 
 type Choice = keyof typeof CHOICES;
 type Choices = { [K in Choice]: keyof (typeof CHOICES)[K] };
@@ -168,25 +206,77 @@ const TURRET_LIMITS = [
 	specs.dreadnought.turrets,
 	MAX_TURRETS
 ];
+/** The limits that designs from before version 6 were drawn with, whatever the catalog has now. */
+const OLD_TURRET_LIMITS = [0, 3, 10, 10, 24, 32];
 const ROLES = ['transport', 'freight', 'survey', 'combat'] as const;
+const YARD_ROLES = [...ROLES, 'freight', 'combat', 'mining'] as const;
 const HULLS = {
 	transport: ['capsule', 'clipper', 'spindle', 'capsule', 'bastion'],
 	freight: ['bastion', 'fork', 'capsule', 'bastion', 'spindle'],
 	survey: ['spindle', 'fork', 'clipper', 'capsule'],
-	combat: ['wedge', 'clipper', 'wedge', 'fork', 'bastion']
+	combat: ['wedge', 'clipper', 'wedge', 'fork', 'bastion'],
+	mining: ['bastion', 'fork', 'cabover']
 } as const satisfies Record<ShipPlan['role'], readonly ShipPlan['hull'][]>;
 const YARD_HULLS = {
 	transport: ['capsule', 'clipper', 'cabover', 'needle', 'spindle', 'catamaran'],
 	freight: ['bastion', 'fork', 'cabover', 'booms', 'catamaran', 'capsule'],
 	survey: ['spindle', 'booms', 'needle', 'catamaran', 'fork', 'clipper'],
-	combat: ['wedge', 'wedge', 'needle', 'fork', 'bastion', 'clipper']
+	combat: ['wedge', 'wedge', 'needle', 'fork', 'bastion', 'clipper'],
+	mining: ['bastion', 'fork', 'cabover', 'booms']
 } as const satisfies Record<ShipPlan['role'], readonly ShipPlan['hull'][]>;
+const FRAMES = {
+	transport: [
+		...['drums', 'drums', 'ring', 'capsule', 'clipper', 'cabover', 'spine'],
+		...['needle', 'catamaran', 'manta', 'spindle']
+	],
+	freight: [
+		...['spine', 'spine', 'flatbed', 'flatbed', 'flatbed', 'bastion', 'cabover'],
+		...['booms', 'fork', 'hammer', 'catamaran']
+	],
+	survey: ['ring', 'spine', 'drums', 'spindle', 'booms', 'needle', 'hammer', 'catamaran', 'fork'],
+	combat: [
+		...['layered', 'layered', 'hammer', 'hammer', 'wedge', 'wedge', 'manta'],
+		...['needle', 'fork', 'bastion', 'clipper', 'booms']
+	],
+	mining: ['bastion', 'fork', 'cabover', 'spine', 'flatbed', 'hammer', 'booms']
+} as Record<ShipPlan['role'], ShipPlan['hull'][]>;
+/** Frames whose parts are too small to read on a ship shorter than this many meters. */
+const LEAST_METERS: Partial<Record<ShipPlan['hull'], number>> = {
+	spine: 30,
+	flatbed: 30,
+	hammer: 30,
+	layered: 70,
+	ring: 70
+};
+const FRAME_WINGS: Partial<Record<ShipPlan['hull'], ShipPlan['wings'][]>> = {
+	spine: ['none', 'none', 'panels'],
+	flatbed: ['none', 'none', 'stub'],
+	layered: ['none', 'none', 'stub'],
+	ring: ['none', 'none', 'panels'],
+	manta: ['none'],
+	drums: ['none', 'taper', 'swept', 'stub', 'gull', 'panels']
+};
 const KITS = {
 	transport: ['utility', 'radiators', 'utility'],
 	freight: ['utility', 'radiators', 'armor'],
 	survey: ['sensor', 'sensor', 'radiators'],
-	combat: ['armor', 'sensor', 'radiators', 'armor']
+	combat: ['armor', 'sensor', 'radiators', 'armor'],
+	mining: ['utility', 'armor']
 } as const satisfies Record<ShipPlan['role'], readonly ShipPlan['kit'][]>;
+const YARD_KITS = {
+	transport: ['utility', 'radiators', 'hangar', 'sensor'],
+	freight: ['cargo', 'cargo', 'tanks', 'rig', 'utility', 'radiators'],
+	survey: ['sensor', 'sensor', 'radiators', 'tanks', 'hangar'],
+	combat: ['armor', 'armor', 'sensor', 'radiators', 'hangar'],
+	mining: ['rig', 'rig', 'cargo', 'tanks', 'utility']
+} as const satisfies Record<ShipPlan['role'], readonly ShipPlan['kit'][]>;
+const SCHEMES = {
+	transport: ['plain', 'band', 'stripe', 'split', 'racing'],
+	freight: ['plain', 'band', 'hazard', 'patched', 'split', 'stripe'],
+	survey: ['plain', 'band', 'stripe', 'checkers', 'split'],
+	combat: ['plain', 'plain', 'band', 'stripe', 'racing', 'split'],
+	mining: ['hazard', 'hazard', 'patched', 'band', 'plain']
+} as const satisfies Record<ShipPlan['role'], readonly ShipPlan['scheme'][]>;
 const WINGS = {
 	capsule: ['none', 'shoulder', 'swept'],
 	wedge: ['none', 'swept', 'delta', 'shoulder'],
@@ -198,18 +288,20 @@ const WINGS = {
 	cabover: ['none', 'none', 'shoulder', 'outrigger'],
 	catamaran: ['none', 'none', 'shoulder'],
 	needle: ['swept', 'delta', 'shoulder', 'none']
-} as const satisfies Record<ShipPlan['hull'], readonly ShipPlan['wings'][]>;
+} as const satisfies Partial<Record<ShipPlan['hull'], readonly ShipPlan['wings'][]>>;
 const YARD_WINGS = {
 	transport: ['none', 'shoulder', 'taper', 'gull', 'stub'],
 	freight: ['none', 'none', 'stub', 'shoulder', 'outrigger', 'taper'],
 	survey: ['none', 'outrigger', 'gull', 'taper', 'forward', 'tandem'],
-	combat: ['delta', 'crank', 'swept', 'forward', 'tandem', 'stub', 'shoulder', 'taper', 'none']
+	combat: ['delta', 'crank', 'swept', 'forward', 'tandem', 'stub', 'shoulder', 'taper', 'none'],
+	mining: ['none', 'none', 'stub', 'shoulder']
 } as const satisfies Record<ShipPlan['role'], readonly ShipPlan['wings'][]>;
 const COCKPITS = {
 	transport: ['cab', 'cab', 'split', 'visor'],
 	freight: ['cab', 'split', 'split', 'bridge'],
 	survey: ['visor', 'canopy', 'cab', 'split'],
-	combat: ['canopy', 'visor', 'visor', 'bridge']
+	combat: ['canopy', 'visor', 'visor', 'bridge'],
+	mining: ['cab', 'split', 'bridge']
 } as const satisfies Record<ShipPlan['role'], readonly ShipPlan['cockpit'][]>;
 
 const limits = {
@@ -287,6 +379,21 @@ export function rerollShip(
 	return { ...settings, overrides, rolls: { ...settings.rolls, [section]: cleanSeed(entropy) } };
 }
 
+/** The choices a design of this version has. */
+export const choicesFor = <K extends Choice>(key: K, version: string) =>
+	Object.entries(CHOICES[key]).filter(
+		([value]) => Number(version) >= 6 || !NEW_PARTS[key]?.includes(value)
+	) as [Choices[K], string][];
+
+function knownParts(overrides: ShipOverrides, version: string): ShipOverrides {
+	if (Number(version) >= 6) return overrides;
+	return Object.fromEntries(
+		Object.entries(overrides).filter(
+			([key, value]) => !NEW_PARTS[key as Choice]?.includes(String(value))
+		)
+	);
+}
+
 /** Each section rolls independently, so a drive override leaves the hull and livery rolls alone. */
 export function planShip({
 	seed,
@@ -295,6 +402,7 @@ export function planShip({
 	rolls
 }: ShipSettings): ShipPlan {
 	const version = savedVersion ?? GENERATOR_VERSION;
+	overrides = knownParts(overrides, version);
 	seed = cleanSeed(seed);
 	const seeds = {
 		hull: rolls?.hull ?? seed,
@@ -312,10 +420,15 @@ export function planShip({
 	const meters = clamp(overrides.meters ?? randomLength, MIN_LENGTH, MAX_LENGTH);
 	const size = sizeClassOf({ meters });
 	const sizeIndex = SIZE_CLASSES.indexOf(size);
-	const role = overrides.role ?? pick('role', ROLES);
+	const framed = Number(version) >= 6;
+	const role = overrides.role ?? pick('role', framed ? YARD_ROLES : ROLES);
 	const detailed = Number(version) >= 3;
 	const newParts = Number(version) >= 4;
-	const hulls: readonly ShipPlan['hull'][] = detailed ? YARD_HULLS[role] : HULLS[role];
+	const hulls: readonly ShipPlan['hull'][] = framed
+		? FRAMES[role].filter((frame) => meters >= (LEAST_METERS[frame] ?? 0))
+		: detailed
+			? YARD_HULLS[role]
+			: HULLS[role];
 	const hull =
 		overrides.hull ??
 		(version === '2' &&
@@ -323,11 +436,15 @@ export function planShip({
 		roll('twin boom', 'hull') < 0.27
 			? 'booms'
 			: pick('hull', hulls, 'hull'));
-	const wings: readonly ShipPlan['wings'][] = newParts ? YARD_WINGS[role] : WINGS[hull];
+	const wings: readonly ShipPlan['wings'][] = newParts
+		? (framed && FRAME_WINGS[hull]) || YARD_WINGS[role]
+		: WINGS[hull as keyof typeof WINGS];
 	const suitableWings =
 		sizeIndex < 3
 			? wings
-			: wings.filter((wing) => ['none', 'stub', 'shoulder', 'outrigger', 'taper'].includes(wing));
+			: wings.filter((wing) =>
+					['none', 'stub', 'shoulder', 'outrigger', 'taper', 'panels'].includes(wing)
+				);
 	const wingChoices = suitableWings.length ? suitableWings : (['shoulder'] as const);
 	const drives =
 		overrides.drives ?? pick('drives', sizeIndex < 2 ? [1, 2, 2, 3] : [2, 3, 4, 4, 5, 6], 'drives');
@@ -340,8 +457,8 @@ export function planShip({
 				: ['bank', 'shoulders', 'pylons'],
 			'drives'
 		);
-	const turretLimit = TURRET_LIMITS[sizeIndex];
-	const armed = { combat: 1, freight: 0.28, survey: 0.15, transport: 0.2 }[role];
+	const turretLimit = (framed ? TURRET_LIMITS : OLD_TURRET_LIMITS)[sizeIndex];
+	const armed = { combat: 1, freight: 0.28, survey: 0.15, transport: 0.2, mining: 0.2 }[role];
 	const turrets = overrides.turrets ?? Math.round(turretLimit * roll('turrets', 'detail') * armed);
 	const form = (key: Form, [min, max]: readonly [number, number]) =>
 		clamp(
@@ -349,6 +466,18 @@ export function planShip({
 			FORM_RANGES[key][0],
 			FORM_RANGES[key][1]
 		);
+	/** Nearly every ship has flat faces. Round ones are the odd ones out. */
+	const crispness = () => {
+		const chance =
+			hull === 'drums'
+				? 0.3
+				: { transport: 0.08, survey: 0.07, combat: 0.03, freight: 0.02, mining: 0 }[role];
+		return roll('shell', 'hull') < chance
+			? hull === 'drums'
+				? 100
+				: 20 + roll('rounding', 'hull') * 45
+			: 0;
+	};
 	const finish =
 		overrides.finish ??
 		pick(
@@ -357,7 +486,8 @@ export function planShip({
 				transport: ['lacquer', 'lacquer', 'satin', 'ceramic'],
 				freight: ['satin', 'lacquer', 'forged', 'blankets'],
 				survey: ['ceramic', 'satin', 'blankets', 'lacquer'],
-				combat: ['forged', 'ceramic', 'forged', 'satin']
+				combat: ['forged', 'ceramic', 'forged', 'satin'],
+				mining: ['satin', 'forged', 'lacquer']
 			}[role] as readonly ShipPlan['finish'][],
 			'color'
 		);
@@ -372,7 +502,9 @@ export function planShip({
 		beam: form('beam', [90, 112]),
 		depth: form('depth', [91, 111]),
 		span: form('span', [87, 113]),
-		rounding: form('rounding', role === 'combat' || role === 'freight' ? [25, 77] : [48, 93]),
+		rounding: framed
+			? clamp(overrides.rounding ?? crispness(), ...FORM_RANGES.rounding)
+			: form('rounding', role === 'combat' || role === 'freight' ? [25, 77] : [48, 93]),
 		rake: form('rake', role === 'combat' ? [23, 52] : [7, 38]),
 		waist: form('waist', role === 'freight' ? [0, 14] : [5, 26]),
 		role,
@@ -382,17 +514,25 @@ export function planShip({
 			overrides.cockpit ??
 			pick(
 				'cockpit',
-				sizeIndex >= 4 ? ['bridge', 'bridge', 'visor', 'split'] : COCKPITS[role],
+				framed && meters >= 100
+					? ['tower', 'tower', 'bridge', 'visor', 'split']
+					: sizeIndex >= 4
+						? ['bridge', 'bridge', 'visor', 'split']
+						: COCKPITS[role],
 				'hull'
 			),
 		deck:
 			overrides.deck ??
 			pick(
 				'deck',
-				sizeIndex < 2 ? ['flush', 'flush', 'stepped'] : ['flush', 'stepped', 'stepped', 'tall'],
+				framed
+					? ['flush', 'stepped', 'stepped', 'tall']
+					: sizeIndex < 2
+						? ['flush', 'flush', 'stepped']
+						: ['flush', 'stepped', 'stepped', 'tall'],
 				'hull'
 			),
-		kit: overrides.kit ?? pick('kit', KITS[role], 'detail'),
+		kit: overrides.kit ?? pick('kit', (framed ? YARD_KITS : KITS)[role], 'detail'),
 		finish,
 		cladding:
 			overrides.cladding ??
@@ -402,7 +542,8 @@ export function planShip({
 					transport: ['skin', 'skin', 'swept'],
 					freight: ['service', 'skin', 'service', 'belts'],
 					survey: ['skin', 'swept', 'service'],
-					combat: ['swept', 'belts', 'belts', 'skin']
+					combat: ['swept', 'belts', 'belts', 'skin'],
+					mining: ['service', 'belts']
 				}[role] as readonly ShipPlan['cladding'][],
 				'color'
 			),
@@ -457,6 +598,7 @@ export function planShip({
 					: ['survey', 'rescue', 'industrial', 'naval', 'ivory', 'carbon'],
 				'color'
 			),
+		scheme: overrides.scheme ?? (framed ? pick('scheme', SCHEMES[role], 'color') : 'plain'),
 		turrets: clamp(turrets, 0, turretLimit),
 		turretLimit
 	};

@@ -1,7 +1,8 @@
 import type { LinearColor, ShipLook, ShipModel, ShipShape } from '$lib/types/orbitalVelocity';
 import { between } from '$lib/orbitalVelocity/random';
 import { startingShipLook } from '../ships';
-import { bodyParts, hullFor } from './hull';
+import { bodyParts, hullFor, type Hull } from './hull';
+import { assemble, turretMounts } from './assemble';
 import { planShip, shipRandom, type ShipPlan, type ShipSettings } from './settings';
 import { equipment, propulsion } from './systems';
 import { hullHardware } from './details';
@@ -42,23 +43,29 @@ export interface GeneratedShip {
 	markings: LinearColor;
 }
 
+const fitted = (plan: ShipPlan, hull: Hull) => {
+	const { parts, turrets, size } = turretMounts(plan, hull);
+	return { parts, hardpoints: { guns: [], turrets, size } };
+};
+
 /** Builds an ordinary OV model and look, without registering a class or assigning flight stats. */
 export function generateShip(settings: ShipSettings): GeneratedShip {
 	const plan = planShip(settings);
 	const hull = hullFor(plan);
 	const drive = propulsion(plan, hull);
-	const gear = equipment(plan, hull);
+	const built = Number(plan.version) >= 6;
+	const gear = built ? fitted(plan, hull) : equipment(plan, hull);
 	const paint = PAINT[plan.livery];
 	const wear = shipRandom(plan.seeds.color, 'paint');
 	const tint = between(wear, [0.86, 1.13]);
 	const detailed = Number(plan.version) >= 3;
-	const formed = plan.version === '5';
+	const formed = Number(plan.version) >= 5;
 	const shape: ShipShape = {
 		parts: [
-			...bodyParts(plan, hull),
+			...(built ? assemble(plan, hull) : bodyParts(plan, hull)),
 			...drive.parts,
 			...gear.parts,
-			...(detailed ? hullHardware(plan, hull) : [])
+			...(detailed && !built ? hullHardware(plan, hull) : [])
 		],
 		engines: drive.engines,
 		retros: drive.retros,
@@ -80,7 +87,13 @@ export function generateShip(settings: ShipSettings): GeneratedShip {
 			plating: modulate(paint.armor, tint),
 			nozzles: [0.04, 0.046, 0.055],
 			glass: [0.02, 0.066, 0.108],
-			windows: plan.livery === 'survey' ? [0.56, 0.86, 1] : [1, 0.77, 0.47]
+			windows: plan.livery === 'survey' ? [0.56, 0.86, 1] : [1, 0.77, 0.47],
+			...(built
+				? {
+						crates: modulate(paint.markings, 0.72),
+						otherCrates: modulate(paint.armor, 2.1)
+					}
+				: {})
 		},
 		build: () => shape
 	};

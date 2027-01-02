@@ -87,7 +87,7 @@ const CABINS = {
 		cut: 0.42
 	}
 } satisfies Record<
-	ShipPlan['cockpit'],
+	Exclude<ShipPlan['cockpit'], 'tower'>,
 	{
 		frames: Frame[];
 		length: number;
@@ -100,14 +100,18 @@ const CABINS = {
 >;
 
 export function cockpit(plan: ShipPlan, body: Hull): ModelPart[] {
-	const design = CABINS[plan.cockpit];
+	const design = CABINS[plan.cockpit === 'tower' ? 'bridge' : plan.cockpit];
 	const random = shipRandom(plan.seeds.hull, 'cockpit placement');
 	const bow = plan.hull === 'fork' ? 0.61 : plan.hull === 'catamaran' ? 0.7 : 0.82;
 	const scale = plan.meters < 30 ? 1 : plan.meters < 100 ? 0.87 : plan.meters < 250 ? 0.74 : 0.63;
 	const end = bow - between(random, [0.006, 0.062]);
-	const length = design.length * scale * between(random, [0.9, 1.08]);
+	const roomy = design.length * scale * between(random, [0.9, 1.08]);
+	const length = plan.hull === 'spine' || plan.hull === 'flatbed' ? Math.min(roomy, 0.16) : roomy;
 	const height =
-		design.height * Math.min(1.18, body.depth) * (plan.meters < 30 ? 0.137 : 0.094 * scale);
+		design.height *
+		Math.min(1.18, body.depth) *
+		(plan.meters < 30 ? 0.137 : 0.094 * scale) *
+		(plan.hull === 'drums' ? 0.62 : 1);
 	const mid = end - length * 0.51;
 	const width = Math.min(body.at(mid)[1] * 0.87, 0.21 * scale) * design.beam;
 	const rows: Station[] = design.frames.map(([at, beam, rise]) => {

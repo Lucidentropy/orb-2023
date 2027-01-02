@@ -1342,6 +1342,17 @@ elevation, and scrolling zooms.
   fits the larger panels and service bands to the hull. The finish presets in `surface.ts` cover painted
   alloy, satin anodized metal, ceramic, heat-darkened alloy, and insulation blankets, alongside the
   original plated metal.
+- Version 6 builds ships from the same parts as the hand-made ones. `shipCreator/assemble.ts` puts a ship
+  together. `shipCreator/sections.ts` cuts the hull into lengths with machinery showing in the gaps,
+  `shipCreator/dress.ts` adds tiles, wall bays, armor, paint patterns and a belly to each length, and
+  `shipCreator/gear.ts` fits the machinery on deck by role and equipment. `shipCreator/groups.ts` holds the
+  big deck groups, such as a refinery or a hangar, and `shipCreator/flanks.ts` what stands out from the
+  sides. `shipCreator/cabs.ts` builds the cockpits, `shipCreator/noses.ts` the front ends and
+  `shipCreator/masses.ts` the large volumes on a hull, such as side holds or a keel. Older versions keep the
+  cockpits in `shipCreator/cockpit.ts` and the smoother hulls. `shipCreator/frames.ts` holds what only some
+  hulls have: the open spine and what it carries, the flatbed's freight, the ring, the armor layers and the
+  manta's wingtip pods. It also adds the Mining role, a command tower, radiator panels and four kinds of
+  equipment. `NEW_PARTS` in the settings lists the choices that older versions don't offer.
 - `shipCreator/index.ts` assembles native `ShipModel`, `ShipShape` and `ShipLook` data. The page supplies
   preview-only stats in its private renderer registry. The preview discards its cached hull when a
   design changes so the renderer rebuilds the geometry the sliders control.

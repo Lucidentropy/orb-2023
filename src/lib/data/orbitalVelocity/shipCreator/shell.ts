@@ -9,7 +9,7 @@ type PanelOptions = Parameters<Surface['panel']>[5];
 
 /** Both hull constructions expose the same eight mounting lanes. Curved panels follow the skin. */
 export function shellFor(plan: ShipPlan, rows: Station[], x = 0, softening = 1) {
-	if (plan.version !== '5' || plan.rounding === 0) {
+	if (Number(plan.version) < 5 || plan.rounding === 0) {
 		return { ...prismHull(rows, x), at: (y: number) => stationAt(rows, y) };
 	}
 	const round = blend(0.4, 1.05, (plan.rounding / 100) * softening);

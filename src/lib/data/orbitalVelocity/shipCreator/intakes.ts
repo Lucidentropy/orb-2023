@@ -5,8 +5,9 @@ import { shipRandom, type ShipPlan } from './settings';
 
 export function intakes(plan: ShipPlan, { rows, hull, at }: Hull): ModelPart[] {
 	if (plan.intakes === 'none') return [];
-	const fore = plan.role === 'freight' ? 0.46 : 0.42;
-	const bays = rows.slice(1).map(([y], i) => [Math.max(y, 0.04), Math.min(rows[i][0], fore)]);
+	const open = plan.hull === 'spine' || plan.hull === 'flatbed';
+	const [aft, fore] = open ? [-0.7, -0.37] : [0.04, plan.role === 'freight' ? 0.46 : 0.42];
+	const bays = rows.slice(1).map(([y], i) => [Math.max(y, aft), Math.min(rows[i][0], fore)]);
 	const [start, end] = bays.reduce((best, bay) =>
 		bay[1] - bay[0] > best[1] - best[0] ? bay : best
 	);

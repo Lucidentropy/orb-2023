@@ -1,4 +1,5 @@
 import type { ModelPart, ShipEngine } from '$lib/types/orbitalVelocity';
+import { capitalDrive } from '../capitalParts';
 import { hose } from '../hullForms';
 import { block, drive, engineType, lathe } from '../shipParts';
 import { sheet, type Point } from '../solidParts';
@@ -17,7 +18,8 @@ export function thrusters(plan: ShipPlan, sockets: DriveSocket[]) {
 			engines: shaped.flatMap(({ engines }) => engines)
 		};
 	}
-	const fitted = drive(engineType(CHOICES.nozzle[kind]).start, sockets);
+	const fit = Number(plan.version) >= 6 ? capitalDrive : drive;
+	const fitted = fit(engineType(CHOICES.nozzle[kind]).start, sockets);
 	return { nozzles: [...parts, ...fitted.nozzles], engines: fitted.engines };
 }
 

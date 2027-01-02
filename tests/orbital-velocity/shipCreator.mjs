@@ -73,6 +73,16 @@ test('Earlier design links reproduce their original geometry and paint', () => {
 		[
 			'v=1&seed=Shaft&hull=fork&role=freight&meters=250&drives=4&mount=pylons&nozzle=bells&wings=outrigger',
 			'4369990d5dea86de8b676b0bbe83674aba38cb52cc691f8e3123f37df3f24dc0'
+		],
+		['v=5&seed=wayfarer', 'fdd281b550201b54819ccd0a31eb1601e4abe63f4e05f495d58882178f9ec9e9'],
+		['v=5&seed=1ta8nia', '6c0bdcd8280fd74cc7befcd260b95ad4868ebbb8d35798b6504edb4fb971da32'],
+		[
+			'v=5&seed=Avocet&hull=catamaran&role=freight&meters=350&drives=5&mount=shoulders&cladding=service&finish=blankets&wings=gull',
+			'4e69e920678fe8e896e020cf94922c75df616dd79dc9f92f2ab22eeb20888914'
+		],
+		[
+			'v=5&seed=Shaft&hull=booms&role=survey&meters=12&rounding=0&drives=3&mount=pylons&cladding=belts&cockpit=split',
+			'4faa53289cf2d79147dafa2cbaccbbeb309be92ac6f5c0f0b513176b5b12ffb9'
 		]
 	];
 	for (const [query, expected] of cases) {
@@ -84,6 +94,15 @@ test('Earlier design links reproduce their original geometry and paint', () => {
 			expected
 		);
 	}
+});
+
+test('Older designs never get parts that only newer versions have', () => {
+	const query = 'seed=Old+keel&hull=spine&role=mining&wings=panels&cockpit=tower&kit=rig';
+	const now = readShipSettings(new URLSearchParams(`v=6&${query}`));
+	assert.equal(planShip(now).hull, 'spine');
+	assert.equal(planShip(now).role, 'mining');
+	const old = planShip(readShipSettings(new URLSearchParams(`v=5&${query}`)));
+	assert.deepEqual(old, planShip({ seed: 'Old keel', version: '5', overrides: {} }));
 });
 
 test('Hull rounding and taper change the shell and retain its fittings', () => {

@@ -7,6 +7,7 @@
 	import { generateShip } from '$lib/data/orbitalVelocity/shipCreator';
 	import {
 		CHOICES,
+		choicesFor,
 		cleanSeed,
 		DEFAULT_SEED,
 		DETAIL_RANGES,
@@ -60,7 +61,8 @@
 	const plan = $derived(ship.plan);
 	const newParts = $derived(Number(plan.version) >= 4);
 	const yardDetails = $derived(Number(plan.version) >= 3);
-	const formed = $derived(plan.version === GENERATOR_VERSION);
+	const formed = $derived(Number(plan.version) >= 5);
+	const current = $derived(plan.version === GENERATOR_VERSION);
 	const query = $derived(shipQuery(settings).toString());
 
 	function remember() {
@@ -156,7 +158,15 @@
 			detail,
 			turrets,
 			livery,
-			wear
+			wear,
+			rounding,
+			rake,
+			waist,
+			finish,
+			cladding,
+			grain,
+			sheen,
+			seams
 		} = plan;
 		settings = {
 			seed: settings.seed,
@@ -174,6 +184,7 @@
 				mount,
 				nozzle,
 				...(newParts ? { cockpit, engine, intakes } : {}),
+				...(formed ? { rounding, rake, waist, finish, cladding, grain, sheen, seams } : {}),
 				kit,
 				detail,
 				turrets,
@@ -373,7 +384,7 @@
 />
 
 {#snippet choice(key: keyof typeof CHOICES, label: string, disabled = false, legacyCount?: number)}
-	{@const choices = Object.entries(CHOICES[key]).slice(0, newParts ? undefined : legacyCount)}
+	{@const choices = choicesFor(key, plan.version).slice(0, newParts ? undefined : legacyCount)}
 	{@const index = choices.findIndex(([value]) => value === plan[key])}
 	<TuneSlider
 		id="ship-{key}"
@@ -467,7 +478,7 @@
 						<input type="checkbox" class="game-check-box" bind:checked={keepOverrides} />
 						<span>Keep overrides on new seeds</span>
 					</label>
-					{#if !formed && !unsupported}
+					{#if !current && !unsupported}
 						<button class="game-btn-secondary game-btn-small self-start" onclick={refit}
 							>Refit with new parts</button
 						>
@@ -522,6 +533,9 @@
 						{@render count('turrets', 'Turrets', [0, plan.turretLimit])}
 					{:else}
 						{@render choice('livery', 'Livery')}
+						{#if current}
+							{@render choice('scheme', 'Paint pattern')}
+						{/if}
 						{#if formed}
 							{@render choice('finish', 'Surface finish')}
 							{@render choice('cladding', 'Skin layout')}

@@ -7,6 +7,9 @@ import { freightBays, upperworks } from './yard';
 import { thrusters } from './thrusters';
 import { intakes } from './intakes';
 import { shellFor } from './shell';
+import { dressPod } from './dress';
+import { skinFor } from './sections';
+import type { Station } from '../prismHull';
 
 export function propulsion(plan: ShipPlan, body: Hull) {
 	const { at } = body;
@@ -57,17 +60,13 @@ export function propulsion(plan: ShipPlan, body: Hull) {
 		const y = stern + between(random, [0, 0.07]);
 		const up = plan.mount === 'pylons' ? z + 0.045 : z - 0.022;
 		const length = between(random, plan.version === '1' ? [0.36, 0.54] : [0.48, 0.65]);
-		const pod = shellFor(
-			plan,
-			[
-				[y + length, r * 0.65, up + r * 0.42, up - r * 0.44, 0.7],
-				[y + length - 0.12, r * 1.75, up + r * 1.21, up - r, 0.62],
-				[y + 0.1, r * 1.72, up + r * 1.29, up - r * 1.22, 0.65],
-				[y, r * 1.48, up + r, up - r * 0.96, 0.76]
-			],
-			x,
-			0.87
-		);
+		const podRows: Station[] = [
+			[y + length, r * 0.65, up + r * 0.42, up - r * 0.44, 0.7],
+			[y + length - 0.12, r * 1.75, up + r * 1.21, up - r, 0.62],
+			[y + 0.1, r * 1.72, up + r * 1.29, up - r * 1.22, 0.65],
+			[y, r * 1.48, up + r, up - r * 0.96, 0.76]
+		];
+		const pod = shellFor(plan, podRows, x, 0.87);
 		parts.push(
 			...wing({
 				root: {
@@ -98,6 +97,7 @@ export function propulsion(plan: ShipPlan, body: Hull) {
 				pod.panel('trim', [y + 0.033, y + 0.082], 0, [0.12, 0.88], 0.014)
 			);
 		}
+		if (Number(plan.version) >= 6) parts.push(...dressPod(plan, skinFor(plan, podRows, x, 0.87)));
 		spots.push([x, y + 0.008, up, r * 0.9]);
 	}
 	const choice = CHOICES.nozzle[plan.nozzle];
@@ -117,7 +117,9 @@ export function propulsion(plan: ShipPlan, body: Hull) {
 		const y = 0.225 - (i * 0.73) / Math.max(1, maneuvering - 1);
 		const [, w, roof, keel] = at(y);
 		const where =
-			plan.version === '5' ? body.hull.spot(y, 2, 0.73, 0) : [w, y, keel + (roof - keel) * 0.31];
+			Number(plan.version) >= 5
+				? body.hull.spot(y, 2, 0.73, 0)
+				: [w, y, keel + (roof - keel) * 0.31];
 		retroSpots.push([where[0], y, where[2], Math.min(0.021, w * 0.08), true]);
 	}
 	if (plan.meters >= 70) {

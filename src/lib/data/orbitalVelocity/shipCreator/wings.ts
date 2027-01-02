@@ -1,15 +1,17 @@
 import type { ModelPart } from '$lib/types/orbitalVelocity';
 import { between } from '$lib/orbitalVelocity/random';
 import { block, fin, MIRROR } from '../shipParts';
+import { rod } from '../workboatParts';
 import { blend, sheet, solid, type Paint, type Point } from '../solidParts';
 import type { Hull } from './hull';
 import { shipRandom, type ShipPlan } from './settings';
 
 type Profile = [span: number, aft: number, fore: number, rise: number, thick: number];
+type Foil = Exclude<ShipPlan['wings'], 'none' | 'panels'>;
 type Section = [x: number, aft: number, fore: number, z: number, thick: number];
 
 // The root is buried in the hull. Breaks in span mark spars, changes in sweep, and fold joints.
-const AIRFOILS: Record<Exclude<ShipPlan['wings'], 'none'>, Profile[]> = {
+const AIRFOILS: Record<Foil, Profile[]> = {
 	swept: [
 		[0, -0.52, 0.18, 0, 0.082],
 		[0.4, -0.54, -0.01, 0.017, 0.052],
@@ -76,7 +78,7 @@ const SPANS = {
 	gull: 0.42,
 	stub: 0.21,
 	tandem: 0.34
-} satisfies Record<Exclude<ShipPlan['wings'], 'none'>, number>;
+} satisfies Record<Foil, number>;
 
 const sectionAt = (a: Section, b: Section, share: number): Section => [
 	blend(a[0], b[0], share),
@@ -90,9 +92,11 @@ function foil(
 	profile: Profile[],
 	body: Hull,
 	spread: number,
-	detail: number
+	plan: ShipPlan
 ): { parts: ModelPart[]; tip: Section } {
 	const { at, depth } = body;
+	const { detail } = plan;
+	const fine = Number(plan.version) >= 6 && detail > 30;
 	const [, aft, fore] = profile[0];
 	const root = Math.min(at(aft)[1], at(fore)[1]) * 0.79;
 	const attach = at((aft + fore) / 2);
@@ -166,6 +170,40 @@ function foil(
 				panel('plating', 0.15, 0.88, 0.25, 0.59, 0.004, -1)
 			);
 		}
+		if (fine) {
+			const roll = shipRandom(plan.seeds.detail, `wing plates ${i}`);
+			for (let n = 0; n < 20; n++) {
+				const pick = roll();
+				const [w, l] = [0.07 + roll() * 0.09, 0.05 + roll() * 0.065];
+				if (pick > detail / 130) continue;
+				const u = 0.1 + (n % 5) * 0.165;
+				const v = 0.26 + Math.floor((n % 10) / 5) * 0.2;
+				const side = n < 10 ? 1 : -1;
+				const color = (['hull', 'plating', 'trim'] as const)[Math.floor(roll() * 3)];
+				parts.push(panel(color, u, u + w, v, v + l, 0.011, side));
+				if (roll() < 0.3)
+					for (let slat = 0; slat < 4; slat++)
+						parts.push({
+							...panel(
+								'nozzles',
+								u + w * 0.1,
+								u + w * 0.9,
+								v + l * (0.1 + slat * 0.22),
+								v + l * (0.2 + slat * 0.22),
+								0.014,
+								side
+							),
+							closeUp: true
+						});
+			}
+			for (const [color, chord] of [
+				['trim', 0.155],
+				['nozzles', 0.705]
+			] as const)
+				parts.push(panel(color, 0.02, 0.98, chord, chord + 0.016, 0.007));
+			for (const share of [0.28, 0.72])
+				parts.push(panel('plating', share, share + 0.035, 0.03, 0.2, 0.014));
+		}
 		if (detail > 52) {
 			parts.push(
 				panel('nozzles', 0.34, 0.51, 0.36, 0.4, 0.012),
@@ -176,12 +214,66 @@ function foil(
 	return { parts, tip: sections.at(-1)! };
 }
 
+/** What hangs under the wings: tanks, pods or missiles on pylons. */
+function stores(plan: ShipPlan, [x, aft, fore, z]: Section, body: Hull): ModelPart[] {
+	const random = shipRandom(plan.seeds.detail, 'under the wings');
+	const root = body.at((aft + fore) / 2)[1];
+	const room = x - root;
+	if (room < 0.13 || random() > (plan.role === 'combat' ? 0.9 : 0.5)) return [];
+	const count = plan.role === 'combat' && room > 0.24 ? 2 : 1;
+	const r = Math.min(0.022, room * 0.09);
+	const armed = plan.role === 'combat' && random() < 0.6;
+	return Array.from({ length: count }, (_, i) => {
+		const at = root + room * (count === 1 ? 0.55 : 0.34 + i * 0.36);
+		const y = blend(-0.26, (aft + fore) / 2, (at - root) / room);
+		const low = z - r * 2.6;
+		const pylon = block('plating', [at, y, z - r * 1.1], [r * 0.5, r * 4.4, r * 2.4], {
+			...MIRROR,
+			bevel: r * 0.1
+		});
+		if (armed)
+			return [
+				pylon,
+				block('plating', [at, y, low + r * 0.5], [r * 2.6, r * 3.4, r * 0.5], MIRROR),
+				...[-0.85, 0.85].flatMap((side) => [
+					rod(
+						'hull',
+						[at + side * r, y - r * 3.4, low],
+						[at + side * r, y + r * 2.6, low],
+						r * 0.5,
+						MIRROR,
+						10
+					),
+					rod(
+						'crates',
+						[at + side * r, y + r * 2.6, low],
+						[at + side * r, y + r * 4, low],
+						r * 0.5,
+						MIRROR,
+						10,
+						r * 0.06
+					),
+					block('trim', [at + side * r, y - r * 2.9, low], [r * 1.9, r * 0.8, r * 0.1], MIRROR),
+					block('trim', [at + side * r, y - r * 2.9, low], [r * 0.1, r * 0.8, r * 1.9], MIRROR)
+				])
+			];
+		return [
+			pylon,
+			rod('hull', [at, y - r * 4, low], [at, y + r * 3.4, low], r, MIRROR, 14),
+			rod('hull', [at, y + r * 3.4, low], [at, y + r * 5.4, low], r, MIRROR, 14, r * 0.15),
+			rod('trim', [at, y - r * 5.2, low], [at, y - r * 4, low], r * 0.5, MIRROR, 14, r),
+			rod('crates', [at, y + r * 1.8, low], [at, y + r * 2.3, low], r * 1.06, MIRROR, 14),
+			rod('nozzles', [at, y - r * 2.4, low], [at, y - r * 2.1, low], r * 1.05, MIRROR, 14)
+		];
+	}).flat();
+}
+
 export function airfoils(plan: ShipPlan, body: Hull): ModelPart[] {
-	if (plan.wings === 'none') return [];
+	if (plan.wings === 'none' || plan.wings === 'panels') return [];
 	const random = shipRandom(plan.seeds.hull, 'airfoil proportions');
 	const spread =
 		(SPANS[plan.wings] * body.breadth * between(random, [0.88, 1.16]) * plan.span) / 100;
-	const { parts, tip } = foil(AIRFOILS[plan.wings], body, spread, plan.detail);
+	const { parts, tip } = foil(AIRFOILS[plan.wings], body, spread, plan);
 	const [x, aft, fore, z, thick] = tip;
 	const y = blend(aft, fore, 0.54);
 	const size = plan.meters < 70 ? 0.025 : 0.017;
@@ -216,6 +308,7 @@ export function airfoils(plan: ShipPlan, body: Hull): ModelPart[] {
 			block('trim', [x - 0.015, y, z + 0.037], [0.028, (fore - aft) * 0.61, 0.012], MIRROR)
 		);
 	}
+	if (Number(plan.version) >= 6) parts.push(...stores(plan, tip, body));
 	if (plan.wings === 'tandem') {
 		parts.push(
 			...foil(
@@ -226,7 +319,7 @@ export function airfoils(plan: ShipPlan, body: Hull): ModelPart[] {
 				],
 				body,
 				spread * 0.46,
-				plan.detail
+				plan
 			).parts
 		);
 	}
