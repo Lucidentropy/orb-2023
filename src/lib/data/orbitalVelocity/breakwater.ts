@@ -53,7 +53,7 @@ const carrier = design(
 	6,
 	'Bastion’s fleet carrier, with launch lanes down both sides, drone works at both ends of its spine and an island crowded with radar to keep track of the traffic. Its middle is a citadel for four artillery turrets, two to a side, that reach across most of a system.\n\nNo other hull carries guns this size. A broadside shoves the ship that fires it sideways, and anything lighter than a Breakwater is pushed off its course, or turned right around. Here the two guns of a pair are braced back to back on one frame through the keel, and rows of small thrusters along the deck edge push against each salvo. The turrets only turn a little way, so the whole ship has to come about to bring them to bear.',
 	'Slots',
-	({ parts, box, panel, link, battery, finish }, e) => {
+	({ parts, box, panel, link, finish }, e) => {
 		const turrets: Hardpoint['at'][] = [];
 		const turning: NonNullable<ShipShape['turning']> = [];
 		const sparks: Hardpoint['at'][] = [];
@@ -414,8 +414,7 @@ const carrier = design(
 				x
 			);
 		}
-		// The two forward guns sit low in the bow face.
-		battery(0.135, 0.999, 0.067, 0.008);
+		defense(0.18, 0.84);
 		for (const [x, y] of [
 			[0.27, 0.93],
 			[0.31, 0.83],
@@ -974,7 +973,7 @@ const carrier = design(
 			turning,
 			sparks,
 			panels: 3,
-			hardpoints: { guns: built.hardpoints.guns, turrets, heavy, size: 0.009 }
+			hardpoints: { guns: [], turrets, heavy, size: 0.009 }
 		};
 	},
 	true

@@ -110,6 +110,7 @@ Tokens too, though they're drawn on the canvas: `readHudPalette` in `hud.ts` rea
 | Instrument box and its lines | `--game-hud-panel`, `--game-hud-line` | surface at 72%, highlight at 18% |
 | Around words drawn over space | `--game-hud-outline` | black at 75% |
 | Radar: ships, places, other pilots | `--game-radar-ship`, `--game-radar-object`, `--game-radar-player` | `#a9bccf`, `#6d8fb8`, `#1fffe0` |
+| Command grid: its lines, and where artillery can fire | `--game-grid`, `--game-grid-arc` | `#38e1ff`, `#ffc24d` |
 
 ## Type
 

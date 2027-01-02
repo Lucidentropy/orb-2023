@@ -658,6 +658,14 @@ export interface FightNews {
 	shots: FightShots[];
 	/** The hardpoints the pilot's own ship has fired, and the ship it has targeted. */
 	own: number[];
+	/** The spots that any of those were plotted at, by hardpoint. */
+	plotted?: [hardpoint: number, x: number, y: number][];
+	/** The side that the player has fired a broadside off. */
+	broadside?: 1 | -1;
+	/** The same as `plotted` for the ships nobody is playing, each with its place in the list. */
+	plots?: [ship: number, hardpoint: number, x: number, y: number][];
+	/** Those of them that have fired a broadside, and off which side: 1 is the right and -1 the left. */
+	broadsides?: [ship: number, side: 1 | -1][];
 	aim: string | null;
 	/** Whether the pilot can't be fought just now, as while docked or faded out. */
 	out: boolean;

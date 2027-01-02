@@ -7,6 +7,8 @@ import type { Hardpoint, OutfitId, ShipClassId } from '$lib/types/orbitalVelocit
 export interface ShipArms {
 	gun?: OutfitId[];
 	turret?: OutfitId[];
+	/** What its first pair of turrets carries, ahead of that list. */
+	bow?: OutfitId;
 	/** One for each secondary, in order. Any left over start empty. */
 	secondary?: OutfitId[];
 	/** The turret that keeps rocks off it, on one hardpoint whatever else the ship carries. */
@@ -183,7 +185,7 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		secondary: ['breaker-launcher', 'javelin-launcher', 'emp-torpedo-tube', 'repair-bot-bay']
 	},
 	dreadnought: {
-		gun: ['lance', 'railgun'],
+		bow: 'prism-turret',
 		turret: [
 			'plasma-turret',
 			'beam-turret',
@@ -197,7 +199,7 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		secondary: ['heavy-torpedo-tube', 'cruise-launcher', 'deluge-rack', 'repair-bot-bay']
 	},
 	anvil: {
-		gun: ['furnace-cannon', 'railgun'],
+		bow: 'furnace-turret',
 		turret: [
 			'furnace-turret',
 			'plasma-turret',
@@ -209,7 +211,7 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		secondary: ['heavy-torpedo-tube', 'breaker-launcher', 'scorcher-launcher', 'repair-bot-bay']
 	},
 	breakwater: {
-		gun: ['heavy-laser'],
+		bow: 'prism-turret',
 		turret: [
 			'flak-turret',
 			'point-defense',
@@ -217,11 +219,10 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 			'beam-turret',
 			'repair-turret',
 			'autocannon-turret'
-		],
-		secondary: ['interceptor-launcher', 'swarm-rack', 'mine-layer', 'repair-bot-bay']
+		]
 	},
 	spearhead: {
-		gun: ['lance', 'shadow-rail', 'plasma-cannon'],
+		bow: 'prism-turret',
 		turret: [
 			'plasma-turret',
 			'shadow-turret',
@@ -274,7 +275,7 @@ export const SHIP_ARMS: Partial<Record<ShipClassId, ShipArms>> = {
 		clearing: { outfit: 'heavy-mining-turret', turret: 5 }
 	},
 	crucible: {
-		gun: ['plasma-cannon', 'furnace-cannon'],
+		bow: 'plasma-turret',
 		turret: [
 			'plasma-turret',
 			'furnace-turret',

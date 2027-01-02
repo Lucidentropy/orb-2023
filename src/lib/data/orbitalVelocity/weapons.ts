@@ -773,7 +773,7 @@ export const WEAPONS: Record<WeaponId, Weapon> = {
 		recoil: 1.5,
 		life: 3.8,
 		speed: 1400,
-		damage: { shield: 150, hull: 340 },
+		damage: { shield: 375, hull: 850 },
 		spread: 0.004,
 		impact: 4200,
 		color: [1, 0.56, 0.22],

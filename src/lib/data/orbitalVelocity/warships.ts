@@ -732,13 +732,9 @@ export const DREADNOUGHT: ShipDesign = {
 				retros: slowing.retros,
 				bellyShade: true,
 				hardpoints: {
-					guns: [
-						...pair(0.1, tip - 0.06, 0.038),
-						...pair(0.15, tip * 0.72, 0.038),
-						...pair(0.19, tip * 0.5, 0.038),
-						...pair(0.29, 0.2, 0.03)
-					],
+					guns: [],
 					turrets: [
+						...pair(0.1, tip - 0.06, 0.038),
 						...pair(0.135, tip * 0.3, 0.07),
 						...pair(0.135, 0.12, 0.07),
 						...batteries.flatMap((y) => pair(side - 0.04, y - 0.02, 0.046)),

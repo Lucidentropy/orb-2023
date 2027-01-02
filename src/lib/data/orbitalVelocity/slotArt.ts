@@ -4,6 +4,28 @@ type Layer = [path: string, shade?: Shade];
 
 /** Drawings in shades of one color on a 48 by 48 grid, used in place of `AmmoIcon`'s plain shapes. */
 const ART = {
+	artillery: [
+		['M4 46c2-7 8-10 14-10s12 3 14 10z', 0.4],
+		['M9 38a10 10 0 0 1 20 0z', 0.7],
+		['M18 29L36 8l6 5-18 21z'],
+		['M36 8l2-2.5 6 5-2 2.5z', 0.55],
+		['M18 29L36 8l1.8 1.5L20 30.6z', 'light'],
+		['M8 3l1.5 5 5 1.5-5 1.5L8 16l-1.5-5-5-1.5 5-1.5z', 0.75]
+	],
+	broadside: [
+		['M10 3h12l4 8v26l-4 8H10l-4-8V11z', 0.4],
+		['M12 7h8l2 5v24l-2 5h-8l-2-5V12z', 0.75],
+		['M22 11h9v5h-9zM22 21.5h9v5h-9zM22 32h9v5h-9z', 0.6],
+		['M34 9l12 4.5L34 18zM34 19.5L46 24l-12 4.5zM34 30l12 4.5L34 39z'],
+		['M34 11.5l6 2-6 2zM34 22l6 2-6 2zM34 32.5l6 2-6 2z', 'light']
+	],
+	escorts: [
+		['M11 22l8 20-8-5-8 5zM37 22l8 20-8-5-8 5z', 0.5],
+		['M11 22l4 10-4 5z', 0.8],
+		['M37 22l4 10-4 5z', 0.8],
+		['M24 3l11 28-11-7-11 7z'],
+		['M24 3v21l-11 7z', 'light']
+	],
 	burst: [
 		['M24 2a22 22 0 1 1 0 44 22 22 0 0 1 0-44z', 0.35],
 		[

@@ -121,6 +121,29 @@ function readHit(value: unknown): FightHit[] {
 	];
 }
 
+function readPlotted(value: unknown): NonNullable<FightReport['plotted']> {
+	return list(value, MOST_FIRED).flatMap((one): [number, number, number][] => {
+		const [index, x, y] = list(one, 3);
+		return whole(index, 1100) && real(x) && real(y) ? [[index, x, y]] : [];
+	});
+}
+
+function readPlots(value: unknown): NonNullable<FightReport['plots']> {
+	return list(value, MOST_FIRED).flatMap((one): [number, number, number, number][] => {
+		const [ship, ...plot] = list(one, 4);
+		return whole(ship, MOST_SHARED)
+			? readPlotted([plot]).map((spot): [number, number, number, number] => [ship, ...spot])
+			: [];
+	});
+}
+
+function readBroadsides(value: unknown): NonNullable<FightReport['broadsides']> {
+	return list(value, MOST_SHARED).flatMap((one): [number, 1 | -1][] => {
+		const [ship, side] = list(one, 2);
+		return whole(ship, MOST_SHARED) && (side === 1 || side === -1) ? [[ship, side]] : [];
+	});
+}
+
 /** Checks what a browser says about its fights, as the others draw it as it comes. */
 export function readFight(value: unknown): FightReport | null {
 	if (!isObject(value) || !whole(value.list, Number.MAX_SAFE_INTEGER)) return null;
@@ -132,6 +155,13 @@ export function readFight(value: unknown): FightReport | null {
 		aim: text(value.aim) ?? null,
 		out: value.out === true
 	};
+	const plotted = readPlotted(value.plotted);
+	if (plotted.length) report.plotted = plotted;
+	if (value.broadside === 1 || value.broadside === -1) report.broadside = value.broadside;
+	const plots = readPlots(value.plots);
+	if (plots.length) report.plots = plots;
+	const broadsides = readBroadsides(value.broadsides);
+	if (broadsides.length) report.broadsides = broadsides;
 	const hits = list(value.hits, MOST_HITS).flatMap(readHit);
 	if (hits.length) report.hits = hits;
 	if (Array.isArray(value.ships)) {

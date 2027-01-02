@@ -2282,11 +2282,13 @@ export function stockFit(id: ShipClassId): ShipFit {
 		if (partner !== null && partner < i) return;
 		const list = mount === 'heavy' ? undefined : known?.[mount];
 		const pick = picked[mount]++;
-		const outfit = own ?? list?.[pick % list.length] ?? stock[mount];
+		const bow = mount === 'turret' ? known?.bow : undefined;
+		const place = bow ? pick - 1 : pick;
+		const outfit = own ?? (place < 0 ? bow : list?.[place % list.length]) ?? stock[mount];
 		const count = partner === null ? 1 : 2;
 		const mass = OUTFITS[outfit].mass * count;
 		const listed =
-			!!list && pick < list.length && room - mass >= upgradeSpace * (1 - OWN_ARMS_SPACE);
+			!!list && place < list.length && room - mass >= upgradeSpace * (1 - OWN_ARMS_SPACE);
 		if ((left[mount] < count && !listed) || mass > room) return;
 		left[mount] = Math.max(0, left[mount] - count);
 		room -= mass;

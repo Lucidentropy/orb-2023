@@ -13,6 +13,14 @@ import { sightBetween } from '$lib/data/orbitalVelocity/sizeClasses';
 import { WEAPON_MODELS } from '$lib/data/orbitalVelocity/weaponModels';
 import { rangeOf, smokeTrail, WEAPONS } from '$lib/data/orbitalVelocity/weapons';
 import { HAUL } from '$lib/orbitalVelocity/drift';
+import {
+	BROADSIDE,
+	inCone,
+	secondsTo,
+	volleyOf,
+	type Side,
+	type Volley
+} from '$lib/orbitalVelocity/fleetCommand';
 import { shortestTurn } from '$lib/orbitalVelocity/flight';
 import type {
 	Asteroid,
@@ -26,6 +34,7 @@ import type {
 import type { AsteroidRenderer } from './asteroidRenderer';
 import type { Effects } from './effects/effects';
 import { Trail } from './effects/trail';
+import type { Landing } from './incomingShells';
 import { drawBeam, drawBoom, drawFlash, drawShot } from './shotDrawing';
 import type { Stage } from './stage';
 import type { Grip, ShownWeapon } from './shipRenderer';
@@ -83,6 +92,9 @@ export interface Threat extends Place {
 	worn?: number;
 }
 
+/** A hardpoint and the spot it fired at. */
+export type PlottedShot = [hardpoint: number, x: number, y: number];
+
 /** What a missile steers for. */
 type ShotTarget = { rock: Asteroid } | { ship: string } | { threat: Threat };
 
@@ -125,6 +137,8 @@ interface Shot extends Threat {
 	/** Seconds a jammed missile still flies blind, and the way it veers meanwhile. */
 	blind?: number;
 	veer?: number;
+	/** For one plotted at a spot: where that is, and how old the shot is when it gets there. It passes over everything on the way. */
+	plot?: Place & { lands: number };
 }
 
 /** A beam, which reaches as far as it goes the moment it fires and fades soon after. */
@@ -184,6 +198,7 @@ interface Salvo {
 	next: number;
 	count: number;
 	wait: number;
+	plot: Place | null;
 }
 
 const LIT_SECONDS = 5;
@@ -339,6 +354,42 @@ export class Shots {
 	private beamHits: ShotHit[] = [];
 	/** The hardpoints that have fired since the others were last told. */
 	private untold: number[] = [];
+	/** Spots that hardpoints fire at, whatever else is around. Each is taken out once it's been fired at. */
+	plots: (Place | null)[] = [];
+	private untoldPlots: PlottedShot[] = [];
+	/** The broadside that's going on, for how many seconds, and what each turret has fired in it. */
+	private broadside: {
+		side: Side;
+		age: number;
+		fired: { count: number; wait: number }[];
+	} | null = null;
+	private untoldSide: Side | null = null;
+	/** How hard each turret hits, which is 1 outside a broadside. */
+	private forces: number[] = [];
+
+	/** The spots that were fired at since this was last asked. */
+	takePlotted(): PlottedShot[] {
+		const plotted = this.untoldPlots;
+		this.untoldPlots = [];
+		return plotted;
+	}
+
+	/** The shots on their way to a spot, and seconds until they get there. */
+	plotted(): { x: number; y: number; to: Place; left: number }[] {
+		return this.shots.flatMap(({ x, y, age, plot }) =>
+			plot ? [{ x, y, to: plot, left: plot.lands - age }] : []
+		);
+	}
+
+	/** Where the shells on their way to a spot come down. Each strays a little from it. */
+	landings(): Landing[] {
+		return this.shots.flatMap(({ x, y, vx, vy, age, plot, weapon }) => {
+			if (!plot) return [];
+			const left = Math.max(0, plot.lands - age);
+			const blast = weapon.blast ?? 0;
+			return [{ x: x + vx * left, y: y + vy * left, blast, left, flight: plot.lands }];
+		});
+	}
 
 	/** The hardpoints that have fired since this was last asked, once for each time. */
 	takeFired(): number[] {
@@ -433,6 +484,8 @@ export class Shots {
 		this.fresh = [];
 		this.puffs = [];
 		this.beamHits = [];
+		this.plots = [];
+		this.untoldPlots = [];
 	}
 
 	/**
@@ -448,6 +501,8 @@ export class Shots {
 		alone = false
 	): Mark | null {
 		const { index, weapon, facing = 0 } = mounted;
+		const plot = this.plots[index];
+		if (plot) return { x: plot.x, y: plot.y, vx: 0, vy: 0 };
 		const handling = weapon.turret ?? PLAIN_TURRET;
 		const arc = Math.min(mounted.arc ?? Math.PI, handling.arc ?? Math.PI);
 		const range = rangeOf(weapon) * 0.9;
@@ -576,6 +631,14 @@ export class Shots {
 		return off;
 	}
 
+	/** Radians between a turret and `wanted`, or the end of its arc where that's past it. */
+	private offArc({ index, weapon, facing = 0, arc = Math.PI }: MountedWeapon, wanted: number) {
+		const most = Math.min(arc, weapon.turret?.arc ?? Math.PI);
+		const ahead = shortestTurn(facing, wanted);
+		const end = facing + Math.max(-most, Math.min(most, ahead));
+		return Math.abs(shortestTurn(this.aimOf(index), end));
+	}
+
 	/** Whether a fixed gun has a ship in front of it that's worth a shot. */
 	private linedUp(from: Place, heading: number, weapon: Weapon): boolean {
 		const range = rangeOf(weapon);
@@ -643,7 +706,8 @@ export class Shots {
 			const turret = mount === 'turret' || mount === 'heavy';
 			const due = !!told?.(index);
 			if (told && !turret && !due) continue;
-			const mode = mounted.guard ? 'auto' : (this.modes[index] ?? 'manual');
+			const plot = (turret && this.plots[index]) || null;
+			const mode = mounted.guard ? 'auto' : plot ? 'manual' : (this.modes[index] ?? 'manual');
 			const mines = weapon.shot === 'mining';
 			const loaded = mode !== 'hold' && (trigger.loaded?.(mounted) ?? true);
 			const allowed = loaded && (trigger.allows?.(mounted) ?? true);
@@ -656,6 +720,7 @@ export class Shots {
 			const fires = allowed && (!works || !!weapon.pullsShips);
 			const pulled =
 				hauls ||
+				(!!plot && fires) ||
 				(fires &&
 					!mounted.guard &&
 					(!weapon.secondary
@@ -667,10 +732,14 @@ export class Shots {
 							: secondaries(index)));
 			const alone = turret && mode === 'auto' && fires && !pulled;
 			if (!turret && !pulled && !weapon.auto) continue;
+			const volley = loaded && !plot ? this.volleyFor(mounted) : null;
 			let aimed = true;
+			let caught: Mark | null = null;
 			if (turret) {
 				const stowed = mines && this.mining === false;
-				const mark = stowed ? null : this.pick(mounted, from, ship.angle, rocks, alone);
+				caught = volley && this.inBroadside(weapon, from, ship, volley.side);
+				const mark = stowed ? null : (caught ?? this.pick(mounted, from, ship.angle, rocks, alone));
+				this.forces[index] = caught ? volley!.force : 1;
 				this.held[index] = mark?.rock ?? null;
 				this.mending[index] = (weapon.mends && mark?.ship) || null;
 				const wanted = mark
@@ -678,7 +747,12 @@ export class Shots {
 					: (mounted.facing ?? 0);
 				const off = this.turn(mounted, wanted, due ? 1 : dt);
 				if (told && !(due && mark)) continue;
-				aimed = !!mark && Math.abs(off) < (weapon.turret ?? PLAIN_TURRET).aim;
+				const left = plot ? this.offArc(mounted, wanted) : Math.abs(off);
+				aimed = !!mark && left < (weapon.turret ?? PLAIN_TURRET).aim;
+				if (caught && volley?.shots && !told) {
+					if (aimed) this.joinBroadside(mounted, ship, place, rocks, volley, dt);
+					continue;
+				}
 			} else {
 				const toward = mount === 'secondary' ? this.toward(from, ship, weapon) : null;
 				const held = hauls && this.heldBy(weapon);
@@ -693,22 +767,26 @@ export class Shots {
 			if (!told) {
 				const wanted = weapon.auto
 					? loaded && this.called(from, weapon)
-					: pulled || (alone && aimed);
+					: pulled || ((alone || caught) && aimed);
 				if (!wanted || !aimed || this.reload[index] > 0) continue;
-				if (!weapon.mends && !weapon.repairs && this.untold.length < MOST_TOLD)
+				if (!weapon.mends && !weapon.repairs && this.untold.length < MOST_TOLD) {
 					this.untold.push(index);
+					if (plot) this.untoldPlots.push([index, plot.x, plot.y]);
+				}
 			}
+			if (plot) this.plots[index] = null;
 			this.reload[index] = weapon.reload * this.reloadScale;
 			const count = weapon.salvo?.count ?? 1;
-			this.launch(mounted, ship, place, rocks, 0, count);
+			this.launch(mounted, ship, place, rocks, 0, count, plot);
 			if (count > 1 && weapon.salvo)
-				this.salvos.push({ mounted, next: 1, count, wait: weapon.salvo.gap });
+				this.salvos.push({ mounted, next: 1, count, wait: weapon.salvo.gap, plot });
 		}
+		if (this.broadside && (this.broadside.age += dt) > BROADSIDE.lasts) this.broadside = null;
 		this.salvos = this.salvos.filter((salvo) => {
 			const gap = salvo.mounted.weapon.salvo?.gap ?? 0;
 			salvo.wait -= dt;
 			while (salvo.wait <= 0 && salvo.next < salvo.count) {
-				this.launch(salvo.mounted, ship, place, rocks, salvo.next++, salvo.count);
+				this.launch(salvo.mounted, ship, place, rocks, salvo.next++, salvo.count, salvo.plot);
 				salvo.wait += gap;
 			}
 			return salvo.next < salvo.count;
@@ -728,6 +806,67 @@ export class Shots {
 		}
 	}
 
+	/** Has the turrets on one side all fire at the hostile ships in their cone. */
+	startBroadside(side: Side): void {
+		this.broadside = { side, age: 0, fired: [] };
+		this.untoldSide = side;
+	}
+
+	get inBroadsideNow(): boolean {
+		return !!this.broadside;
+	}
+
+	/** The side a broadside has gone off since this was last asked. */
+	takeBroadside(): Side | null {
+		const side = this.untoldSide;
+		this.untoldSide = null;
+		return side;
+	}
+
+	/** What a turret does in the broadside that's going on, once it has joined in. */
+	private volleyFor(mounted: MountedWeapon): Volley | null {
+		if (!this.broadside) return null;
+		const volley = volleyOf(mounted, this.broadside.side);
+		return volley && this.broadside.age >= volley.starts ? volley : null;
+	}
+
+	/** The hostile ship in the broadside's cone that a turret goes for: the target, or else the largest it reaches. */
+	private inBroadside(weapon: Weapon, from: Place, ship: ShipState, side: Side): Mark | null {
+		let best: Mark | null = null;
+		let most = 0;
+		for (const { id, x, y, vx = 0, vy = 0, size, hostile } of this.ships) {
+			const worth = id === this.locked ? Infinity : size;
+			if (!hostile || worth <= most || !inCone(ship, side, Infinity, { x, y }, size)) continue;
+			if (away(from, { x, y }) - size / 2 < rangeOf(weapon) * 0.9)
+				[best, most] = [{ x, y, vx, vy, ship: id }, worth];
+		}
+		return best;
+	}
+
+	/** Fires what's due of a turret's part in the broadside. */
+	private joinBroadside(
+		mounted: MountedWeapon,
+		ship: ShipState,
+		place: (mounted: MountedWeapon, barrel: number) => Place,
+		rocks: AsteroidRenderer,
+		{ shots, gap }: Volley,
+		dt: number
+	): void {
+		const { index, weapon } = mounted;
+		const own = (this.broadside!.fired[index] ??= { count: 0, wait: dt });
+		own.wait -= dt;
+		while (own.wait <= 0 && own.count < shots) {
+			own.wait += gap;
+			own.count++;
+			if (this.untold.length < MOST_TOLD) this.untold.push(index);
+			this.reload[index] = weapon.reload * this.reloadScale;
+			const count = weapon.salvo?.count ?? 1;
+			this.launch(mounted, ship, place, rocks, 0, count);
+			if (count > 1 && weapon.salvo)
+				this.salvos.push({ mounted, next: 1, count, wait: weapon.salvo.gap, plot: null });
+		}
+	}
+
 	/** Fires one hardpoint once: shot `nth` of `count`, for those that fire several in a row. */
 	private launch(
 		mounted: MountedWeapon,
@@ -735,7 +874,8 @@ export class Shots {
 		place: (mounted: MountedWeapon, barrel: number) => Place,
 		rocks: AsteroidRenderer,
 		nth: number,
-		count: number
+		count: number,
+		plot: Place | null = null
 	): void {
 		const { index, weapon } = mounted;
 		const barrel = this.fired[index] ?? 0;
@@ -747,8 +887,11 @@ export class Shots {
 		this.flashes.push({ weapon: mounted, shot: barrel, left: FLASH_SECONDS });
 		const start = place(mounted, barrel);
 		const fan = count > 1 ? (weapon.salvo?.fan ?? 0) * (nth / (count - 1) - 0.5) : 0;
-		const aim = ship.angle + this.aimOf(index);
+		const aim = plot
+			? leadTo(start, { ...plot, vx: 0, vy: 0 }, ship, weapon.speed)
+			: ship.angle + this.aimOf(index);
 		const held = this.hauling[index] && this.heldBy(weapon);
+		const force = this.forces[index] ?? 1;
 		this.puffs.push({ ...start, weapon, angle: aim, vx: ship.vx, vy: ship.vy });
 		for (let pellet = 0; pellet < (weapon.pellets ?? 1); pellet++) {
 			const stray = (Math.random() * 2 - 1) * (weapon.spread + this.jitter);
@@ -758,7 +901,7 @@ export class Shots {
 					? this.mendTo(weapon, start, angle, this.mending[index])
 					: held
 						? this.haulTo(weapon, start, angle, held)
-						: this.reach(weapon, start, angle, rocks);
+						: this.reach(weapon, start, angle, rocks, force);
 				this.beams.push({ ...beam, index, barrel, stray });
 				continue;
 			}
@@ -777,7 +920,9 @@ export class Shots {
 			// Pellets don't all leave at quite the same speed, so they string out.
 			const pace = kick * (weapon.pellets ? 0.85 + Math.random() * 0.3 : 1);
 			const shot = this.add(weapon, start, angle + aside, ship.vx, ship.vy, pace);
+			shot.power = force;
 			if (mounted.guard) shot.guard = true;
+			if (plot) shot.plot = { ...plot, lands: secondsTo(start, plot, ship, weapon.speed) };
 		}
 	}
 
@@ -837,7 +982,7 @@ export class Shots {
 	}
 
 	/** Where a beam fired from `from` ends, and what it hits there. */
-	private reach(weapon: Weapon, from: Place, angle: number, rocks: AsteroidRenderer) {
+	private reach(weapon: Weapon, from: Place, angle: number, rocks: AsteroidRenderer, force = 1) {
 		const range = rangeOf(weapon);
 		const [ax, ay] = [Math.sin(angle), -Math.cos(angle)];
 		const rock = rocks.strike(from.x, from.y, from.x + ax * range, from.y + ay * range);
@@ -849,7 +994,7 @@ export class Shots {
 		if (ship) {
 			// Some beams are at their best up close, and others at the end of their reach.
 			const [near, most] = weapon.falloff ?? [1, 1];
-			const share = near + (most - near) * Math.min(1, away(from, end) / range);
+			const share = force * (near + (most - near) * Math.min(1, away(from, end) / range));
 			this.beamHits.push({
 				...end,
 				weapon,
@@ -1309,6 +1454,14 @@ export class Shots {
 			return false;
 		}
 		if (weapon.guidance === 'drone') return this.tend(shot, dt, hits);
+		if (shot.plot) {
+			const past = Math.max(0, shot.age - shot.plot.lands);
+			shot.x += shot.vx * (dt - past);
+			shot.y += shot.vy * (dt - past);
+			if (shot.age < shot.plot.lands) return true;
+			this.explode(shot, rocks, hits);
+			return false;
+		}
 		if (weapon.acceleration) this.steer(shot, dt, rocks);
 		if (weapon.guidance === 'bomb') {
 			const drag = Math.exp(-dt * (weapon.shot === 'mine' ? 1.6 : 0.15));

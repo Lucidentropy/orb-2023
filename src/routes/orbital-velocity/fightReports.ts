@@ -22,8 +22,10 @@ export class FightReports {
 		out: boolean
 	): FightReport | undefined {
 		if (now - this.sentAt < REPORT_MS) return undefined;
-		const { ships, moves, shots: fired } = combat.report();
+		const { ships, moves, shots: fired, plots, broadsides } = combat.report();
 		const own = shots.takeFired();
+		const plotted = shots.takePlotted();
+		const broadside = shots.takeBroadside();
 		const hits = combat.takeHits();
 		const listed = JSON.stringify(ships);
 		const changed = listed !== (this.listed || '[]');
@@ -43,6 +45,10 @@ export class FightReports {
 			moves,
 			shots: fired,
 			own,
+			...(plotted.length ? { plotted } : {}),
+			...(broadside ? { broadside } : {}),
+			...(plots.length ? { plots } : {}),
+			...(broadsides.length ? { broadsides } : {}),
 			aim,
 			out
 		};
@@ -52,6 +58,8 @@ export class FightReports {
 	forget(combat: NpcCombat, shots: Shots): void {
 		this.listed = '';
 		shots.takeFired();
+		shots.takePlotted();
+		shots.takeBroadside();
 		combat.takeHits();
 	}
 }

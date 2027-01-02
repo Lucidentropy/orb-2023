@@ -62,6 +62,7 @@ const anvilDesign = design(
 		// The bow: a ram with a furnace mouth, and a stair of gun decks falling away on each side of it.
 		casting(k, RAM, [1, 1, 6]);
 		forge(k, [0.54, 0.84], 0.131, 0.024);
+		station(0.09, 0.76, 0.12, 0.018);
 		for (let i = 0; i < STEPS; i++) {
 			const [edge, face] = [0.15 + i * 0.04, 0.86 - i * 0.075];
 			const [low, high] = [-0.1 + i * 0.008, 0.105 - i * 0.014];

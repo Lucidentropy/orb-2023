@@ -30,6 +30,9 @@ const FREE = { farthest: 0.03, closest: 12 };
 export const wheelFactor = ({ deltaY, deltaMode }: WheelEvent): number =>
 	Math.exp(-deltaY * UNIT_PIXELS[deltaMode] * SPEED);
 
+/** Seconds the view takes to pull back from the ship for the command grid, and to come back. */
+const PULL_BACK = 0.8;
+
 /** The next step from one zoom to another, which gets there at once with reduced motion. */
 export function easeZoom(now: number, goal: number, dt: number, ease = EASE): number {
 	const left = Math.log(goal / now);
@@ -51,12 +54,29 @@ export class Zoom {
 	private sinceWheel = Infinity;
 	/** A zoom that has nothing to do with the ship, or null to go by the ship's. */
 	private held: number | null = null;
+	/** What zoom the view is pulled back to, and how much of the way there it is, 0 to 1. */
+	private far = 1;
+	private pulled = 0;
 
 	/** `free` lets the wheel go past the limits, as in the Sandbox. */
 	constructor(private free = false) {}
 
 	get now(): number {
-		return this.flight * this.closeUp;
+		const near = this.flight * this.closeUp;
+		const share = this.pulled ** 2 * (3 - 2 * this.pulled);
+		return near * (this.far / near) ** share;
+	}
+
+	/** How much of the way to where `pullBack` wants it the view is, 0 to 1. */
+	get away(): number {
+		return this.pulled;
+	}
+
+	/** Pulls the view back to a zoom past what the wheel can do, or with null brings it back to the pilot's own. */
+	pullBack(far: number | null, dt: number): void {
+		if (far) this.far = far;
+		const step = isCalm() ? 1 : dt / PULL_BACK;
+		this.pulled = Math.max(0, Math.min(1, this.pulled + (far ? step : -step)));
 	}
 
 	/** A temporary camera move layered over the pilot's selected zoom. */

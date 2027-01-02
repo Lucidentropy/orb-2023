@@ -1,8 +1,10 @@
+import { commandKitOf } from '$lib/data/orbitalVelocity/commandKits';
+import { GRID_REACH } from '$lib/orbitalVelocity/fleetCommand';
 import type { MountedWeapon } from '$lib/data/orbitalVelocity/outfits';
 import { flownStats, SHIPS } from '$lib/data/orbitalVelocity/ships';
 import { SYSTEM_RADIUS } from '$lib/data/orbitalVelocity/space';
 import { rangeOf } from '$lib/data/orbitalVelocity/weapons';
-import { fly, keepInSystem, shortestTurn } from '$lib/orbitalVelocity/flight';
+import { brake, fly, keepInSystem, shortestTurn } from '$lib/orbitalVelocity/flight';
 import { keepPlace } from '$lib/orbitalVelocity/formation';
 import type { ShipClass, ShipState, ShipStats } from '$lib/types/orbitalVelocity';
 import { useOf } from './npcWeapons';
@@ -118,6 +120,8 @@ export class NpcPilot {
 	private readonly whole: ShipStats;
 	/** How far from the middle of the system it can go. */
 	systemRadius = SYSTEM_RADIUS;
+	/** Whether it stays where it is, with its side to its target, as a fleet carrier does to fire its artillery. */
+	stands = false;
 
 	constructor(
 		shipClass: ShipState['shipClass'],
@@ -226,6 +230,12 @@ export class NpcPilot {
 		const [ux, uy] = [dx / distance, dy / distance];
 		const aim = this.aimAt(ship, quarry);
 		if (this.tactic === 'run') return this.flee(ship, quarry, dt, time);
+		if (this.stands) {
+			ship.thrust = false;
+			brake(ship, this.stats.acceleration, dt);
+			turnTo(ship, this.sideOn(ship, aim), this.stats, dt);
+			return;
+		}
 		if (this.tactic === 'dogfight' || this.tactic === 'swarm')
 			return this.dogfight(ship, quarry, edge, ux, uy, aim, dt);
 		if (this.tactic === 'stalk' && (quarry.turnRate ?? 0) < STALKS_UNDER)
@@ -241,8 +251,14 @@ export class NpcPilot {
 		if (gap < 0) [vx, vy] = this.inward(ship, vx, vy);
 		const broadside =
 			this.tactic === 'circle' && (!this.armament.guns || firesBroadside(SHIPS[ship.shipClass]));
-		this.seek(ship, vx, vy, broadside ? null : aim, dt);
+		const captain = !!commandKitOf(ship.shipClass) && edge < GRID_REACH;
+		const face = captain ? this.sideOn(ship, aim) : broadside ? null : aim;
+		this.seek(ship, vx, vy, face, dt);
 	}
+
+	/** The heading that puts a target off the side it's closer to, where artillery and broadsides can hit it. */
+	private sideOn = (ship: ShipState, aim: number) =>
+		aim - (shortestTurn(ship.angle, aim) < 0 ? -1 : 1) * (Math.PI / 2);
 
 	/** Swings around to right behind a target, matches its speed and keeps its guns on it from there. */
 	private stalk(ship: ShipState, quarry: Quarry, aim: number, dt: number): void {

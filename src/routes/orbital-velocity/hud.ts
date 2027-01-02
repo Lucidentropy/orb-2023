@@ -51,6 +51,9 @@ export interface HudPalette {
 	/** The name of a special captain. */
 	captain: string;
 	elite: string;
+	/** The command grid's lines, and where its artillery can fire. */
+	grid: string;
+	gridArc: string;
 }
 
 const TOKENS: Record<keyof HudPalette, [string, string]> = {
@@ -78,7 +81,9 @@ const TOKENS: Record<keyof HudPalette, [string, string]> = {
 	radarObject: ['--game-radar-object', '#6d8fb8'],
 	radarPlayer: ['--game-radar-player', '#1fffe0'],
 	captain: ['--game-captain', '#9d9bff'],
-	elite: ['--game-elite', '#ff86cf']
+	elite: ['--game-elite', '#ff86cf'],
+	grid: ['--game-grid', '#38e1ff'],
+	gridArc: ['--game-grid-arc', '#ffc24d']
 };
 
 /**

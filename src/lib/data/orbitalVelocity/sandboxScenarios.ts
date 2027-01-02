@@ -616,6 +616,34 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'fleet-command',
+		group: 'Fighting',
+		label: 'Command grid',
+		about:
+			'You command a Breakwater with two escorts, and pirates are coming in from both sides. Space opens the command grid, and so do keys 1 to 4, each with its own order. The ship comes to a stop while it’s open. Artillery (1): click inside a gold arc to drop a salvo on that spot, ahead of where a ship is going. Broadside (2): click a side once pirates are in its cone. Drones (3) and Escorts (4): click a pirate to attack it or empty space to guard it. Clicking your own ship with Drones launches them, calls them close or docks them. Drag to move the view, turn the wheel until the whole system shows, and right-click to turn the ship. The turrets fire by themselves at pirates, but never at the blue Shuttlecraft. Space or Esc goes back.',
+		commands: [
+			{ do: 'pilot', escorts: [{ ship: 'corvette' }, { ship: 'corvette' }] },
+			{ do: 'player', ship: 'breakwater', ...START },
+			{ do: 'spawn', ship: 'shuttle', faction: null, stance: 'idle', bearing: 30, distance: 1300 },
+			{ do: 'spawn', ship: 'cruiser', faction: 'pirates', stance: 'attack', bearing: 90, distance: 4200 },
+			{ do: 'spawn', ship: 'corvette', count: 2, faction: 'pirates', stance: 'attack', bearing: 110, distance: 3600 },
+			{ do: 'spawn', ship: 'destroyer', faction: 'pirates', stance: 'attack', bearing: 270, distance: 4200 },
+			{ do: 'spawn', ship: 'fighter', count: 4, faction: 'pirates', stance: 'attack', bearing: 250, distance: 3600 }
+		]
+	},
+	{
+		id: 'hostile-breakwater',
+		group: 'Fighting',
+		label: 'Fight a Breakwater',
+		about:
+			'You fly a Cruiser against a pirate Breakwater. From far off it stops and plots artillery ahead of where you’re going. Red circles show where the shells will land, and fill up until they do. A Cruiser at full speed is too slow to get out of one that’s right ahead of it, so keep changing course. Two salvos that hit finish a Cruiser. Up close it turns its side to you and fires a broadside, then needs 20 seconds for the next. Its drones come after you, and stay by it once you’re close or its shield is low.',
+		commands: [
+			{ do: 'pilot', escorts: [] },
+			{ do: 'player', ship: 'cruiser', ...START },
+			{ do: 'spawn', ship: 'breakwater', faction: 'pirates', stance: 'attack', bearing: 0, distance: 4200 }
+		]
+	},
+	{
 		id: 'tow-mission',
 		group: 'Careers',
 		subgroup: 'Mining & Salvage',

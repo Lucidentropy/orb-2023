@@ -76,11 +76,14 @@ export class OtherShots {
 			});
 	}
 
-	heard(id: string, { own, aim }: FightNews): void {
+	heard(id: string, { own, aim, plotted, broadside }: FightNews): void {
 		const gunner = this.gunners.get(id);
 		if (!gunner) return;
 		gunner.aim = aim;
 		gunner.orders.add(own);
+		if (broadside) gunner.shots.startBroadside(broadside);
+		for (const index of own) gunner.shots.plots[index] = null;
+		for (const [index, x, y] of plotted ?? []) gunner.shots.plots[index] = { x, y };
 	}
 
 	/** The weapons to draw on a player's ship, turned as they are. */

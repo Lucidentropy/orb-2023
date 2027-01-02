@@ -725,15 +725,9 @@ export const SPEARHEAD: ShipDesign = {
 				retros: slowing.retros,
 				bellyShade: true,
 				hardpoints: {
-					guns: [
-						...pair(0.03, 0.9, 0.03),
-						...pair(0.06, 0.8, 0.03),
-						...pair(0.09, 0.7, 0.03),
-						...pair(0.12, 0.6, 0.03),
-						...pair(0.15, 0.5, 0.03),
-						...pair(0.18, 0.4, 0.03)
-					],
+					guns: [],
 					turrets: [
+						...pair(0.06, 0.8, 0.03),
 						...batteries.flatMap((y) => pair(spearEdge(y) - 0.05, y, 0.05)),
 						...pair(0.16, -0.5, 0.05 + rise),
 						...pair(0.16, -0.3, 0.05 + rise),

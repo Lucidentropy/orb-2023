@@ -274,6 +274,7 @@
 		type AmmoId
 	} from '$lib/data/orbitalVelocity/ammo';
 	import { placeAdded } from '$lib/data/orbitalVelocity/addedObjects';
+	import { drawIncoming, incomingFrom, threatens, type Incoming } from './incomingShells';
 	import type { SandboxCounts } from './SandboxPanel.svelte';
 	import { Arrivals } from './arrivals';
 	import { HelmetPictures } from './helmetPictures';
@@ -637,6 +638,10 @@
 	import { FightReports } from './fightReports';
 	import { OtherShots } from './otherShots';
 	import { OutOfTouch } from './outOfTouch';
+	import { commandKitOf, type CommandAbility } from '$lib/data/orbitalVelocity/commandKits';
+	import CommandBar from './CommandBar.svelte';
+	import { CommandGrid, type GridInfo } from './commandGrid.svelte';
+	import { CommandGridView } from './commandGridView';
 
 	const SEND_MS = 66;
 	const IDLE_SEND_MS = 1000;
@@ -1273,6 +1278,29 @@
 	let wake: { at: number; ship: ShipState }[] = [];
 	const combat = new NpcCombat();
 	const otherShots = new OtherShots();
+	/** Whether Space opens the command grid on the ship being flown, rather than firing. */
+	let commander = $derived(commandKitOf(shipClass));
+	const commandGrid = new CommandGrid({
+		combat,
+		shots,
+		nameOf,
+		reply,
+		sendEscorts(id) {
+			const ship = shown.find(([other]) => other === id)?.[1];
+			if (!ship || !combat.sendAfter(id, ship, factions.get(id))) return false;
+			escortOrder = 'engage';
+			return true;
+		},
+		guardSpot(spot) {
+			if (!combat.guardSpot(spot)) return false;
+			escortOrder = 'engage';
+			return true;
+		},
+		deployCraft,
+		infoOf: gridInfo,
+		systemReach: () => systemRadius(system)
+	});
+	const commandGridView = new CommandGridView();
 	/** The other players who can't be fought just now, as while docked. */
 	const outOfFights = new Set<string>();
 	const hunted = untrack(() => new Hunted(rights.admin));
@@ -1338,7 +1366,7 @@
 		!port &&
 			!inHyperspace &&
 			!menuOpen &&
-			(gearShip || minesAside || !!kit || secondaries.length > 0 || !!wingOf(shipClass).most)
+			(gearShip || minesAside || !!kit || !!commander || secondaries.length > 0 || !!wingOf(shipClass).most)
 	);
 	$effect(() => {
 		if (!slotsShown) return;
@@ -1347,8 +1375,10 @@
 				? abilities.tiles(cloak.on, condition.shield, (outfit) =>
 						shots.readyOf(ownShip.mounts.indexOf(outfit), WEAPONS[OUTFITS[outfit].weapon!])
 					)
-				: secondaries.map(slotNow);
-			craftNow = combat.craftNow();
+				: commander
+					? commandGrid.tiles()
+					: secondaries.map(slotNow);
+			craftNow = commander ? null : combat.craftNow();
 			slotsDead = condition.derelict;
 		};
 		take();
@@ -1875,12 +1905,56 @@
 		else reply(gearOn ? 'Salvage gear on' : 'Salvage gear off and stowed');
 	}
 
-	/** Takes Space for the salvage gear, and stows it when the ship can't use it. */
+	/** Opens the grid that a fleet carrier is commanded from, or goes back to the ship. */
+	function toggleGrid() {
+		if (!commander || port || jump || death) return;
+		if (condition.derelict) return reply(NO_POWER);
+		held = null;
+		if (!commandGrid.open) {
+			stopOnward();
+			takeOver();
+			autopilot = null;
+		}
+		commandGrid.toggle();
+	}
+
+	/** Picks what the mouse orders on the command grid, and opens it. */
+	function pickOrder(ability: CommandAbility) {
+		if (port || jump || death) return;
+		if (condition.derelict) return reply(NO_POWER);
+		commandGrid.tool = ability;
+		if (!commandGrid.open) toggleGrid();
+	}
+
+	/** What the command grid says about a ship. */
+	function gridInfo(id: string, ship: ShipState): GridInfo {
+		const down = combat.downOf(id);
+		const after = combat.targetOf(id);
+		const doing = down
+			? DOWN_LABELS[down]
+			: combat.isRunning(id)
+				? 'Running'
+				: after === myId
+					? 'Attacking you'
+					: after
+						? `Attacking ${nameOf(after)}`
+						: '';
+		const { shield, hull } = combat.conditionOf(id) ?? {
+			shield: SHIPS[ship.shipClass].specs.shield ? 1 : 0,
+			hull: 1
+		};
+		const kind = SHIPS[ship.shipClass].name;
+		return { name: nameOf(id), known: knownAs(id), kind, shield, hull, doing };
+	}
+
+	/** Takes Space for the salvage gear or the command grid, and puts them away when the ship can't use them. */
 	function stepGear(idle: boolean) {
 		const pressed = gearPressed || (keys.fire && !gearHeld);
 		gearPressed = false;
 		gearHeld = keys.fire;
 		if (gearShip && !cycling && pressed) toggleGear();
+		if (commander && !cycling && pressed) toggleGrid();
+		if (!commander || idle || death) commandGrid.leave();
 		if (!(gearShip || minesAside) || idle || cloak.on) gearOn = false;
 		if (gearOn) ships.geared.add(myId);
 		else ships.geared.delete(myId);
@@ -2171,6 +2245,8 @@
 	let focus: { x: number; y: number } | null = null;
 	/** From the own ship to the middle of the view. */
 	const shift = { x: 0, y: 0 };
+	/** Where the command grid was grabbed on screen to move it, and how far it had been moved by then. */
+	let panFrom: { x: number; y: number; pan: { x: number; y: number } } | null = null;
 	/** What the view follows: the ship, or its escape pod once that's away. */
 	const eye = (): ShipState => death?.pod ?? me;
 	const zoom = new Zoom(untrack(() => sandbox));
@@ -2184,9 +2260,11 @@
 		const flying = steering() || autopilot || follow;
 		if (sandbox && focus && (flying || death)) zoom.hold(null);
 		if ((panel !== 'system' && !sandbox) || jump || flying || death) focus = null;
-		const [x, y] = focus ? [focus.x - eye().x, focus.y - eye().y] : [0, 0];
+		const { pan } = commandGrid;
+		const spot = focus ? { x: focus.x - eye().x, y: focus.y - eye().y } : { x: 0, y: 0 };
+		const { x, y } = commandGrid.open ? pan : spot;
 		const left = Math.hypot(x - shift.x, y - shift.y);
-		const part = jump || isCalm() || left < 0.5 ? 1 : 1 - Math.exp(-dt / 0.12);
+		const part = jump || isCalm() || panFrom || left < 0.5 ? 1 : 1 - Math.exp(-dt / 0.12);
 		shift.x += (x - shift.x) * part;
 		shift.y += (y - shift.y) * part;
 	}
@@ -2207,6 +2285,7 @@
 	}
 
 	function turnWheel(event: WheelEvent) {
+		if (commandGrid.open) return commandGrid.wheel(event);
 		if (chaseFrame) {
 			chaseDistance = Math.max(0.72, Math.min(2.8, chaseDistance / wheelFactor(event)));
 			return;
@@ -2265,6 +2344,10 @@
 		stopOnward();
 		if (port || jump || casting || event.button !== 0) return;
 		const { offsetX, offsetY } = event;
+		if (commandGrid.open) {
+			panFrom = { x: offsetX, y: offsetY, pan: commandGrid.pan };
+			return;
+		}
 		if (speakerAt(offsetX, offsetY) || onBobber(offsetX, offsetY)) return;
 		if (panel !== 'system' && beaconAt(offsetX, offsetY)) return;
 		if (panel !== 'system') {
@@ -2291,6 +2374,13 @@
 	function moveDrag({ offsetX, offsetY, pointerType }: PointerEvent) {
 		pointer = pointerType === 'mouse' ? { x: offsetX, y: offsetY } : null;
 		if (held) Object.assign(held, pointer);
+		if (panFrom) {
+			const [x, y] = [offsetX - panFrom.x, offsetY - panFrom.y];
+			if (!dragged && Math.hypot(x, y) < DRAG_START) return;
+			dragged = true;
+			const { pan } = panFrom;
+			return commandGrid.panTo({ x: pan.x - x / zoom.now, y: pan.y - y / zoom.now });
+		}
 		if (!drag) return;
 		drag.pointerX = offsetX;
 		drag.pointerY = offsetY;
@@ -2309,6 +2399,7 @@
 		followPointer();
 		drag = null;
 		held = null;
+		panFrom = null;
 	}
 
 	/** Keeps the dragged object under the pointer, even while the ship drifts. */
@@ -2347,6 +2438,12 @@
 
 	function onClick(event: MouseEvent) {
 		if (port || dragged || inHyperspace) return;
+		if (commandGrid.open) {
+			const spot = toSystem(event.offsetX, event.offsetY);
+			const ship = commandGrid.shipAt(spot, zoom.now);
+			if (ship) aimAtShip(ship.id);
+			return commandGrid.click(spot, zoom.now);
+		}
 		if (casting) return castLine(toSystem(event.offsetX, event.offsetY));
 		const speaker = speakerAt(event.offsetX, event.offsetY);
 		if (speaker) return aimAtSpeaker(speaker);
@@ -2368,7 +2465,7 @@
 	}
 
 	function onDoubleClick(event: MouseEvent) {
-		if (speakerAt(event.offsetX, event.offsetY)) return;
+		if (commandGrid.open || speakerAt(event.offsetX, event.offsetY)) return;
 		const object = objectUnder(event);
 		if (object && panel !== 'system' && options.current.clickToFly) flyTo(object);
 	}
@@ -2552,7 +2649,7 @@
 
 	function watchOnward() {
 		if (!onward) return;
-		if (steering() || (keys.fire && !gearShip) || keys.boost) stopOnward();
+		if (steering() || (keys.fire && !gearShip && !commander) || keys.boost) stopOnward();
 		else if (!jump) jumpOn();
 	}
 
@@ -2643,6 +2740,8 @@
 	/** A number key or its tile goes down or up. Holding one goes on firing. */
 	function pressSlot(slot: number, down: boolean) {
 		if (kit) return pressAbility(slot, down);
+		const order = commander?.abilities[slot];
+		if (order) return void (down && pickOrder(order));
 		if (slot === CRAFT_SLOT) return pressCraft(down);
 		if (!down) {
 			slotsHeld[slot] = false;
@@ -2912,7 +3011,7 @@
 		const heat = heatEffects(condition.heat);
 		const idle = away || condition.derelict || ails.offline || combat.spectated;
 		stepGear(idle);
-		const firing = keys.fire && (!gearShip || cycling);
+		const firing = keys.fire && ((!gearShip && !commander) || cycling);
 		const weapons = idle ? [] : armed;
 		shots.reloadScale = (partEffects(condition.parts).reload * heat.reload) / (1 + bonus('reload'));
 		shots.jitter = ails.scrambled * SCRAMBLED_AIM;
@@ -2931,7 +3030,7 @@
 			jump = null;
 			notify('The jump drive is being held. Jump called off', 'alert');
 		}
-		shots.modes = cycler ? [] : fireModes;
+		shots.modes = cycler ? [] : commander && !cloak.on ? commandGrid.modes(fireModes, armed) : fireModes;
 		shots.mining = cycler ? null : gearShip ? gearOn : gearOn || null;
 		const clearing = clearingTurret(ownShip.shipClass);
 		const clears =
@@ -2994,9 +3093,18 @@
 		if (firing || launching) leftAloneUntil = 0;
 		if (cloak.on && (firing || launching)) dropCloak('Firing gives you away');
 		shots.dim(dt);
+		const commanding = commander && !idle && !cycler;
+		if (commanding) {
+			const seen = around.filter(([id]) => !unseen(id));
+			commandGrid.ready(me, weapons, seen, (mounted) => magazine.loaded(mounted), dt);
+		}
 		shots.fire(me, weapons, trigger, dt, scene.asteroids, (weapon, shot) =>
 			ships.muzzle(myId, me, weapon, shot)
 		);
+		if (commanding && commandGrid.settle()) {
+			leftAloneUntil = 0;
+			if (cloak.on) dropCloak('Firing gives you away');
+		}
 		slotsTapped.length = 0;
 		if (!cycler) {
 			for (const index of magazine.watch(shots, weapons, dt, heat.power * (1 + bonus('power')))) {
@@ -5251,6 +5359,11 @@
 			return;
 		}
 		if (jump) return;
+		if (commandGrid.open) {
+			autopilot = null;
+			takeOver();
+			return commandGrid.face(toSystem(event.offsetX, event.offsetY));
+		}
 		const { offsetX: x, offsetY: y } = event;
 		const place = toSystem(x, y);
 		const onShip =
@@ -9663,6 +9776,7 @@
 		} else if (mapOpen) toggleMap();
 		else if (casting) casting = false;
 		else if (localMapOpen) toggleLocalMap();
+		else if (!menuOpen && commandGrid.open) commandGrid.open = false;
 		else if (!menuOpen && intro) openMenu();
 		else if (!menuOpen && locked) openMenu();
 		else if (!menuOpen && port && portView !== 'port') portView = 'port';
@@ -10389,6 +10503,9 @@
 		const leadTo = byHand ? null : heldPlace();
 		if (byHand || leadTo) autopilot = null;
 		if (byHand || leadTo || boosting) takeOver();
+		if (stick || keys.left || keys.right || keys.reverse || leadTo || autopilot || follow)
+			commandGrid.facing = null;
+		me.angle += commandGrid.turn(me.angle, turnRate * dt);
 		if (keys.left) me.angle -= turnRate * dt;
 		if (keys.right) me.angle += turnRate * dt;
 		let going = false;
@@ -10458,6 +10575,7 @@
 			const kept = dissonance.drag(dt);
 			me.vx *= kept;
 			me.vy *= kept;
+			if (commandGrid.open) brake(me, acceleration, dt);
 		}
 		const push = abilities.rocketing
 			? ROCKET
@@ -10998,7 +11116,7 @@
 			jobPorts,
 			me: eye(),
 			reach: radarReach * arrayPower(),
-			far: RADAR_REACH * arrayPower(),
+			far: commander?.seesAll ? Infinity : RADAR_REACH * arrayPower(),
 			trail: senses('wakes') ? SENSOR_STRENGTHS.wakes : undefined,
 			ahead: senses('vectors') ? SENSOR_STRENGTHS.vectors : undefined,
 			missiles: senses('missiles') ? combat.threats() : [],
@@ -11084,6 +11202,8 @@
 		crates.draw(ctx, onScreen, scaleAt, highlight, letters, named, targetCrate);
 	}
 
+	let incoming: Incoming[] = [];
+
 	/** Arrows at the edges of the view toward hostile ships, players and the target, and to the middle of the system from far out. */
 	function pointOutOfView(
 		ctx: CanvasRenderingContext2D,
@@ -11113,7 +11233,9 @@
 			.filter(
 				([id, ship]) =>
 					!unseen(id) &&
-					(!traders.has(id) || ((combat.isHostile(id) || id === targetShip) && canTarget(ship)))
+					(!traders.has(id) ||
+						(commandGrid.open && canTarget(ship)) ||
+						((combat.isHostile(id) || id === targetShip) && canTarget(ship)))
 			)
 			.map(([id, ship]) => {
 				const up = nameColor(palette, knownAs(id)) ?? palette.highlight;
@@ -11133,6 +11255,9 @@
 		const targetsMiddle = target && Math.hypot(target.x, target.y) < target.radius;
 		if (Math.hypot(me.x, me.y) > CENTER_ARROW_FROM && !targetsMiddle)
 			places.push({ ...markOf({ x: 0, y: 0 }, 0, false, palette.ink), label: 'Center' });
+		for (const one of incoming)
+			if (threatens(one, me, lengthOf(me)))
+				places.push({ ...markOf(one, 0, false, palette.low), label: 'Shells' });
 		if (!places.length) return;
 		const boxes = [...covers, events.area, radio.area].filter((box) => box !== null);
 		drawEdgeMarkers(ctx, places, view, boxes, palette);
@@ -11566,6 +11691,7 @@
 			moveCamera(real);
 			const w = canvas.clientWidth;
 			const h = canvas.clientHeight;
+			zoom.pullBack(commandGrid.open ? commandGrid.zoomFor(w, h, real) : null, real);
 			zoom.step(real, statsOf(ownShip).length);
 			const jumpCloseUp = jump && !jump.calm && !jump.gated && jump.phase !== 'arrive';
 			zoom.frameShip(
@@ -11622,6 +11748,7 @@
 			if (!held) {
 				chaseFrame =
 					chase &&
+					!zoom.away &&
 					w > 0 &&
 					h > 0 &&
 					loading === null &&
@@ -11802,6 +11929,38 @@
 			marks.fillStyle = palette.highlight;
 			marks.font = `16px ${palette.letters}`;
 			marks.textAlign = 'center';
+			if (zoom.away && !inPort && !jump && !inHyperspace && !resting) {
+				const at = pointer && commandGrid.open ? toSystem(pointer.x, pointer.y) : null;
+				commandGridView.draw(marks, commandGrid, shots.plotted(), {
+					width: w,
+					height: h,
+					zoom: near,
+					room: {
+						width: w - radarSize(w) - HUD_GAP * 2,
+						height: h - (boxed ? 8 : barHeight) - slotsHeight
+					},
+					shown: zoom.away,
+					onScreen,
+					palette,
+					ship: me,
+					length: lengthOf(me),
+					aim: at && commandGrid.aim(at, near),
+					target: targetShip,
+					under: (at && commandGrid.shipAt(at, near)?.id) ?? null,
+					seconds: now / 1000,
+					calm: isCalm()
+				});
+			}
+			incoming = inHyperspace || inPort || death ? [] : incomingFrom(combat.landings());
+			drawIncoming(marks, incoming, {
+				width: w,
+				height: h,
+				onScreen,
+				scaleAt,
+				tilted: !!camera,
+				calm: isCalm(),
+				palette
+			});
 			const distorted = !isCalm() && !inPort && malfunctions.distortion > 0;
 			const view = { width: w, height: h };
 			const heard = (name: string) => (distorted ? malfunctions.scramble(name) : name);
@@ -12100,7 +12259,7 @@
 					},
 					true
 				);
-				if (unseen(id)) continue;
+				if (unseen(id) || zoom.away > 0.5) continue;
 				const hostile = combat.isHostile(id);
 				const down = combat.downOf(id);
 				const player = !traders.has(id);
@@ -12519,7 +12678,7 @@
 			class={[
 				'absolute inset-0 block h-full w-full touch-manipulation outline-none',
 				options.current.pixelated && '[image-rendering:pixelated]',
-				casting
+				casting || commandGrid.open
 					? 'cursor-crosshair'
 					: onMessage
 						? 'cursor-pointer'
@@ -12529,8 +12688,8 @@
 			onpointerdown={startDrag}
 			onpointermove={moveDrag}
 			onpointerup={endDrag}
-			onpointercancel={() => (drag = held = null)}
-			onpointerleave={() => (pointer = null)}
+			onpointercancel={() => (drag = held = panFrom = null)}
+			onpointerleave={() => (pointer = panFrom = null)}
 			ondblclick={onDoubleClick}
 			oncontextmenu={openSpaceMenu}
 			onwheel={onWheel}
@@ -12667,6 +12826,13 @@
 				class="pointer-events-none absolute inset-x-0"
 				style:bottom="{boxed ? 8 : barHeight}px"
 			>
+				{#if commander}
+					<CommandBar
+						open={commandGrid.open}
+						dead={slotsDead}
+						ontoggle={() => press(toggleGrid)}
+					/>
+				{/if}
 				<SecondaryBar
 					dead={slotsDead}
 					glitches={!isCalm()}
@@ -13428,7 +13594,9 @@
 		<div class={['flex flex-wrap gap-2 select-none sm:hidden', port && 'hidden']}>
 			<button class="game-btn-secondary" {@attach hold('fire')}
 				>{!gearShip
-					? 'Fire'
+					? commander
+						? 'Grid'
+						: 'Fire'
 					: gearMines
 						? gearOn
 							? 'Stop mining'

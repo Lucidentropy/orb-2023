@@ -522,7 +522,7 @@ export const FLIGHT_MANUAL: { title: string; chapters: ManualChapter[] }[] = [
 						{
 							title: 'Fire your weapons',
 							input: ['Space', '1–4'],
-							text: 'Point fixed guns at the target and hold Space. Turrets aim for you. Use slots 1 through 4 for fitted missiles and other secondary equipment. Miner class ships have no guns, only a small defense turret that fires by itself.'
+							text: 'Point fixed guns at the target and hold Space. Turrets aim for you. Use slots 1 through 4 for fitted missiles and other secondary equipment. Miner class ships have no guns, only a small defense turret that fires by itself. A Breakwater has only turrets, which fire by themselves. Space opens its command grid and brings the ship to a stop, and there slots 1 through 4 order artillery, a broadside, drones and escorts. When one fires artillery at you, red circles show where the shells will land.'
 						},
 						{
 							title: 'Stop firing and board',
