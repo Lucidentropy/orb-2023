@@ -179,8 +179,8 @@
 			"version": "pjpoh2"
 		},
 		"admiral-merrow": {
-			"key": "1wyabtw",
-			"version": "1k07c5m"
+			"key": "1j50q00",
+			"version": "1yvynci"
 		},
 		"aunt-verity": {
 			"key": "9sxj8o",
@@ -861,8 +861,8 @@
 			}
 		},
 		"dreadnought": {
-			"key": "18kjmum",
-			"version": "uvn1kc",
+			"key": "1doglxm",
+			"version": "fwook1",
 			"reach": {
 				"left": 492.5,
 				"right": 440,
@@ -876,8 +876,8 @@
 			}
 		},
 		"anvil": {
-			"key": "v7o8w9",
-			"version": "g2pqd7",
+			"key": "1271cd4",
+			"version": "byxz2l",
 			"reach": {
 				"left": 502.5,
 				"right": 415,
@@ -891,12 +891,12 @@
 			}
 		},
 		"breakwater": {
-			"key": "16uhx21",
-			"version": "lc5o3s",
+			"key": "ur6aza",
+			"version": "hytzhd",
 			"reach": {
 				"left": 520.8,
 				"right": 540.3999999999999,
-				"top": 330.40000000000003,
+				"top": 327.6,
 				"bottom": 254.79999999999995
 			},
 			"stand": {
@@ -906,8 +906,8 @@
 			}
 		},
 		"spearhead": {
-			"key": "8suscq",
-			"version": "cb8cqn",
+			"key": "1j8c2px",
+			"version": "euxe0m",
 			"reach": {
 				"left": 936,
 				"right": 747,
@@ -915,7 +915,7 @@
 				"bottom": 382.5
 			},
 			"stand": {
-				"around": 987.3148350528701,
+				"around": 988.5605926466116,
 				"above": 364.5,
 				"below": 252
 			}
@@ -1146,11 +1146,11 @@
 			}
 		},
 		"crucible": {
-			"key": "v0cptw",
-			"version": "14z4orf",
+			"key": "4ay56",
+			"version": "v47qj9",
 			"reach": {
 				"left": 327.75,
-				"right": 288.07499999999993,
+				"right": 286.35,
 				"top": 174.22500000000002,
 				"bottom": 143.17499999999995
 			},
@@ -2449,6 +2449,21 @@
 				"above": 4.799999999999997,
 				"below": 4
 			}
+		},
+		"wolverine": {
+			"key": "1yb0lan",
+			"version": "1rhf6ig",
+			"reach": {
+				"left": 193.5,
+				"right": 165.59999999999997,
+				"top": 98.1,
+				"bottom": 91.80000000000001
+			},
+			"stand": {
+				"around": 196.48182430890654,
+				"above": 62.10000000000002,
+				"below": 35.099999999999966
+			}
 		}
 	},
 	"weapons": {
@@ -3375,6 +3390,10 @@
 		"asteroids-crystal": {
 			"key": "11i5q0z",
 			"version": "xt782q"
+		},
+		"stations-beacon": {
+			"key": "1k0ysmt",
+			"version": "olt7ei"
 		}
 	}
 }
