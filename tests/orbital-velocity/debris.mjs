@@ -375,7 +375,7 @@ describe('Crates and ships nobody is playing', () => {
 		leaves(trader(1), { tons: 1e6 });
 		leaves(trader(1), { x: 1500 });
 		leaves(trader(1, 'shuttle'));
-		leaves(trader(1, 'overburden', { faction: 'pirates' }));
+		leaves(trader(1, 'longhaul', { faction: 'pirates' }));
 		leaves(trader(1, 'dreadnought', { pilot: 'admiral-merrow' }));
 	});
 	test('gear, rare finds, an elite’s cargo and crates a player is pulling in are left alone', () => {

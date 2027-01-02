@@ -10,7 +10,7 @@ const { CreditCounter, shareCredits } = await page('creditCounter.svelte.ts');
 const { default: Outfitter } = await page('Outfitter.svelte');
 const { newPilot, newShip, NEW_PILOT, readPilotSave, startingShipOf } = await data('pilotSave');
 const { formatCredits } = await data('goods');
-const { sellsShip } = await data('prices');
+const { sellsOutfit, sellsShip } = await data('prices');
 const { fitTabOf, fitTabsFor } = await data('outfitterTabs');
 const { findSystem, SYSTEMS } = await data('systems/index');
 const { hardpointsOf, OUTFITS, spaceOf } = await data('outfits');
@@ -150,6 +150,14 @@ function screen(view, services = {}, ship = newShip('shuttle')) {
 			hires: null,
 			dice: null,
 			cards: { table: null, onask() {}, ondone() {} },
+			puck: {
+				wins: NEW_PILOT.puckWins,
+				match: null,
+				invite: null,
+				note: '',
+				connected: false,
+				onaction: () => false
+			},
 			radio: new FlightMusic(),
 			onmusic() {},
 			escorts: [],
@@ -161,9 +169,10 @@ function screen(view, services = {}, ship = newShip('shuttle')) {
 	}).body;
 }
 
-/** The outfitter with everything in it, which starts at the cheapest gun. */
-const outfitter = (ship, part) =>
-	render(Outfitter, { props: { ship, port: null, holdings: NEW_PILOT, part } }).body;
+/** An outfitter, which starts at the cheapest gun. Without a port it has everything in it. */
+const outfitterAt = (port, ship, part) =>
+	render(Outfitter, { props: { ship, port, holdings: NEW_PILOT, part } }).body;
+const outfitter = (ship, part) => outfitterAt(null, ship, part);
 
 describe('Port components', () => {
 	test('only available services appear, and taking off is only on the main page', () => {
@@ -213,8 +222,12 @@ describe('Port components', () => {
 	});
 	test('outfitter swaps guns, but not for the same one, without room or without a hardpoint', () => {
 		const guns = Object.values(OUTFITS)
-			.filter(({ group }) => group === 'guns')
+			.filter(({ group, onlyOn }) => group === 'guns' && !onlyOn)
 			.sort((a, b) => a.price - b.price);
+		const shop = SYSTEMS.flatMap(({ objects }) => objects).find(
+			(port) => port.outfitter && sellsOutfit(port, guns[0], NEW_PILOT.day)
+		);
+		const outfitter = (ship, part) => outfitterAt(shop, ship, part);
 		const button = (html) => html.match(/<button[^>]*game-btn-primary[^>]*>/)[0];
 		const handcart = newShip('handcart');
 
@@ -227,7 +240,7 @@ describe('Port components', () => {
 		);
 		const swapped = outfitter({ ...handcart, mounts: [other.id] });
 		assert.doesNotMatch(button(swapped), / disabled/);
-		assert.match(swapped, /Fit to[^<]*(<!--.*?-->)*\s*gun 1/);
+		assert.match(swapped, /Purchase/);
 		const gun = outfitter({ ...handcart, mounts: [other.id] }, 'guns')
 			.match(/<li[\s\S]*?<\/li>/g)
 			.find((row) => row.includes(`aria-label="Gun 1: ${other.name}"`));
