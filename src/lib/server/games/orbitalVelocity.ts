@@ -626,6 +626,8 @@ export const orbitalVelocity = {
 	shared: true,
 	allowGuests: true,
 	tickMs: 50,
+	/** A game on the puck table sends about 35. */
+	maxMessagesPerSecond: 60,
 	/** In the Sandbox nothing is read from an account or saved, and its scene has the missions. */
 	createRoom(
 		room: GameRoomContext<OrbitalVelocityServerMessage>,

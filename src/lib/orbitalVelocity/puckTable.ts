@@ -67,7 +67,7 @@ function resetPuck(state: PuckState, serve: PuckSide, pause: number) {
 export function newPuckMatch(serve: PuckSide = 0): PuckState {
 	const state: PuckState = {
 		puck: still(0, 0),
-		cards: [still(0.5, length - 0.09), still(0.5, 0.09)],
+		cards: startingCards(),
 		score: [0, 0],
 		pause: 0,
 		serve,
@@ -97,21 +97,27 @@ function limitSpeed(puck: Moving, topSpeed: number) {
 	}
 }
 
-function bounceOff(puck: Moving, card: Moving, topSpeed = MAX_PUCK_SPEED, widthScale = 1) {
+export function touchesBlocker(puck: TablePoint, card: TablePoint) {
+	const x = Math.max(0, Math.abs(puck.x - card.x) - HALF_CARD);
+	const y = Math.max(0, Math.abs(puck.y - card.y) - HALF_DEPTH);
+	return Math.hypot(x, y) < radius;
+}
+
+function bounceOff(puck: Moving, card: Moving, topSpeed: number, widthScale: number) {
 	const half = HALF_CARD * widthScale;
 	const dx = puck.x - card.x;
 	const dy = puck.y - card.y;
 	const ox = dx - clamp(dx, -half, half);
 	const oy = dy - clamp(dy, -HALF_DEPTH, HALF_DEPTH);
 	const gap = Math.hypot(ox, oy);
-	if (gap >= radius) return;
+	if (gap >= radius) return false;
 	const nx = gap ? ox / gap : 0;
 	const ny = gap ? oy / gap : Math.sign(dy) || Math.sign(card.vy) || 1;
 	const correction = gap ? radius - gap : radius + HALF_DEPTH - Math.abs(dy);
 	puck.x += correction * nx;
 	puck.y += correction * ny;
 	const approach = (puck.vx - card.vx) * nx + (puck.vy - card.vy) * ny;
-	if (approach >= 0) return;
+	if (approach >= 0) return false;
 	// Face contact carries the sideways flick and angles off-center shots.
 	const grip = clamp(((card.vx - puck.vx) * ny - (card.vy - puck.vy) * nx) * 0.9, -3.4, 3.4);
 	const angle = clamp(dx / half, -1, 1) * Math.min(-approach * 0.16, 0.8);
@@ -119,6 +125,25 @@ function bounceOff(puck: Moving, card: Moving, topSpeed = MAX_PUCK_SPEED, widthS
 	puck.vx += push * nx + grip * ny + angle * Math.abs(ny);
 	puck.vy += push * ny - grip * nx;
 	limitSpeed(puck, topSpeed);
+	return true;
+}
+
+/** Lets a blocker hit the puck, and returns whether it did. */
+export function strikePuck(
+	state: PuckState,
+	side: PuckSide,
+	topSpeed = MAX_PUCK_SPEED,
+	widthScale = 1
+) {
+	const { puck } = state;
+	const card = state.cards[side];
+	if (side === state.serve && waitingToServe(state)) {
+		const towardsGoal = side === 0 ? 1 : -1;
+		const pullingBack = card.vy * towardsGoal > 0;
+		const beyondPuck = (card.y - puck.y) * towardsGoal < 0;
+		if (pullingBack || beyondPuck || (!card.vx && !card.vy)) return false;
+	}
+	return bounceOff(puck, card, topSpeed, widthScale);
 }
 
 export function advancePuck(puck: Moving, dt: number) {
@@ -134,10 +159,46 @@ export function advancePuck(puck: Moving, dt: number) {
 	}
 }
 
-function acrossEnd(puck: Moving): PuckSide | null {
+/** Who scores with the puck where it is. */
+export function acrossEnd(puck: TablePoint): PuckSide | null {
 	if (puck.y < -radius) return 0;
 	if (puck.y > length + radius) return 1;
 	return null;
+}
+
+export const startingCards = (): PuckState['cards'] => [
+	still(0.5, length - 0.09),
+	still(0.5, 0.09)
+];
+
+export function scorePoint(state: PuckState, side: PuckSide) {
+	if (++state.score[side] === win) state.winner = side;
+	else {
+		state.cards = startingCards();
+		resetPuck(state, otherSide(side), 0.65);
+	}
+}
+
+/** Serves a puck that came to rest again, and returns whether it did. */
+export function settlePuck(state: PuckState, dt: number) {
+	const { puck, cards } = state;
+	if (Math.hypot(puck.vx, puck.vy) >= 0.1 || waitingToServe(state)) {
+		state.quiet = 0;
+		return false;
+	}
+	const side = puck.y > length / 2 ? 0 : 1;
+	const card = cards[side];
+	const behind = side === 0 ? puck.y > card.y : puck.y < card.y;
+	const outOfReach = puck.y > REACH && puck.y < length - REACH;
+	const atEnd = Math.min(puck.y, length - puck.y) < BACK_REACH;
+	state.quiet += dt;
+	if (outOfReach || state.quiet >= (behind || atEnd ? 1.25 : 3)) {
+		cards[side] = startingCards()[side];
+		resetPuck(state, side, 0.55);
+		return true;
+	}
+	puck.vx = puck.vy = 0;
+	return false;
 }
 
 export function stepPuck(
@@ -166,45 +227,16 @@ export function stepPuck(
 		moveBlocker(cards[0], legal[0], dt);
 		moveBlocker(cards[1], legal[1], dt, aiSpeed);
 		advancePuck(puck, dt * puckPace);
-		const unserved = waitingToServe(state);
 		for (const side of SIDES) {
-			const card = cards[side];
-			const towardsGoal = side === 0 ? 1 : -1;
-			if (unserved && side === state.serve) {
-				const pullingBack = card.vy * towardsGoal > 0;
-				const beyondPuck = (card.y - puck.y) * towardsGoal < 0;
-				if (pullingBack || beyondPuck || (!card.vx && !card.vy)) continue;
-			}
 			const cap =
 				side === 1 && returnSpeed !== undefined
-					? Math.min(returnSpeed, returnSpeed * 0.76 + Math.abs(card.vy) * 0.35)
+					? Math.min(returnSpeed, returnSpeed * 0.76 + Math.abs(cards[side].vy) * 0.35)
 					: MAX_PUCK_SPEED;
-			bounceOff(puck, card, cap, side === 0 ? playerWidth : 1);
+			strikePuck(state, side, cap, side === 0 ? playerWidth : 1);
 		}
 		const scored = acrossEnd(puck);
-		if (scored !== null) {
-			if (++state.score[scored] === win) state.winner = scored;
-			else {
-				state.cards = [still(0.5, length - 0.09), still(0.5, 0.09)];
-				resetPuck(state, otherSide(scored), 0.65);
-			}
-			return;
-		}
-		const slow = Math.hypot(puck.vx, puck.vy) < 0.1;
-		if (slow && !waitingToServe(state)) {
-			const side = puck.y > length / 2 ? 0 : 1;
-			const card = cards[side];
-			const behind = side === 0 ? puck.y > card.y : puck.y < card.y;
-			const outOfReach = puck.y > REACH && puck.y < length - REACH;
-			const atEnd = Math.min(puck.y, length - puck.y) < BACK_REACH;
-			state.quiet += dt;
-			if (outOfReach || state.quiet >= (behind || atEnd ? 1.25 : 3)) {
-				state.cards[side] = still(0.5, side === 0 ? length - 0.09 : 0.09);
-				resetPuck(state, side, 0.55);
-				return;
-			}
-			puck.vx = puck.vy = 0;
-		} else state.quiet = 0;
+		if (scored !== null) return scorePoint(state, scored);
+		if (settlePuck(state, dt)) return;
 	}
 }
 
@@ -303,8 +335,8 @@ export const PUCK_OPPONENTS = [
 ] as const;
 
 export const PUCK_DIFFICULTIES = { Easy: 0.65, Medium: 1, Hard: 1.3 } as const;
-/** What games between two players are set to. The puck is slow enough for the delay between them. */
-export const PUCK_MULTIPLAYER = { pace: 0.65, smoothing: 0.04 };
+/** The puck's pace in games between two players. */
+export const PUCK_MULTIPLAYER = { pace: 0.65 };
 export type PuckDifficulty = keyof typeof PUCK_DIFFICULTIES;
 export type PuckWin = `${PuckDifficulty}:${(typeof PUCK_OPPONENTS)[number]['name']}`;
 

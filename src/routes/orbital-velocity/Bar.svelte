@@ -55,7 +55,8 @@
 		BarThing
 	} from '$lib/types/ovBars';
 	import type { LanguageId } from '$lib/types/ovLanguages';
-	import type { PuckAction, PuckInvite, PuckMatch } from '$lib/types/ovPuck';
+	import type { PuckGame } from '$lib/orbitalVelocity/puckRally';
+	import type { PuckAction, PuckInvite } from '$lib/types/ovPuck';
 	import { onDestroy, untrack, type ComponentProps } from 'svelte';
 	import ArcadianStars from './ArcadianStars.svelte';
 	import BarDice from './BarDice.svelte';
@@ -90,7 +91,7 @@
 		>;
 		puck: {
 			wins: PilotHoldings['puckWins'];
-			match: PuckMatch | null;
+			match: PuckGame | null;
 			invite: PuckInvite | null;
 			note: string;
 			connected: boolean;

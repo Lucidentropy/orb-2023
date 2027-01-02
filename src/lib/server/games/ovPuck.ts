@@ -1,12 +1,5 @@
-import {
-	acrossTable,
-	cardPosition,
-	newPuckMatch,
-	PUCK_MULTIPLAYER,
-	stepPuck,
-	type TablePoint
-} from '$lib/orbitalVelocity/puckTable';
-import type { PuckMatch, PuckMessage, PuckPlayer } from '$lib/types/ovPuck';
+import { PUCK_TABLE, type PuckSide } from '$lib/orbitalVelocity/puckTable';
+import type { PuckMessage, PuckNews, PuckPlay, PuckPlayer } from '$lib/types/ovPuck';
 
 interface Visitor extends PuckPlayer {
 	bar: string;
@@ -23,17 +16,54 @@ interface Match {
 	id: number;
 	bar: string;
 	players: [Visitor, Visitor];
-	targets: [TablePoint, TablePoint];
-	state: PuckMatch['state'];
+	turn: number;
 	seated: [boolean, boolean];
 	started: number;
-	updated: number;
 }
 
 const SIDES = [0, 1] as const;
 const INVITE_MS = 30_000;
 const TAKE_SEAT_MS = 5_000;
 const INVITE_DELAY_MS = 3_000;
+
+const isSide = (value: unknown): value is PuckSide => value === 0 || value === 1;
+
+function readNumbers<Key extends string>(value: unknown, ...keys: Key[]) {
+	if (!value || typeof value !== 'object') return null;
+	const numbers = {} as Record<Key, number>;
+	for (const key of keys) {
+		const number = (value as Record<string, unknown>)[key];
+		if (typeof number !== 'number' || !Number.isFinite(number)) return null;
+		numbers[key] = number;
+	}
+	return numbers;
+}
+
+function readPlay(value: unknown): PuckPlay | null {
+	const numbers = readNumbers(value, 'turn', 'pause');
+	if (!numbers) return null;
+	const { puck, score, serve, winner } = value as Record<string, unknown>;
+	const moving = readNumbers(puck, 'x', 'y', 'vx', 'vy');
+	const points = readNumbers(score, '0', '1');
+	if (!moving || !points || !isSide(serve) || (winner !== null && !isSide(winner))) return null;
+	if (![points[0], points[1]].every((n) => Number.isInteger(n) && n >= 0 && n <= PUCK_TABLE.win))
+		return null;
+	return { ...numbers, puck: moving, score: [points[0], points[1]], serve, winner };
+}
+
+function readNews(value: unknown): PuckNews | null {
+	const clock = readNumbers(value, 'at');
+	if (!clock) return null;
+	const { card, echo, play } = value as Record<string, unknown>;
+	const point = readNumbers(card, 'x', 'y', 'vx', 'vy');
+	if (!point) return null;
+	return {
+		...clock,
+		card: point,
+		echo: readNumbers(echo, 'at', 'held') ?? undefined,
+		play: readPlay(play) ?? undefined
+	};
+}
 
 export class PuckTables {
 	private invitations = new Map<string, Invitation>();
@@ -57,18 +87,15 @@ export class PuckTables {
 		const match = this.matches.get(id);
 		if (!match) return;
 		if (action.leave === match.id) return this.end(match, id);
-		if (action.match !== match.id || !action.aim || typeof action.aim !== 'object') return;
-		const side = match.players[0].id === id ? 0 : 1;
-		const { x, y } = action.aim as Partial<TablePoint>;
-		if (
-			typeof x !== 'number' ||
-			typeof y !== 'number' ||
-			!Number.isFinite(x) ||
-			!Number.isFinite(y)
-		)
-			return;
-		const point = cardPosition({ x, y }, 0);
-		match.targets[side] = side === 0 ? point : acrossTable(point);
+		if (action.match !== match.id) return;
+		const news = readNews(action.news);
+		if (!news) return;
+		if (news.play) {
+			if (news.play.turn > match.turn) match.turn = news.play.turn;
+			else delete news.play;
+		}
+		const rival = match.players[match.players[0].id === id ? 1 : 0];
+		this.send(rival.id, { type: 'puck-news', match: match.id, news });
 	}
 
 	tick(now: number) {
@@ -86,25 +113,7 @@ export class PuckTables {
 				if (here.atTable) match.seated[side] = true;
 				return !here.atTable && (match.seated[side] || now - match.started >= TAKE_SEAT_MS);
 			});
-			if (gone !== undefined) {
-				this.end(match, match.players[gone].id);
-				continue;
-			}
-			if (match.state.winner !== null || !match.seated.every(Boolean)) {
-				match.updated = now;
-				continue;
-			}
-			stepPuck(
-				match.state,
-				match.targets,
-				(now - match.updated) / 1000,
-				undefined,
-				undefined,
-				PUCK_MULTIPLAYER.pace
-			);
-			match.updated = now;
-			for (const player of match.players)
-				this.send(player.id, { type: 'puck-state', match: match.id, state: match.state });
+			if (gone !== undefined) this.end(match, match.players[gone].id);
 		}
 	}
 
@@ -147,22 +156,19 @@ export class PuckTables {
 			return this.clearInvitation(ask, 'The invitation expired.');
 		if (!yes) return this.clearInvitation(ask, `${to.name} declined the game.`);
 		this.clearInvitation(ask);
-		const state = newPuckMatch();
 		const match: Match = {
 			id: this.nextId++,
 			bar: from.bar,
 			players: [from, to],
-			targets: state.cards.map(({ x, y }) => ({ x, y })) as Match['targets'],
+			turn: 0,
 			seated: [true, to.atTable],
-			state,
-			started: now,
-			updated: now
+			started: now
 		};
 		for (const side of SIDES) {
 			const { id } = match.players[side];
 			const rival = match.players[side === 0 ? 1 : 0];
 			this.matches.set(id, match);
-			this.send(id, { type: 'puck-start', match: { id: match.id, side, rival, state } });
+			this.send(id, { type: 'puck-start', match: { id: match.id, side, rival } });
 		}
 	}
 

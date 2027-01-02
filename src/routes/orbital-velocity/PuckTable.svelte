@@ -2,11 +2,9 @@
 	import { helmetOf } from '$lib/data/orbitalVelocity/helmets';
 	import {
 		acrossTable,
-		advancePuck,
 		barOpponent,
 		cardPosition,
 		EASY_PADDLE_WIDTH,
-		moveBlocker,
 		opponentSpeed,
 		PUCK_OPPONENTS,
 		PUCK_DIFFICULTIES,
@@ -19,7 +17,8 @@
 		type TablePoint
 	} from '$lib/orbitalVelocity/puckTable';
 	import type { BarGuest, BarPalette } from '$lib/types/ovBars';
-	import type { PuckAction, PuckInvite, PuckMatch } from '$lib/types/ovPuck';
+	import type { PuckGame } from '$lib/orbitalVelocity/puckRally';
+	import type { PuckAction, PuckInvite } from '$lib/types/ovPuck';
 	import { isCalm } from './graphics';
 	import BarPlayer from './BarPlayer.svelte';
 	import {
@@ -34,7 +33,7 @@
 	interface Props {
 		puck: {
 			wins: PuckWin[];
-			match: PuckMatch | null;
+			match: PuckGame | null;
 			invite: PuckInvite | null;
 			note: string;
 			connected: boolean;
@@ -53,8 +52,6 @@
 	let recorded = $state<PuckWin[]>([]);
 	let report: PuckWin | null = null;
 	let profile = $derived(PUCK_OPPONENTS[choice] ?? PUCK_OPPONENTS[0]);
-	/** The server takes 20 messages a second from a player, everything counted. */
-	const AIM_MS = 66;
 	const arrows = {
 		ArrowLeft: [-1, 0],
 		ArrowRight: [1, 0],
@@ -65,8 +62,7 @@
 	let solo = newPuckMatch();
 	let opponent = barOpponent();
 	let target: TablePoint = { ...solo.cards[0] };
-	let ownCard = { ...solo.cards[0] };
-	let farCard: TablePoint = { ...solo.cards[1] };
+	let ownCard: TablePoint = solo.cards[0];
 	let touch = $state<number | null>(null);
 	let touchPoint: TablePoint | null = null;
 	let mousePoint: TablePoint | null = null;
@@ -220,16 +216,13 @@
 		paintTable(background.getContext('2d')!, palette);
 		let frame = 0;
 		let last = performance.now();
-		let published = { x: 0.5, y: PUCK_TABLE.length - 0.09 };
-		let sent = 0;
-		let snapshot: PuckMatch['state'] | null = null;
-		let received = last;
 		let wasPaused = false;
 		const trail: (TablePoint & { at: number })[] = [];
 
 		function draw(now: number) {
 			frame = requestAnimationFrame(draw);
-			const dt = Math.max(0.001, Math.min((now - last) / 1000, 0.05));
+			const elapsed = (now - last) / 1000;
+			const dt = Math.max(0.001, Math.min(elapsed, 0.05));
 			last = now;
 			for (const direction of keys) {
 				const [x, y] = arrows[direction];
@@ -241,12 +234,12 @@
 			}
 			const match = puck.match;
 			const side = match?.side ?? 0;
-			if (match && now - sent >= AIM_MS && (published.x !== target.x || published.y !== target.y)) {
-				puck.onaction({ match: match.id, aim: { x: target.x, y: target.y } });
-				published = { x: target.x, y: target.y };
-				sent = now;
-			}
-			if (!match)
+			const camera = (point: TablePoint) => (side ? acrossTable(point) : point);
+			if (match) {
+				match.rally.step(camera(target), elapsed);
+				const news = match.rally.report(performance.now());
+				if (news) puck.onaction({ match: match.id, news });
+			} else
 				stepPuck(
 					solo,
 					[target, opponent(solo, now, controlling || keyboard)],
@@ -256,39 +249,16 @@
 					puckPace,
 					playerWidth
 				);
-			const state = match?.state ?? solo;
+			const state = match?.rally.state ?? solo;
 			const paused = state.pause > 0;
-			const camera = (point: TablePoint) => (side ? acrossTable(point) : point);
-			const serverCard = state.cards[side];
-			if (!match || paused || wasPaused) ownCard = { ...serverCard, ...camera(serverCard) };
-			if (paused && !wasPaused && controlling) target = camera(serverCard);
-			if (match && !paused && state.winner === null) moveBlocker(ownCard, target, dt);
+			ownCard = camera(state.cards[side]);
+			if (paused && !wasPaused && controlling) target = { ...ownCard };
 			wasPaused = paused;
-
-			if (match && snapshot !== state) {
-				received = now;
-				snapshot = state;
-			}
-			const slide = { ...state.puck };
-			const lead = Math.min((now - received + 20) / 1000, 0.052);
-			if (match && !paused && state.winner === null) {
-				advancePuck(slide, lead * puckPace);
-				slide.y = Math.max(
-					-PUCK_TABLE.radius,
-					Math.min(PUCK_TABLE.length + PUCK_TABLE.radius, slide.y)
-				);
-			}
 
 			ctx!.clearRect(0, 0, BOARD.width, BOARD.height);
 			ctx!.drawImage(background, 0, 0);
-			const farNow = camera(state.cards[1 - side]);
-			const follow = match && !paused ? 1 - Math.exp(-dt / PUCK_MULTIPLAYER.smoothing) : 1;
-			farCard = {
-				x: farCard.x + (farNow.x - farCard.x) * follow,
-				y: farCard.y + (farNow.y - farCard.y) * follow
-			};
-			const far = farCard;
-			const disc = camera(slide);
+			const far = camera(state.cards[1 - side]);
+			const disc = camera(match ? match.rally.shownPuck : state.puck);
 			const speed = Math.hypot(state.puck.vx, state.puck.vy) * puckPace;
 			if (paused || state.winner !== null || speed < 0.35 || isCalm()) trail.length = 0;
 			else {

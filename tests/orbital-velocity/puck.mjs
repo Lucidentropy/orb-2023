@@ -7,11 +7,11 @@ const {
 	acrossTable,
 	barOpponent,
 	newPuckMatch,
-	PUCK_MULTIPLAYER,
 	PUCK_OPPONENTS,
 	PUCK_TABLE,
 	stepPuck
 } = await logic('puckTable');
+const { PuckRally } = await logic('puckRally');
 const { PuckTables } = await server('ovPuck');
 const { slideBlocker } = await page('puckBoard.ts');
 const { length, radius, win } = PUCK_TABLE;
@@ -230,7 +230,7 @@ test('The drifting serve waits for the player and completes without a dead-puck 
 	assert.ok(state.puck.vy > 2);
 });
 
-test('Online invitations are limited to the bar and either end seat sees the same authoritative match', () => {
+function seatTwo() {
 	const visitor = (id, bar, atTable) => ({ id, name: id, bar, atTable, helmet: {} });
 	const pilots = new Map([
 		['a', visitor('a', 'port-1', true)],
@@ -238,14 +238,25 @@ test('Online invitations are limited to the bar and either end seat sees the sam
 		['c', visitor('c', 'port-2', true)]
 	]);
 	const sent = [];
-	let state;
 	const tables = new PuckTables(
 		(id) => pilots.get(id) ?? null,
-		(id, message) => {
-			if (message.type === 'puck-state') state = message.state;
-			sent.push([id, structuredClone(message)]);
-		}
+		(id, message) => sent.push([id, structuredClone(message)])
 	);
+	return { pilots, sent, tables };
+}
+
+const play = (turn, changes = {}) => ({
+	turn,
+	puck: { ...still(0.5, 0.9), vy: -2 },
+	score: [0, 0],
+	pause: 0,
+	serve: 0,
+	winner: null,
+	...changes
+});
+
+test('Online invitations are limited to the bar, and the server passes each play on once', () => {
+	const { pilots, sent, tables } = seatTwo();
 	tables.handle('a', { invite: 'c' }, 100);
 	assert.deepEqual(
 		sent.map(([id]) => id),
@@ -263,22 +274,133 @@ test('Online invitations are limited to the bar and either end seat sees the sam
 	assert.equal(left.id, right.id);
 	assert.deepEqual([left.side, right.side], [0, 1]);
 	pilots.get('b').atTable = true;
-	const aim = { x: 0.15, y: length - 0.2 };
-	tables.handle('b', { match: right.id, aim }, 4201);
-	tables.handle('b', { match: right.id, aim: { x: Infinity, y: -10 } }, 4202);
-	for (let time = 4250; time <= 4950; time += 50) tables.tick(time);
-	const snapshot = sent.at(-1)[1].state;
-	assert.deepEqual(snapshot, sent.at(-2)[1].state);
-	assert.equal(snapshot.cards[1].x, acrossTable(aim).x);
-	assert.ok(Math.abs(snapshot.cards[1].y - acrossTable(aim).y) < 0.001);
-	const live = state;
-	live.pause = 0;
-	live.puck = { ...still(0.5, length / 2), vx: 1 };
-	tables.tick(5000);
-	const moved = (live.puck.x - 0.5) / 0.05;
-	assert.ok(Math.abs(moved - PUCK_MULTIPLAYER.pace) < 0.02);
+
+	sent.length = 0;
+	const news = (id, more) =>
+		tables.handle(id, { match: left.id, news: { card: still(0.5, 0.5), at: 1, ...more } });
+	news('a', { play: play(1) });
+	assert.equal(sent[0][0], 'b');
+	assert.deepEqual(sent[0][1].news.play, play(1));
+	news('b', { play: play(1) });
+	assert.equal(sent[1][0], 'a');
+	assert.equal(sent[1][1].news.play, undefined);
+	news('b', { play: play(2, { puck: still(0.5, null) }) });
+	assert.equal(sent[2][1].news.play, undefined);
+	news('b', { card: still(Infinity, 0) });
+	assert.equal(sent.length, 3);
+
 	pilots.delete('b');
 	tables.tick(5050);
 	assert.equal(sent.at(-2)[1].type, 'puck-end');
 	assert.match(sent.at(-2)[1].note, /left the table/);
+});
+
+function rallyOver(ping, { spread = 0, seconds = 60, random = () => 0.5 } = {}) {
+	const { pilots, tables } = seatTwo();
+	pilots.get('b').atTable = true;
+	const wire = [];
+	const last = { a: 0, b: 0 };
+	let now = 0;
+	const later = (lane, run) => {
+		last[lane] = Math.max(last[lane], now + ping / 2 + random() * spread);
+		wire.push({ at: last[lane], run });
+	};
+	const rallies = { a: new PuckRally(0), b: new PuckRally(1) };
+	const jumps = [];
+	const hits = { a: 0, b: 0 };
+	const direct = new PuckTables(
+		(id) => pilots.get(id) ?? null,
+		(id, message) => {
+			if (message.type !== 'puck-news') return;
+			later(id, () => {
+				const rally = rallies[id];
+				const before = { ...rally.state.puck };
+				rally.receive(structuredClone(message.news), now);
+				const { puck, pause } = rally.state;
+				if (message.news.play && !pause && (before.vx || before.vy))
+					jumps.push(Math.hypot(puck.x - before.x, puck.y - before.y));
+			});
+		}
+	);
+	direct.handle('a', { invite: 'b' }, 4000);
+	direct.handle('b', { answer: 'a', yes: true }, 4001);
+	const bots = { a: barOpponent(PUCK_OPPONENTS[0], random), b: barOpponent(undefined, random) };
+	const mirror = ({ puck, cards, serve, ...rest }) => {
+		const flip = (one) => ({ ...acrossTable(one), vx: -one.vx, vy: -one.vy });
+		return { ...rest, puck: flip(puck), cards: [flip(cards[1]), flip(cards[0])], serve: 1 - serve };
+	};
+	const frame = (id) => {
+		const rally = rallies[id];
+		const target =
+			id === 'b'
+				? bots.b(structuredClone(rally.state), now, true)
+				: acrossTable(bots.a(mirror(rally.state), now, true));
+		rally.step(target, 1 / 60);
+		const news = rally.report(now);
+		if (!news) return;
+		if (news.play) hits[id]++;
+		later(id, () => direct.handle(id, { match: 1, news: structuredClone(news) }, now));
+	};
+	for (let i = 0; i < seconds * 60; i++) {
+		for (const [id, at] of [
+			['a', (i * 1000) / 60],
+			['b', (i * 1000) / 60 + 8]
+		]) {
+			while (true) {
+				const next = wire.reduce((a, b) => (b.at < (a?.at ?? Infinity) ? b : a), null);
+				if (!next || next.at > at) break;
+				wire.splice(wire.indexOf(next), 1);
+				now = next.at;
+				next.run();
+			}
+			now = at;
+			frame(id);
+		}
+	}
+	return { ...rallies, jumps: jumps.sort((x, y) => x - y), hits };
+}
+
+test('A hit shows at once for whoever makes it, whatever the delay', () => {
+	const rally = new PuckRally(0);
+	rally.state.pause = 0;
+	rally.step({ x: 0.5, y: 1.4 }, 0.1);
+	assert.ok(rally.state.puck.vy < -2);
+	assert.equal(rally.report(0).play.turn, 1);
+});
+
+test('Two browsers keep the same score, and the puck hardly jumps between them', () => {
+	for (const [ping, spread, most] of [
+		[20, 0, 0.06],
+		[80, 10, 0.12],
+		[160, 30, 0.2]
+	]) {
+		let seed = 7;
+		const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+		const { a, b, jumps, hits } = rallyOver(ping, { spread, random });
+		const median = jumps[Math.floor(jumps.length / 2)];
+		assert.ok(hits.a > 10 && hits.b > 10);
+		assert.deepEqual(a.state.score, b.state.score);
+		assert.ok(median < most, `median jump of ${median} at ${ping} ms`);
+	}
+});
+
+test('A point still counts when the other browser has gone quiet', () => {
+	const rally = new PuckRally(0);
+	rally.state.pause = 0;
+	rally.state.puck = { ...still(0.1, 0.05), vy: -3 };
+	rally.step({ x: 0.5, y: length - 0.09 }, 0.2);
+	assert.deepEqual(rally.state.score, [0, 0]);
+	for (let i = 0; i < 12; i++) rally.step({ x: 0.5, y: length - 0.09 }, 0.2);
+	assert.deepEqual(rally.state.score, [1, 0]);
+});
+
+test('When both browsers claim the same turn, both end up with the one the server took', () => {
+	const rally = new PuckRally(1);
+	rally.state.pause = 0;
+	rally.state.puck = { ...still(0.5, 0.2), vy: -2 };
+	rally.step({ x: 0.5, y: 0.3 }, 0.1);
+	assert.equal(rally.report(0).play.turn, 1);
+	rally.receive({ card: still(0.5, 1.7), at: 0, play: play(1, { score: [2, 1] }) }, 10);
+	assert.deepEqual(rally.state.score, [2, 1]);
+	assert.equal(rally.state.puck.y, 0.9);
 });

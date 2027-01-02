@@ -11,7 +11,8 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.85',
 		date: '2027-01-01',
 		changes: [
-			'New ship: the Wolverine, a tier 4 Hallam that mines and salvages. Bucket wheels at the front chew through rocks while robot arms pull wrecks apart, and Space turns it all on or off.'
+			'New ship: the Wolverine, a tier 4 Hallam that mines and salvages. Bucket wheels at the front chew through rocks while robot arms pull wrecks apart, and Space turns it all on or off.',
+			'Cyberpuck 2070 against another player is a lot smoother. Your own hits happen the moment your paddle touches the puck, and the other player’s paddle keeps up better.'
 		]
 	},
 	{

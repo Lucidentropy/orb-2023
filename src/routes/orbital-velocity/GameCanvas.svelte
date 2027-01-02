@@ -46,6 +46,7 @@
 	} from '$lib/data/orbitalVelocity/stars';
 	import type { CardAsk, CardInvite, CardTable, DuelClock } from '$lib/types/ovArcadian';
 	import type { LanguageId, Voice } from '$lib/types/ovLanguages';
+	import { PuckRally } from '$lib/orbitalVelocity/puckRally';
 	import { between } from '$lib/orbitalVelocity/random';
 	import { ActiveEffects } from './activeEffects';
 	import EffectIcons, { EFFECT_ICON } from './EffectIcons.svelte';
@@ -1008,7 +1009,7 @@
 	let cardTable = $state.raw<CardTable | null>(null);
 	/** Who said they'd meet the pilot in a bar for a game. */
 	let cardInvites = $state.raw<CardInvite[]>([]);
-	let puckMatch = $state.raw<import('$lib/types/ovPuck').PuckMatch | null>(null);
+	let puckMatch = $state.raw<import('$lib/orbitalVelocity/puckRally').PuckGame | null>(null);
 	let puckInvite = $state.raw<import('$lib/types/ovPuck').PuckInvite | null>(null);
 	let puckNote = $state('');
 	/** Challenges to a card game between the pilot and other players in the bar. */
@@ -6356,12 +6357,13 @@
 			return;
 		}
 		if (data.type === 'puck-start') {
-			if (port && portView === 'bar') puckMatch = data.match;
+			if (port && portView === 'bar')
+				puckMatch = { ...data.match, rally: new PuckRally(data.match.side) };
 			else sendToServer({ type: 'puck', leave: data.match.id });
 			return;
 		}
-		if (data.type === 'puck-state') {
-			if (puckMatch?.id === data.match) puckMatch = { ...puckMatch, state: data.state };
+		if (data.type === 'puck-news') {
+			if (puckMatch?.id === data.match) puckMatch.rally.receive(data.news, performance.now());
 			return;
 		}
 		if (data.type === 'puck-end') {
