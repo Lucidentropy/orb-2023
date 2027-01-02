@@ -9,7 +9,7 @@
 		titleColor?: string;
 		/** A larger title, for the name of a place. */
 		prominent?: boolean;
-		/** The head keeps its height whatever the title is, which gets up to two lines, or one on a phone. */
+		/** The head is as high as any other however tall its tools are, and keeps its height on a phone. */
 		steady?: boolean;
 		/** A small title, for a window with a headline of its own inside. */
 		caption?: boolean;
@@ -135,7 +135,8 @@
 			class={[
 				'game-window-head px-4 sm:px-5',
 				caption ? 'pt-2' : 'pt-4',
-				steady && 'steady max-sm:h-36 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 sm:h-28'
+				steady &&
+					'steady max-sm:h-36 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 sm:items-center'
 			]}
 		>
 			<div class="min-w-0">
@@ -153,7 +154,7 @@
 				</h2>
 			</div>
 			{#if tools || onclose}
-				<div class="game-window-tools">
+				<div class={['game-window-tools', steady && 'sm:-my-2 sm:self-center']}>
 					{@render tools?.()}
 					{#if onclose}
 						<button

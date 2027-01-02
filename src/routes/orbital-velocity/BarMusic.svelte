@@ -85,7 +85,7 @@
 <div class="flex items-center gap-3" role="group" aria-label="Music">
 	<div class="flex shrink-0 items-center border border-border-faint max-sm:flex-1 bg-black/50 pr-2">
 		<button
-			class="game-tile items-center! gap-3! border-0! bg-transparent! shrink-0 max-sm:flex-1 sm:max-md:w-auto! md:w-60!"
+			class="game-tile items-center! gap-3! border-0! bg-transparent! shrink-0 max-sm:flex-1 sm:max-md:w-auto! sm:py-0! md:w-60!"
 			title="{track.title} · {track.artist}. Click to open the radio (Shift+M)"
 			onclick={onradio}
 		>
