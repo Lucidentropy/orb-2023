@@ -20,6 +20,7 @@ export const PORT_SPOTS: Record<PortSpot, string> = {
 	cards: 'Playing Arcadian Stars at the bar',
 	puck: 'Playing Cyberpuck 2070',
 	deck: 'Looking for a card game at the bar',
+	watch: 'Watching a card game at the bar',
 	cell: 'Locked up'
 };
 
@@ -35,7 +36,8 @@ const BAR_SPOTS: PortSpot[] = [
 	'dice',
 	'cards',
 	'puck',
-	'deck'
+	'deck',
+	'watch'
 ];
 
 export const isInBar = (spot: PortSpot | null | undefined): boolean =>

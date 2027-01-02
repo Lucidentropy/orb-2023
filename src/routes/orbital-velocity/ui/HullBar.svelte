@@ -6,9 +6,11 @@
 		most: number;
 		/** Changes right away, without the part that's lost or gained standing out. */
 		calm?: boolean;
+		/** Empties toward the left. */
+		mirrored?: boolean;
 	}
 
-	let { value, most, calm = false }: Props = $props();
+	let { value, most, calm = false, mirrored = false }: Props = $props();
 
 	const share = (hull: number) => Math.min(1, Math.max(0, hull / most)) * 100;
 
@@ -29,7 +31,7 @@
 	});
 </script>
 
-<div class="bar" aria-hidden="true">
+<div class={['bar', mirrored && 'mirrored']} aria-hidden="true">
 	<i class="fill" style:width="{share(value)}%"></i>
 	{#if change && !calm}
 		{#key change.key}
@@ -45,8 +47,15 @@
 <style>
 	.bar {
 		position: relative;
-		height: 0.625rem;
-		background: color-mix(in srgb, var(--orb-border) 60%, transparent);
+		height: 0.875rem;
+		margin: 0 0.25rem;
+		background: color-mix(in srgb, var(--tone, var(--game-hull)) 22%, var(--orb-bg-deep));
+		box-shadow: 0 0 0.625rem color-mix(in srgb, var(--tone, var(--game-hull)) 35%, transparent);
+		transform: skewX(15deg);
+	}
+
+	.mirrored {
+		transform: skewX(-15deg) scaleX(-1);
 	}
 
 	.bar::after {
@@ -68,7 +77,10 @@
 
 	.fill {
 		left: 0;
-		background: var(--game-hull);
+		background: linear-gradient(
+			color-mix(in srgb, var(--tone, var(--game-hull)) 85%, white),
+			color-mix(in srgb, var(--tone, var(--game-hull)) 75%, black)
+		);
 	}
 
 	.lost {

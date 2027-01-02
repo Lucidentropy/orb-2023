@@ -74,6 +74,7 @@ export const SANDBOX_DOINGS: Record<SandboxDoing, string> = {
 	wander: 'Wander around',
 	dock: 'Dock and take off',
 	cards: 'Play cards in your bar',
+	duel: 'Play cards with each other',
 	bar: 'Hang around your bar',
 	jump: 'Jump out and back',
 	wait: 'Stay put'
@@ -101,6 +102,7 @@ export const usualPilot = (): SandboxPilot => ({
 	deeds: [],
 	runs: {},
 	bits: [],
+	cards: NEW_PILOT.cards,
 	crew: NEW_PILOT.crew,
 	mail: NEW_PILOT.mail,
 	cosmetics: NEW_PILOT.cosmetics,

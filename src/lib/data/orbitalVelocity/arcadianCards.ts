@@ -91,6 +91,46 @@ export const CARDS: Record<CardId, ArcadianCard> = {
 		effects: [{ kind: 'repair', by: 170 }],
 		text: 'Repairs 170 hull.'
 	},
+	'close-in': {
+		name: 'Close in',
+		kind: 'maneuver',
+		rarity: 'common',
+		cost: 3,
+		effects: [{ kind: 'maneuver', maneuver: 'close-in' }],
+		text: 'All damage is 30% more for 3 turns from the next one, yours and theirs.'
+	},
+	'pull-away': {
+		name: 'Pull away',
+		kind: 'maneuver',
+		rarity: 'common',
+		cost: 3,
+		effects: [{ kind: 'maneuver', maneuver: 'pull-away' }],
+		text: 'All damage is 30% less for 3 turns from the next one, yours and theirs.'
+	},
+	'hold-steady': {
+		name: 'Hold steady',
+		kind: 'maneuver',
+		rarity: 'uncommon',
+		cost: 2,
+		effects: [{ kind: 'maneuver', maneuver: 'hold-steady' }],
+		text: 'Ends the maneuver that’s on, whoever played it. From the next turn there is none.'
+	},
+	'into-clouds': {
+		name: 'Into the clouds',
+		kind: 'maneuver',
+		rarity: 'uncommon',
+		cost: 4,
+		effects: [{ kind: 'maneuver', maneuver: 'into-clouds' }],
+		text: 'For 3 turns from the next one, both ships get 2 more rounds in cover, and guns are 25% likelier to miss.'
+	},
+	'get-behind': {
+		name: 'Get behind them',
+		kind: 'maneuver',
+		rarity: 'rare',
+		cost: 6,
+		effects: [{ kind: 'maneuver', maneuver: 'get-behind' }],
+		text: 'For 3 turns from the next one, you get another target lock each turn and they get one less.'
+	},
 	'spare-cells': {
 		name: 'Spare cells',
 		kind: 'repair',
@@ -906,15 +946,21 @@ export const ACES: Record<AceId, { name: string; by: number; text: string }> = {
 };
 
 /** What every ship can do in any round, as often as there's charge for it. These aren't in anyone's deck. */
-export const STANDING: CardId[] = ['pulse-laser', 'autocannon', 'torpedo', 'patch-kit'];
+export const STANDING: CardId[] = [
+	'pulse-laser',
+	'autocannon',
+	'torpedo',
+	'patch-kit',
+	'close-in',
+	'pull-away'
+];
 
 export const HURTS: LastingKind[] = ['jam', 'burn', 'leak', 'blind', 'crack', 'pin'];
 
 /** Whether a card changes how things are on a ship for a while, or puts that right. */
 export const isStatus = (id: CardId) =>
 	!!CARDS[id].effects?.some(
-		(one) =>
-			'rounds' in one || one.kind === 'cleanse' || one.kind === 'scramble' || one.kind === 'train'
+		(one) => 'rounds' in one || ['cleanse', 'scramble', 'train', 'maneuver'].includes(one.kind)
 	);
 
 export const isStanding = (value: unknown): value is CardId => STANDING.includes(value as CardId);

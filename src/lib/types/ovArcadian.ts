@@ -1,7 +1,15 @@
 import type { CrewId, PilotHelmet, ShipClassId, WeaponId } from './orbitalVelocity';
 
 export type CardId = string;
-export type CardKind = 'cannon' | 'repeater' | 'torpedo' | 'heavy' | 'guard' | 'repair' | 'crew';
+export type CardKind =
+	| 'cannon'
+	| 'repeater'
+	| 'torpedo'
+	| 'heavy'
+	| 'guard'
+	| 'repair'
+	| 'crew'
+	| 'maneuver';
 export type CardRarity = 'common' | 'uncommon' | 'rare' | 'legendary';
 
 /** What helps the ship it's on, and what's wrong with it. */
@@ -61,7 +69,9 @@ export type CardEffect =
 	/** Makes whoever plays it better for the rest of the battle. */
 	| { kind: 'train'; skill: keyof Training; by: number }
 	/** `swap` is for what's on the ships, `trade` for charge, `now` for every shot on its way and `echo` for their last card. */
-	| { kind: 'swap' | 'trade' | 'now' | 'echo' };
+	| { kind: 'swap' | 'trade' | 'now' | 'echo' }
+	/** Changes how both ships fly for a few turns, from the next one. */
+	| { kind: 'maneuver'; maneuver: ManeuverId };
 
 export interface ArcadianCard {
 	name: string;
@@ -109,11 +119,18 @@ export interface BattleOrder {
 export type Danger = 'quiet' | 'medium' | 'heavy';
 
 export interface ForecastRound {
+	/**
+	 * How much fire is coming in. Between two players it's the ship's position instead: in cover, in the
+	 * open, or with the other one's target lock on it.
+	 */
 	danger: Danger;
 	opening: boolean;
 	gun: boolean;
-	/** The other player has a target lock then. */
+	/** Against anyone who isn't a player: the other captain has a target lock on the player, and who's in cover. */
 	exposed?: boolean;
+	cover?: Record<BattleSide, boolean>;
+	/** The other player's position, the same way. */
+	theirs?: Danger;
 }
 
 export type BattleSide = 'me' | 'foe';
@@ -176,6 +193,8 @@ export interface BattleEvent {
 	amount?: number;
 	opening?: boolean;
 	braced?: boolean;
+	/** The ship that was hit was in cover. */
+	covered?: boolean;
 	/** What's on each ship after it, with rounds from the start of this turn. */
 	lasting: Record<BattleSide, Lasting[]>;
 	hull: Record<BattleSide, number>;
@@ -183,7 +202,15 @@ export interface BattleEvent {
 	shield: Record<BattleSide, number>;
 }
 
-export type ManeuverId = 'behind' | 'close' | 'away';
+/** Each is also the ID of its card. */
+export type ManeuverId = 'close-in' | 'pull-away' | 'get-behind' | 'into-clouds' | 'hold-steady';
+
+/** The maneuver that's on for both ships, with who played it and how many turns are left, this one included. */
+export interface ManeuverView {
+	id: ManeuverId;
+	side: BattleSide;
+	left: number;
+}
 
 /** Another player across the table. */
 export type CardRival = Pick<Opponent, 'id' | 'name' | 'helmet' | 'shipClass'>;
@@ -195,6 +222,10 @@ export interface CardAsk {
 	helmet: PilotHelmet;
 	/** It's the pilot's own. */
 	mine: boolean;
+	/** Both would play the starter deck. */
+	starter: boolean;
+	/** The name of the port they're at, when it's another one than the pilot's. */
+	port?: string;
 }
 
 /** Where a game between two players is at, apart from the table. */
@@ -219,6 +250,10 @@ export interface BattleView {
 	opponent: string;
 	/** Set when that's another player. */
 	rival?: CardRival;
+	/** Who `me` is, for someone who's only watching. */
+	host?: CardRival;
+	/** Both players have the starter deck. */
+	starter?: boolean;
 	turn: number;
 	hull: Record<BattleSide, number>;
 	most: Record<BattleSide, number>;
@@ -233,17 +268,14 @@ export interface BattleView {
 	/** Shots still on their way, with `lands` from the start of this turn. */
 	flying: (Shot & { side: BattleSide })[];
 	lasting: Record<BattleSide, Lasting[]>;
-	/** What the other captain is doing, while the player has to pick a maneuver. */
-	tell: string | null;
-	/** The maneuver picked for this turn. */
-	stance: ManeuverId | null;
-	/** How the last maneuver went. */
-	said: string | null;
+	maneuver: ManeuverView | null;
 }
 
 export interface BattleResult {
 	opponent: string;
 	rival?: CardRival;
+	/** Who played them, for someone who was only watching. */
+	host?: CardRival;
 	won: boolean;
 	/** Nobody won, which only happens between two players. */
 	even?: boolean;

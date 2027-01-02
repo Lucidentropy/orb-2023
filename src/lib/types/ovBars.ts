@@ -52,6 +52,18 @@ export interface BarGuest {
 	doing: string;
 	/** They're in a card game already. */
 	busy: boolean;
+	/** That game is with another player, so it can be watched. */
+	watchable: boolean;
+}
+
+/** Another player in port who isn't in the same bar, for a card game. */
+export interface FarPlayer {
+	id: string;
+	name: string;
+	helmet: PilotHelmet;
+	/** The name of the port they're at. */
+	port: string;
+	busy: boolean;
 }
 
 /** Where the pilot is in a bar: at one of its spots or with someone at the table, by their ID, or null for the room. */

@@ -16,6 +16,7 @@ import type {
 	Lasting,
 	LastingKind,
 	ManeuverId,
+	ManeuverView,
 	Opponent,
 	PostId,
 	Shot,
@@ -57,14 +58,16 @@ export const BATTLE = {
 	small: 100,
 	/** How much more a shot does with a target lock. */
 	opening: 1.5,
+	/** The share of a hit that being in cover stops, between two players. */
+	cover: 0.3,
 	/** Turns until it's called, for whoever has more of their hull left. */
 	turns: 20,
 	/** Shots do up to this much more or less than their power. */
 	spread: 0.1,
 	/** The damage in a round, as a share of the hull, that shows as yellow and as red. */
 	danger: { medium: 0.02, heavy: 0.1 },
-	/** Every how many turns there's a maneuver. */
-	maneuver: 3
+	/** How many turns a maneuver lasts, and the locks, rounds in cover and misses that some add. */
+	maneuver: { turns: 3, locks: 1, cover: 2, miss: 0.25 }
 };
 
 export const WINDOW = BATTLE.rounds * 2;
@@ -97,6 +100,28 @@ interface Planned {
 	rounds: number;
 }
 
+/** The rounds in which each side's shots have a target lock, and those in which each ship is in cover. */
+interface Placed {
+	locks: Record<BattleSide, number[]>;
+	cover: Record<BattleSide, number[]>;
+}
+
+/** What chance gave both ships in a turn, and what that came to with the maneuver that's on then. */
+interface Layout extends Placed {
+	turn: number;
+	/** The turn's rounds in the order in which a maneuver changes them. */
+	order: number[];
+	placed: Placed;
+}
+
+/** A maneuver with the first and the last turn it's on. */
+interface Steered {
+	id: ManeuverId;
+	side: BattleSide;
+	from: number;
+	until: number;
+}
+
 export interface Battle {
 	id: number;
 	opponent: Opponent;
@@ -110,11 +135,14 @@ export interface Battle {
 	/** Rounds in which the player's shots always hit, and those in which the other captain's do. */
 	openings: number[];
 	exposed: number[];
+	/** Rounds in which each ship is in cover. A target lock beats it. */
+	cover: Record<BattleSide, number[]>;
 	guns: number[];
-	tell: number | null;
-	/** The maneuver the player picked for this turn. */
-	stance: ManeuverId | null;
-	said: string | null;
+	/** Two players who both have the starter deck. */
+	starter?: boolean;
+	/** This turn and the next. */
+	layouts?: Layout[];
+	maneuver?: Steered | null;
 }
 
 const other = (side: BattleSide): BattleSide => (side === 'me' ? 'foe' : 'me');
@@ -145,6 +173,9 @@ function draw(
 	}
 }
 
+const untrained = (): Training[] =>
+	Array.from({ length: BATTLE.rows }, () => ({ power: 0, aim: 0, care: 0, thrift: 0 }));
+
 const fighterOf = (deck: CardId[], hull: number, random: Random): Fighter => ({
 	hull,
 	most: hull,
@@ -155,7 +186,7 @@ const fighterOf = (deck: CardId[], hull: number, random: Random): Fighter => ({
 	lasting: [],
 	shots: [],
 	busy: {},
-	trained: Array.from({ length: BATTLE.rows }, () => ({ power: 0, aim: 0, care: 0, thrift: 0 })),
+	trained: untrained(),
 	last: null
 });
 
@@ -172,6 +203,10 @@ const does = (id: CardId, ...kinds: CardEffect['kind'][]) =>
 
 const twisted = (list: Lasting[], twist: TwistId, round: number) =>
 	list.find((one) => one.twist === twist && one.from <= round && one.until >= round);
+
+/** Whether an order is a maneuver, of which everyone gets one a turn. */
+const isSteering = (card: CardId | BasicOrder) =>
+	card !== 'charge' && card !== 'brace' && CARDS[card].kind === 'maneuver';
 
 /** How much an ace does for someone, or 0 if it isn't theirs. */
 const aceOf = ({ ace }: Opponent, id: AceId) => (ace === id ? ACES[id].by : 0);
@@ -233,21 +268,96 @@ export const costFrom = (
 	rounds = 1
 ): number => costOf(CARDS[id], rounds, discountOf(trained, row, id));
 
+/** How much more every shot does that lands while a maneuver is on, on both sides. */
+const RANGES: Partial<Record<ManeuverId, number>> = { 'close-in': 0.3, 'pull-away': -0.3 };
+
+export const rangeOf = (id?: ManeuverId): number => (id && RANGES[id]) ?? 0;
+
+/** The maneuver that's on in a turn, unless someone plays another one before then. */
+const maneuverIn = ({ maneuver }: Battle, turn: number): Steered | undefined =>
+	maneuver && maneuver.from <= turn && maneuver.until >= turn ? maneuver : undefined;
+
+const turnOf = (round: number) => Math.floor(round / BATTLE.rounds);
+
+function placedBy({ locks, cover, order }: Layout, on?: Steered): Placed {
+	if (on?.id === 'get-behind') {
+		const [own, theirs] = [locks[on.side], locks[other(on.side)]];
+		const more = order.filter((round) => !own.includes(round)).slice(0, BATTLE.maneuver.locks);
+		const [gains, loses] = [[...own, ...more], theirs.slice(BATTLE.maneuver.locks)];
+		return {
+			locks: on.side === 'me' ? { me: gains, foe: loses } : { me: loses, foe: gains },
+			cover
+		};
+	}
+	if (on?.id !== 'into-clouds') return { locks, cover };
+	const hidden = (side: BattleSide) => {
+		const taken = [...cover[side], ...locks[other(side)]];
+		const more = order.filter((round) => !taken.includes(round));
+		return [...cover[side], ...more.slice(0, BATTLE.maneuver.cover)];
+	};
+	return { locks, cover: { me: hidden('me'), foe: hidden('foe') } };
+}
+
+/** Takes each of some rounds out of a list once, so that a lock from a card stays. */
+function without(list: number[], gone: number[]): number[] {
+	const next = [...list];
+	for (const round of gone) if (next.includes(round)) next.splice(next.indexOf(round), 1);
+	return next;
+}
+
+/** Lays this turn and the next out again for the maneuver that's on in them. */
+function steer(battle: Battle): void {
+	for (const layout of battle.layouts ?? []) {
+		const next = placedBy(layout, maneuverIn(battle, layout.turn));
+		const { locks, cover } = layout.placed;
+		battle.openings = [...without(battle.openings, locks.me), ...next.locks.me];
+		battle.exposed = [...without(battle.exposed, locks.foe), ...next.locks.foe];
+		battle.cover = {
+			me: [...without(battle.cover.me, cover.me), ...next.cover.me],
+			foe: [...without(battle.cover.foe, cover.foe), ...next.cover.foe]
+		};
+		layout.placed = next;
+	}
+}
+
+const NOTHING: Placed = { locks: { me: [], foe: [] }, cover: { me: [], foe: [] } };
+
+function layDown(battle: Battle, turn: number, { locks, cover }: Placed, random: Random): void {
+	const first = turn * BATTLE.rounds;
+	const order = shuffled([0, 1, 2, 3], random).map((round) => first + round);
+	battle.layouts = [
+		...(battle.layouts ?? []).filter((one) => one.turn >= battle.turn),
+		{ turn, locks, cover, order, placed: NOTHING }
+	];
+	steer(battle);
+}
+
+/** Gives both players one or two rounds of a turn with a target lock on them, and one or two in cover. */
+function layOutDuel(battle: Battle, turn: number, random: Random): void {
+	const first = turn * BATTLE.rounds;
+	const positions = () => {
+		const rounds = shuffled([0, 1, 2, 3], random).map((round) => first + round);
+		const locks = random() < 0.3 ? 2 : 1;
+		return [rounds.slice(0, locks), rounds.slice(locks, locks + (random() < 0.5 ? 2 : 1))];
+	};
+	const [exposed, own] = positions();
+	const [openings, theirs] = positions();
+	const placed = { locks: { me: openings, foe: exposed }, cover: { me: own, foe: theirs } };
+	layDown(battle, turn, placed, random);
+	if (turn && random() < 0.6)
+		battle.guns = [...new Set([...battle.guns, first + Math.floor(random() * BATTLE.rounds)])];
+}
+
 function layOut(battle: Battle, turn: number, random: Random): void {
+	if (battle.host) return layOutDuel(battle, turn, random);
 	const first = turn * BATTLE.rounds;
 	const pick = () => first + Math.floor(random() * BATTLE.rounds);
 	const opening = pick();
 	const found = [opening];
 	if (random() < 0.3) found.push(pick());
-	battle.openings = [...new Set([...battle.openings, ...found])];
-	if (battle.host) {
-		const theirs = [pick(), ...(random() < 0.3 ? [pick()] : [])];
-		battle.exposed = [...new Set([...battle.exposed, ...theirs])];
-	}
+	layDown(battle, turn, { ...NOTHING, locks: { me: [...new Set(found)], foe: [] } }, random);
 	if (turn && random() < 0.6)
-		battle.guns = [
-			...new Set([...battle.guns, !battle.host && random() < 0.5 ? opening : pick()])
-		];
+		battle.guns = [...new Set([...battle.guns, random() < 0.5 ? opening : pick()])];
 }
 
 interface Spending {
@@ -335,6 +445,7 @@ function plan(battle: Battle, turn: number, random: Random): Planned[] {
 	const ready = turn > 3 || (!!turn && random() < 0.4);
 
 	const worth = (id: CardId) => {
+		if (isSteering(id)) return 0;
 		if (id === opponent.prize) return ready && (flies || !does(id, 'now')) ? Infinity : 0;
 		const { kind, power = 0, hits = 1, aim = 1 } = CARDS[id];
 		if (kind === 'repair' && does(id, 'repair')) return foe.hull < foe.most * 0.7 ? 160 : 0;
@@ -417,27 +528,46 @@ function react(battle: Battle, random: Random): void {
 	}
 }
 
-/** What the other ship is doing before a maneuver, and whether the player can get behind them then. */
-export const TELLS: { text: string; open: boolean }[] = [
-	{ text: 'They’re swinging around slowly to bring their side to you.', open: true },
-	{ text: 'Their engines have gone dark.', open: true },
-	{ text: 'They’ve lost you in the glare of the sun.', open: true },
-	{ text: 'They’re coming straight at you.', open: false },
-	{ text: 'They’re backing off with every gun on you.', open: false },
-	{ text: 'They’re dropping mines behind them.', open: false }
-];
+/** How far ahead or behind the other captain has to be, as a share of the hull, to close in or pull away. */
+const LEAD = 0.15;
 
-/** `range` is how much more every shot does that lands this turn, on both sides. */
-export const MANEUVERS: Record<ManeuverId, { name: string; range: number }> = {
-	close: { name: 'Close in', range: 0.3 },
-	away: { name: 'Pull away', range: -0.3 },
-	behind: { name: 'Get behind them', range: 0 }
-};
-
-const rangeOf = (stance: ManeuverId | null) => 1 + (stance ? MANEUVERS[stance].range : 0);
-
-export const isManeuver = (value: unknown): value is ManeuverId =>
-	typeof value === 'string' && Object.hasOwn(MANEUVERS, value);
+/** Has the other captain play a maneuver this turn when one suits them. Better ones are quicker to end the player's. */
+function steerBack(battle: Battle, random: Random): void {
+	const { me, foe, turn, opponent, plans } = battle;
+	const first = turn * BATTLE.rounds;
+	const on = maneuverIn(battle, turn + 1);
+	if (on?.side === 'foe') return;
+	const lead = foe.hull / foe.most - me.hull / me.most;
+	const wants = lead > LEAD ? 'close-in' : lead < -LEAD ? 'pull-away' : null;
+	const hurts = !!on && (on.id === 'get-behind' || (!!rangeOf(on.id) && !!wants && on.id !== wants));
+	if (random() > (opponent.level / 5) * (hurts ? 0.9 : 0.4)) return;
+	const keeps = (id: ManeuverId) => foe.hand.includes(id);
+	const choices: (ManeuverId | null)[] = [
+		keeps('get-behind') ? 'get-behind' : null,
+		hurts && keeps('hold-steady') ? 'hold-steady' : null,
+		lead < 0 && on?.id !== 'into-clouds' && keeps('into-clouds') ? 'into-clouds' : null,
+		on?.id === wants ? null : wants
+	];
+	const now = plans.filter(({ round }) => round < first + BATTLE.rounds);
+	const busy = now.filter(({ card }) => card !== 'brace');
+	const row = [0, 1, 2, 3].find((one) => !busy.some((order) => order.row === one));
+	if (row === undefined) return;
+	for (const id of choices) {
+		if (!id) continue;
+		for (let round = first; round < first + BATTLE.rounds; round++) {
+			if (busy.some((one) => one.round === round) || holds(foe.lasting, 'jam', round)) continue;
+			const order: Planned = { row, round, card: id, lands: round, rounds: 1 };
+			const next = [...now.filter((one) => one.row !== row && one.round !== round), order];
+			const spending = next.map((one) => spendingOf(one.round - first, one.card, one.rounds));
+			if (!chargeOver(foe.charge, spending)) continue;
+			battle.plans = [...plans.filter((one) => !now.includes(one)), ...next].sort(
+				(a, b) => a.round - b.round
+			);
+			if (keeps(id)) foe.hand.splice(foe.hand.indexOf(id), 1);
+			return;
+		}
+	}
+}
 
 export function startBattle(
 	id: number,
@@ -454,10 +584,9 @@ export function startBattle(
 		plans: [],
 		openings: [],
 		exposed: [],
+		cover: { me: [], foe: [] },
 		guns: [],
-		tell: null,
-		stance: null,
-		said: null
+		maneuver: null
 	};
 	draw(battle.me, BATTLE.hand, random);
 	draw(battle.foe, BATTLE.rival, random);
@@ -488,7 +617,13 @@ export const opponentIn = ({ opponent, rival }: Pick<BattleView, 'opponent' | 'r
 	rival ? playerAcross(rival) : OPPONENTS[opponent];
 
 /** Starts a game between two players, where `host` is `me` and the other one is `foe`. */
-export function startDuel(id: number, host: Opponent, opponent: Opponent, random: Random): Battle {
+export function startDuel(
+	id: number,
+	host: Opponent,
+	opponent: Opponent,
+	random: Random,
+	starter = false
+): Battle {
 	const battle: Battle = {
 		id,
 		opponent,
@@ -499,10 +634,10 @@ export function startDuel(id: number, host: Opponent, opponent: Opponent, random
 		plans: [],
 		openings: [],
 		exposed: [],
+		cover: { me: [], foe: [] },
 		guns: [],
-		tell: null,
-		stance: null,
-		said: null
+		starter,
+		maneuver: null
 	};
 	for (const fighter of [battle.me, battle.foe]) draw(fighter, BATTLE.hand, random);
 	for (const turn of [0, 1]) layOut(battle, turn, random);
@@ -517,31 +652,10 @@ export const fromAcross = (battle: Battle): Battle => ({
 	me: battle.foe,
 	foe: battle.me,
 	openings: battle.exposed,
-	exposed: battle.openings
+	exposed: battle.openings,
+	cover: swapped(battle.cover),
+	maneuver: battle.maneuver && { ...battle.maneuver, side: other(battle.maneuver.side) }
 });
-
-export function maneuver(battle: Battle, choice: ManeuverId, random: Random): boolean {
-	if (battle.tell === null) return false;
-	const { open } = TELLS[battle.tell];
-	const first = battle.turn * BATTLE.rounds;
-	const rounds = shuffled([0, 1, 2, 3], random).map((round) => first + round);
-	battle.tell = null;
-	battle.stance = choice;
-	if (choice !== 'behind') battle.said = null;
-	else if (open) {
-		const shut = rounds.filter((round) => !battle.openings.includes(round));
-		battle.openings = [...battle.openings, ...shut.slice(0, 2)];
-		if (!battle.guns.some((round) => round >= first && round < first + BATTLE.rounds))
-			battle.guns = [...battle.guns, shut[0] ?? rounds[0]];
-		battle.said = 'You’re right behind them.';
-	} else {
-		const danger = forecastOf(battle);
-		const aimed = rounds.filter((round) => danger[round - first].danger !== 'quiet');
-		battle.exposed = [...battle.exposed, ...(aimed.length ? aimed : rounds).slice(0, 2)];
-		battle.said = 'They saw it coming, and now they’ve locked on to you.';
-	}
-	return true;
-}
 
 /** Checks a player's orders against their hand, and returns them ready to be carried out or null. */
 export function readOrders(battle: Battle, value: unknown): Planned[] | null {
@@ -569,6 +683,7 @@ export function readOrders(battle: Battle, value: unknown): Planned[] | null {
 		cards.add(card);
 		const id = standing ? card : me.hand[card];
 		if (!standing && orders.some((one) => one.card === id)) return null;
+		if (isSteering(id) && orders.some((one) => isSteering(one.card))) return null;
 		const { kind, reach, most = 1 } = CARDS[id];
 		if (reach) {
 			const { lands } = order;
@@ -678,8 +793,8 @@ export function playTurn(
 	const struck: Record<BattleSide, boolean> = { me: false, foe: false };
 	const careBy = (side: BattleSide, row: number) =>
 		side === 'me' || duel ? careOf(sides[side].trained, row) : 1 + foe.trained[row].care;
-	battle.said = null;
-	battle.tell = null;
+	/** The maneuver that starts with the next turn. */
+	let steered: { id: ManeuverId; side: BattleSide; round: number } | null = null;
 
 	const note = (
 		round: number,
@@ -824,6 +939,11 @@ export function playTurn(
 						until: round + effect.rounds - 1
 					});
 					break;
+				case 'maneuver':
+					// The later round counts, and chance decides between two in the same one.
+					if (steered?.round !== round || steered.side === side || random() < 0.5)
+						steered = { id: effect.maneuver, side, round };
+					break;
 				case 'deal':
 					draw(own, own.hand.length + effect.by, random);
 					break;
@@ -962,12 +1082,14 @@ export function playTurn(
 			return false;
 		}
 		const opening = (side === 'me' ? battle.openings : battle.exposed).includes(round);
+		const on = maneuverIn(battle, turnOf(round))?.id;
 		const dodges = !homing && !holds(rival.lasting, 'pin', round);
 		const chance =
 			card.aim! +
 			own.trained[row].aim +
 			holds(own.lasting, 'aim', round) -
 			holds(own.lasting, 'blind', round) -
+			(on === 'into-clouds' && !homing ? BATTLE.maneuver.miss : 0) -
 			(dodges ? holds(rival.lasting, 'dodge', round) : 0);
 		const sure = !!twisted(own.lasting, 'certain', round);
 		const loaded = !!twisted(rival.lasting, 'opposite', round);
@@ -990,9 +1112,11 @@ export function playTurn(
 		amount *=
 			1 + own.trained[row].power + ((side === 'me' || duel) && shootsWell(row) ? BATTLE.posts.power : 0);
 		if (opening) amount *= BATTLE.opening;
+		const covered = !opening && battle.cover[other(side)].includes(round);
+		if (covered) amount *= 1 - BATTLE.cover;
 		if (homing && side === 'foe') amount *= 1 + aceOf(battle.opponent, 'warheads');
 		if (card.power! < BATTLE.small && !card.pierces) amount *= 1 - against('plates');
-		amount *= rangeOf(battle.stance);
+		amount *= 1 + rangeOf(on);
 		const braced = !!bracing[other(side)] && !card.pierces;
 		if (braced) amount *= 1 - bracing[other(side)];
 		amount *= 1 + holds(rival.lasting, 'crack', round);
@@ -1031,7 +1155,14 @@ export function playTurn(
 		const handed = own.lasting.filter(({ twist }) => twist === 'parcel');
 		own.lasting = own.lasting.filter((one) => !handed.includes(one));
 		rival.lasting.push(...handed);
-		note(round, side, 'hit', { card: shot.card, row, amount, opening, braced });
+		note(round, side, 'hit', {
+			card: shot.card,
+			row,
+			amount,
+			opening,
+			braced,
+			...(covered ? { covered } : {})
+		});
 		if (twisted(own.lasting, 'leech', round))
 			mended(round, side, Math.round((amount - soaked) * BATTLE.twist.leech));
 		if (rival.hull && calm.some(({ left }) => left! < 0)) note(round, other(side), 'undone');
@@ -1116,7 +1247,6 @@ export function playTurn(
 	}
 
 	battle.turn++;
-	battle.stance = null;
 	if (battle.turn >= BATTLE.turns) {
 		const [own, rival] = [me.hull / me.most, foe.hull / foe.most];
 		return { events, charges, won: own > rival, ...(duel && own === rival ? { even: true } : {}) };
@@ -1135,29 +1265,49 @@ export function playTurn(
 	drawAgain(me, discarded);
 	if (duel) drawAgain(foe, theirs?.discarded ?? []);
 	battle.plans = battle.plans.filter(({ round }) => round >= next);
+	const started = steered as { id: ManeuverId; side: BattleSide } | null;
+	if (started) {
+		const { id, side } = started;
+		const until = battle.turn + BATTLE.maneuver.turns - 1;
+		battle.maneuver = id === 'hold-steady' ? null : { id, side, from: battle.turn, until };
+	}
 	layOut(battle, battle.turn + 1, random);
 	if (duel) return { events, charges, won: null };
+	steerBack(battle, random);
 	battle.plans = [...battle.plans, ...plan(battle, battle.turn + 1, random)];
 	react(battle, random);
-	if (battle.turn % BATTLE.maneuver === 1) battle.tell = Math.floor(random() * TELLS.length);
 	return { events, charges, won: null };
 }
 
 export function forecastOf(battle: Battle): ForecastRound[] {
 	const first = battle.turn * BATTLE.rounds;
-	const { foe, me, plans, openings, exposed, guns, stance } = battle;
+	const { foe, me, plans, openings, exposed, cover, guns } = battle;
+	// Nobody can say what another player will do, only how well each ship is placed for it.
+	if (battle.host) {
+		const position = (locks: number[], covered: number[], round: number) =>
+			locks.includes(round) ? 'heavy' : covered.includes(round) ? 'quiet' : 'medium';
+		return Array.from({ length: WINDOW }, (_, at) => first + at).map((round) => ({
+			danger: position(exposed, cover.me, round),
+			theirs: position(openings, cover.foe, round),
+			opening: openings.includes(round),
+			gun: guns.includes(round)
+		}));
+	}
 	const damage = Array<number>(WINDOW).fill(0);
-	/** Nobody can say what another player will do, only when they'd hit hardest. */
-	const isLockedOn = (at: number) => !!battle.host && exposed.includes(first + at);
 	const add = (id: CardId, lands: number) => {
 		const { kind, power = 0, hits = 1, aim = 1 } = CARDS[id];
-		if (lands >= first && lands < first + WINDOW)
-			damage[lands - first] +=
-				power *
-				hits *
-				(kind === 'torpedo' ? 1 + aceOf(battle.opponent, 'warheads') : 1) *
-				(exposed.includes(lands) ? BATTLE.opening : Math.min(1, aim)) *
-				(lands < first + BATTLE.rounds ? rangeOf(stance) : 1);
+		if (lands < first || lands >= first + WINDOW) return;
+		const on = maneuverIn(battle, turnOf(lands))?.id;
+		const homing = kind === 'torpedo';
+		const miss = on === 'into-clouds' && !homing && kind !== 'heavy' ? BATTLE.maneuver.miss : 0;
+		damage[lands - first] +=
+			power *
+			hits *
+			(homing ? 1 + aceOf(battle.opponent, 'warheads') : 1) *
+			(exposed.includes(lands)
+				? BATTLE.opening
+				: (Math.min(1, aim) - miss) * (cover.me.includes(lands) ? 1 - BATTLE.cover : 1)) *
+			(1 + rangeOf(on));
 	};
 	for (const { card, lands } of foe.shots) add(card, lands);
 	for (const { card, lands, rounds } of plans)
@@ -1167,12 +1317,13 @@ export function forecastOf(battle: Battle): ForecastRound[] {
 		danger:
 			amount >= me.most * BATTLE.danger.heavy
 				? 'heavy'
-				: amount >= me.most * BATTLE.danger.medium || isLockedOn(at)
+				: amount >= me.most * BATTLE.danger.medium
 					? 'medium'
 					: 'quiet',
 		opening: openings.includes(first + at),
 		gun: guns.includes(first + at),
-		...(isLockedOn(at) ? { exposed: true } : {})
+		exposed: exposed.includes(first + at),
+		cover: { me: cover.me.includes(first + at), foe: cover.foe.includes(first + at) }
 	}));
 }
 
@@ -1188,12 +1339,12 @@ export const rivalOf = ({ id, name, helmet, shipClass }: Opponent): CardRival =>
 });
 
 export function viewOf(battle: Battle): BattleView {
-	const { id, opponent, host, turn, me, foe, tell, stance, said } = battle;
+	const { id, opponent, host, starter, turn, me, foe } = battle;
 	const first = turn * BATTLE.rounds;
 	return {
 		id,
 		opponent: opponent.id,
-		...(host ? { rival: rivalOf(opponent) } : {}),
+		...(host ? { rival: rivalOf(opponent), starter } : {}),
 		turn,
 		hull: { me: me.hull, foe: foe.hull },
 		most: { me: me.most, foe: foe.most },
@@ -1215,11 +1366,34 @@ export function viewOf(battle: Battle): BattleView {
 			me: since(me.lasting, first),
 			foe: since(foe.lasting, first)
 		},
-		tell: tell === null ? null : TELLS[tell].text,
-		stance,
-		said
+		maneuver: maneuverOn(battle)
 	};
 }
+
+function maneuverOn(battle: Battle): ManeuverView | null {
+	const on = maneuverIn(battle, battle.turn);
+	return on ? { id: on.id, side: on.side, left: on.until - battle.turn + 1 } : null;
+}
+
+/** A game between two players for someone who's watching, without what only one of them knows. */
+export const watchedView = (battle: Battle): BattleView => ({
+	...viewOf(battle),
+	host: rivalOf(battle.host!),
+	charge: 0,
+	hand: [],
+	pile: 0,
+	trained: untrained()
+});
+
+/** The same for what happened in a turn. */
+export const watchedEvents = (
+	side: BattleSide,
+	played: Pick<Played, 'events' | 'charges'>
+): BattleEvent[] =>
+	eventsFor(side, played).map(({ card, row, ...event }) => {
+		const kept = event.what === 'jammed' || event.what === 'spent';
+		return { ...event, ...(kept ? {} : { card, row }), charge: 0 };
+	});
 
 /** The card an order carries out, or null for a basic one. */
 export function cardIdOf({ hand }: BattleView, { card }: Pick<BattleOrder, 'card'>): CardId | null {
@@ -1252,14 +1426,18 @@ export const jammedIn = ({ lasting }: BattleView, round: number): boolean =>
 /** The forecast, with the target locks and big gun rounds that a turn's orders add. */
 export function forecastWith(view: BattleView, orders: BattleOrder[]): ForecastRound[] {
 	const next = view.forecast.map((round) => ({ ...round }));
+	const lockOn = (round: ForecastRound) => {
+		round.opening = true;
+		if (round.theirs) round.theirs = 'heavy';
+	};
 	for (const order of orders)
 		for (const effect of cardIn(view, order)?.effects ?? [])
 			if (effect.kind === 'mark')
-				for (const round of next.slice(order.lands!, order.lands! + effect.rounds))
-					round.opening = true;
+				for (const round of next.slice(order.lands!, order.lands! + effect.rounds)) lockOn(round);
 			else if (effect.kind === 'opening' || effect.kind === 'gun')
 				for (const round of next.slice(order.round + 1, order.round + 1 + effect.rounds))
-					round[effect.kind] = true;
+					if (effect.kind === 'gun') round.gun = true;
+					else lockOn(round);
 	return next;
 }
 
@@ -1295,6 +1473,8 @@ export function problemWith(
 		return { kind: 'alone', text: `Nobody else gets an order with ${cardIn(view, only)!.name}` };
 	if (card && !isStanding(order.card) && others.some((one) => cardIn(view, one) === card))
 		return { kind: 'twice', text: `One ${card.name} a turn is the most` };
+	if (card?.kind === 'maneuver' && others.some((one) => cardIn(view, one)?.kind === 'maneuver'))
+		return { kind: 'twice', text: 'One maneuver a turn is the most' };
 	if (others.some(({ row }) => row === order.row))
 		return {
 			kind: 'gunner',

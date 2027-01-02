@@ -18,8 +18,6 @@ import { isDerelict } from '$lib/data/orbitalVelocity/projects';
 import { counted } from '$lib/data/orbitalVelocity/record';
 import {
 	BATTLE,
-	isManeuver,
-	maneuver,
 	playTurn,
 	readDiscards,
 	readOrders,
@@ -78,18 +76,22 @@ export class CardTables {
 		this.duels.step(now);
 	}
 
+	rivalOf(id: string): string | null | undefined {
+		return this.duels.rivalOf(id);
+	}
+
 	private get kept() {
 		return this.hooks.kept;
 	}
 
 	/** Keeps a pilot's game for a while, in case they only lost the connection. */
 	dropped(id: string): void {
-		const { away, battles, beaten, invites, ended } = this.kept;
+		const { away, battles, beaten, invites, ended, watchers } = this.kept;
 		const now = Date.now();
 		away.set(id, now);
 		for (const [gone, since] of away)
 			if (now - since > KEPT_MS)
-				for (const map of [away, battles, beaten, invites, ended]) map.delete(gone);
+				for (const map of [away, battles, beaten, invites, ended, watchers]) map.delete(gone);
 		this.duels.dropped(id);
 	}
 
@@ -119,7 +121,9 @@ export class CardTables {
 		if ('deck' in update) return this.setDeck(id, save, update.deck);
 		if ('hailed' in update) return this.hailed(id, save, update.hailed);
 		if ('meet' in update) return this.meet(id, update.meet);
-		if ('challenge' in update) return this.duels.challenge(id, update.challenge);
+		if ('challenge' in update)
+			return this.duels.challenge(id, update.challenge, update.starter === true);
+		if ('watch' in update) return this.duels.watch(id, update.watch);
 		if ('answer' in update) return this.duels.answer(id, update.answer, update.yes === true);
 		if (update.withdraw === true) return this.duels.withdraw(id);
 		if ('play' in update) return this.play(id, save, update.play);
@@ -137,9 +141,8 @@ export class CardTables {
 			return this.hooks.send(id, { type: 'battle', off: true });
 		}
 		if (update.concede === true) return this.finish(id, save, battle, false, []);
-		if (isManeuver(update.maneuver)) maneuver(battle, update.maneuver, Math.random);
 		if ('orders' in update) {
-			const orders = battle.tell === null ? readOrders(battle, update.orders) : null;
+			const orders = readOrders(battle, update.orders);
 			if (orders) {
 				const discarded = readDiscards(battle, update.discard, update.orders as BattleOrder[]);
 				const { events, won } = playTurn(battle, orders, Math.random, discarded);
@@ -210,6 +213,7 @@ export class CardTables {
 		if (this.kept.beaten.get(id)?.has(gameOf(place.port, who, now)))
 			return this.hooks.refuse(id, `${opponent.name} has had enough for now`);
 		const battle = startBattle(++this.kept.dealt, opponent, deckOf(save), Math.random);
+		this.duels.stopWatching(id);
 		this.kept.battles.set(id, { battle, port: place.port.id });
 		this.hooks.send(id, { type: 'battle', view: viewOf(battle) });
 	}

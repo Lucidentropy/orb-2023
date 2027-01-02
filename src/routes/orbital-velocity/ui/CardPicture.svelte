@@ -51,7 +51,12 @@
 		'target-practice': 'survey',
 		'damage-control': 'equipmentSpare',
 		shortcuts: 'engines',
-		'system-crash': 'internals'
+		'system-crash': 'internals',
+		'close-in': 'closeIn',
+		'pull-away': 'pullAway',
+		'get-behind': 'behind',
+		'into-clouds': 'clouds',
+		'hold-steady': 'steady'
 	};
 
 	let card = $derived(CARDS[id]);

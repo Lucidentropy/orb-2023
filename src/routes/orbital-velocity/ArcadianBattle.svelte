@@ -15,10 +15,10 @@
 		costFrom,
 		forecastWith,
 		jammedIn,
-		MANEUVERS,
 		opponentIn,
 		POSTS,
 		problemWith,
+		rangeOf,
 		suits,
 		WINDOW
 	} from '$lib/orbitalVelocity/arcadian';
@@ -33,12 +33,13 @@
 		BattleView,
 		CardId,
 		CardTable,
+		Danger,
 		DuelClock,
 		DuelEnd,
 		ForecastRound,
 		Lasting,
 		LastingKind,
-		ManeuverId,
+		ManeuverView,
 		PostId
 	} from '$lib/types/ovArcadian';
 	import { onDestroy, untrack } from 'svelte';
@@ -59,6 +60,8 @@
 		holdings: Pick<PilotHoldings, 'cards' | 'crew'>;
 		shipClass: ShipClassId;
 		helmet: PilotHelmet;
+		/** The pilot's name. */
+		me: string;
 		refused: string;
 		/** How far the turn is in a game with another player. */
 		duel: DuelClock | null;
@@ -68,11 +71,11 @@
 		onask: (
 			change:
 				| { orders: BattleOrder[]; discard?: number[] }
-				| { maneuver: ManeuverId }
 				| { concede: true }
 				| { play: string }
-				| { challenge: string }
 		) => void;
+		/** Asks another player for a game. */
+		onpick: (player: { id: string; name: string; helmet: PilotHelmet }) => void;
 		ondone: () => void;
 		onleave: () => void;
 		canRepeat: (opponent: string) => boolean;
@@ -83,11 +86,13 @@
 		holdings,
 		shipClass,
 		helmet,
+		me,
 		refused,
 		duel,
 		now,
 		asking,
 		onask,
+		onpick,
 		ondone,
 		onleave,
 		canRepeat
@@ -134,16 +139,17 @@
 	let opponent = $derived(opponentIn(over ?? view!));
 	/** The opponent is another player. */
 	let versus = $derived(!!(over ?? view!).rival);
+	/** Who's on the near side, when the pilot is only watching. */
+	let host = $derived((over ?? view!).host);
 	let chance = $derived(chanceOf(holdings, opponent));
 	let last = $derived(playing?.events.at(-1));
 	let hull = $derived(last?.hull ?? view?.hull ?? { me: 0, foe: 0 });
 	let shield = $derived(last?.shield ?? view?.shield ?? { me: 0, foe: 0 });
 	let round = $derived(playing ? playing.events[0].round : null);
 	let busy = $derived(sent || !!playing || !!duel?.done.me);
-	let choosing = $derived(!!view?.tell && !playing);
-	let locked = $derived(busy || !!view?.tell);
+	let locked = $derived(busy || !!host);
 	let forecast = $derived(view ? forecastWith(view, orders) : []);
-	let after = $derived(view && chargeWith(view, orders));
+	let after = $derived(view && !host ? chargeWith(view, orders) : null);
 	let charge = $derived(last?.charge ?? view?.charge ?? 0);
 	/** The charge before what's being shown now, so that what was just spent can flash. */
 	let before = $state(0);
@@ -171,7 +177,7 @@
 	}
 
 	const crews = $derived.by(() => {
-		const seated = aboard(holdings.crew, shipClass).slice(0, BATTLE.rows - 1);
+		const seated = host ? [] : aboard(holdings.crew, shipClass).slice(0, BATTLE.rows - 1);
 		return Array.from({ length: BATTLE.rows }, (_, at) => {
 			const crew = at ? seated[at - 1] : undefined;
 			return crew && CREW[crew].name.split(' ')[0];
@@ -323,7 +329,7 @@
 	/** The rounds nobody has an order for, in which a gunner who's free charges by themselves. */
 	let idle = $derived.by(() => {
 		const rows = Array<number | null>(BATTLE.rows).fill(null);
-		if (!view || playing) return rows;
+		if (!view || playing || host) return rows;
 		const rounds = Array.from({ length: BATTLE.rounds }, (_, at) => at).filter(
 			(at) => !orders.some((order) => order.round === at) && !jammedIn(view!, at)
 		);
@@ -616,36 +622,36 @@
 
 	const NAMES: Record<BasicOrder, string> = { charge: 'Charge', brace: 'Brace' };
 
-	/** What a maneuver does, for the player and against them. */
-	function outcomes(range: number): { good: boolean; text: string }[] {
-		if (!range)
-			return [
-				{ good: true, text: 'Win 2 locks' },
-				{ good: false, text: 'Risk 2 locks' }
-			];
-		const much = `${range > 0 ? '+' : '−'}${Math.round(Math.abs(range) * 100)}%`;
-		return [
-			{ good: range > 0, text: `Deal ${much}` },
-			{ good: range < 0, text: `Take ${much}` }
-		];
+	/** What the maneuver that's on does to hits in a round of this turn or the next. */
+	function effectAt(at: number): string {
+		const on = view?.maneuver;
+		if (!on || (at >= BATTLE.rounds && on.left < 2)) return '';
+		const { name } = CARDS[on.id];
+		const range = rangeOf(on.id);
+		if (range) return `${name}: all damage is ${share(Math.abs(range))} ${range > 0 ? 'more' : 'less'}.`;
+		return on.id === 'into-clouds'
+			? `${name}: guns are ${share(BATTLE.maneuver.miss)} likelier to miss, and torpedoes aren’t.`
+			: '';
 	}
 
-	/** How this turn's maneuver changes things, or nothing if there wasn't one. */
-	let distance = $derived.by(() => {
-		const range = view?.stance ? MANEUVERS[view.stance].range : 0;
-		if (!range) return '';
-		const much = `${Math.round(Math.abs(range) * 100)}% ${range > 0 ? 'more' : 'less'}`;
-		return `${range > 0 ? 'Up close' : 'Far off'}: all damage is ${much} this turn.`;
-	});
-
-	const HOW: Record<ManeuverId, string> = {
-		close: 'Every shot that lands this turn does more, yours and theirs.',
-		away: 'Every shot that lands this turn does less, yours and theirs.',
-		behind:
-			'If it works, you get two target locks and a round for big guns. If it doesn’t, they lock on to you twice. What they’re doing is a hint.'
+	const whoseIs = ({ side }: ManeuverView) => {
+		if (side === 'foe') return `${opponent.name}’s`;
+		return host ? `${host.name}’s` : 'Yours';
 	};
-
-	const PICTURES = { close: 'weapons', away: 'engines', behind: 'steering' } as const;
+	function whileOn({ id, side }: ManeuverView): string {
+		const range = rangeOf(id);
+		if (range)
+			return `All damage is ${share(Math.abs(range))} ${range > 0 ? 'more' : 'less'}, to both ships.`;
+		if (id === 'into-clouds')
+			return `Both ships get ${BATTLE.maneuver.cover} more rounds in cover, and guns are ${share(BATTLE.maneuver.miss)} likelier to miss.`;
+		const [theirs, yours] = [
+			`${opponent.name} gets`,
+			host ? `${host.name} gets` : 'You get'
+		];
+		const [more, less] = side === 'me' ? [yours, theirs] : [theirs, yours];
+		return `${more} another target lock each turn. ${less} one less.`;
+	}
+	const turnsLeft = ({ left }: ManeuverView) => (left === 1 ? 'Last turn' : `${left} turns left`);
 
 	const BASICS: Record<BasicOrder, string> = {
 		charge: `Gives you ${BATTLE.charge.order} charge. A gunner without an order does it anyway.`,
@@ -660,9 +666,10 @@
 	const fullOf = (card: ArcadianCard) =>
 		[card.name, `Costs ${card.cost} charge`, statsOf(card), card.text].filter(Boolean).join('. ');
 
-	function say({ side, what, card, amount, opening, braced }: BattleEvent): string {
-		const mine = side === 'me';
-		const who = mine ? 'You' : opponent.name;
+	function say({ side, what, card, amount, opening, braced, covered }: BattleEvent): string {
+		const mine = side === 'me' && !host;
+		const who = mine ? 'You' : side === 'me' ? host!.name : opponent.name;
+		const target = !host ? 'you' : side === 'me' ? opponent.name : host.name;
 		const what_ = card ? CARDS[card].name : '';
 		switch (what) {
 			case 'charge':
@@ -674,15 +681,15 @@
 					? what_
 						? `You’re jammed, so your ${what_} does nothing`
 						: 'You’re jammed'
-					: `${opponent.name} is jammed and can’t do anything`;
+					: `${who} is jammed and can’t do anything`;
 			case 'spent':
 				return mine
 					? `Not enough charge left, so your ${what_} doesn’t fire`
 					: `${who} has run out of charge`;
 			case 'hit':
-				return `${what_} ${mine ? 'hits' : 'hits you'} for ${amount}${opening ? ', locked on' : ''}${braced ? ', braced' : ''}`;
+				return `${what_} ${mine ? 'hits' : `hits ${target}`} for ${amount}${opening ? ', locked on' : ''}${covered ? ', in cover' : ''}${braced ? ', braced' : ''}`;
 			case 'miss':
-				return `${what_} misses${mine ? '' : ' you'}`;
+				return `${what_} misses${mine ? '' : ` ${target}`}`;
 			case 'intercepted':
 				return `${what_} was shot down`;
 			case 'repair':
@@ -701,6 +708,10 @@
 				return `${mine ? 'You’re' : `${who} is`} back with ${amount} hull, thanks to ${what_}`;
 			case 'down':
 				return mine ? 'Your ship is out of the fight' : `${who} is out of the fight`;
+			case 'play':
+				if (CARDS[card!].kind === 'maneuver')
+					return `${mine ? 'You play' : `${who} plays`} ${what_}, for the next turn on`;
+			// falls through
 			default:
 				return card && !mine && CARDS[card].captain
 					? `${who} plays their captain card`
@@ -708,13 +719,19 @@
 		}
 	}
 
+	let phase = $derived.by(() => {
+		if (playing) return round! < 0 ? 'Orders' : `Round ${round! + 1}`;
+		if (setting) return 'Setting up';
+		return sent || duel?.done.me ? 'Waiting' : 'Planning';
+	});
+
 	let told = $derived.by(() => {
 		if (playing) return playing.events.map(say).join('. ');
+		if (host && !setting) return `Waiting for ${host.name} and ${opponent.name}`;
 		if (sent || duel?.done.me)
 			return `Waiting for ${versus ? opponent.name : 'the other captain'}`;
 		if (!view) return '';
 		if (setting) return 'Setting up the table';
-		if (view.tell) return 'Time for a maneuver';
 		if (drag !== null) {
 			const problem =
 				under < 0 ? null : problemAt(Math.floor(under / BATTLE.rounds), under % BATTLE.rounds);
@@ -738,10 +755,9 @@
 		if (active === null) return 'Everyone has an order';
 		const why = looking === null ? null : stuck(looking);
 		if (why) return `${nameOf(looking!)}: ${why.toLowerCase()}`;
-		const ask = active
+		return active
 			? `What does ${crews[active] ?? `your ${nameOfRow(active).toLowerCase()}${POSTS[active] === 'comms' ? ' officer' : ''}`} do?`
 			: 'What do you do, Captain?';
-		return view.said && !orders.length ? `${view.said} ${ask}` : ask;
 	});
 
 	const DANGER = {
@@ -749,14 +765,45 @@
 		medium: { tone: 'var(--orb-warning)', says: 'Some fire is coming at you.' },
 		heavy: { tone: 'var(--orb-danger)', says: 'Heavy fire is coming at you.' }
 	};
-	/** Without anyone's plans to go by, a square only tells what's known of another player. */
-	const COMING = 'Nothing is on its way to you yet.';
-	const EXPOSED =
-		'They have a target lock on you: whatever they land then always hits, for half as much again.';
-	const dangerAt = ({ danger, exposed }: ForecastRound) =>
-		exposed ? EXPOSED : versus && danger === 'quiet' ? COMING : DANGER[danger].says;
 	const LOCK = 'Target lock: your shots that land now always hit, for half as much again.';
-	const GUN = 'Your big guns can fire.';
+	/** Between two players, how well a ship is placed in a round. */
+	const POSITION: Record<Danger, { yours: string; theirs: string; watched: string }> = {
+		heavy: {
+			yours:
+				'They have a target lock on you: whatever they land then always hits, for half as much again.',
+			theirs: LOCK,
+			watched: 'is locked on to: everything hits, for half as much again.'
+		},
+		medium: {
+			yours: 'You’re in the open: hits do their usual damage.',
+			theirs: 'They’re in the open: your hits do their usual damage.',
+			watched: 'is in the open: hits do their usual damage.'
+		},
+		quiet: {
+			yours: `You’re in cover: hits do ${share(BATTLE.cover)} less.`,
+			theirs: `They’re in cover: your hits do ${share(BATTLE.cover)} less.`,
+			watched: `is in cover: hits do ${share(BATTLE.cover)} less.`
+		}
+	};
+	/** Against anyone who isn't a player, what the color of a square doesn't say about the ships. */
+	const placedAt = ({ cover, exposed, opening, theirs }: ForecastRound) => {
+		if (theirs) return [];
+		const notes: { look: string; says: string }[] = [];
+		if (exposed) notes.push({ look: 'heavy', says: POSITION.heavy.yours });
+		else if (cover?.me) notes.push({ look: 'quiet', says: POSITION.quiet.yours });
+		if (cover?.foe && !opening) notes.push({ look: 'strip quiet', says: POSITION.quiet.theirs });
+		return notes;
+	};
+	const dangerAt = ({ danger }: ForecastRound) =>
+		host
+			? `${host.name} ${POSITION[danger].watched}`
+			: versus
+				? POSITION[danger].yours
+				: DANGER[danger].says;
+	const theirsAt = ({ theirs }: ForecastRound) =>
+		theirs && (host ? `${opponent.name} ${POSITION[theirs].watched}` : POSITION[theirs].theirs);
+	let GUN = $derived(host ? 'Big guns can fire.' : 'Your big guns can fire.');
+	let TORPEDO = $derived(host ? `A torpedo reaches ${host.name}.` : 'A torpedo reaches you.');
 
 	const roundName = (at: number) =>
 		at < BATTLE.rounds ? `Round ${at + 1}` : `Round ${at - BATTLE.rounds + 1} of the next turn`;
@@ -764,9 +811,11 @@
 	const about = (at: number, round: ForecastRound) =>
 		[
 			dangerAt(round),
-			round.opening && LOCK,
-			round.gun && GUN,
-			incoming[at].length && 'A torpedo reaches you.'
+			incoming[at].length && TORPEDO,
+			...placedAt(round).map(({ says }) => says),
+			effectAt(at),
+			versus ? theirsAt(round) : round.opening && LOCK,
+			round.gun && GUN
 		]
 			.filter(Boolean)
 			.join(' ');
@@ -802,11 +851,12 @@
 		const mark = marks[row].find((one) => at >= one.from && at <= one.to && one.id);
 		if (mark) {
 			const name = CARDS[mark.id!].name;
-			if (mark.steady) return `Your ${name} is still firing`;
+			const whose = host ? `${host.name}’s` : 'Your';
+			if (mark.steady) return `${whose} ${name} is still firing`;
 			if (!CARDS[mark.id!].power) return `${name} picks out this round`;
 			return at === mark.to
-				? `Your ${name} lands here`
-				: `Your ${name} is on its way, and lands in ${roundName(mark.to).toLowerCase()}`;
+				? `${whose} ${name} lands here`
+				: `${whose} ${name} is on its way, and lands in ${roundName(mark.to).toLowerCase()}`;
 		}
 		if (locked || at >= BATTLE.rounds) return null;
 		if (held === null)
@@ -933,6 +983,13 @@
 		left: ['They left the port.', 'You left the port.'],
 		gone: ['They lost the connection and didn’t come back.', 'You lost the connection for too long.'],
 		idle: ['They let two turns in a row go by.', 'You let two turns in a row go by.']
+	};
+	/** The same for someone watching, after the name of whoever lost. */
+	const GAVE: Record<DuelEnd, string> = {
+		forfeit: 'gave up.',
+		left: 'left the port.',
+		gone: 'lost the connection and didn’t come back.',
+		idle: 'let two turns in a row go by.'
 	};
 	const ACE_ICONS: Record<AceId, StatusIconId> = {
 		chaff: 'flares',
@@ -1061,26 +1118,47 @@
 	</button>
 {/snippet}
 
-{#snippet plate(side: BattleSide, name: string)}
+{#snippet line({ theirs, cover, opening }: ForecastRound)}
+	{@const look = theirs ?? (cover?.foe && !opening ? 'quiet' : null)}
+	{#if look}<i class={['their-line', look]}></i>{/if}
+{/snippet}
+
+{#snippet plate(side: BattleSide, name: string, worn: PilotHelmet)}
 	<div class={['plate', side]}>
-		{#if side === 'foe' && !versus}<Difficulty level={opponent.level} short />{/if}
-		<p class="game-text m-0 truncate pb-0.5 text-lg leading-tight text-white" title={name}>
-			{name}
-		</p>
-		<HullBar value={hull[side]} most={view!.most[side]} calm={isCalm()} />
-		{#if side === 'foe' && opponent.prize && chance}
-			<div class="to-win">
-				<span class="text-(--orb-warning) tabular-nums" aria-hidden="true">
-					{Math.round(chance * 100)}%
-				</span>
-				<PrizeChance id={opponent.prize} {chance} />
+		<div class="face">
+			<HelmetView helmet={worn} live bare mirrored={side === 'foe'} class="h-full" />
+		</div>
+		<div class="min-w-0 flex-1">
+			<div class="who-is">
+				<span class="seat">{side === 'me' ? 'P1' : 'P2'}</span>
+				<p class="pilot" title={name}>{name}</p>
+				<p class="hull" title="Hull left">
+					{#if shield[side]}<span class="text-base text-(--game-shield)">+{shield[side]}</span>{/if}
+					<span>{hull[side]}<span class="most">/{view!.most[side]}</span></span>
+				</p>
 			</div>
-		{/if}
-		<p class="m-0 leading-tight text-white tabular-nums" title="Hull left">
-			{hull[side]}
-			{#if shield[side]}<span class="text-(--game-shield)">+{shield[side]}</span>{/if}
-		</p>
+			<HullBar
+				value={hull[side]}
+				most={view!.most[side]}
+				mirrored={side === 'me'}
+				calm={isCalm()}
+			/>
+			{#if side === 'foe' && !versus}
+				<div class="stakes">
+					<Difficulty level={opponent.level} short />
+					{#if opponent.prize && chance}
+						<span class="ml-auto text-(--orb-warning) tabular-nums" aria-hidden="true">
+							{Math.round(chance * 100)}%
+						</span>
+						<PrizeChance id={opponent.prize} {chance} />
+					{/if}
+				</div>
+			{/if}
+		</div>
 	</div>
+{/snippet}
+
+{#snippet statuses(side: BattleSide)}
 	<div class={['lasting', side]}>
 		{#if side === 'foe' && opponent.ace}
 			{@const { name, text } = ACES[opponent.ace]}
@@ -1125,20 +1203,25 @@
 
 {#if over && !playing}
 	{@const { won, card, turns, even, why } = over}
+	{@const shown = host && won ? host : opponent}
 	<div
 		class="game-well relative flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center"
 	>
-		<h4 class="game-title mx-auto">{even ? 'Nobody won' : won ? 'You won' : 'You lost'}</h4>
+		<h4 class="game-title mx-auto">
+			{even ? 'Nobody won' : host ? `${shown.name} won` : won ? 'You won' : 'You lost'}
+		</h4>
 		<div class="flex items-center gap-4 text-left">
-			<HelmetView helmet={opponent.helmet} class="size-28 shrink-0" />
+			<HelmetView helmet={shown.helmet} class="size-28 shrink-0" />
 			<div class="max-w-md">
-				<p class="game-label m-0">{opponent.name}</p>
+				<p class="game-label m-0">{host ? `${host.name} and ${opponent.name}` : opponent.name}</p>
 				{#if !versus}
 					<p class="m-0 text-xl leading-snug text-white">“{won ? opponent.loses : opponent.wins}”</p>
 				{:else if even}
 					<p class="m-0 text-xl leading-snug text-white">Both ships have as much hull left.</p>
 				{:else if why}
-					<p class="m-0 text-xl leading-snug text-white">{ENDED[why][won ? 0 : 1]}</p>
+					<p class="m-0 text-xl leading-snug text-white">
+						{host ? `${won ? opponent.name : host.name} ${GAVE[why]}` : ENDED[why][won ? 0 : 1]}
+					</p>
 				{/if}
 				<p class="m-0 mt-1 text-orb-muted">
 					{turns}
@@ -1153,11 +1236,11 @@
 			</div>
 		{/if}
 		<div class="flex flex-wrap justify-center gap-2">
-			{#if versus}
+			{#if versus && !host}
 				<button
 					class="game-btn-secondary"
 					disabled={asking(opponent.id)}
-					onclick={() => onask({ challenge: opponent.id })}
+					onclick={() => onpick(opponent)}
 				>
 					Ask for another game
 				</button>
@@ -1174,18 +1257,49 @@
 	</div>
 {:else if view}
 	<div class="room">
-		<div class={['battle', setting && 'setup']} bind:this={surface}>
-			<div class="field game-well" inert={choosing}>
+		<div class={['battle', setting && 'setup', host && 'watched']} bind:this={surface}>
+			<div class="field game-well">
 				<ArcadianScene
-					ships={{ me: shipClass, foe: opponent.shipClass }}
+					ships={{ me: host?.shipClass ?? shipClass, foe: opponent.shipClass }}
 					opponent={opponent.id}
-					helmets={{ me: helmet, foe: opponent.helmet }}
 					events={playing?.events ?? []}
 					step={playing?.key ?? 0}
 					calm={isCalm()}
 				/>
-				{@render plate('me', 'You')}
-				{@render plate('foe', opponent.name)}
+				<div class="top">
+					{@render plate('me', host?.name ?? me, host?.helmet ?? helmet)}
+					<div class="center">
+						<div class="phase">
+							<p class="turn">
+								Turn {String(view.turn + 1).padStart(2, '0')}<span class="most">/{BATTLE.turns}</span>
+							</p>
+							<p class="doing">{phase}</p>
+						</div>
+						{#if view.maneuver}
+							{@const on = view.maneuver}
+							{@const { name } = CARDS[on.id]}
+							{@const text = whileOn(on)}
+							<HoverTip class="flex min-w-0">
+								<span class={['maneuver', on.side]}>
+									<CardPicture id={on.id} class="size-5 shrink-0" />
+									<span class="truncate">{name}</span>
+									<span class="left" aria-hidden="true">{on.left}</span>
+									<span class="sr-only">{whoseIs(on)}. {turnsLeft(on)}. {text}</span>
+								</span>
+								{#snippet tip()}
+									<span class="note">
+										<span class="block text-white">{name}: {turnsLeft(on).toLowerCase()}</span>
+										<span class={['whose', on.side]}>{whoseIs(on)}</span>
+										<span class="block">{text}</span>
+									</span>
+								{/snippet}
+							</HoverTip>
+						{/if}
+					</div>
+					{@render plate('foe', opponent.name, opponent.helmet)}
+				</div>
+				{@render statuses('me')}
+				{@render statuses('foe')}
 				{#if shown}
 					<div class="played" aria-hidden="true"><StarsCard id={shown} /></div>
 				{/if}
@@ -1195,8 +1309,8 @@
 						{#each { length: BATTLE.rounds }, at (at)}
 							<span class={['column', round === at && 'text-white']}>
 								{at + 1}
-								{#if incoming[at].length}<span class="coming" title="A torpedo reaches you.">▼</span
-									>{/if}
+								{#if incoming[at].length}<span class="coming" title={TORPEDO}>▼</span>{/if}
+								{@render line(forecast[at])}
 							</span>
 						{/each}
 						{#each POSTS as post, row (post)}
@@ -1255,7 +1369,12 @@
 						>
 							<span>Next turn</span>
 							{#if incoming.slice(BATTLE.rounds).some((shots) => shots.length)}
-								<span class="coming" title="A torpedo reaches you next turn.">▼</span>
+								<span
+									class="coming"
+									title={host
+										? `A torpedo reaches ${host.name} next turn.`
+										: 'A torpedo reaches you next turn.'}>▼</span
+								>
 							{/if}
 						</button>
 						{#if (ahead || peeking) && !playing}
@@ -1265,6 +1384,7 @@
 										<span class="column">
 											{at + 1}
 											{#if incoming[at + BATTLE.rounds].length}<span class="coming">▼</span>{/if}
+											{@render line(forecast[at + BATTLE.rounds])}
 										</span>
 									{/each}
 									{#each { length: BATTLE.rows }, row (row)}
@@ -1278,7 +1398,7 @@
 					</div>
 					{#if tip && !playing && drag === null}
 						{@const { at, x, y, over } = tip}
-						{@const { danger, opening, gun } = forecast[at]}
+						{@const { danger, theirs, opening, gun } = forecast[at]}
 						<div
 							class="tip"
 							role="tooltip"
@@ -1290,11 +1410,18 @@
 							{#if noted}<p class="m-0 text-white">{ended(noted)}</p>{/if}
 							<p class="key-line"><i class={danger}></i>{dangerAt(forecast[at])}</p>
 							{#if incoming[at].length}
-								<p class="key-line"><i class="coming">▼</i>A torpedo reaches you.</p>
+								<p class="key-line"><i class="coming">▼</i>{TORPEDO}</p>
 							{/if}
-							{#if opening}<p class="key-line"><i class="lock"></i>{LOCK}</p>{/if}
+							{#if theirs}
+								<p class="key-line">
+									<i class={['strip', theirs, opening && 'lock']}></i>{theirsAt(forecast[at])}
+								</p>
+							{:else if opening}<p class="key-line"><i class="lock"></i>{LOCK}</p>{/if}
 							{#if gun}<p class="key-line"><i class="gun"></i>{GUN}</p>{/if}
-							{#if distance && at < BATTLE.rounds}<p class="m-0">{distance}</p>{/if}
+							{#each placedAt(forecast[at]) as { look, says } (says)}
+								<p class="key-line"><i class={look}></i>{says}</p>
+							{/each}
+							{#if effectAt(at)}<p class="m-0">{effectAt(at)}</p>{/if}
 							{#if at < BATTLE.rounds && after}
 								<p class="key-line">{@render bolt()}{after[at]} charge left after it.</p>
 							{/if}
@@ -1303,12 +1430,18 @@
 				</div>
 			</div>
 			<p class="told">
-				<span class="game-label">Turn {view.turn + 1} of {BATTLE.turns}</span>
+				{#if versus}
+					<span class="game-label">{view.starter ? 'Starter decks' : 'Own decks'}</span>
+				{/if}
 				<span role="status">{ended(told)}</span>
-				{#if distance}<span class="text-(--orb-warning)">{distance}</span>{/if}
 				{#if hurried}<span class="text-(--orb-warning) tabular-nums">{hurried}</span>{/if}
 			</p>
-			<div class="lower" inert={choosing}>
+			{#if host}
+				<div class="flex justify-end">
+					<button class="game-btn-secondary" onclick={onleave}>Back</button>
+				</div>
+			{/if}
+			<div class={['lower', host && 'hidden']}>
 				<div
 					class={['deck', busy && 'opacity-50', !view.pile && 'empty']}
 					title="{view.pile} cards left to draw, one a turn. Used ones don’t come back."
@@ -1460,40 +1593,7 @@
 					aria-hidden="true">{@render face(id, drag as BasicOrder)}</span
 				>
 			{/if}
-			{#if choosing}
-				<div class="over-all">
-					<div class="centered">
-						<div
-							class="maneuvers"
-							role="dialog"
-							aria-label="Pick a maneuver"
-							tabindex="-1"
-							{@attach (node) => node.focus({ preventScroll: true })}
-						>
-							<p class="game-label m-0">Pick a maneuver</p>
-							<p class="m-0 text-lg text-white">{view.tell}</p>
-							<div class="picks">
-								{#each Object.entries(MANEUVERS) as [id, { name, range }] (id)}
-									<button
-										class="choice maneuver"
-										style:--tone="var(--orb-highlight)"
-										disabled={sent}
-										title={HOW[id as ManeuverId]}
-										onclick={() => onask({ maneuver: id as ManeuverId })}
-									>
-										<StatusIcon icon={PICTURES[id as ManeuverId]} class="size-10" />
-										<span class="game-text name">{name}</span>
-										{#each outcomes(range) as { good, text } (text)}
-											<span class={good ? 'good' : 'bad'}>{text}</span>
-										{/each}
-									</button>
-								{/each}
-							</div>
-						</div>
-					</div>
-				</div>
-			{/if}
-			{#if learning}<ArcadianHowTo onclose={() => (learning = false)} />{/if}
+			{#if learning}<ArcadianHowTo {versus} onclose={() => (learning = false)} />{/if}
 			{#if refused}<p class="game-error relative z-20 m-0" role="alert">{refused}</p>{/if}
 		</div>
 	</div>
@@ -1507,8 +1607,9 @@
 	}
 
 	.battle {
+		--top: clamp(4.75rem, 16cqh, 5.75rem);
 		--low: clamp(9.5rem, 36cqh, 11.5rem);
-		--row: clamp(2.5rem, (100cqh - var(--low) - 5.25rem) / 4, 5.75rem);
+		--row: clamp(2.125rem, (100cqh - var(--low) - var(--top) - 5.375rem) / 4, 5.75rem);
 		--card: calc(var(--low) - 1.75rem);
 		--cell: max(3.5rem, var(--row) * 0.85);
 		--board: calc(6.5rem + var(--cell) * 4 + 12px);
@@ -1521,6 +1622,14 @@
 		justify-content: center;
 		gap: 0.5rem;
 		padding-bottom: 0.5rem;
+	}
+
+	.battle.watched {
+		--low: 4rem;
+	}
+
+	.lower.hidden {
+		display: none;
 	}
 
 	.setup {
@@ -1538,7 +1647,7 @@
 			animation: put-down 0.35s calc(0.3s + var(--order) * 0.12s) ease-in both;
 		}
 
-		& .plate,
+		& .top,
 		& .who,
 		& .column,
 		& .bar {
@@ -1599,7 +1708,7 @@
 		flex: none;
 		justify-content: center;
 		grid-template-columns: minmax(0, var(--board));
-		padding: 0.25rem 0;
+		padding: calc(var(--top) + 0.25rem) 0 0.25rem;
 	}
 
 	.lower {
@@ -1746,10 +1855,192 @@
 		vertical-align: -0.06em;
 	}
 
-	.plate {
+	.top {
 		position: absolute;
-		top: 0.375rem;
-		width: 18%;
+		inset: 0 0 auto;
+		z-index: 2;
+		display: grid;
+		height: var(--top);
+		align-items: start;
+		grid-template-columns: minmax(0, 1fr) clamp(10rem, 20cqw, 15rem) minmax(0, 1fr);
+		gap: 0.75rem;
+		padding: 0.375rem 0.5rem 0;
+	}
+
+	.plate {
+		--tone: var(--orb-highlight);
+
+		display: flex;
+		gap: 0.75rem;
+	}
+
+	.plate.foe {
+		--tone: color-mix(in srgb, var(--orb-danger-muted) 35%, var(--game-afterburner));
+	}
+
+	.plate.foe,
+	.plate.foe .who-is {
+		flex-direction: row-reverse;
+	}
+
+	.face {
+		height: calc(var(--top) - 0.75rem);
+		flex: none;
+		overflow: clip;
+		border: 2px solid var(--tone);
+		border-radius: 0.5rem;
+		background: color-mix(in srgb, var(--tone) 18%, var(--orb-bg-deep));
+		box-shadow: 0 0 0.75rem color-mix(in srgb, var(--tone) 35%, transparent);
+		aspect-ratio: 1;
+	}
+
+	.who-is {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		margin-bottom: 0.25rem;
+	}
+
+	.seat {
+		flex: none;
+		padding: 0 0.3125rem;
+		background: var(--tone);
+		color: var(--game-solid-ink);
+		font-size: 0.875rem;
+		font-weight: 700;
+		line-height: 1.25rem;
+	}
+
+	.pilot {
+		overflow: hidden;
+		min-width: 0;
+		flex: 1;
+		margin: 0;
+		padding-right: 0.25rem;
+		color: white;
+		font-family: var(--font-sans);
+		font-size: 1.25rem;
+		font-style: italic;
+		font-weight: 700;
+		line-height: 1.75rem;
+		text-overflow: ellipsis;
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+
+	.plate.foe .pilot {
+		text-align: right;
+	}
+
+	.hull {
+		flex: none;
+		margin: 0;
+		color: var(--tone);
+		font-size: 1.125rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+		line-height: 1.75rem;
+	}
+
+	.most {
+		color: var(--orb-muted);
+		font-size: 0.875rem;
+		font-weight: 400;
+	}
+
+	.stakes {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		margin-top: 0.25rem;
+	}
+
+	.center {
+		display: grid;
+		min-width: 0;
+		justify-items: center;
+		gap: 0.1875rem;
+	}
+
+	.maneuver {
+		display: inline-flex;
+		min-width: 0;
+		align-items: center;
+		gap: 0.375rem;
+		padding: 0 0.375rem;
+		border: 1px solid var(--tone);
+		border-radius: 0.25rem;
+		background: color-mix(in srgb, var(--tone) 18%, var(--orb-bg-deep));
+		color: white;
+		cursor: help;
+		font-size: 0.9375rem;
+		line-height: 1.25rem;
+	}
+
+	.maneuver .left {
+		flex: none;
+		color: var(--tone);
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.maneuver,
+	.whose {
+		--tone: var(--orb-highlight);
+	}
+
+	:is(.maneuver, .whose).foe {
+		--tone: color-mix(in srgb, var(--orb-danger-muted) 35%, var(--game-afterburner));
+	}
+
+	.whose {
+		display: block;
+		color: var(--tone);
+	}
+
+	.phase {
+		position: relative;
+		width: 100%;
+		padding: 0.1875rem 0 0.375rem;
+		background: linear-gradient(
+			color-mix(in srgb, var(--game-shield) 8%, var(--orb-bg-deep)),
+			color-mix(in srgb, var(--game-shield) 16%, var(--orb-bg-deep))
+		);
+		clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%);
+		text-align: center;
+		text-transform: uppercase;
+	}
+
+	.phase::after {
+		position: absolute;
+		height: 2px;
+		background: var(--orb-highlight);
+		content: '';
+		inset: auto 12% 0;
+	}
+
+	.turn,
+	.doing {
+		margin: 0;
+		white-space: nowrap;
+	}
+
+	.turn {
+		color: white;
+		font-family: var(--font-mono);
+		font-size: 1.125rem;
+		font-weight: 700;
+		letter-spacing: 0.15em;
+		line-height: 1.25rem;
+	}
+
+	.doing {
+		color: var(--orb-warning);
+		font-family: var(--font-mono);
+		font-size: 0.8125rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		line-height: 1rem;
 	}
 
 	.lasting {
@@ -1813,24 +2104,6 @@
 		color: var(--orb-warning);
 	}
 
-	.plate.me {
-		left: 0.5rem;
-	}
-
-	.plate.foe {
-		right: 0.5rem;
-	}
-
-	.to-win {
-		position: absolute;
-		right: 0;
-		bottom: 0;
-		display: flex;
-		align-items: center;
-		gap: 0.375rem;
-		transform: translateY(50%);
-	}
-
 	.told {
 		display: flex;
 		min-height: 1.375rem;
@@ -1860,6 +2133,14 @@
 		font-size: 0.8125rem;
 		line-height: 1.125rem;
 		text-align: center;
+	}
+
+	.their-line {
+		position: absolute;
+		inset: auto 0 0;
+		height: 0.1875rem;
+		border-radius: 0.125rem;
+		background: var(--danger);
 	}
 
 	.coming {
@@ -1973,6 +2254,12 @@
 		background: color-mix(in srgb, var(--danger, transparent) 75%, transparent);
 		font-style: normal;
 		line-height: 0.75rem;
+	}
+
+	.key-line i.strip {
+		height: 0.25rem;
+		align-self: center;
+		background: var(--danger);
 	}
 
 	.key-line i.lock {
@@ -2192,39 +2479,6 @@
 		margin-bottom: 0.5rem;
 	}
 
-	.over-all {
-		position: absolute;
-		z-index: 15;
-		background: color-mix(in srgb, var(--orb-bg-deep) 70%, transparent);
-		inset: 0;
-	}
-
-	.centered {
-		position: sticky;
-		top: 0;
-		display: grid;
-		height: 100cqh;
-		place-items: center;
-	}
-
-	.maneuvers {
-		display: grid;
-		width: min(100%, 38rem);
-		gap: 0.75rem;
-		padding: 1.25rem;
-		border: 1px solid var(--orb-highlight);
-		outline: none;
-		background: var(--orb-bg-deep);
-		box-shadow: 0 0.5rem 2.5rem black;
-		text-align: center;
-	}
-
-	.picks {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 0.75rem;
-	}
-
 	.always {
 		position: relative;
 		display: grid;
@@ -2393,32 +2647,6 @@
 		background: var(--orb-bg-deep);
 	}
 
-	.choice.maneuver {
-		height: auto;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 0.25rem;
-		padding: 1rem 0.5rem;
-		border-color: var(--orb-highlight);
-	}
-
-	.maneuver .name {
-		flex: none;
-		margin-bottom: 0.25rem;
-		font-size: 1.125rem;
-		text-align: center;
-		white-space: normal;
-	}
-
-	.good {
-		color: var(--orb-success);
-	}
-
-	.bad {
-		color: var(--orb-danger-muted);
-	}
-
 	.order.carried {
 		z-index: 20;
 		top: 0;
@@ -2469,6 +2697,16 @@
 		white-space: nowrap;
 	}
 
+	@container (width < 56rem) {
+		.pilot {
+			font-size: 1.0625rem;
+		}
+
+		.hull .most {
+			display: none;
+		}
+	}
+
 	@container (width < 48rem) {
 		.lower,
 		.field {
@@ -2484,20 +2722,60 @@
 		}
 
 		.battle {
+			--top: 8.5rem;
 			--row: 3rem;
 		}
 
 		.field {
-			padding-top: 8.5rem;
+			padding-top: calc(var(--top) + 6rem);
 		}
 
-		.plate,
+		.top {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 0.375rem 0.75rem;
+		}
+
+		.center {
+			width: 12rem;
+			grid-area: 1 / 1 / 2 / 3;
+			justify-self: center;
+		}
+
+		.plate {
+			gap: 0.375rem;
+		}
+
+		.face {
+			height: 2.75rem;
+		}
+
+		.who-is {
+			flex-wrap: wrap;
+			gap: 0 0.375rem;
+		}
+
+		.pilot {
+			font-size: 1rem;
+			line-height: 1.25rem;
+		}
+
+		.hull {
+			flex: 1 0 100%;
+			font-size: 1rem;
+			line-height: 1.125rem;
+		}
+
+		.plate.foe .hull {
+			text-align: right;
+		}
+
+		.hull .most {
+			display: inline;
+		}
+
 		.lasting {
 			width: 40%;
-		}
-
-		.lasting {
-			top: 7rem;
+			top: calc(var(--top) + 4.25rem);
 			bottom: auto;
 		}
 

@@ -160,7 +160,8 @@ const REGULARS: Player[] = [
 			torpedo: 2,
 			'spare-cells': 2,
 			'evasive-burn': 1,
-			'decoy-flares': 1
+			'decoy-flares': 1,
+			'into-clouds': 1
 		},
 		opener: 'I saw you coming four hours ago. Professionally.',
 		wins: 'Picked it up on the scanner. Good night.',
@@ -185,7 +186,8 @@ const NAMED: Player[] = [
 			'plasma-cannon': 2,
 			'missile-swarm': 2,
 			'spare-cells': 2,
-			'evasive-burn': 1
+			'evasive-burn': 1,
+			'get-behind': 1
 		},
 		opener: 'Ready? I started without you.',
 		wins: 'Too slow. Everyone is.',
@@ -322,7 +324,8 @@ const NAMED: Player[] = [
 			'welding-crew': 2,
 			'spare-cells': 2,
 			'coolant-leak': 1,
-			firewall: 1
+			firewall: 1,
+			'hold-steady': 1
 		},
 		opener: 'Take your time, dear. I’m going to.',
 		wins: 'You’ll get there. Have you eaten?',
@@ -367,7 +370,8 @@ const NAMED: Player[] = [
 			'heavy-laser': 3,
 			'targeting-computer': 1,
 			'decoy-flares': 1,
-			'hull-breaker': 1
+			'hull-breaker': 1,
+			'get-behind': 1
 		},
 		opener: 'Red Seven, standing by.',
 		wins: 'Direct hit. Heading home.',
@@ -465,7 +469,8 @@ const NAMED: Player[] = [
 			'hacking-probe': 1,
 			'point-defense': 1,
 			firewall: 1,
-			blackout: 1
+			blackout: 1,
+			'into-clouds': 1
 		},
 		opener: 'Fascinating. You hold them in your left hand.',
 		wins: 'As predicted, within a margin.',
@@ -511,7 +516,8 @@ const NAMED: Player[] = [
 			'targeting-computer': 1,
 			'spare-cells': 3,
 			'tractor-beam': 1,
-			'hull-breaker': 1
+			'hull-breaker': 1,
+			'hold-steady': 1
 		},
 		opener: 'Back straight. Cards level. Now we may fight.',
 		wins: 'Your formation was a disgrace. Dismissed.',
@@ -538,7 +544,8 @@ const NAMED: Player[] = [
 			'acid-spray': 1,
 			'cloaking-field': 1,
 			'decoy-drones': 1,
-			'spare-cells': 2
+			'spare-cells': 2,
+			'get-behind': 1
 		},
 		opener: 'Count your cards. Go on. Now count them again.',
 		wins: 'Thanks for the game. And the drink. And the wallet, that was a joke.',
@@ -599,7 +606,8 @@ const NAMED: Player[] = [
 			'particle-beam': 1,
 			'acid-spray': 1,
 			'spare-cells': 2,
-			reboot: 1
+			reboot: 1,
+			'into-clouds': 1
 		},
 		opener: 'Boots off. No, keep them on. You’ll want them on.',
 		wins: 'Sank without a sound. They all do.',
@@ -745,7 +753,8 @@ const NAMED: Player[] = [
 			'emp-torpedo': 1,
 			'targeting-computer': 1,
 			dazzler: 1,
-			'spare-cells': 2
+			'spare-cells': 2,
+			'hold-steady': 1
 		},
 		opener: 'Name, ship and reason for losing.',
 		wins: 'Filed under L.',

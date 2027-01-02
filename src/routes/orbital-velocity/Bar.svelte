@@ -21,6 +21,7 @@
 	} from '$lib/data/orbitalVelocity/barLife';
 	import { greet, HELLOS, roundAt } from '$lib/data/orbitalVelocity/barRounds';
 	import { BAR_LOOKS } from '$lib/data/orbitalVelocity/barRooms';
+	import { hasBar } from '$lib/data/orbitalVelocity/bars';
 	import { menuAt } from '$lib/data/orbitalVelocity/bartender';
 	import { BAR_THINGS } from '$lib/data/orbitalVelocity/barThings';
 	import { tipsNear } from '$lib/data/orbitalVelocity/barTips';
@@ -32,6 +33,7 @@
 	import { cantTake } from '$lib/data/orbitalVelocity/missions';
 	import { madeOut } from '$lib/data/orbitalVelocity/notes';
 	import { PORT_SPOTS } from '$lib/data/orbitalVelocity/portSpots';
+	import { findSystem } from '$lib/data/orbitalVelocity/systems';
 	import { hashText } from '$lib/orbitalVelocity/random';
 	import type {
 		CrewId,
@@ -52,7 +54,8 @@
 		BarPlace,
 		BarRoomId,
 		BarSpot,
-		BarThing
+		BarThing,
+		FarPlayer
 	} from '$lib/types/ovBars';
 	import type { LanguageId } from '$lib/types/ovLanguages';
 	import type { PuckGame } from '$lib/orbitalVelocity/puckRally';
@@ -65,7 +68,6 @@
 	import BarScene from './BarScene.svelte';
 	import Bartender from './Bartender.svelte';
 	import BarTalk from './BarTalk.svelte';
-	import CardAsks from './CardAsks.svelte';
 	import PuckTable from './PuckTable.svelte';
 	import Hires from './Hires.svelte';
 	import type Missions from './Missions.svelte';
@@ -87,7 +89,16 @@
 			Pick<PilotHoldings, 'cards' | 'crew' | 'fish' | 'record' | 'languages'>;
 		cards: Omit<
 			ComponentProps<typeof ArcadianStars>,
-			'star' | 'port' | 'holdings' | 'shipClass' | 'now' | 'onleave' | 'sorting' | 'guests'
+			| 'star'
+			| 'port'
+			| 'holdings'
+			| 'shipClass'
+			| 'now'
+			| 'onleave'
+			| 'sorting'
+			| 'guests'
+			| 'me'
+			| 'elsewhere'
 		>;
 		puck: {
 			wins: PilotHoldings['puckWins'];
@@ -182,17 +193,34 @@
 		dice: 'dice',
 		puck: 'room',
 		cards: 'cards',
-		deck: 'cards'
+		deck: 'cards',
+		watch: 'cards'
 	};
 	let guests = $derived(
-		others.flatMap(({ id, name, at, spot, sandbox, helmet }): BarGuest[] => {
+		others.flatMap(({ id, name, at, spot, rival, sandbox, helmet }): BarGuest[] => {
 			const stand = spot && STANDS[spot];
 			if (!stand || sandbox || at?.system !== star.id || at.landed !== port.id) return [];
-			const busy = spot === 'cards' || spot === 'puck';
+			const busy = spot === 'cards' || spot === 'puck' || rival !== undefined;
 			const doing = PORT_SPOTS[spot];
-			return [{ id, name, stand, spot, helmet: helmetOf(helmet, name), doing, busy }];
+			return [
+				{ id, name, stand, spot, helmet: helmetOf(helmet, name), doing, busy, watchable: !!rival }
+			];
 		})
 	);
+	const TIED_UP: (PortSpot | undefined)[] = ['puck', 'bout', 'cell'];
+	let elsewhere = $derived(
+		others.flatMap(({ id, name, at, spot, rival, sandbox, helmet }): FarPlayer[] => {
+			if (sandbox || !at?.system || !at.landed || guests.some((guest) => guest.id === id))
+				return [];
+			const there = at.system === star.id ? star : findSystem(at.system);
+			const place = there?.objects.find((object) => object.id === at.landed);
+			if (!place || !hasBar(place)) return [];
+			const busy = rival !== undefined || TIED_UP.includes(spot);
+			return [{ id, name, helmet: helmetOf(helmet, name), port: place.name, busy }];
+		})
+	);
+
+	let watching = $derived(!!(cards.table?.view ?? cards.table?.over)?.host);
 
 	const TITLES = { dice: 'Space dice', cards: CARD_GAME };
 
@@ -200,8 +228,8 @@
 
 	$effect(() => {
 		const view = cards.table?.view;
-		if (!view?.rival || view.id === seated) return;
-		seated = view.id;
+		if (!view?.rival || (view.id === seated && !view.host)) return;
+		if (!view.host) seated = view.id;
 		place = 'cards';
 	});
 
@@ -281,7 +309,7 @@
 	});
 
 	$effect(() => {
-		if (place === 'cards') onspot(cards.table ? 'cards' : 'deck');
+		if (place === 'cards') onspot(!cards.table ? 'deck' : watching ? 'watch' : 'cards');
 		else if (place === 'talk' || place === 'dice' || place === 'bartender' || place === 'puck')
 			onspot(place);
 		else onspot(hire ? 'pilots' : person ? 'person' : 'room');
@@ -384,7 +412,7 @@
 		return everyone;
 	});
 
-	let waiting = $derived(!!cards.table?.view);
+	let waiting = $derived(!!cards.table?.view && !watching);
 	let spots = $derived<ComponentProps<typeof BarScene>['spots']>({
 		talk: { label: 'Listen in', visit: () => (place = 'talk') },
 		cards: {
@@ -407,11 +435,6 @@
 	</header>
 {/snippet}
 
-<CardAsks
-	asks={cards.asks}
-	onanswer={(answer, yes) => cards.onask({ answer, yes })}
-	onwithdraw={() => cards.onask({ withdraw: true })}
-/>
 {#if puck.invite?.incoming}
 	{@const { id, name } = puck.invite.player}
 	<div class="game-window-foot flex flex-wrap items-center gap-2 px-4 py-2">
@@ -431,7 +454,11 @@
 		seed={stepped ? `${port.id}:${stepped}` : port.id}
 		{spots}
 		{guests}
-		onguest={(challenge) => cards.onask({ challenge })}
+		onguest={(id) => {
+			const guest = guests.find((one) => one.id === id);
+			if (guest?.watchable) cards.onask({ watch: id });
+			else if (guest) cards.onpick(guest);
+		}}
 		said={said && { ...said, keep }}
 		onlook={(id) => say(id, BAR_THINGS[id].lines)}
 		dim={!!person || place === 'bartender' || place === 'puck'}
@@ -602,8 +629,10 @@
 				{port}
 				holdings={pilot}
 				shipClass={pilot.ship.shipClass}
+				{me}
 				{now}
 				{guests}
+				{elsewhere}
 				onleave={() => (place = null)}
 				bind:sorting
 				{...cards}

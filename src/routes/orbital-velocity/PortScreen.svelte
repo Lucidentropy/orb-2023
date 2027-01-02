@@ -9,6 +9,9 @@
 		| 'bar'
 		| 'arena'
 		| 'office';
+
+	/** The last card game with another player that they were taken to the bar for. */
+	let brought = 0;
 </script>
 
 <script lang="ts">
@@ -60,12 +63,13 @@
 	} from '$lib/types/orbitalVelocity';
 	import type { BarPlace } from '$lib/types/ovBars';
 	import type { LanguageId } from '$lib/types/ovLanguages';
-	import type { ComponentProps } from 'svelte';
+	import { untrack, type ComponentProps } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import Ammunition from './Ammunition.svelte';
 	import Arena from './Arena.svelte';
 	import Bar from './Bar.svelte';
 	import BarMusic from './BarMusic.svelte';
+	import CardAsks from './CardAsks.svelte';
 	import { sharedCredits } from './creditCounter.svelte';
 	import type { FlightMusic } from './flightMusic.svelte';
 	import PortOffice from './PortOffice.svelte';
@@ -107,7 +111,7 @@
 		star: StarSystem;
 		/** The last throw of the dice in the bar. */
 		dice: Extract<OvOutcome, { type: 'gambled' }> | null;
-		cards: Omit<ComponentProps<typeof Bar>['cards'], 'refused'>;
+		cards: Omit<ComponentProps<typeof Bar>['cards'], 'refused' | 'onpick'>;
 		puck: ComponentProps<typeof Bar>['puck'];
 		arena: Omit<ComponentProps<typeof Arena>, 'record' | 'preview'>;
 		ongamble: (stake: number, table: number) => void;
@@ -282,7 +286,24 @@
 	let atPuck = $derived(view === 'bar' && place === 'puck');
 	let battling = $derived(view === 'bar' && place === 'cards' && !!cards.table);
 	/** Who's waiting for the pilot's turn in a card game. */
-	let rival = $derived(cards.table?.view && opponentIn(cards.table.view).name);
+	let rival = $derived(
+		cards.table?.view && !cards.table.view.host && opponentIn(cards.table.view).name
+	);
+	/** Another player the pilot is about to ask for a card game. */
+	let picking = $state.raw<ComponentProps<typeof CardAsks>['picking']>(null);
+
+	$effect(() => {
+		const game = cards.table?.view;
+		if (!game?.rival || game.host || game.id === brought) return;
+		brought = game.id;
+		untrack(() => {
+			picking = null;
+			if (view !== 'bar') onview('bar');
+		});
+	});
+	$effect(() => {
+		if (view !== 'bar') picking = null;
+	});
 	/** The shared project that's still rebuilding this station. */
 	let rebuilding = $derived(isDerelict(port) ? projectAt(port) : null);
 	/** Somewhere to land, and nothing else. */
@@ -292,6 +313,7 @@
 	let showroom = $derived(view === 'shipyard' || view === 'outfitter');
 	/** The main page has a picture of the place all over it. */
 	let outside = $derived(view === 'port');
+	let flush = $derived(showroom || outside || view === 'bar');
 	let pilot = $derived({ ship, ...holdings });
 
 	type Desk = 'mail' | 'licenses';
@@ -652,12 +674,24 @@
 	prominent={outside}
 	steady={view === 'bar'}
 	size={showroom ? 'full' : 'medium'}
-	flush={showroom || outside || view === 'bar'}
+	{flush}
 	{aside}
 	tools={view === 'bar' ? music : showroom ? shopTech : undefined}
 	status={battling || atPuck ? undefined : status}
 	actions={battling ? undefined : actions}
 >
+	<CardAsks
+		asks={cards.asks}
+		gapped={!flush}
+		{picking}
+		onchallenge={(challenge, starter) => {
+			picking = null;
+			cards.onask({ challenge, starter });
+		}}
+		oncancel={() => (picking = null)}
+		onanswer={(answer, yes) => cards.onask({ answer, yes })}
+		onwithdraw={() => cards.onask({ withdraw: true })}
+	/>
 	{#if view === 'shipyard'}
 		<Shipyard
 			current={ship.shipClass}
@@ -737,7 +771,7 @@
 			{hires}
 			{escorts}
 			{dice}
-			cards={{ ...cards, refused }}
+			cards={{ ...cards, refused, onpick: (player) => (picking = player) }}
 			{puck}
 			{onaccept}
 			{onrefuse}

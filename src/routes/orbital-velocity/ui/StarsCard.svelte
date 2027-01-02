@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import type { ArcadianCard, CardEffect, CardKind } from '$lib/types/ovArcadian';
+	import type { ArcadianCard, CardEffect, CardKind, ManeuverId } from '$lib/types/ovArcadian';
 
 	/** Guns, cover, repairs and people each have a color. */
 	const CARD_TONES: Record<CardKind, string> = {
@@ -9,7 +9,8 @@
 		heavy: 'var(--game-afterburner)',
 		guard: 'var(--game-shield)',
 		repair: 'var(--game-fuel)',
-		crew: 'var(--game-crew)'
+		crew: 'var(--game-crew)',
+		maneuver: 'var(--game-maneuver)'
 	};
 
 	const CARD_KINDS: Record<CardKind, string> = {
@@ -19,7 +20,8 @@
 		heavy: 'Big gun',
 		guard: 'Cover',
 		repair: 'Repair',
-		crew: 'Crew'
+		crew: 'Crew',
+		maneuver: 'Maneuver'
 	};
 
 	export const toneOf = ({ kind, electronic }: ArcadianCard) =>
@@ -27,6 +29,13 @@
 	/** What a card's shots do, in words, or nothing if it doesn't shoot. */
 	export const statsOf = ({ hits, power, aim = 1 }: ArcadianCard) =>
 		power ? `${hits ? `${hits} × ` : ''}${power} dmg, ${Math.round(aim * 100)}% hit` : '';
+	const MANEUVER_GISTS: Record<ManeuverId, string> = {
+		'close-in': 'All dmg +30%',
+		'pull-away': 'All dmg −30%',
+		'get-behind': 'More locks',
+		'into-clouds': 'More cover',
+		'hold-steady': 'Ends a maneuver'
+	};
 	const share = (by: number) => `${Math.round(by * 100)}%`;
 
 	function effectGist(effect: CardEffect): string {
@@ -105,6 +114,8 @@
 				return `Steal ${effect.by} cards`;
 			case 'now':
 				return 'Lands it all now';
+			case 'maneuver':
+				return MANEUVER_GISTS[effect.maneuver];
 		}
 	}
 

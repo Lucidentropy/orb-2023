@@ -12,6 +12,12 @@ export const CHANGELOG: Release[] = [
 		date: '2027-01-01',
 		changes: [
 			'New ship: the Wolverine, a tier 4 Hallam that mines and salvages. Bucket wheels at the front chew through rocks while robot arms pull wrecks apart, and Space turns it all on or off.',
+			'Arcadian Stars against another player: colors now say how each ship is placed. Red is where they have a target lock on you, green is where you’re in cover and take 30% less, and yellow is neither. A line over each round shows the same for their ship.',
+			'You can play Arcadian Stars with anyone who’s in a port with a bar, wherever that is. The card game’s page lists them, and a challenge can be answered from any page of the port.',
+			'When you ask another player for a game of Arcadian Stars, you pick whether you both use your own decks or starter decks.',
+			'You can watch two players’ game of Arcadian Stars if one of them is in the same bar. Press Watch on the card game’s page, or click them in the room.',
+			'Arcadian Stars battles have a new bar at the top, with both captains, their hull, the turn and what’s going on.',
+			'Maneuvers in Arcadian Stars are cards now, and nothing stops the game to ask for one every third turn anymore. A maneuver changes the battle for both ships for three turns, or until someone plays another one. Close in and Pull away are always there, and Hold steady, Into the clouds and Get behind them are new cards to find for your deck. Other captains and players can use them too.',
 			'Cyberpuck 2070 against another player is a lot smoother. Your own hits happen the moment your paddle touches the puck, and the other player’s paddle keeps up better.'
 		]
 	},

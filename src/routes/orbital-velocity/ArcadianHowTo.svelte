@@ -2,10 +2,12 @@
 	import { BATTLE } from '$lib/orbitalVelocity/arcadian';
 
 	interface Props {
+		/** The game is against another player, where the colors mean something else. */
+		versus: boolean;
 		onclose: () => void;
 	}
 
-	let { onclose }: Props = $props();
+	let { versus, onclose }: Props = $props();
 
 	const share = (by: number) => `${Math.round(by * 100)}%`;
 	const { power, care, thrift } = BATTLE.posts;
@@ -17,12 +19,21 @@
 		['Comms', `Electronics cost ${thrift} less.`]
 	];
 
+	const LOCK = 'Target lock: your shots that land here always hit, for half as much again.';
 	const SQUARES = [
 		['quiet', 'Hardly any fire is coming at you.'],
 		['medium', 'Some fire is coming at you.'],
 		['heavy', 'Heavy fire. A good time to brace.'],
-		['quiet lock', 'Target lock: your shots that land here always hit, for half as much again.'],
+		['quiet lock', LOCK],
 		['quiet gun', 'Big guns can fire here.']
+	];
+	const POSITIONS = [
+		['quiet', `You’re in cover: hits do ${share(BATTLE.cover)} less.`],
+		['medium', 'You’re in the open: hits do their usual damage.'],
+		['heavy', 'They have a target lock on you. A good time to brace.'],
+		['line heavy', 'The line over a round is the same for their ship. Red is where to hit them.'],
+		['medium lock', LOCK],
+		['medium gun', 'Big guns can fire here.']
 	];
 </script>
 
@@ -64,9 +75,15 @@
 			</dd>
 			<dt class="game-label">Squares</dt>
 			<dd class="pairs">
-				{#each SQUARES as [look, means] (look)}
+				{#each versus ? POSITIONS : SQUARES as [look, means] (look)}
 					<i class={['square', look]}></i><span>{means}</span>
 				{/each}
+			</dd>
+			<dt class="game-label">Maneuvers</dt>
+			<dd>
+				They change the battle for both ships, for {BATTLE.maneuver.turns} turns from the next one. There’s
+				one at a time, shown at the top in the color of whoever played it, and a new one takes its place.
+				Close in and Pull away are always there.
 			</dd>
 			<dt class="game-label">Cards</dt>
 			<dd>
@@ -139,6 +156,11 @@
 		background:
 			linear-gradient(225deg, var(--corner, transparent) 0 0.5rem, transparent 0.5625rem),
 			color-mix(in srgb, var(--danger) var(--much), var(--orb-bg-deep));
+	}
+
+	.square.line {
+		height: 0.25rem;
+		background: var(--danger);
 	}
 
 	.quiet {

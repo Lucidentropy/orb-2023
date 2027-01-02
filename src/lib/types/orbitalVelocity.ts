@@ -9,8 +9,7 @@ import type {
 	CardBook,
 	CardId,
 	CardInvite,
-	DuelState,
-	ManeuverId
+	DuelState
 } from './ovArcadian';
 import type { PuckWin } from '$lib/orbitalVelocity/puckTable';
 import type { PuckAction, PuckMessage } from './ovPuck';
@@ -403,23 +402,23 @@ export type OrbitalVelocityClientMessage =
 	| { type: 'arena'; leave: true }
 	| { type: 'arena'; scores: true }
 	/**
-	 * The card game in bars: sits down with someone, gives a turn's orders, picks a maneuver, gives up,
-	 * or changes the deck. A deck of null goes back to the starter cards.
+	 * The card game in bars: sits down with someone, gives a turn's orders, gives up, or changes the deck. A deck of null goes back to the starter cards.
 	 */
 	| { type: 'cards'; play: string }
 	| { type: 'cards'; orders: BattleOrder[]; discard?: number[] }
-	| { type: 'cards'; maneuver: ManeuverId }
 	| { type: 'cards'; concede: true }
 	| { type: 'cards'; deck: CardId[] | null }
 	/** A named pilot answered a hail: the ID of their ship, or Hector's own, as the server doesn't fly her. */
 	| { type: 'cards'; hailed: string }
 	/** Asks the named pilot of a ship to a game in the nearest bar. */
 	| { type: 'cards'; meet: string }
-	/** Asks another player in the same bar for a game, by their ID, or answers one who asked. */
-	| { type: 'cards'; challenge: string }
+	/** Asks another player in any bar for a game, by their ID, or answers one who asked. */
+	| { type: 'cards'; challenge: string; starter: boolean }
 	| { type: 'cards'; answer: string; yes: boolean }
 	/** Takes the pilot's own challenge back. */
 	| { type: 'cards'; withdraw: true }
+	/** Watches the game that another player in the same bar is in, by their ID, or stops with null. */
+	| { type: 'cards'; watch: string | null }
 	| OvDealing;
 
 /** A ship the arena lends, and what it's like to fight in. */
@@ -1008,6 +1007,7 @@ export type PortSpot =
 	| 'dice'
 	| 'cards'
 	| 'deck'
+	| 'watch'
 	| 'puck'
 	| 'cell';
 
@@ -1019,6 +1019,8 @@ export interface OnlinePilot {
 	at: (Pick<ShipState, 'shipClass' | 'landed' | 'jumping'> & { system: string | null }) | null;
 	/** What they're up to in port. Left out on its main page and out of port. */
 	spot?: PortSpot;
+	/** Who they're playing cards with: another player's ID, or null for someone who isn't one. Left out without a game. */
+	rival?: string | null;
 	/** Set for someone who's in the Sandbox rather than the game. */
 	sandbox?: boolean;
 	/** Left out until they've picked one. */
@@ -5083,6 +5085,7 @@ export type SandboxDoing =
 	| 'wander'
 	| 'dock'
 	| 'cards'
+	| 'duel'
 	| 'bar'
 	| 'jump'
 	| 'wait';
@@ -5162,6 +5165,7 @@ export type SandboxPilot = Pick<
 	| 'deeds'
 	| 'runs'
 	| 'bits'
+	| 'cards'
 	| 'crew'
 	| 'mail'
 	| 'cosmetics'

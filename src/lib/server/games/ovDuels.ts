@@ -1,5 +1,7 @@
 import { deckOf } from '$lib/data/orbitalVelocity/arcadian';
-import { isDerelict } from '$lib/data/orbitalVelocity/projects';
+import { STARTER_DECK } from '$lib/data/orbitalVelocity/arcadianCards';
+import { hasBar } from '$lib/data/orbitalVelocity/bars';
+import { isUncharted } from '$lib/data/orbitalVelocity/farSide';
 import {
 	BATTLE,
 	eventsFor,
@@ -11,6 +13,8 @@ import {
 	rivalOf,
 	startDuel,
 	viewOf,
+	watchedEvents,
+	watchedView,
 	type Battle,
 	type Move,
 	type Played
@@ -20,7 +24,13 @@ import type {
 	PilotSave,
 	SystemObject
 } from '$lib/types/orbitalVelocity';
-import type { BattleOrder, BattleSide, CardRival, DuelEnd } from '$lib/types/ovArcadian';
+import type {
+	BattleEvent,
+	BattleOrder,
+	BattleSide,
+	CardRival,
+	DuelEnd
+} from '$lib/types/ovArcadian';
 
 /** How long a challenge waits for an answer, and how long someone who said no is left alone, in ms. */
 export const ASK_MS = 60_000;
@@ -35,7 +45,8 @@ const MOST_MISSED = 2;
 /** A game between two players. `me` is the one who asked for it. */
 export interface Duel {
 	battle: Battle;
-	port: string;
+	/** The port each of them has to stay in. */
+	ports: Record<BattleSide, string>;
 	players: Record<BattleSide, string>;
 	moves: Partial<Record<BattleSide, Move>>;
 	/** When the turn goes on without whoever hasn't ended it. */
@@ -48,7 +59,17 @@ export interface Duel {
 interface Ask {
 	from: CardRival;
 	to: CardRival;
+	starter: boolean;
 	until: number;
+}
+
+/** Someone watching a game, from behind one of its players. */
+interface Watcher {
+	duel: Duel;
+	side: BattleSide;
+	port: string;
+	/** When they were last seen out of the bar, or null while they're in it. */
+	gone: number | null;
 }
 
 type Ended = Extract<OrbitalVelocityServerMessage, { type: 'battle'; over: unknown }>;
@@ -56,17 +77,20 @@ type Ended = Extract<OrbitalVelocityServerMessage, { type: 'battle'; over: unkno
 /** What outlasts a connection, by pilot. */
 export const keptDuels = () => ({
 	duels: new Map<string, Duel>(),
+	watchers: new Map<string, Watcher>(),
 	/** How a game went that ended while its player wasn't connected. */
 	ended: new Map<string, { port: string; message: Ended }>()
 });
 
 export interface DuelHooks {
 	saveOf(id: string): PilotSave | null;
-	placeOf(id: string): { port: SystemObject } | null;
+	placeOf(id: string): { system: { id: string }; port: SystemObject } | null;
 	/** How a pilot looks to others, or null for one who isn't connected. */
 	playerOf(id: string): CardRival | null;
 	/** Whether a pilot is in the bar of the port they're at. */
 	inBar(id: string): boolean;
+	/** Whether a pilot in port is up to something they can't leave for a game. */
+	isTiedUp(id: string): boolean;
 	refuse(id: string, text: string): void;
 	send(id: string, message: OrbitalVelocityServerMessage): void;
 }
@@ -74,7 +98,9 @@ export interface DuelHooks {
 const SIDES = ['me', 'foe'] as const;
 const across = (side: BattleSide): BattleSide => (side === 'me' ? 'foe' : 'me');
 
-/** Challenges between players in the same bar, and the card games that come of them. Nothing is at stake in them. */
+const DECKS = { own: 'with your own decks', starter: 'with starter decks' };
+
+/** Challenges between players in any two ports with a bar, and the card games that come of them. Nothing is at stake in them. */
 export class CardDuels {
 	private asks: Ask[] = [];
 	private declined = new Map<string, number>();
@@ -91,14 +117,26 @@ export class CardDuels {
 		return this.kept.duels.has(id);
 	}
 
-	challenge(id: string, who: unknown): void {
+	/** Who a pilot is playing: another player's ID, null for someone who isn't one, or undefined without a game. */
+	rivalOf(id: string): string | null | undefined {
+		const seat = this.seatOf(id);
+		if (seat) return seat.duel.players[across(seat.side)];
+		return this.isPlaying(id) ? null : undefined;
+	}
+
+	challenge(id: string, who: unknown, starter: boolean): void {
 		const { hooks } = this;
 		const from = hooks.playerOf(id);
 		const to = typeof who === 'string' && who !== id ? hooks.playerOf(who) : null;
 		if (!from) return;
 		if (!to) return hooks.refuse(id, 'They’ve already left');
-		if (this.asks.some((ask) => ask.from.id === to.id && ask.to.id === id))
-			return this.answer(id, to.id, true);
+		const theirs = this.asks.find((ask) => ask.from.id === to.id && ask.to.id === id);
+		if (theirs?.starter === starter) return this.answer(id, to.id, true);
+		if (theirs)
+			return hooks.refuse(
+				id,
+				`${to.name} has already asked you, ${DECKS[theirs.starter ? 'starter' : 'own']}`
+			);
 		const now = Date.now();
 		const problem = this.problemWith(from, to);
 		if (problem) return hooks.refuse(id, problem);
@@ -107,7 +145,7 @@ export class CardDuels {
 		const before = this.asks.filter((ask) => ask.from.id === id);
 		this.asks = [
 			...this.asks.filter((ask) => ask.from.id !== id),
-			{ from, to, until: now + ASK_MS }
+			{ from, to, starter, until: now + ASK_MS }
 		];
 		this.tellAsks([id, to.id, ...before.map((ask) => ask.to.id)]);
 	}
@@ -135,7 +173,29 @@ export class CardDuels {
 		if (this.isBusy(id)) return hooks.refuse(id, 'Finish or forfeit the game you’re in first');
 		const problem = this.problemWith(from, to);
 		if (problem) return hooks.refuse(id, `${from.name} can’t play right now`);
-		this.start(from, to);
+		this.start(ask);
+	}
+
+	/** Shows a pilot the game that another player in their bar is in, or with null stops showing it. */
+	watch(id: string, who: unknown): void {
+		const { hooks, kept } = this;
+		if (who === null) {
+			if (kept.watchers.delete(id)) hooks.send(id, { type: 'battle', off: true });
+			return;
+		}
+		if (this.isBusy(id)) return hooks.refuse(id, 'Finish or forfeit the game you’re in first');
+		const seat = typeof who === 'string' ? this.seatOf(who) : null;
+		if (!seat) return hooks.refuse(id, 'That game is over');
+		const port = hooks.placeOf(id)?.port.id;
+		if (!port || port !== seat.duel.ports[seat.side] || !hooks.inBar(id))
+			return hooks.refuse(id, 'They’re not in this bar');
+		const watcher = { ...seat, port, gone: null };
+		kept.watchers.set(id, watcher);
+		this.showWatcher(id, watcher);
+	}
+
+	stopWatching(id: string): void {
+		this.kept.watchers.delete(id);
 	}
 
 	/** Lets challenges and turns run out. */
@@ -143,6 +203,11 @@ export class CardDuels {
 		if (this.asks.length) this.checkAsks(now);
 		for (const [key, until] of this.declined) if (until <= now) this.declined.delete(key);
 		for (const duel of new Set(this.kept.duels.values())) this.checkDuel(duel, now);
+		for (const [id, watcher] of this.kept.watchers) {
+			if (this.hooks.inBar(id) && this.hooks.placeOf(id)?.port.id === watcher.port)
+				watcher.gone = null;
+			else if (now - (watcher.gone ??= now) >= AWAY_MS) this.stopWatching(id);
+		}
 	}
 
 	/** What a player does in the game they're in. */
@@ -172,10 +237,13 @@ export class CardDuels {
 		const ended = this.kept.ended.get(id);
 		this.kept.ended.delete(id);
 		if (ended?.port === port && ended) this.hooks.send(id, ended.message);
+		const watcher = this.kept.watchers.get(id);
+		if (watcher?.port === port && watcher) this.showWatcher(id, watcher);
+		else this.stopWatching(id);
 		const seat = this.seatOf(id);
 		if (!seat) return;
 		const { duel, side } = seat;
-		if (duel.port !== port) return this.left(id);
+		if (duel.ports[side] !== port) return this.left(id);
 		duel.away[side] = null;
 		this.show(duel, side);
 		this.tellTurn(duel, across(side));
@@ -190,6 +258,7 @@ export class CardDuels {
 
 	/** Leaving the port is giving up. */
 	left(id: string): void {
+		this.stopWatching(id);
 		const seat = this.seatOf(id);
 		if (seat) this.finish(seat.duel, across(seat.side), 'left');
 	}
@@ -206,10 +275,16 @@ export class CardDuels {
 	/** Why two players can't start a game, as the one who asks for it is told, or null if they can. */
 	private problemWith(from: CardRival, to: CardRival): string | null {
 		const { hooks } = this;
-		const [own, theirs] = [hooks.placeOf(from.id)?.port, hooks.placeOf(to.id)?.port];
-		if (!own || isDerelict(own) || !hooks.inBar(from.id)) return 'You’re not in the bar';
+		const [own, theirs] = [hooks.placeOf(from.id), hooks.placeOf(to.id)];
+		if (!own || !hasBar(own.port) || hooks.isTiedUp(from.id)) return 'You’re not in a bar';
 		if (this.isBusy(from.id)) return 'Finish or forfeit the game you’re in first';
-		if (theirs?.id !== own.id || !hooks.inBar(to.id)) return `${to.name} has left the bar`;
+		if (!theirs || !hasBar(theirs.port)) return `${to.name} isn’t in a port with a bar`;
+		if (
+			own.port.id !== theirs.port.id &&
+			(isUncharted(own.system.id) || isUncharted(theirs.system.id))
+		)
+			return `You can’t reach ${to.name} from here`;
+		if (hooks.isTiedUp(to.id)) return `${to.name} is busy`;
 		return this.isBusy(to.id) ? `${to.name} is in a game already` : null;
 	}
 
@@ -223,24 +298,29 @@ export class CardDuels {
 		this.asks = this.asks.filter((ask) => !over.some((one) => one.ask === ask));
 		this.tellAsks(over.flatMap(({ ask }) => [ask.from.id, ask.to.id]));
 		for (const { ask, why } of over)
-			if (this.hooks.inBar(ask.from.id)) this.hooks.refuse(ask.from.id, why);
+			if (this.hooks.placeOf(ask.from.id)) this.hooks.refuse(ask.from.id, why);
 	}
 
 	private tellAsks(ids: string[]): void {
 		for (const id of new Set(ids)) {
-			const asks = this.asks.flatMap(({ from, to }) => {
+			const own = this.hooks.placeOf(id)?.port.id;
+			const asks = this.asks.flatMap(({ from, to, starter }) => {
 				if (from.id !== id && to.id !== id) return [];
 				const mine = from.id === id;
 				const { id: other, name, helmet } = mine ? to : from;
-				return [{ id: other, name, helmet, mine }];
+				const port = this.hooks.placeOf(other)?.port;
+				const where = port && port.id !== own ? { port: port.name } : {};
+				return [{ id: other, name, helmet, mine, starter, ...where }];
 			});
 			this.hooks.send(id, { type: 'card-asks', asks });
 		}
 	}
 
-	private start(from: CardRival, to: CardRival): void {
-		const [mine, theirs] = [this.hooks.saveOf(from.id), this.hooks.saveOf(to.id)];
+	private start({ from, to, starter }: Ask): void {
+		const { hooks } = this;
+		const [mine, theirs] = [hooks.saveOf(from.id), hooks.saveOf(to.id)];
 		if (!mine || !theirs) return;
+		const deck = (save: PilotSave) => (starter ? STARTER_DECK : deckOf(save));
 		const settled = this.asks.filter((ask) =>
 			[ask.from.id, ask.to.id].some((id) => id === from.id || id === to.id)
 		);
@@ -249,11 +329,15 @@ export class CardDuels {
 		const duel: Duel = {
 			battle: startDuel(
 				this.nextId(),
-				playerAcross(from, deckOf(mine)),
-				playerAcross(to, deckOf(theirs)),
-				Math.random
+				playerAcross(from, deck(mine)),
+				playerAcross(to, deck(theirs)),
+				Math.random,
+				starter
 			),
-			port: this.hooks.placeOf(from.id)!.port.id,
+			ports: {
+				me: hooks.placeOf(from.id)!.port.id,
+				foe: hooks.placeOf(to.id)!.port.id
+			},
 			players: { me: from.id, foe: to.id },
 			moves: {},
 			until: null,
@@ -262,6 +346,7 @@ export class CardDuels {
 		};
 		for (const side of SIDES) {
 			this.kept.ended.delete(duel.players[side]);
+			this.stopWatching(duel.players[side]);
 			this.kept.duels.set(duel.players[side], duel);
 			this.show(duel, side);
 		}
@@ -290,6 +375,16 @@ export class CardDuels {
 		if (played.won !== null)
 			return this.finish(duel, played.even ? null : played.won ? 'me' : 'foe', undefined, played);
 		for (const side of SIDES) this.show(duel, side, played);
+		for (const [id, watcher] of this.kept.watchers)
+			if (watcher.duel === duel) this.showWatcher(id, watcher, played);
+	}
+
+	private showWatcher(id: string, { duel: { battle }, side }: Watcher, played?: Played): void {
+		this.hooks.send(id, {
+			type: 'battle',
+			view: watchedView(side === 'me' ? battle : fromAcross(battle)),
+			...(played ? { events: watchedEvents(side, played) } : {})
+		});
 	}
 
 	/** Shows a player the table from their side, and how far the turn is. */
@@ -318,28 +413,39 @@ export class CardDuels {
 	}
 
 	private finish(duel: Duel, winner: BattleSide | null, why?: DuelEnd, played?: Played): void {
-		const { battle, players, port, away } = duel;
+		const { battle, players, ports, away } = duel;
+		const { ended, watchers } = this.kept;
 		const turns = Math.min(battle.turn + 1, BATTLE.turns);
+		const captains = { me: rivalOf(battle.host!), foe: rivalOf(battle.opponent) };
+		const overFor = (side: BattleSide, events: BattleEvent[], watched = false): Ended => ({
+			type: 'battle',
+			over: {
+				opponent: captains[across(side)].id,
+				rival: captains[across(side)],
+				...(watched ? { host: captains[side] } : {}),
+				won: side === winner,
+				...(winner ? {} : { even: true }),
+				...(why ? { why } : {}),
+				turns,
+				card: null
+			},
+			events
+		});
 		for (const side of SIDES) {
 			const id = players[side];
 			this.kept.duels.delete(id);
 			if (why === 'left' && side !== winner) continue;
-			const rival = rivalOf(side === 'me' ? battle.opponent : battle.host!);
-			const message: Ended = {
-				type: 'battle',
-				over: {
-					opponent: rival.id,
-					rival,
-					won: side === winner,
-					...(winner ? {} : { even: true }),
-					...(why ? { why } : {}),
-					turns,
-					card: null
-				},
-				events: played ? eventsFor(side, played) : []
-			};
-			if (away[side] === null) this.hooks.send(id, message);
-			else this.kept.ended.set(id, { port, message: { ...message, events: [] } });
+			if (away[side] === null)
+				this.hooks.send(id, overFor(side, played ? eventsFor(side, played) : []));
+			else ended.set(id, { port: ports[side], message: overFor(side, []) });
+		}
+		for (const [id, watcher] of watchers) {
+			if (watcher.duel !== duel) continue;
+			const { side, port } = watcher;
+			watchers.delete(id);
+			if (this.hooks.playerOf(id))
+				this.hooks.send(id, overFor(side, played ? watchedEvents(side, played) : [], true));
+			else ended.set(id, { port, message: overFor(side, [], true) });
 		}
 	}
 }

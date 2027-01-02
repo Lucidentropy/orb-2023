@@ -65,9 +65,10 @@
 	--game-tester: #c77dff;
 	--game-creator: #ff6fae;
 	--game-admin: #ff9a4d;
-	/* Crew and electronics cards in Arcadian Stars. */
+	/* Crew, electronics and maneuver cards in Arcadian Stars. */
 	--game-crew: #fde047;
 	--game-electronics: #f27fd6;
+	--game-maneuver: #3fe0cf;
 	/* Ship tiers, in WoW's item quality colors. Blue and purple are lighter, to read at small sizes. */
 	--game-tier-1: #9d9d9d;
 	--game-tier-2: #fff;

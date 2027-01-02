@@ -44,8 +44,6 @@ const {
 	forecastOf,
 	forecastWith,
 	jammedIn,
-	maneuver,
-	MANEUVERS,
 	playTurn,
 	POSTS,
 	problemWith,
@@ -53,7 +51,6 @@ const {
 	readOrders,
 	startBattle,
 	suits,
-	TELLS,
 	viewOf,
 	WINDOW
 } = await logic('arcadian');
@@ -72,6 +69,7 @@ function duel(hand, opponent = OPPONENTS.nils) {
 	battle.me.charge = 20;
 	battle.plans = [];
 	battle.openings = [];
+	battle.layouts = [];
 	battle.guns = [];
 	return battle;
 }
@@ -315,7 +313,6 @@ describe('Arcadian Stars', () => {
 		playTurn(battle, readOrders(battle, [order(ENGINEER, 0, 0), order(COMMS, 1, 1)]), sure);
 		assert.equal(viewOf(battle).trained[ENGINEER].power, 0.2);
 		battle.me.hand = ['gunnery-drill'];
-		battle.tell = null;
 		playTurn(battle, readOrders(battle, [order(ENGINEER, 0, 0)]), sure);
 		battle.plans = [];
 		battle.openings = [];
@@ -609,41 +606,214 @@ describe('Arcadian Stars', () => {
 		assert.ok(!('plans' in viewOf(battle)));
 	});
 
-	test('there’s a maneuver every third turn, and getting behind them is a gamble', () => {
-		const battle = duel([]);
-		const turns = [];
-		for (let turn = 0; turn < 8; turn++) {
-			battle.me.hull = battle.me.most;
-			if (battle.tell !== null) turns.push(battle.turn);
-			playTurn(battle, [], seededRandom(turn));
-		}
-		assert.deepEqual(turns, [1, 4, 7]);
-		for (const [tell, { open }] of TELLS.entries()) {
-			for (const choice of Object.keys(MANEUVERS)) {
-				const one = duel([]);
-				one.tell = tell;
-				assert.ok(maneuver(one, choice, seededRandom(1)));
-				assert.equal(one.openings.length, choice === 'behind' && open ? 2 : 0);
-				assert.equal(one.exposed.length, choice === 'behind' && !open ? 2 : 0);
-				assert.ok(!maneuver(one, choice, seededRandom(1)), 'only once');
+	/** Plays a turn with the other captain doing only what's given. */
+	const turn = (battle, orders, plans = [], random = sure) => {
+		battle.plans = plans.map(([at, card]) => {
+			const round = battle.turn * BATTLE.rounds + at;
+			return { row: at, round, card, lands: round, rounds: 1 };
+		});
+		battle.me.charge = battle.foe.charge = 20;
+		battle.me.hull = battle.me.most;
+		battle.foe.hull = battle.foe.most;
+		const read = readOrders(battle, orders);
+		assert.ok(read, JSON.stringify(orders));
+		return playTurn(battle, read, random).events;
+	};
+	const on = (battle) => {
+		const { maneuver } = viewOf(battle);
+		return maneuver && [maneuver.id, maneuver.side, maneuver.left];
+	};
+	const shoot = (at) => order(3, at, 'pulse-laser');
+
+	test('closing in and pulling away change all damage for three turns, from the next one', () => {
+		const { power } = CARDS['pulse-laser'];
+		for (const [id, by] of [
+			['close-in', 1.3],
+			['pull-away', 0.7]
+		]) {
+			const battle = duel([]);
+			const amounts = (events) => ['me', 'foe'].map((side) => hits(events, side)[0].amount);
+			const both = (...orders) => {
+				battle.openings = [];
+				battle.layouts = [];
+				return turn(battle, [shoot(2), ...orders], [[3, 'pulse-laser']]);
+			};
+			assert.deepEqual(amounts(both(order(0, 0, id))), [power, power], 'not yet');
+			for (const left of [3, 2, 1]) {
+				assert.deepEqual(on(battle), [id, 'me', left]);
+				const there = Math.round(power * by);
+				assert.deepEqual(amounts(both()), [there, there]);
 			}
+			assert.equal(on(battle), null);
+			assert.deepEqual(amounts(both()), [power, power]);
 		}
 	});
 
-	test('all damage goes up close in and down far off, both ways and for one turn', () => {
-		const { power } = CARDS['heavy-laser'];
-		for (const [choice, { range }] of Object.entries(MANEUVERS)) {
-			if (!range) continue;
-			const battle = duel(['heavy-laser']);
-			battle.tell = 0;
-			assert.ok(maneuver(battle, choice, sure));
-			battle.plans = [{ row: 0, round: 1, card: 'heavy-laser', lands: 1, rounds: 1 }];
-			const { events } = playTurn(battle, readOrders(battle, [order(3, 0, 0)]), sure);
-			const there = Math.round(power * (1 + range));
-			assert.equal(hits(events)[0].amount, there);
-			assert.equal(hits(events, 'foe')[0].amount, there);
-			assert.equal(viewOf(battle).stance, null);
+	test('a maneuver costs a gunner and charge, and there’s one a turn for each side', () => {
+		const battle = duel(['get-behind']);
+		const [close, behind] = [order(1, 0, 'close-in'), order(2, 1, 0)];
+		assert.ok(readOrders(battle, [close]) && readOrders(battle, [behind]));
+		assert.equal(readOrders(battle, [close, behind]), null);
+		assert.equal(problemWith(viewOf(battle), [close], behind).kind, 'twice');
+		assert.equal(chargeWith(viewOf(battle), [close])[0], 20 - CARDS['close-in'].cost);
+		battle.me.charge = 2;
+		assert.equal(readOrders(battle, [close]), null);
+	});
+
+	test('a new maneuver takes the place of the old one, and the later round counts', () => {
+		const battle = duel([]);
+		turn(battle, [order(0, 0, 'close-in')]);
+		turn(battle, [], [[1, 'pull-away']]);
+		assert.deepEqual(on(battle), ['pull-away', 'foe', 3]);
+		turn(battle, [order(0, 3, 'close-in')], [[2, 'pull-away']]);
+		assert.deepEqual(on(battle), ['close-in', 'me', 3]);
+		turn(battle, [order(0, 1, 'close-in')], [[2, 'pull-away']]);
+		assert.deepEqual(on(battle), ['pull-away', 'foe', 3]);
+		const wins = { me: 0, foe: 0 };
+		for (let seed = 0; seed < 100; seed++) {
+			const tied = duel([]);
+			turn(tied, [order(0, 1, 'close-in')], [[1, 'pull-away']], seededRandom(seed));
+			wins[on(tied)[1]]++;
 		}
+		assert.ok(wins.me > 25 && wins.foe > 25, JSON.stringify(wins));
+	});
+
+	test('a maneuver that’s jammed or can’t be paid does nothing, and its card comes back', () => {
+		const jammed = duel(['get-behind']);
+		jammed.me.lasting = [lasting('jam', 1)];
+		turn(jammed, [order(0, 0, 0)]);
+		assert.equal(on(jammed), null);
+		assert.ok(jammed.me.hand.includes('get-behind'));
+		const drained = duel(['get-behind']);
+		const orders = readOrders(drained, [order(0, 1, 0)]);
+		drained.me.charge = 0;
+		playTurn(drained, orders, sure);
+		assert.equal(on(drained), null);
+		assert.ok(drained.me.hand.includes('get-behind'));
+	});
+
+	test('holding steady ends whatever maneuver is on, from the next turn', () => {
+		const battle = duel(['hold-steady']);
+		turn(battle, [], [[0, 'close-in']]);
+		const [hit] = hits(turn(battle, [order(0, 0, 0), shoot(1)]));
+		assert.equal(hit.amount, Math.round(CARDS['pulse-laser'].power * (hit.opening ? 1.95 : 1.3)));
+		assert.equal(on(battle), null);
+	});
+
+	test('getting behind them brings a lock more a turn for one and one less for the other', () => {
+		const rounds = (list, at) => new Set(list.filter((round) => Math.floor(round / 4) === at)).size;
+		for (let seed = 0; seed < 30; seed++) {
+			const [plain, mine, theirs] = [[], [[0, 'me']], [[0, 'foe']]].map((plays) => {
+				const battle = startBattle(1, OPPONENTS.nils, STARTER_DECK, seededRandom(seed));
+				battle.me.hand = ['get-behind'];
+				const side = plays[0]?.[1];
+				turn(
+					battle,
+					side === 'me' ? [order(0, 0, 0)] : [],
+					side === 'foe' ? [[0, 'get-behind']] : [],
+					seededRandom(seed)
+				);
+				return battle;
+			});
+			const locks = rounds(plain.openings, 1);
+			assert.equal(rounds(mine.openings, 1), locks + 1);
+			assert.equal(rounds(theirs.openings, 1), locks - 1);
+			assert.deepEqual([rounds(plain.exposed, 1), rounds(theirs.exposed, 1)], [0, 1]);
+			assert.ok(rounds(mine.openings, 2) >= 2, 'the turn after it too');
+			assert.ok(
+				viewOf(theirs)
+					.forecast.slice(0, 4)
+					.some(({ exposed }) => exposed)
+			);
+		}
+	});
+
+	test('the locks go with the maneuver, but those from cards stay', () => {
+		const battle = startBattle(1, OPPONENTS.nils, STARTER_DECK, seededRandom(4));
+		battle.me.hand = ['get-behind', 'hold-steady'];
+		turn(battle, [order(0, 0, 0)]);
+		const [now, next] = structuredClone(battle.layouts);
+		battle.openings.push(...[8, 9, 10, 11]);
+		turn(battle, [order(0, 0, battle.me.hand.indexOf('hold-steady'))]);
+		const counted = (round) => battle.openings.filter((one) => one === round).length;
+		for (const round of [8, 9, 10, 11])
+			assert.equal(counted(round), next.locks.me.includes(round) ? 2 : 1);
+		assert.ok(now.placed.locks.me.length > now.locks.me.length);
+	});
+
+	test('in the clouds both ships get more cover, and guns miss more but torpedoes don’t', () => {
+		const battle = startBattle(1, OPPONENTS.nils, STARTER_DECK, seededRandom(3));
+		battle.me.hand = ['into-clouds'];
+		turn(battle, [order(0, 0, 0)]);
+		const { forecast } = viewOf(battle);
+		for (const at of [0, 4])
+			for (const side of ['me', 'foe'])
+				assert.ok(forecast.slice(at, at + 4).filter(({ cover }) => cover[side]).length >= 2);
+		const lands = (card) => {
+			battle.openings = [];
+			battle.layouts = [];
+			battle.cover = { me: [], foe: [] };
+			battle.me.shots = [{ card, row: 2, fired: 0, lands: battle.turn * 4 }];
+			return hits(turn(battle, [], [], () => 0.62)).length;
+		};
+		assert.equal(lands('pulse-laser'), 0);
+		assert.equal(lands('torpedo'), 1);
+		const covered = duel([]);
+		covered.cover = { me: [1], foe: [1] };
+		const events = turn(covered, [shoot(1)], [[1, 'pulse-laser']]);
+		for (const side of ['me', 'foe'])
+			assert.equal(hits(events, side)[0].amount, Math.round(CARDS['pulse-laser'].power * 0.7));
+	});
+
+	test('the forecast goes by the maneuver of each turn', () => {
+		const battle = duel([]);
+		battle.foe.shots = [2, 6].map((lands) => ({ card: 'torpedo', row: 0, fired: 0, lands }));
+		const colors = () => forecastOf(battle).map(({ danger }) => danger);
+		battle.me.most = (CARDS.torpedo.power * CARDS.torpedo.aim) / 0.09;
+		assert.deepEqual([colors()[2], colors()[6]], ['medium', 'medium']);
+		battle.maneuver = { id: 'close-in', side: 'foe', from: 0, until: 0 };
+		assert.deepEqual([colors()[2], colors()[6]], ['heavy', 'medium']);
+	});
+
+	test('the other captains close in when they’re ahead, pull away when hurt, and end yours', () => {
+		const played = (opponent, me, foe, set = () => {}) => {
+			const counts = {};
+			for (let seed = 0; seed < 60; seed++) {
+				const battle = duel([], opponent);
+				battle.foe.hand = Array(BATTLE.rival).fill('pulse-laser');
+				set(battle);
+				battle.me.hull = battle.me.most * me;
+				battle.foe.hull = battle.foe.most * foe;
+				playTurn(battle, [], seededRandom(seed));
+				for (const { card } of battle.plans)
+					if (CARDS[card]?.kind === 'maneuver') counts[card] = (counts[card] ?? 0) + 1;
+			}
+			return counts;
+		};
+		const { jim, nils } = OPPONENTS;
+		const keys = (counts) => Object.keys(counts);
+		assert.deepEqual(keys(played(jim, 0.3, 1)), ['close-in']);
+		assert.deepEqual(keys(played(jim, 1, 0.3)), ['pull-away']);
+		assert.deepEqual(keys(played(jim, 1, 1)), []);
+		assert.ok(played(jim, 1, 0.3)['pull-away'] > 2 * played(nils, 1, 0.3)['pull-away']);
+		const close = (battle) => (battle.maneuver = { id: 'close-in', side: 'me', from: 0, until: 2 });
+		assert.ok(played(jim, 1, 0.3, close)['pull-away'] > played(jim, 1, 0.3)['pull-away']);
+		const steady = played(jim, 1, 0.3, (battle) => {
+			close(battle);
+			battle.foe.hand[0] = 'hold-steady';
+		});
+		assert.ok(steady['hold-steady'] > 0 && !steady['pull-away']);
+	});
+
+	test('a game from before maneuvers were cards goes on', () => {
+		const battle = startBattle(1, OPPONENTS.nils, STARTER_DECK, seededRandom(3));
+		delete battle.layouts;
+		delete battle.maneuver;
+		Object.assign(battle, { tell: 2, stance: 'close', said: null });
+		assert.equal(viewOf(battle).maneuver, null);
+		turn(battle, [order(0, 0, 'close-in')]);
+		turn(battle, []);
+		assert.deepEqual(on(battle), ['close-in', 'me', 2]);
 	});
 
 	test('buying them a drink is the only order of its turn', () => {
@@ -856,7 +1026,6 @@ describe('Arcadian Stars', () => {
 		table.send({ orders: [order(0, 0, 77)] });
 		assert.match(table.last('refused').text, /orders/);
 		for (let turn = 0; turn < BATTLE.turns && !table.last('battle').over; turn++) {
-			if (table.last('battle').view.tell) table.send({ maneuver: 'close' });
 			table.send({ orders: [order(0, 1, 'brace')] });
 		}
 		const { over } = table.last('battle');

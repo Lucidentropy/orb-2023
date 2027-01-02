@@ -25,7 +25,7 @@
 		spots: Record<BarSpot, { label: string; note?: string; news?: boolean; visit: () => void }>;
 		/** The other players who are here. */
 		guests: BarGuest[];
-		/** Asks another player for a card game. */
+		/** Another player was clicked, to play cards with or to watch. */
 		onguest: (id: string) => void;
 		/** Takes a look at one of the things that are only in some bars. */
 		onlook: (id: BarThing) => void;
@@ -272,10 +272,10 @@
 						{@render spot(id, bar.spots[id as BarSpot], label, visit, note, news)}
 					{/each}
 				{/if}
-				{#each placed as { id, name, helmet, doing, busy, place: [x, y], sitting } (id)}
+				{#each placed as { id, name, helmet, doing, busy, watchable, place: [x, y], sitting } (id)}
 					<button
 						class="guest"
-						disabled={busy || listening}
+						disabled={(busy && !watchable) || listening}
 						onclick={() => onguest(id)}
 						style:left="{(x - GUEST.width / 2) * pixel}px"
 						style:top="{(y - GUEST.height) * pixel}px"
@@ -285,8 +285,10 @@
 						<span class="tag" style:bottom="{(sitting ? GUEST.bust : GUEST.height) * pixel}px">
 							<span class="game-text text-(--game-pilot)">{name}</span>
 							<span class="doing text-orb-highlight">{doing}</span>
-							{#if !busy && !listening}
-								<span class="doing text-white">Click to ask for a card game</span>
+							{#if (!busy || watchable) && !listening}
+								<span class="doing text-white">
+									{watchable ? 'Click to watch their game' : 'Click to ask for a card game'}
+								</span>
 							{/if}
 						</span>
 					</button>

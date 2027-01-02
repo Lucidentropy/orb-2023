@@ -2,6 +2,7 @@ import { hashText, seededRandom } from '$lib/orbitalVelocity/random';
 import type { SystemObject } from '$lib/types/orbitalVelocity';
 import type { BarRoomId } from '$lib/types/ovBars';
 import { BAR_NAMES } from './barNames';
+import { isDerelict } from './projects';
 import { SYSTEMS } from './systems';
 
 interface Bar {
@@ -48,6 +49,9 @@ for (const port of SYSTEMS.flatMap(({ objects }) => objects)) {
 	taken.add(name);
 	NAMED.set(port.id, name);
 }
+
+export const hasBar = (port: SystemObject): boolean =>
+	port.landable && !port.gateway && !port.quiet && !isDerelict(port);
 
 /** The bar at a port: always the same one for the same place. */
 export function barAt(port: SystemObject): Bar {

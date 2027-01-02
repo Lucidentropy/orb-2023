@@ -55,6 +55,8 @@ const JUMP_ROOM = 400;
 /** How long they take to answer a challenge and to end a turn, in ms. */
 const ANSWER: [number, number] = [1000, 3000];
 const THINK: [number, number] = [2000, 6000];
+/** How often those who play each other ask for a game, in ms. */
+const DEAL_MS = 6000;
 
 /** Gives each gunner something that fits, without much of a plan. */
 function ordersFor(view: BattleView): BattleOrder[] {
@@ -118,13 +120,17 @@ class SimulatedPlayer {
 	private roster: OvShipsMessage | null = null;
 	/** What they'll do in the bar, once they've thought about it. */
 	private chores: { at: number; message: OrbitalVelocityClientMessage }[] = [];
+	private playing = false;
+	private dealAt = 0;
 
 	constructor(
 		public who: SandboxPlayer,
 		private index: number,
 		private system: StarSystem,
 		private isPerson: (id: string) => boolean,
-		private game: string
+		private game: string,
+		/** Everyone there is to play cards with, for someone who plays the other simulated players. */
+		private rivals: () => string[]
 	) {
 		this.ship = {
 			shipClass: who.ship,
@@ -164,6 +170,7 @@ class SimulatedPlayer {
 		for (let left = dt; left > 0; left -= FLIGHT_STEP)
 			this.advance(now, Math.min(left, FLIGHT_STEP));
 		this.report(now);
+		this.deal(now);
 		const due = this.chores.filter(({ at }) => at <= now);
 		this.chores = this.chores.filter(({ at }) => at > now);
 		for (const { message } of due) this.send(now, message);
@@ -246,6 +253,13 @@ class SimulatedPlayer {
 		}
 	}
 
+	private deal(now: number): void {
+		if (this.who.doing !== 'duel' || this.playing || !this.ship.landed || now < this.dealAt) return;
+		this.dealAt = now + DEAL_MS;
+		const [challenge] = shuffled(this.rivals(), Math.random);
+		if (challenge) this.send(now, { type: 'cards', challenge, starter: true });
+	}
+
 	/** Plays cards with whoever asks. */
 	private play(data: OrbitalVelocityServerMessage): void {
 		const later = (span: [number, number], message: OrbitalVelocityClientMessage) =>
@@ -255,6 +269,7 @@ class SimulatedPlayer {
 				if (!mine) later(ANSWER, { type: 'cards', answer: id, yes: true });
 		} else if (data.type === 'battle') {
 			this.chores = [];
+			this.playing = 'view' in data;
 			if ('view' in data) later(THINK, { type: 'cards', orders: ordersFor(data.view) });
 		}
 	}
@@ -268,12 +283,12 @@ class SimulatedPlayer {
 	}
 
 	private get inBar(): boolean {
-		return this.who.doing === 'cards' || this.who.doing === 'bar';
+		return ['cards', 'duel', 'bar'].includes(this.who.doing);
 	}
 
 	private get barSpot(): PortSpot | null {
 		if (!this.inBar) return null;
-		return this.who.doing === 'cards' ? 'deck' : BAR_SPOTS[this.index % BAR_SPOTS.length];
+		return this.who.doing === 'bar' ? BAR_SPOTS[this.index % BAR_SPOTS.length] : 'deck';
 	}
 
 	private report(now: number): void {
@@ -490,7 +505,9 @@ export class SimulatedPlayers {
 			if (!player) {
 				this.here.set(
 					who.id,
-					new SimulatedPlayer(who, i, this.system, isPerson, sandboxGame(this.session))
+					new SimulatedPlayer(who, i, this.system, isPerson, sandboxGame(this.session), () =>
+						this.wanted.flatMap(({ id, doing }) => (doing === 'duel' && id !== who.id ? [id] : []))
+					)
 				);
 				return;
 			}

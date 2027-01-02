@@ -21,7 +21,8 @@
 		bartender: 'drink',
 		dice: 'dice',
 		cards: 'cards',
-		deck: 'cards'
+		deck: 'cards',
+		watch: 'cards'
 	};
 
 	let fits = $derived(guests.length < lines.length);

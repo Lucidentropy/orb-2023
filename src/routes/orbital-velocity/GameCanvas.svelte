@@ -6262,7 +6262,7 @@
 	}
 
 	function leaveTable() {
-		if (cardTable?.view?.turn)
+		if (cardTable?.view?.turn && !cardTable.view.host)
 			notify(
 				`You left your card game with ${opponentIn(cardTable.view).name}, so you lose it`
 			);

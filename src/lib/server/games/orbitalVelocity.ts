@@ -994,7 +994,8 @@ export const orbitalVelocity = {
 					? { system: null, shipClass, landed: null, jumping }
 					: { system: pilot.system?.id ?? null, shipClass, landed, jumping };
 				const spot = at.landed && (save && isHeld(save) ? 'cell' : arena.fighting(id) ? 'bout' : told);
-				return { ...who, at, ...(spot ? { spot } : {}) };
+				const rival = at.landed ? tables.rivalOf(id) : undefined;
+				return { ...who, at, ...(spot ? { spot } : {}), ...(rival === undefined ? {} : { rival }) };
 			});
 
 		const testing = (): OnlinePilot[] =>
@@ -1470,6 +1471,10 @@ export const orbitalVelocity = {
 				!arena.fighting(id) &&
 				accounts.get(id)?.spot !== 'puck' &&
 				isInBar(accounts.get(id)?.spot),
+			isTiedUp(id) {
+				const { save, spot } = accounts.get(id) ?? {};
+				return arena.fighting(id) || spot === 'puck' || (!!save && isHeld(save));
+			},
 			flierOf(id, ship) {
 				const { system } = pilots.get(id) ?? {};
 				const trader = system && traffic.get(system)?.traders.find((one) => one.id === ship);

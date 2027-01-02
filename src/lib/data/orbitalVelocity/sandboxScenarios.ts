@@ -1,3 +1,5 @@
+import { spread } from './arcadianCards';
+
 /** The categories on the Tests tab, which sorts them and their tests by name. */
 export const SANDBOX_GROUPS = [
 	'Careers',
@@ -33,6 +35,19 @@ const clipperJob = (taken: string) => [
 	{ do: 'mission', what: 'clipper-run', from: 'orb-station', taken },
 	{ do: 'setting', law: true }
 ];
+
+/** Every copy a deck can have of the maneuvers there are to find, and a deck with all of them. */
+const MANEUVERS = { 'hold-steady': 3, 'into-clouds': 3, 'get-behind': 2 };
+const MANEUVER_DECK = spread({
+	...MANEUVERS,
+	'heavy-laser': 1,
+	'missile-swarm': 1,
+	'emp-missile': 2,
+	'fire-bomb': 2,
+	'spare-cells': 2,
+	'spare-shield': 2,
+	'evasive-burn': 2
+});
 
 /** Ships that are blown up on the spot, for their wrecks and cargo. */
 const wrecksOf = (...ships: [ship: string, bearing: number, distance: number][]) => [
@@ -994,6 +1009,40 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 			},
 			{ do: 'player', ship: 'shuttle', ...START, angle: 90 },
 			{ do: 'join', count: 7, doing: 'bar', x: 700, y: 300 }
+		]
+	},
+	{
+		id: 'card-duels',
+		group: 'In port',
+		label: 'Card games with players',
+		about:
+			'Three players come to whatever bar you’re in. Land, go to the card table in the bar and give them a moment. Two of them play each other, so press Watch, or click one in the room. Ask the third for a game and pick the decks. They say yes. Red rounds are where they have a target lock on you, in green ones you’re in cover, and the line over each round is the same for their ship.',
+		commands: [
+			{
+				do: 'add',
+				view: false,
+				things: [{ kind: 'station', type: 'shipyard', name: 'Full table', x: 700, y: 0 }]
+			},
+			{ do: 'player', ship: 'shuttle', ...START, angle: 90 },
+			{ do: 'join', count: 2, doing: 'duel', x: 700, y: 300 },
+			{ do: 'join', count: 1, doing: 'cards', x: 700, y: -300 }
+		]
+	},
+	{
+		id: 'card-maneuvers',
+		group: 'In port',
+		label: 'Maneuver cards',
+		about:
+			'Land and go to the card table in the bar. Close in and Pull away are always next to End turn, and your own deck has Hold steady, Into the clouds and Get behind them. Play one and end the turn. It starts with the next one, shows under the turn at the top, and lasts for three. Play the regulars, or ask the player who comes in for a game with your own decks. A game that hasn’t had a turn can be forfeited for free, to get another hand.',
+		commands: [
+			{
+				do: 'add',
+				view: false,
+				things: [{ kind: 'station', type: 'shipyard', name: 'Close quarters', x: 700, y: 0 }]
+			},
+			{ do: 'pilot', cards: { found: MANEUVERS, deck: MANEUVER_DECK, beaten: {} } },
+			{ do: 'player', ship: 'shuttle', ...START, angle: 90 },
+			{ do: 'join', count: 1, doing: 'cards', x: 700, y: -300 }
 		]
 	},
 	{

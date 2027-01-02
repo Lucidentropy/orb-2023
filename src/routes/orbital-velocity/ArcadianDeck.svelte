@@ -30,6 +30,7 @@
 		{ id: 'cover', label: 'Cover' },
 		{ id: 'repairs', label: 'Repairs' },
 		{ id: 'electronics', label: 'Electronics' },
+		{ id: 'maneuvers', label: 'Maneuvers' },
 		{ id: 'captains', label: 'Captains' },
 		{ id: 'crew', label: 'Crew' }
 	] as const;
@@ -41,6 +42,7 @@
 		if (kind === 'crew') return 'crew';
 		if (kind === 'guard') return 'cover';
 		if (kind === 'repair') return 'repairs';
+		if (kind === 'maneuver') return 'maneuvers';
 		return kind === 'torpedo' ? 'torpedoes' : 'guns';
 	}
 

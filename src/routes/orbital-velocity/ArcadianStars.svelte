@@ -28,7 +28,8 @@
 		SystemObject
 	} from '$lib/types/orbitalVelocity';
 	import type { CardAsk, CardInvite, CardTable, DuelClock } from '$lib/types/ovArcadian';
-	import type { BarGuest } from '$lib/types/ovBars';
+	import type { BarGuest, FarPlayer } from '$lib/types/ovBars';
+	import { onDestroy } from 'svelte';
 	import ArcadianBattle from './ArcadianBattle.svelte';
 	import ArcadianDeck from './ArcadianDeck.svelte';
 	import Difficulty from './ui/Difficulty.svelte';
@@ -45,6 +46,8 @@
 		holdings: Pick<PilotHoldings, 'cards' | 'crew' | 'record'>;
 		shipClass: ShipClassId;
 		helmet: PilotHelmet;
+		/** The pilot's name. */
+		me: string;
 		/** The game that's on, or how the last one ended. */
 		table: CardTable | null;
 		/** Who said they'd come to a bar for a game. */
@@ -55,6 +58,10 @@
 		duel: DuelClock | null;
 		/** The other players in the bar. */
 		guests: BarGuest[];
+		/** Those in other ports with a bar. */
+		elsewhere: FarPlayer[];
+		/** Asks which decks to play another player with, and then them for a game. */
+		onpick: (player: Pick<BarGuest, 'id' | 'name' | 'helmet'>) => void;
 		/** Why the last thing the pilot tried didn't work. */
 		refused: string;
 		onask: (change: Ask) => void;
@@ -73,11 +80,14 @@
 		holdings,
 		shipClass,
 		helmet,
+		me,
 		table,
 		invites,
 		asks,
 		duel,
 		guests,
+		elsewhere,
+		onpick,
 		refused,
 		onask,
 		ondone,
@@ -87,6 +97,14 @@
 	}: Props = $props();
 
 	$effect(() => () => (sorting = false));
+
+	function stopWatching() {
+		onask({ watch: null });
+		ondone();
+	}
+	onDestroy(() => {
+		if ((table?.view ?? table?.over)?.host) stopWatching();
+	});
 
 	let turn = $derived(turnAt(now));
 	let players = $derived(
@@ -103,19 +121,47 @@
 	});
 </script>
 
+{#snippet player(
+	{ id, name, helmet, busy }: Pick<BarGuest, 'id' | 'name' | 'helmet' | 'busy'>,
+	about: string,
+	watchable = false
+)}
+	{@const asked = asks.some((ask) => ask.mine && ask.id === id)}
+	<li class="game-item m-0 flex items-center gap-3">
+		<HelmetView {helmet} class="size-16 shrink-0" />
+		<div class="min-w-0 flex-1">
+			<p class="game-text m-0 truncate text-xl leading-tight text-(--game-pilot)">{name}</p>
+			<p class="m-0 text-orb-muted">{about}</p>
+		</div>
+		{#if watchable}
+			<button class="game-btn-secondary" onclick={() => onask({ watch: id })}>Watch</button>
+		{:else}
+			<button
+				class="game-btn-secondary"
+				disabled={busy || asked}
+				onclick={() => onpick({ id, name, helmet })}
+			>
+				{asked ? 'Asked' : busy ? 'Busy' : 'Ask to play'}
+			</button>
+		{/if}
+	</li>
+{/snippet}
+
 {#if table}
 	<ArcadianBattle
 		{table}
 		{holdings}
 		{shipClass}
 		{helmet}
+		{me}
 		{refused}
 		{duel}
 		{now}
 		asking={(id) => asks.some((ask) => ask.mine && ask.id === id)}
 		{onask}
+		{onpick}
 		{ondone}
-		{onleave}
+		onleave={(table.view ?? table.over)?.host ? stopWatching : onleave}
 		canRepeat={(id) => !beaten.has(gameOf(id)) && players.includes(OPPONENTS[id])}
 	/>
 {:else if sorting}
@@ -143,26 +189,15 @@
 			</button>
 		</div>
 	</div>
-	{#if guests.length}
+	{#if guests.length || elsewhere.length}
 		<section>
-			<h4 class="game-heading">Other players here</h4>
+			<h4 class="game-heading">Other players</h4>
 			<ul class="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
-				{#each guests as { id, name, helmet, doing, busy } (id)}
-					{@const asked = asks.some((ask) => ask.mine && ask.id === id)}
-					<li class="game-item m-0 flex items-center gap-3">
-						<HelmetView {helmet} class="size-16 shrink-0" />
-						<div class="min-w-0 flex-1">
-							<p class="game-text m-0 truncate text-xl leading-tight text-(--game-pilot)">{name}</p>
-							<p class="m-0 text-orb-muted">{doing}</p>
-						</div>
-						<button
-							class="game-btn-secondary"
-							disabled={busy || asked}
-							onclick={() => onask({ challenge: id })}
-						>
-							{asked ? 'Asked' : busy ? 'In a game' : 'Ask to play'}
-						</button>
-					</li>
+				{#each guests as guest (guest.id)}
+					{@render player(guest, guest.doing, guest.watchable)}
+				{/each}
+				{#each elsewhere as one (one.id)}
+					{@render player(one, `At ${one.port}`)}
 				{/each}
 			</ul>
 		</section>
@@ -304,9 +339,11 @@
 				stops their orders in the round after it, though what’s already on its way still lands.
 			</li>
 			<li class="m-0">
-				<span class="text-white">Every third turn you pick a maneuver.</span> Close in and all damage
-				goes up, theirs and yours. Pull away and it all goes down. Getting behind them gives you target
-				locks, but watch what they’re doing first, as they lock on to you if it fails.
+				<span class="text-white">Maneuvers change the battle for both ships.</span> Playing one is
+				an order like any other. It starts with the next turn and lasts for {BATTLE.maneuver.turns},
+				or until either of you plays another. If you both do in the same turn, the one in the later
+				round counts. Close in makes all damage go up, theirs and yours, and Pull away makes it go
+				down. Those two are always there, and there are more to find for your deck.
 			</li>
 			<li class="m-0">
 				<span class="text-white">Winning can get you a card.</span> The better they are, the likelier
@@ -323,10 +360,23 @@
 				meet you at a bar in the same system.
 			</li>
 			<li class="m-0">
-				<span class="text-white">Other players can play you too.</span> Click one who’s in the same bar
-				to ask. You both use your own deck, and nobody wins or loses anything but the game. A yellow
-				square is then also where they have a target lock on you, and there are no maneuvers. Once one
-				of you ends the turn, the other has a minute and a half to do the same.
+				<span class="text-white">Other players can play you too,</span> as long as you’re both in a port
+				with a bar, whichever it is. Pick your own decks or starter decks, where you both have the same
+				cards. Nobody wins or loses anything but the game. Once one of you
+				ends the turn, the other has a minute and a half to do the same. Leaving your port is a loss.
+			</li>
+			<li class="m-0">
+				<span class="text-white">Against another player, colors are about position.</span>
+				<span class="strip" style:--tone="var(--orb-danger)">Red</span> is where they have a target
+				lock on you.
+				<span class="strip" style:--tone="var(--orb-success)">Green</span> is where you’re in cover,
+				and hits do {Math.round(BATTLE.cover * 100)}% less.
+				<span class="strip" style:--tone="var(--orb-warning)">Yellow</span> is neither. The line over
+				each round is the same for their ship, so that’s where to aim for red.
+			</li>
+			<li class="m-0">
+				<span class="text-white">You can watch.</span> When two players have a game going and one of
+				them is in this bar, press Watch or click them in the room. You see the table, but nobody’s cards.
 			</li>
 		</ul>
 	</section>

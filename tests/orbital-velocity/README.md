@@ -54,7 +54,7 @@ The Sandbox's Tests tab (`/orbital-velocity/test`) sets up a scene for each mech
 | `puck.mjs`        | Cyberpuck 2070: paddles, rails, scoring, serves, opponents, difficulty, saved wins, and games between two players  |
 | `music.mjs`       | Radio credits, stations, what's on live, Manual, shuffle, repeat, bars, volume and unavailable tracks             |
 | `arcadian.mjs`    | Arcadian Stars: battle rules, what each kind of card does, decks, opponents, where cards come from, and saves     |
-| `duels.mjs`       | Arcadian Stars between two players: both sides alike, hidden hands, challenges, the turn clock, and leaving         |
+| `duels.mjs`       | Arcadian Stars between two players: both sides alike, positions, hidden hands, challenges, decks, different ports, watching, the turn clock, and leaving |
 | `helmets.mjs`     | Random, saved and named pilots' helmets, who sees them, and models that are whole and fit the picture              |
 | `crew.mjs`        | Crew: finding people, seats, how bonuses grow and what they do, profit on goods, and saves                         |
 | `codex.mjs`       | The Codex: a page for everything, its + and − lines, what players may not see, and changes made in it             |

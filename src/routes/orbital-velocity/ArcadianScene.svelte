@@ -3,25 +3,23 @@
 	import { captainPicture } from '$lib/data/orbitalVelocity/pictures';
 	import { BATTLE } from '$lib/orbitalVelocity/arcadian';
 	import { seededRandom } from '$lib/orbitalVelocity/random';
-	import type { PilotHelmet, ShipClassId } from '$lib/types/orbitalVelocity';
+	import type { ShipClassId } from '$lib/types/orbitalVelocity';
 	import type { BattleEvent, BattleSide } from '$lib/types/ovArcadian';
 	import { onMount } from 'svelte';
 	import { ArcadianFight, LANDS } from './arcadianFight';
 	import { Stage } from './stage';
-	import HelmetView from './ui/HelmetView.svelte';
 
 	interface Props {
 		ships: Record<BattleSide, ShipClassId>;
 		/** Who the other one is, whose ship can have its own paint. */
 		opponent: string;
-		helmets: Record<BattleSide, PilotHelmet>;
 		/** What's happening right now, which `step` counts up for. */
 		events: BattleEvent[];
 		step: number;
 		calm: boolean;
 	}
 
-	let { ships, opponent, helmets, events, step, calm }: Props = $props();
+	let { ships, opponent, events, step, calm }: Props = $props();
 
 	const random = seededRandom(7);
 	const STARS = Array.from({ length: 70 }, () => ({
@@ -160,11 +158,6 @@
 			{#if at(side).some(({ what }) => what === 'brace')}<i class="braced"></i>{/if}
 		</div>
 	{/each}
-	{#each ['me', 'foe'] as const as side (side)}
-		<div class={['head', side]}>
-			<HelmetView helmet={helmets[side]} live bare mirrored={side === 'foe'} class="h-full" />
-		</div>
-	{/each}
 	<canvas class="shots" bind:this={screen}></canvas>
 	{#key step}
 		{#each ['me', 'foe'] as const as side (side)}
@@ -183,11 +176,22 @@
 		position: absolute;
 		inset: 0;
 		overflow: clip;
-		background: radial-gradient(
-			ellipse at 70% 120%,
-			color-mix(in srgb, var(--orb-highlight) 16%, var(--orb-bg-deep)),
-			var(--orb-bg-deep) 65%
-		);
+		background:
+			radial-gradient(
+				ellipse 40% 30% at 68% 24%,
+				color-mix(in srgb, var(--game-tribute) 30%, transparent),
+				transparent
+			),
+			radial-gradient(
+				ellipse 35% 25% at 38% 28%,
+				color-mix(in srgb, var(--game-captain) 18%, transparent),
+				transparent
+			),
+			radial-gradient(
+				ellipse at 70% 120%,
+				color-mix(in srgb, var(--orb-highlight) 16%, var(--orb-bg-deep)),
+				var(--orb-bg-deep) 65%
+			);
 	}
 
 	.star {
@@ -197,8 +201,8 @@
 
 	.ship {
 		position: absolute;
-		top: 22%;
-		bottom: 3.5rem;
+		top: calc(var(--top) + 0.5rem);
+		bottom: 2.5rem;
 		width: 20%;
 		transition: opacity 0.4s 1s ease-in;
 	}
@@ -235,22 +239,6 @@
 		border: 2px solid var(--game-shield);
 		border-radius: 50%;
 		background: color-mix(in srgb, var(--game-shield) 18%, transparent);
-	}
-
-	.head {
-		position: absolute;
-		bottom: 0;
-		height: 36%;
-		aspect-ratio: 1;
-		pointer-events: none;
-	}
-
-	.head.me {
-		left: 0;
-	}
-
-	.head.foe {
-		right: 0;
 	}
 
 	.says {
@@ -328,14 +316,14 @@
 
 	@media (width < 48rem) {
 		.ship {
-			top: 4.25rem;
+			top: var(--top);
 			bottom: auto;
 			width: 25%;
 			height: 4rem;
 		}
 
 		.says {
-			top: calc(4.5rem + var(--index) * 1.75rem);
+			top: calc(var(--top) + 0.25rem + var(--index) * 1.75rem);
 			bottom: auto;
 			width: 40%;
 		}
