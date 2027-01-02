@@ -77,7 +77,9 @@ describe('In the game', () => {
 		await setImmediate();
 		const { x, y } = here.port;
 		const say = (message) => room.message(pilot, message);
-		const fly = (landed) => say({ type: 'ship', system: 'home', ...ship({ x, y, landed }) });
+		const { shipClass } = save.ship;
+		const fly = (landed) =>
+			say({ type: 'ship', system: 'home', ...ship({ shipClass, x, y, landed }) });
 		fly(PORT);
 		return {
 			say,

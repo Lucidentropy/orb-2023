@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { data, logic, page, server, ship } from './game.mjs';
+import { data, logic, page, server, ship, storage } from './game.mjs';
 
 const { NpcCombat } = await page('npcCombat.ts');
 const { orbitalVelocity } = await server('orbitalVelocity');
@@ -53,7 +53,7 @@ function room(t, ...ids) {
 		}
 	};
 	const join = (id) => {
-		const player = { id, name: id, guest: true, connected: true, rights: [] };
+		const player = { id, name: id, guest: !storage.pilots.has(id), connected: true, rights: [] };
 		players.set(id, player);
 		orbital.join(player);
 		orbital.connection(player);
@@ -140,9 +140,13 @@ describe('Elite ships', () => {
 		assert.equal(bounties('ann').length, 1);
 	});
 	test('it leaves weapons adrift once, and whoever reaches one has it in the hold', async (t) => {
+		t.after(() => storage.reset());
+		storage.reset();
+		storage.pilots.set('bob', { ...NEW_PILOT, introduced: true, ship: newShip('magpie') });
 		const { say, fly, got, tick, elite } = room(t, 'ann', 'bob');
 		await setImmediate();
-		for (const id of ['ann', 'bob']) fly(id);
+		fly('ann');
+		fly('bob', { shipClass: 'magpie' });
 		tick(1);
 		const trader = elite('ann');
 		const { id, shipClass, x, y } = trader;

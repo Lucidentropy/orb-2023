@@ -107,10 +107,10 @@ describe('Quest ship', () => {
 });
 
 describe('Quest ship on the server', () => {
-	const borrowed = {
+	const borrowed = () => ({
 		...boardQuestShip(pilot, lentShip(PATROL.lends), 'patrol', Date.now()),
 		missions: [taken(PATROL, 3)]
-	};
+	});
 
 	async function fly(save, rights = []) {
 		const player = { id: 'quest-pilot', name: 'Pilot', guest: false, rights, connected: true };
@@ -168,14 +168,14 @@ describe('Quest ship on the server', () => {
 		assert.deepEqual([save.ship.shipClass, save.cargo], ['light-freighter', pilot.cargo]);
 	});
 	test('giving the mission up gives the ship back', async () => {
-		const game = await fly(borrowed);
+		const game = await fly(borrowed());
 		await game.update();
 		await game.say({ type: 'mission', abandon: 'patrol' });
 		assert.equal(game.last('yours').ship.name, 'Mine');
 		assert.deepEqual(keptOf(await game.leave()).cargo, pilot.cargo);
 	});
 	test('losing a quest ship costs nothing, and the pilot respawns in their own', async () => {
-		const game = await fly(borrowed);
+		const game = await fly(borrowed());
 		await game.update();
 		await game.say({ type: 'record', event: 'lost' });
 		assert.equal(game.last('pilot').credits, pilot.credits);
@@ -188,7 +188,7 @@ describe('Quest ship on the server', () => {
 		assert.deepEqual(save.cargo, pilot.cargo);
 	});
 	test('it can’t be sold, swapped or refitted, by testers either', async () => {
-		const game = await fly(borrowed, ['test']);
+		const game = await fly(borrowed(), ['test']);
 		await game.update({ landed: 'orb-station' });
 		await game.update({ landed: 'orb-station', shipClass: 'dreadnought', gratis: true });
 		assert.match(game.last('refused').text, /borrowed/);
@@ -200,7 +200,7 @@ describe('Quest ship on the server', () => {
 	test('a reload keeps it, and leaving the game for good calls the mission off', async (t) => {
 		let now = Date.now();
 		t.mock.method(Date, 'now', () => now);
-		let game = await fly(borrowed);
+		let game = await fly(borrowed());
 		await game.update();
 		now += 60 * 60_000;
 		let save = await game.leave();

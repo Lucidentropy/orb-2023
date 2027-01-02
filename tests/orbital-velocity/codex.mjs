@@ -310,6 +310,7 @@ describe('changes made in the Codex', () => {
 		for (const body of [...texts, ...numbers]) {
 			assert.deepEqual(await put({ OV_ADMIN: true }, body), [200, 1], body.kind);
 			assert.deepEqual(await put({ OV_TESTER: true }, body), [404, 0], body.kind);
+			assert.deepEqual(await put({ OV_ADMIN: true }, { ...body, value: null }), [200, 1], body.kind);
 		}
 		database.reset();
 	});

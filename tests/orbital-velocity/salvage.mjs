@@ -29,7 +29,7 @@ const { SHIPS } = await data('ships');
 const { findSystem, pathBetween, STARTING_SYSTEM, SYSTEMS } = await data('systems/index');
 const { WEAPONS } = await data('weapons');
 const { Hulks: ServerHulks, WRECKS_FIRST } = await server('ovHulks');
-const { Salvagers, SALVAGERS, LURKING } = await server('ovSalvagers');
+const { FEAST, Salvagers, SALVAGERS, LURKING } = await server('ovSalvagers');
 const { Traffic } = await server('orbitalVelocityTraffic');
 const { orbitalVelocity } = await server('orbitalVelocity');
 const { Hulks } = await page('hulks.ts');
@@ -380,7 +380,7 @@ describe('Salvage ships nobody is playing', () => {
 				if (!own && here.length > 1 && here.every(({ ship }) => !ship.jumping)) {
 					own = hulks.add(system.id, broken({ from: 'ann', x: 0, y: 3000 }), now);
 					own.at = now;
-					crew = here.length;
+					crew = traffic.salvagersNear(own, FEAST.reach).length;
 					salvagers.feast(system.id, own, 'ann', traffic, now);
 				}
 				if (!own || now > own.at + 170_000) return;
