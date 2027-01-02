@@ -345,7 +345,7 @@ describe('Settled systems', () => {
 				jump.step(1 / 60, SHIPS['light-freighter'].stats);
 			assert.equal(jump.phase, 'done');
 			const away = Math.hypot(me.x - beacon.x, me.y - beacon.y);
-			assert.ok(away > 100 && away < 250, `${name}: ${away}`);
+			assert.ok(away > 250 && away < 400, `${name}: ${away}`);
 			const [star, world] = objects;
 			const out = Math.hypot(beacon.x, beacon.y);
 			assert.ok(out - beacon.radius > star.radius, name);

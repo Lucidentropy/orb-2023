@@ -107,8 +107,8 @@ const HOMES: Record<string, Home> = {
 				'Kettle',
 				'Ines Varga',
 				'Ines Varga charted DS-8293 eleven times, and every time she left, it was gone from the map. On the twelfth trip she hauled in a beacon and switched it on. The system held still, so she named it Kettle, after the only thing on her ship that still worked.',
-				1075,
-				-119
+				1190,
+				-400
 			),
 			placeStation('hulk', {
 				id: 'ds-8293-ore-ship',
@@ -138,8 +138,8 @@ const HOMES: Record<string, Home> = {
 				'Tarry',
 				'two sisters',
 				'Two sisters mapped DS-9441 on separate trips and couldn’t agree on where it was. They brought in a beacon together to settle it, and the system has stayed put since. They named it Tarry, because they keep meaning to leave.',
-				1164,
-				74
+				1300,
+				490
 			)
 		]
 	},
@@ -159,8 +159,8 @@ const HOMES: Record<string, Home> = {
 				'Far Enough',
 				'Tomas Reyes',
 				'Tomas Reyes had meant to go farther. After three trips to DS-5670 that no chart would remember, he put up a beacon and called it Far Enough.',
-				628,
-				880
+				450,
+				1060
 			)
 		]
 	}

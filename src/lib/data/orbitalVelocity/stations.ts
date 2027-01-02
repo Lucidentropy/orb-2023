@@ -211,14 +211,14 @@ export const STATIONS: Record<StationClassId, StationClass> = {
 		model: STATION_MODELS.gate
 	},
 	beacon: {
-		description: 'A mast with a lamp on top that says where you are, over and over.',
+		description: 'A lamp on a mast, with sensor relays and solar panels built up around it. It says where you are, over and over.',
 		landable: false,
 		shipyard: false,
 		outfitter: false,
 		postOffice: false,
-		radius: 110,
+		radius: 230,
 		axis: [0.14, 0.93, 0.34],
-		spin: 0.6,
+		spin: 0.1,
 		model: STATION_MODELS.beacon
 	},
 	'voyager-1': {

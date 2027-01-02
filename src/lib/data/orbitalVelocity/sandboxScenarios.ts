@@ -258,7 +258,7 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 			'Your Light freighter is in the Null sector, in a system that people settled, beside the beacon that gives it its name, so everything is mild. The shield takes 50 minutes to drain, the radar has a little static and no ships that aren’t there, the gas is thin and calm, and lightning comes a third as often, for a quarter of the damage.',
 		commands: [
 			{ do: 'setting', sector: 'null', settled: true, clouds: { place: 'ds-8293' } },
-			{ do: 'add', view: false, things: [{ kind: 'station', type: 'beacon', name: 'Kettle Beacon', description: 'An explorer hauled this in, switched it on and named the system Kettle.', x: 170, y: -80 }] },
+			{ do: 'add', view: false, things: [{ kind: 'station', type: 'beacon', name: 'Kettle Beacon', description: 'An explorer hauled this in, switched it on and named the system Kettle.', x: 60, y: -330 }] },
 			{ do: 'player', ship: 'light-freighter', ...START }
 		]
 	},

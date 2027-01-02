@@ -5003,39 +5003,381 @@ const DINER = model({
 	}
 });
 
+/** Two framed solar panels on a short boom through `at`, side by side as seen from outside. */
+function sidePanels(
+	at: Vec3,
+	angle: number,
+	[long, tall]: [number, number],
+	{ gap = 0.03, tilt = 0, spins }: { gap?: number; tilt?: number; spins?: boolean } = {}
+): StationPart[] {
+	const side: Vec3 = [Math.sin(angle), 0, Math.cos(angle)];
+	const place = { turn: [tilt, angle + QUARTER, 0] as Vec3, spins };
+	return [
+		block(at, [gap * 2 + long * 2, 0.008, 0.008], { color: PANEL, ...place }),
+		...[-1, 1].flatMap((way): StationPart[] => {
+			const middle = add3(at, times3(side, way * (gap + long / 2)));
+			return [
+				block(middle, [long + 0.008, tall + 0.008, 0.005], { color: PANEL, ...place }),
+				block(middle, [long, tall, 0.008], {
+					color: SOLAR,
+					skin: 'solar',
+					gloss: 0.7,
+					windows: 0,
+					...place
+				}),
+				block(middle, [0.005, tall + 0.012, 0.012], { color: HULL, ...place }),
+				block(add3(at, times3(side, way * gap * 0.7)), [0.016, 0.022, 0.022], {
+					color: WHITE,
+					...place
+				})
+			];
+		})
+	];
+}
+
+/** A relay of its own on a deck: a cabin, a dish looking outward, a mast, batteries and the panels that run it. */
+function relayPost(
+	angle: number,
+	r: number,
+	y: number,
+	size: number,
+	seed: number,
+	spins?: boolean
+): StationPart[] {
+	const turn: Vec3 = [0, angle, 0];
+	const out: Vec3 = [Math.cos(angle), 0, -Math.sin(angle)];
+	const side: Vec3 = [Math.sin(angle), 0, Math.cos(angle)];
+	const spot = (forward: number, up: number, aside = 0): Vec3 =>
+		add3(
+			add3(around(angle, r, y + up * size), times3(out, forward * size)),
+			times3(side, aside * size)
+		);
+	const box = (
+		[forward, up, aside]: Vec3,
+		[deep, tall, wide]: Vec3,
+		rest: Omit<Part<'block'>, 'kind' | 'at' | 'size'>
+	) =>
+		block(spot(forward, up, aside), [deep * size, tall * size, wide * size], {
+			turn,
+			spins,
+			...rest
+		});
+	const dish = { at: spot(0.62, 0.62), turn: [1.15, angle + QUARTER, 0] as Vec3, spins };
+	const bowl = size * (0.62 + 0.16 * scatter(seed));
+	/** A spot on the dish: `across` from its middle, `share` of a turn around it, `deep` along where it looks. */
+	const onDish = (share: number, across: number, deep: number): Vec3 => {
+		const [x, z] = [Math.cos(share * TAU) * across, Math.sin(share * TAU) * across];
+		const [sin, cos] = [Math.sin(dish.turn[0]), Math.cos(dish.turn[0])];
+		const forward = deep * sin + z * cos;
+		return add3(
+			add3(dish.at, [0, deep * cos - z * sin, 0]),
+			add3(times3(out, forward), times3(side, -x))
+		);
+	};
+	return [
+		box([0, 0, 0], [1.5, 0.1, 1.3], { color: PANEL }),
+		box([0, 0.06, 0], [1.54, 0.03, 1.34], { color: YELLOW, hazard: true }),
+		box([0, -0.16, 0], [1.1, 0.2, 0.3], { color: HULL }),
+		box([-0.1, 0.38, 0], [0.7, 0.6, 0.8], { color: seed % 2 ? WHITE : HULL, windows: 0.7 }),
+		box([-0.1, 0.7, 0], [0.76, 0.06, 0.86], { color: 'accent' }),
+		box([-0.3, 0.8, 0.2], [0.22, 0.16, 0.3], { color: PANEL }),
+		box([0.3, 0.42, 0.24], [0.1, 0.36, 0.22], { color: PANEL }),
+		...[-1, 1].map((way) =>
+			box([-0.05, 0.22, way * 0.53], [0.5, 0.26, 0.16], { color: way > 0 ? YELLOW_PRIMER : PANEL })
+		),
+		...[-1, 1].map((way) => box([0.7, 0.17, way * 0.6], [0.05, 0.22, 0.05], { color: WHITE })),
+		box([0.7, 0.27, 0], [0.04, 0.03, 1.22], { color: WHITE }),
+		// The mast and its crossbars.
+		box([-0.42, 1.25, -0.2], [0.07, 1.3, 0.07], { color: PANEL }),
+		...[0.95, 1.3, 1.6].map((up, i) =>
+			box([-0.42, up, -0.2], [0.04, 0.04, 0.62 - i * 0.16], { color: WHITE })
+		),
+		box([-0.42, 1.95, -0.2], [0.09, 0.09, 0.09], { color: AMBER_LIGHT, light: 'blink' }),
+		pipe(spot(0.25, 0.4), dish.at, size * 0.12, PANEL, { spins }),
+		lathe(scaled(BOWL, bowl), { color: WHITE, smooth: true, skin: 'bare', ...dish }),
+		...looseJoints(10, scaled(BOWL.slice(1, 5), bowl * 1.02).toReversed(), 0.01, {
+			color: PANEL,
+			...dish
+		}),
+		lathe(band(bowl, bowl * 0.04, bowl * 0.07, bowl * 0.45), { color: 'accent', ...dish }),
+		// What holds the receiver in front of the dish.
+		...[0, 1, 2].map((i) =>
+			pipe(
+				onDish(i / 3, bowl * 0.9, bowl * 0.4),
+				onDish(i / 3, bowl * 0.06, bowl * 0.68),
+				bowl * 0.035,
+				PANEL,
+				{ spins }
+			)
+		),
+		lathe(tube(bowl * 0.2, -bowl * 0.2, bowl * 0.04, bowl * 0.04), { color: PANEL, ...dish }),
+		lathe(tube(bowl * 0.09, bowl * 0.56, bowl * 0.72, bowl * 0.01), { color: PANEL, ...dish }),
+		...sidePanels(spot(0, -0.72), angle, [size * 1.05, size * 0.86], {
+			gap: size * 0.22,
+			tilt: -0.3,
+			spins
+		}),
+		box([0, -0.45, 0], [0.1, 0.6, 0.1], { color: PANEL }),
+		// Braces under the deck, cables down to the panels, and what's on the roof and by the door.
+		...[-1, 1].flatMap((way) => [
+			pipe(spot(0.5, -0.06, way * 0.5), spot(0, -0.5, 0), size * 0.05, HULL, { spins }),
+			pipe(spot(-0.5, -0.06, way * 0.5), spot(0, -0.5, 0), size * 0.05, HULL, { spins }),
+			pipe(spot(-0.2, -0.06, way * 0.2), spot(0, -0.72, way * 0.3), size * 0.03, YELLOW, { spins })
+		]),
+		box([-0.02, 0.77, -0.14], [0.3, 0.08, 0.3], { color: HULL }),
+		box([0.05, 0.79, 0.28], [0.14, 0.12, 0.14], { color: WHITE }),
+		box([0.26, 0.28, -0.12], [0.02, 0.36, 0.2], { color: DARK }),
+		box([0.27, 0.52, -0.12], [0.04, 0.04, 0.12], { color: WARM_LIGHT, light: 'steady' }),
+		...[0.2, 0.35, 0.5].map((up) => box([-0.47, up, 0.1], [0.05, 0.03, 0.5], { color: PANEL })),
+		box([-0.66, 0.2, 0.3], [0.2, 0.28, 0.3], { color: WHITE }),
+		box([-0.66, 0.36, 0.3], [0.22, 0.03, 0.32], { color: 'accent' })
+	];
+}
+
+/** A small relay that flies by itself beside the others. */
+function relayBuoy(angle: number, r: number, y: number, size: number): StationPart[] {
+	const at = around(angle, r, y);
+	const place = { color: PANEL, at };
+	return [
+		lathe(tube(size * 0.3, -size * 0.5, size * 0.5, size * 0.08), { ...place, color: WHITE }),
+		lathe(band(size * 0.33, size * 0.06, size * 0.14, size * 0.2), { ...place, color: 'accent' }),
+		lathe(scaled(BOWL, size * 0.5), {
+			color: WHITE,
+			smooth: true,
+			skin: 'bare',
+			at: around(angle, r - size * 0.34, y),
+			turn: [-QUARTER, angle + QUARTER, 0]
+		}),
+		block(add3(at, [0, size * 0.8, 0]), [size * 0.05, size * 0.7, size * 0.05], { color: PANEL }),
+		block(add3(at, [0, size * 1.18, 0]), [size * 0.13, size * 0.13, size * 0.13], {
+			color: AMBER_LIGHT,
+			light: 'blink'
+		}),
+		...sidePanels(at, angle, [size * 1.1, size * 0.62], { gap: size * 0.36, tilt: -0.25 })
+	];
+}
+
+/** A chain of sensor relays around one mast, each with panels of its own, under the lamp that started it. */
 const BEACON = model({
 	colors: colors([0.5, 0.2, 0.02], WARM_WINDOWS),
-	detail: 26,
+	detail: 46,
 	wear: 0.3,
 	counts: {
-		rings: count('Lights up the mast', 0, 5, 9),
-		arms: count('Turning lights', 0, 4, 8)
+		relays: count('Relays on the ring', 2, 6, 8),
+		outposts: count('Relays on booms', 0, 4, 6),
+		panels: count('Solar panels on each wing', 0, 4, 5),
+		buoys: count('Relays flying alongside', 0, 3, 6)
 	},
-	parts: ({ rings, arms }) => [
-		truss([0, -0.1, 0], [1.44, 0.14, 16], HULL),
-		lathe(tube(0.24, -1, -0.74, 0.04), { color: WHITE, windows: 0.6 }),
-		lathe(hoop(0.27, 0.05, 0.05, -0.87, 0.01), { color: 'accent' }),
-		...fittings(10, 0.24, [-0.98, -0.76], { deep: 0.03, size: [0.06, 0.06], seed: 3 }),
-		block([0.3, -0.87, 0], [0.16, 0.03, 0.03], { color: PANEL, mirror: true }),
-		block([0.62, -0.87, 0], [0.5, 0.27, 0.012], { color: SOLAR, skin: 'solar', mirror: true }),
-		...spread(rings, 1.05 / Math.max(1, rings)).map((y) =>
-			lathe(hoop(0.15, 0.05, 0.05, y - 0.1, 0.01), { color: AMBER_LIGHT, light: 'chase' })
+	parts: ({ relays, outposts, panels, buoys }) => [
+		truss([0, 0.02, 0], [1.5, 0.11, 24], HULL),
+		...[-0.03, 0.03].map((x) =>
+			pipe([x, -0.5, 0.055], [x, 0.66, 0.055], 0.012, x > 0 ? YELLOW : WHITE)
 		),
-		lathe(tube(0.28, 0.6, 0.66, 0.015), { color: 'accent' }),
-		lathe(ball(0.19, 0.86), { color: WARM_LIGHT, light: 'steady', smooth: true }),
-		block([0.24, 0.86, 0], [0.02, 0.42, 0.02], { color: PANEL, around: 6 }),
-		lathe(tube(0.28, 1.06, 1.11, 0.015), { color: 'accent' }),
-		...(arms
-			? [
-					block([0.52, 0.86, 0], [0.5, 0.05, 0.05], {
-						color: AMBER_LIGHT,
-						light: 'steady',
-						around: arms,
+		...[-0.3, -0.16, 0.16, 0.56].flatMap((y, i): StationPart[] => [
+			block([0, y, 0], [0.17, 0.01, 0.17], { color: PANEL }),
+			block([0, y + 0.007, 0], [0.172, 0.003, 0.172], { color: YELLOW }),
+			block([i % 2 ? -0.05 : 0.05, y + 0.035, 0.06], [0.055, 0.05, 0.05], {
+				color: i % 2 ? WHITE : HULL,
+				windows: 0.7
+			})
+		]),
+
+		// Conduits up the mast, junction boxes, and dishes and antennas under the lamp.
+		...[-0.03, 0.03].map((z) => pipe([-0.058, -0.5, z], [-0.058, 0.66, z], 0.01, DARK)),
+		...Array.from({ length: 9 }, (_, i) =>
+			block(
+				[i % 2 ? 0.055 : -0.055, -0.36 + i * 0.115, i % 3 ? 0.045 : -0.045],
+				[0.03, 0.035, 0.03],
+				{
+					color: [HULL, WHITE, YELLOW_PRIMER][i % 3]
+				}
+			)
+		),
+		...[0.4, 2.5, 4.6].flatMap((angle, i): StationPart[] => {
+			const at = around(angle, 0.1, 0.63);
+			const turn: Vec3 = [1.25, angle + QUARTER, 0];
+			return [
+				pipe([0, 0.61, 0], at, 0.012, PANEL),
+				lathe(scaled(BOWL, 0.05), { color: WHITE, smooth: true, skin: 'bare', at, turn }),
+				lathe(tube(0.005, 0, 0.034, 0.001), { color: i ? PANEL : 'accent', sides: 6, at, turn })
+			];
+		}),
+		...[1.4, 3.6, 5.6].map((angle, i) =>
+			block(around(angle, 0.14, 0.83 + i * 0.01), [0.004, 0.13 + i * 0.02, 0.004], { color: WHITE })
+		),
+
+		// The lamp in its cage, with the beams that go around.
+		lathe(tube(0.085, 0.69, 0.75, 0.012), { color: PANEL }),
+		...fittings(6, 0.085, [0.69, 0.74], { deep: 0.02, size: [0.03, 0.03], seed: 4 }),
+		lathe(band(0.15, 0.06, 0.008, 0.765), { color: PANEL }),
+		...railing(0.149, 0.768, 16),
+		lathe(tube(0.1, 0.77, 0.79, 0.006), { color: 'accent' }),
+		lathe(ball(0.075, 0.865), { color: WARM_LIGHT, light: 'steady', smooth: true }),
+		block([0.096, 0.865, 0], [0.008, 0.16, 0.008], { color: PANEL, around: 8 }),
+		lathe(band(0.101, 0.008, 0.007, 0.865), { color: PANEL }),
+		lathe(tube(0.108, 0.94, 0.96, 0.006), { color: 'accent' }),
+		lathe(tube(0.05, 0.955, 0.99, 0.01), { color: PANEL }),
+		...antennas([0.02, 0.985, 0], 0.16),
+		block([0.19, 0.865, 0], [0.15, 0.022, 0.022], {
+			color: AMBER_LIGHT,
+			light: 'steady',
+			mirror: true,
+			spins: true
+		}),
+
+		// The ring that turns, with a relay at the end of every spoke.
+		lathe(tube(0.1, 0.27, 0.43, 0.014), { color: WHITE, windows: 0.5, spins: true }),
+		lathe(hoop(0.116, 0.03, 0.03, 0.35, 0.006), { color: 'accent', spins: true }),
+		lathe(hoop(0.11, 0.03, 0.02, 0.26, 0.004), { color: YELLOW, hazard: true }),
+		...fittings(8, 0.1, [0.28, 0.42], { deep: 0.02, size: [0.05, 0.04], seed: 3, spins: true }),
+		lathe(hoop(0.5, 0.032, 0.036, 0.33, 0.007), { color: HULL, spins: true }),
+		lathe(band(0.505, 0.008, 0.01, 0.33), { color: DARK, spins: true }),
+		joints(relays * 4, hoop(0.506, 0.044, 0.046, 0.33, 0.006), 0.006, {
+			color: PANEL,
+			spins: true
+		}),
+		lathe(band(0.17, 0.07, 0.007, 0.425), { color: PANEL, spins: true }),
+		...railing(0.169, 0.43, 16, { spins: true }),
+		lathe(band(0.462, 0.012, 0.008, 0.353), { color: YELLOW, spins: true }),
+		block([0.505, 0.307, 0], [0.02, 0.014, 0.03], {
+			color: PANEL,
+			around: relays * 3,
+			spins: true
+		}),
+		...Array.from({ length: relays }, (_, i): StationPart[] => {
+			const angle = (i / relays) * TAU;
+			const half = angle + Math.PI / relays;
+			return [
+				...[-0.014, 0.014].map((y) =>
+					pipe(around(angle, 0.09, 0.35 + y * 2), around(angle, 0.48, 0.33 + y), 0.01, PANEL, {
 						spins: true
 					})
-				]
+				),
+				...[0.18, 0.27, 0.36].map((r) =>
+					block(around(angle, r, 0.343), [0.008, 0.05, 0.02], {
+						color: HULL,
+						turn: [0, angle, 0],
+						spins: true
+					})
+				),
+				pipe(around(angle, 0.09, 0.42), around(angle, 0.47, 0.35), 0.004, WHITE, { spins: true }),
+				block(around(half, 0.49, 0.36), [0.04, 0.03, 0.07], {
+					color: i % 2 ? WHITE : PANEL,
+					turn: [0, half, 0],
+					spins: true
+				}),
+				block(around(half, 0.51, 0.33), [0.012, 0.012, 0.03], {
+					color: AMBER_LIGHT,
+					light: 'chase',
+					turn: [0, half, 0],
+					spins: true
+				}),
+				block(around(half + 0.1, 0.485, 0.42), [0.004, 0.14, 0.004], { color: WHITE, spins: true }),
+				block(around(half - 0.1, 0.485, 0.39), [0.004, 0.09, 0.004], { color: WHITE, spins: true }),
+				...relayPost(angle, 0.5, 0.37, 0.088, i, true)
+			];
+		}).flat(),
+
+		// Bigger relays that stay put, out on booms.
+		...Array.from({ length: outposts }, (_, i): StationPart[] => {
+			const angle = ((i + 0.5) / outposts) * TAU;
+			const y = i % 2 ? -0.1 : 0;
+			const out = 0.74;
+			return [
+				...[-1, 1].map((way) =>
+					pipe(
+						around(angle, 0.06, y - 0.02 + way * 0.03),
+						around(angle, out, y - 0.02 + way * 0.012),
+						0.013,
+						PANEL
+					)
+				),
+				...[0.2, 0.32, 0.44, 0.56].map((r) =>
+					block(around(angle, r, y - 0.02), [0.01, 0.068 - r * 0.055, 0.018], {
+						color: HULL,
+						turn: [0, angle, 0]
+					})
+				),
+				pipe([0, y + 0.2, 0], around(angle, out - 0.06, y), 0.004, WHITE),
+				pipe([0, y - 0.2, 0], around(angle, out - 0.06, y - 0.04), 0.004, WHITE),
+				...[0.3, 0.42, 0.54].map((r) =>
+					block(around(angle, r, y + 0.012), [0.022, 0.009, 0.009], {
+						color: AMBER_LIGHT,
+						light: 'chase',
+						turn: [0, angle, 0]
+					})
+				),
+				...relayPost(angle, out, y, 0.13, i + 3)
+			];
+		}).flat(),
+
+		// The wings that run all of it.
+		...(panels
+			? [0, Math.PI].flatMap((angle) => [
+					...solarWing(angle, 0.13, -0.52, {
+						segments: panels,
+						panel: [0.19, 0.42],
+						tilt: angle ? 0.25 : -0.25
+					}),
+					pipe([0, -0.2, 0], around(angle, 0.165 + panels * 0.2052, -0.5), 0.004, WHITE),
+					pipe([0, -0.66, 0], around(angle, 0.165 + panels * 0.2052, -0.54), 0.004, WHITE),
+					// A receiver at the tip of the wing.
+					block(around(angle, 0.175 + panels * 0.2052, -0.52), [0.05, 0.05, 0.05], {
+						color: WHITE
+					}),
+					block(around(angle, 0.175 + panels * 0.2052, -0.45), [0.006, 0.12, 0.006], {
+						color: PANEL
+					}),
+					lathe(scaled(BOWL, 0.045), {
+						color: WHITE,
+						smooth: true,
+						skin: 'bare',
+						at: around(angle, 0.2 + panels * 0.2052, -0.53),
+						turn: outward(angle)
+					}),
+					beacon(around(angle, 0.175 + panels * 0.2052, -0.385))
+				])
 			: []),
-		beacon([0, 1.14, 0])
+		lathe(tube(0.125, -0.64, -0.4, 0.02), { color: PANEL }),
+		...[-0.61, -0.43].map((y) => lathe(band(0.134, 0.014, 0.02, y), { color: 'accent' })),
+		piping(8, 0.128, [-0.6, -0.44], { color: HULL, thick: 0.014 }),
+		...fittings(14, 0.125, [-0.59, -0.45], { deep: 0.03, size: [0.07, 0.05], seed: 9 }),
+		...[-0.56, -0.52, -0.48].map((y) => lathe(band(0.131, 0.008, 0.006, y), { color: HULL })),
+		lathe(band(0.15, 0.03, 0.007, -0.395), { color: PANEL }),
+		...railing(0.149, -0.392, 16),
+
+		// The keeper's cabin, and the batteries for when the star is out of sight.
+		lathe(tube(0.15, -0.84, -0.65, 0.03), { color: WHITE, windows: 0.55 }),
+		lathe(hoop(0.163, 0.03, 0.03, -0.745, 0.006), { color: 'accent' }),
+		...fittings(12, 0.15, [-0.82, -0.67], { deep: 0.025, size: [0.06, 0.05], seed: 6 }),
+		...[0.9, 2.25, 4.05, 5.4].flatMap((angle, i) =>
+			bottles(angle, 0.155, -0.74, {
+				count: 3,
+				size: 0.02,
+				long: 0.1,
+				color: i % 2 ? WHITE : YELLOW
+			})
+		),
+		lathe(band(0.19, 0.045, 0.007, -0.815), { color: PANEL }),
+		...railing(0.189, -0.812, 20),
+		...radiators(2, 0.15, -0.76, { long: 0.2, tall: 0.13, hot: true }),
+		...dockPort([0, -0.85, 0], [Math.PI, 0, 0], 0.05),
+		...antennas([0.1, -0.84, 0.05], 0.15, { up: -1, seed: 1 }),
+		...trackingDish([-0.13, -0.3, 0.1], [1, -0.5, 0], 0.085, { angle: 1, seconds: 34 }),
+		...trackingDish([0.13, -0.24, 0.08], [1.1, 0.6, 0], 0.07, {
+			angle: -0.9,
+			seconds: 27,
+			phase: 0.4
+		}),
+		...radar([0, 0.58, 0.05], 0.085),
+
+		// More of them keep pace outside, all in one slow circle.
+		...moving(
+			Array.from({ length: buoys }, (_, i) =>
+				relayBuoy((i / buoys) * TAU + 0.5, 0.98, 0.1 + 0.16 * ((i % 3) - 1), 0.07)
+			).flat(),
+			{ kind: 'turn', at: MIDDLE, axis: [0.16, 1, 0], speed: -0.05 }
+		)
 	]
 });
 
