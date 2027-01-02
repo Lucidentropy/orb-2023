@@ -274,6 +274,8 @@ export type OrbitalVelocityClientMessage =
 	| OvShipMessage
 	| { type: 'trade'; good: GoodId; tons: number }
 	| { type: 'mission'; accept: string }
+	/** Starts any mission in the game, for testers in port, by its ID in `TESTER_MISSIONS`. */
+	| { type: 'mission'; test: string }
 	| { type: 'mission'; abandon: string }
 	/** The pilot is following a ship nobody is playing, which is jumping out, so it should be in the next system too. */
 	| { type: 'chase'; ship: string }

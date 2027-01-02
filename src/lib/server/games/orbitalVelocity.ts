@@ -114,6 +114,7 @@ import {
 	withoutRoom
 } from '$lib/data/orbitalVelocity/missions';
 import { STORY_STEPS } from '$lib/data/orbitalVelocity/missionStories';
+import { beforeStep, mayStartMissions } from '$lib/data/orbitalVelocity/testerMissions';
 import { craftReported, withCraftLost } from '$lib/data/orbitalVelocity/craftLost';
 import { contrabandFound, isSuspect } from '$lib/data/orbitalVelocity/patrols';
 import { bountyFor } from '$lib/data/orbitalVelocity/elites';
@@ -265,6 +266,7 @@ import { Elites } from '$lib/server/games/ovElites';
 import { Projects } from '$lib/server/games/ovProjects';
 import { markPaid, unpaidReports } from '$lib/server/games/bounties';
 import { SandboxRoom, type SandboxNews } from '$lib/server/games/sandboxRoom';
+import { testerMission } from '$lib/server/games/testerMissions';
 import {
 	claimGameSave,
 	copyGameSave,
@@ -2059,6 +2061,32 @@ export const orbitalVelocity = {
 			if (pilot) sendPort(id, account, pilot);
 		}
 
+		/** Testers a mission is being looked for, one at a time each. */
+		const finding = new WeakSet<Account>();
+
+		/** Starts any mission a tester asks for in port. One from a story can be done again. */
+		async function testMission(id: string, account: Account, what: unknown): Promise<void> {
+			if (sandbox || !mayStartMissions(account.rights) || finding.has(account)) return;
+			const pilot = pilots.get(id);
+			const port = pilot && portOf(pilot);
+			if (!pilot?.system || !port) return refuse(id, 'Missions are taken in port');
+			finding.add(account);
+			const offer = await testerMission(
+				what,
+				{ system: pilot.system, port },
+				account.save!
+			).finally(() => finding.delete(account));
+			const now = pilots.get(id);
+			const { save } = account;
+			if (accounts.get(id) !== account || !save || !now || portOf(now)?.id !== port.id) return;
+			if (typeof offer === 'string') return refuse(id, offer);
+			const why = cantTake(save, offer);
+			if (why) return refuse(id, why);
+			if (offer.story) account.save = beforeStep(save, offer.story);
+			startMission(id, account, offer);
+			sendPort(id, account, now);
+		}
+
 		/** Gives a pilot a mission, in the ship that comes with it if there is one. */
 		function startMission(id: string, account: Account, offer: MissionOffer): void {
 			const save = account.save!;
@@ -3367,6 +3395,10 @@ export const orbitalVelocity = {
 				if (update.type === 'mission') {
 					const { id } = player;
 					if ('accept' in update) return takeMission(id, account, update.accept);
+					if ('test' in update)
+						return void testMission(id, account, update.test).catch((err) =>
+							console.error('[orbital-velocity] starting a tester’s mission failed:', err)
+						);
 					if ('refuse' in update) return turnDown(id, account, update.refuse);
 					if ('hail' in update) return hailed(id, account, update.hail);
 					if ('calling' in update) return calling(id, update.calling);

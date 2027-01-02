@@ -13311,6 +13311,9 @@
 								name={nameOf(myId)}
 								onaccept={(id) => ask({ type: 'mission', accept: id })}
 								onabandon={(id) => ask({ type: 'mission', abandon: id })}
+								onteststart={(rights.test || rights.admin) && !sandbox
+									? (id) => ask({ type: 'mission', test: id })
+									: undefined}
 								onrearm={rearm}
 								others={online?.filter(({ id }) => id !== myId) ?? []}
 								hires={hires?.port === here.id ? hires.pilots : []}

@@ -64,6 +64,7 @@ The Sandbox's Tests tab (`/orbital-velocity/test`) sets up a scene for each mech
 | `flags.mjs`       | Pilots’ countries, who sees a raised flag and when, how it swings up, and its place on every ship                  |
 | `page.mjs`        | Page loading, signed-in and anonymous title screens, port services, shipyard and outfitter controls               |
 | `sandbox.mjs`     | Sandbox commands that set the law, owner, events, pilot and ship, saved setups, a game's answer to `play`, and sessions kept apart |
+| `testerMissions.mjs` | The Tester Missions tab: that it lists every kind of mission and story step, that each can be started, and who may |
 | `mining.mjs`      | Rock setups, layers, styles and mixed rocks, what rocks hold, what a scoop pulls in, and who buys minerals          |
 | `cargo.mjs`       | Goods that spoil or age, cargo that grows, melts or blows up, timed deliveries, and pay for a trip without fighting |
 | `bulk.mjs`        | Freight barons: holds, prices and pay per trip, and the contracts only they can take                              |

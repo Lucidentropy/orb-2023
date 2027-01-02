@@ -18,6 +18,7 @@
 	} from '$lib/data/orbitalVelocity/missions';
 	import { deliveriesTo, PROJECTS } from '$lib/data/orbitalVelocity/projects';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
+	import { TESTER_MISSIONS } from '$lib/data/orbitalVelocity/testerMissions';
 	import { classLabel, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type { Mission, MissionKind, MissionOffer, PilotSave } from '$lib/types/orbitalVelocity';
 	import { tick } from 'svelte';
@@ -36,9 +37,11 @@
 		>;
 		onaccept: (id: string) => void;
 		onabandon: (id: string) => void;
+		/** Starts any mission in the game. Left out for anyone who isn't a tester. */
+		onstart?: (id: string) => void;
 	}
 
-	let { offers, pilot, onaccept, onabandon }: Props = $props();
+	let { offers, pilot, onaccept, onabandon, onstart }: Props = $props();
 
 	const ICONS: Record<MissionKind, StatusIconId> = {
 		bulk: 'freight',
@@ -80,10 +83,28 @@
 	const LONG = 30;
 	const boardMinutes = Math.round(MISSIONS.boardMs / 60_000);
 
-	let tab = $state<'board' | 'taken'>('board');
+	let tab = $state<'board' | 'taken' | 'tester'>('board');
 	let pickedId = $state<string | null>(null);
 	/** Whether the jobs for other classes of ship show too. */
 	let everything = $state(false);
+
+	/** The missions a pilot had when a tester's was asked for, until it's there. */
+	let before = $state.raw<string[] | null>(null);
+
+	function start(id: string) {
+		before = pilot.missions.map((mission) => mission.id);
+		onstart?.(id);
+	}
+
+	/** Opens a tester's mission once the server has started it. */
+	$effect(() => {
+		const started = before && pilot.missions.find(({ id }) => !before?.includes(id));
+		if (!started) return;
+		before = null;
+		if (tab !== 'tester') return;
+		tab = 'taken';
+		pickedId = started.id;
+	});
 
 	let own = $derived(sizeClassOf(SHIPS[pilot.ship.shipClass]));
 
@@ -149,7 +170,17 @@
 			id: 'taken',
 			label: 'Your missions',
 			note: `${pilot.missions.length} of ${MISSIONS.most} taken`
-		}
+		},
+		...(onstart
+			? [
+					{
+						id: 'tester' as const,
+						label: 'Tester Missions',
+						note: 'Start any mission',
+						tone: 'tester' as const
+					}
+				]
+			: [])
 	]);
 
 	let shown = $derived<Group[]>(
@@ -210,9 +241,38 @@
 {#snippet tabIcon(id: typeof tab)}
 	{#if id === 'board'}
 		<PlaceIcon place="missions" class="size-7" />
-	{:else}
+	{:else if id === 'taken'}
 		<StatusIcon icon="missions" class="size-7" />
+	{:else}
+		<StatusIcon icon="survey" class="size-7" />
 	{/if}
+{/snippet}
+
+{#snippet testerMissions()}
+	<div class="game-tone-tester flex flex-col gap-5">
+		<p class="m-0 text-orb-muted">
+			Pick one to start it from here. Most are made up to suit your ship. If it can’t take one, go back
+			to the port’s main page, press Q and pick Tester, then Change ship.
+		</p>
+		{#each TESTER_MISSIONS as { name, missions } (name)}
+			<section class="flex flex-col gap-1.5">
+				<h3 class="game-heading mb-1">{name}</h3>
+				<ul class="m-0 grid list-none gap-1.5 p-0 sm:grid-cols-2 lg:grid-cols-4" aria-label={name}>
+					{#each missions as mission (mission.id)}
+						<li class="m-0 grid">
+							<button class="game-tile" onclick={() => start(mission.id)}>
+								<StatusIcon icon={ICONS[mission.kind]} class="size-7" />
+								<span class="min-w-0 flex-1">
+									<span class="game-text block text-lg leading-tight text-white">{mission.name}</span>
+									<span class="block text-sm text-orb-muted">{mission.about}</span>
+								</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/each}
+	</div>
 {/snippet}
 
 {#snippet job(mission: MissionOffer | Mission, fits: boolean)}
@@ -293,7 +353,9 @@
 
 <div class="flex flex-1 flex-col gap-4">
 	<PlaceTabs {tabs} bind:tab label="Missions" icon={tabIcon} />
-	{#if tab === 'board' && !offers}
+	{#if tab === 'tester'}
+		{@render testerMissions()}
+	{:else if tab === 'board' && !offers}
 		<p class="game-empty">Waiting for the mission board.</p>
 	{:else if !list.length}
 		<div class="game-empty gap-4">

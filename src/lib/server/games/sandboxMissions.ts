@@ -108,7 +108,7 @@ const SPECIAL_KINDS: Partial<Record<RandomMission, (offer: MissionOffer) => bool
 	timed: ({ seconds }) => !!seconds
 };
 
-function offersFrom(
+export function offersFrom(
 	what: RandomMission,
 	system: StarSystem,
 	port: SystemObject,

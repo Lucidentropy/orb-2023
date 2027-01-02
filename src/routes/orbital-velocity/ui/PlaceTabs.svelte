@@ -1,10 +1,14 @@
 <script lang="ts" module>
+	import { toneClass, type Tone } from './tone';
+
 	export interface PlaceTab<Tab extends string> {
 		id: Tab;
 		label: string;
 		note: string;
 		/** There's something here for the pilot. */
 		news?: boolean;
+		/** Who it's for, if it isn't for every player. */
+		tone?: Tone;
 	}
 </script>
 
@@ -48,9 +52,9 @@
 	aria-label={label}
 	{onkeydown}
 >
-	{#each tabs as { id, label: name, note, news } (id)}
+	{#each tabs as { id, label: name, note, news, tone } (id)}
 		<button
-			class="game-tile place-tab max-sm:gap-2! max-sm:px-2!"
+			class={['game-tile place-tab max-sm:gap-2! max-sm:px-2!', toneClass(tone)]}
 			role="tab"
 			aria-selected={tab === id}
 			tabindex={tab === id ? 0 : -1}
@@ -58,7 +62,12 @@
 		>
 			{@render icon(id)}
 			<span class="min-w-0 flex-1">
-				<span class="game-text block truncate leading-tight text-white sm:text-xl">
+				<span
+					class={[
+						'game-text block truncate leading-tight sm:text-xl',
+						tone ? 'text-orb-highlight' : 'text-white'
+					]}
+				>
 					{#if news}<span class="news short" aria-hidden="true"></span>{/if}{name}
 				</span>
 				<span class={['note block truncate', news ? 'text-white' : 'text-orb-muted']}>
@@ -81,6 +90,10 @@
 		border-bottom-color: var(--game-on);
 		background: var(--game-lit-strong);
 		color: white;
+	}
+
+	.place-tab:global([class*='game-tone-']) {
+		--game-accent: var(--orb-highlight);
 	}
 
 	.news.short {

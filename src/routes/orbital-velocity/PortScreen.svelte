@@ -175,6 +175,8 @@
 		onaccept: (id: string) => void;
 		onrefuse: (id: string) => void;
 		onabandon: (id: string) => void;
+		/** Starts any mission in the game, for testers. */
+		onteststart?: (id: string) => void;
 		onrearm: (ammo: AmmoId | null) => void;
 		/** What's in the ship's tanks. */
 		tank: number;
@@ -255,6 +257,7 @@
 		onaccept,
 		onrefuse,
 		onabandon,
+		onteststart,
 		onrearm,
 		tank,
 		autoFuel,
@@ -712,7 +715,7 @@
 	{:else if view === 'arena'}
 		<Arena {...arena} record={holdings.record} {preview} />
 	{:else if view === 'missions'}
-		<Missions offers={market?.offers ?? null} {pilot} {onaccept} {onabandon} />
+		<Missions offers={market?.offers ?? null} {pilot} {onaccept} {onabandon} onstart={onteststart} />
 	{:else if view === 'bar'}
 		<Bar
 			room={bar.id}
