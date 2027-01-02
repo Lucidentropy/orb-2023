@@ -10,6 +10,12 @@ export interface NpcLook {
 	marking: LinearColor | null;
 }
 
+/** A ship dressed up for a picture: as an NPC might fly it, or as its class looks, and how full. */
+export interface ShownAs {
+	variation: NpcLook | null;
+	full: number;
+}
+
 const seedOf = (text: string) =>
 	[...text].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), 2166136261);
 

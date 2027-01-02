@@ -29,7 +29,6 @@
 	import { SHIP_ACCENTS, SHIPS, tierOf } from '$lib/data/orbitalVelocity/ships';
 	import { classLabel, classRange, SIZE_CLASSES, sizeClassOf } from '$lib/data/orbitalVelocity/sizeClasses';
 	import type {
-		Capacity,
 		ShipClass,
 		ShipClassId,
 		ShipState,
@@ -38,11 +37,12 @@
 	import { CAREER_ICONS } from './careerIcons';
 	import { isCalm } from './graphics';
 	import type { Cover } from './loadingScreen.svelte';
-	import { npcLook, type NpcLook } from './npcLooks';
+	import type { NpcLook } from './npcLooks';
 	import { Pinch } from './pinch';
 	import { saveCodexEdit } from './saveTuning';
 	import { SHEET_POSE } from './shipPoses';
 	import { drawPoster, POSTER_WIDER, posterRoom } from './shipPoster';
+	import ShipLookControls from './ShipLookControls.svelte';
 	import ShipSky from './ShipSky.svelte';
 	import { ShipRenderer } from './shipRenderer';
 	import { Stage } from './stage';
@@ -100,11 +100,6 @@
 	const DETAILS = 400;
 	const WIDE = 900;
 	const ROOMY = 1200;
-	const HOLDS: Record<Capacity, string> = {
-		cargo: 'Cargo',
-		passengers: 'Passengers',
-		fuel: 'Fuel'
-	};
 	/** Radians a second a picked ship turns, and radians it turns for each pixel of a drag. */
 	const SPIN = 0.225;
 	const DRAG_TURN = 0.009;
@@ -140,10 +135,27 @@
 		/** The regular ships, only the special ones, or the regular ones grouped by career. */
 		view?: ShipView;
 		onview?: (view: ShipView) => void;
-		onclose: () => void;
+		/** Left out where it's part of a page, which then has no title or cross of its own. */
+		onclose?: () => void;
+		/** The ship it opens at. */
+		from?: ShipClassId | null;
+		/** Opens a ship's own page, in place of picking it. */
+		onread?: (ship: ShipClassId) => void;
 	}
 
-	let { cover, admin, view: showing = 'regular', onview, onclose }: Props = $props();
+	let {
+		cover,
+		admin,
+		view: showing = 'regular',
+		onview,
+		onclose,
+		from = null,
+		onread
+	}: Props = $props();
+
+	const embedded = untrack(() => !onclose);
+	/** Whether a class's ideas are shown, which players never see. */
+	const drafts = untrack(() => admin || !embedded);
 
 	$effect(() => {
 		if (opened || trouble) cover?.lift();
@@ -221,7 +233,7 @@
 								label: stat.label,
 								text: amount(stat.value(ship)) + (stat.unit ? ` ${stat.unit}` : ''),
 								gain: i ? stat.value(ship) - stat.value(all[i - 1]) : 0,
-								short: fallsShort(stat, ship)
+								short: drafts && fallsShort(stat, ship)
 							}))
 						]
 					])
@@ -419,20 +431,7 @@
 	const sharpening = new Set<number>();
 	let picked = $state<number | null>(null);
 	let full = $state(STAGES);
-	const fullText = $derived(full === STAGES ? 'Full' : full ? `${full}/${STAGES}` : 'Empty');
 	let variation = $state.raw<NpcLook | null>(null);
-
-	function randomize({ ship }: Slot) {
-		const painted = Object.values(FACTIONS).filter(({ liveries }) => liveries.length);
-		const owner = ship.faction
-			? FACTIONS[ship.faction]
-			: ship.flags.takesLivery
-				? painted[Math.floor(Math.random() * painted.length)]
-				: null;
-		const id = String(Math.floor(Math.random() * 1e9));
-		const { look, marking } = npcLook(ship, id, owner?.id);
-		variation = { look, marking: marking ?? owner?.color ?? null };
-	}
 
 	let dragging = $state(false);
 	/** Whether the picked ship is shown from the front next to a person. */
@@ -455,14 +454,16 @@
 	let speed = [0, 0];
 
 	const wide = $derived(width >= WIDE);
+	const hint = $derived.by(() => {
+		if (trouble) return trouble;
+		const loading = picked !== null && solid !== picked && !drawable;
+		if (!opened || loading) return 'Loading…';
+		const zoom = touch.current ? 'pinch' : 'scroll';
+		if (picked !== null) return `Drag to turn the ship, ${zoom} to zoom.`;
+		if (byCareer) return '';
+		return `Every ship at the size it flies at, where big ones are shrunk the most. Drag to move, ${zoom} to zoom.`;
+	});
 	const slot = $derived(picked === null ? null : slots[picked]);
-	const varies = $derived(
-		!!slot &&
-			!slot.ship.special &&
-			(slot.ship.flags.takesLivery ||
-				slot.ship.flags.allowRandomPalette ||
-				!!Object.keys(slot.ship.model.details).length)
-	);
 	const facts = $derived(
 		slot
 			? [
@@ -735,7 +736,7 @@
 			else {
 				if (byCareer && fitted[0] && fitted[0] !== width) sheet = layOut(slots.map(reachOf));
 				const was = covered;
-				covered = Math.max(TOP, headerHeight - HEADER_FADE);
+				covered = embedded ? headerHeight : Math.max(TOP, headerHeight - HEADER_FADE);
 				let [x, y] = [goal.x, goal.y - (covered - was) / goal.zoom];
 				if (byCareer && fitted[0]) {
 					x += (width - fitted[0]) / 2 / goal.zoom;
@@ -1031,20 +1032,22 @@
 	}
 
 	onMount(() => {
-		root.focus({ preventScroll: true });
+		if (!embedded) root.focus({ preventScroll: true });
 		const open = async () => {
 			await tick();
 			sheet = layOut(slots.map(reachOf));
-			goal = within({ x: 0, y: -Infinity, zoom: opening(sheet.width) }, true);
+			const start = sheet.places[slots.findIndex(({ ship }) => ship.id === from)];
+			const { x, y } = start ?? { x: 0, y: -Infinity };
+			goal = within({ x, y, zoom: opening(sheet.width) }, true);
 			Object.assign(view, goal);
 			await tick();
-			const shown = slots.flatMap((_, i) => (inView(i) && pictures[i] ? [pictures[i]] : []));
+			const inSight = slots.flatMap((_, i) => (inView(i) && pictures[i] ? [pictures[i]] : []));
 			let loaded = 0;
-			const loading = shown.map((picture) =>
+			const loading = inSight.map((picture) =>
 				picture
 					.decode()
 					.catch(() => {})
-					.then(() => (progress = ++loaded / shown.length))
+					.then(() => (progress = ++loaded / inSight.length))
 			);
 			await Promise.race([
 				Promise.all(loading),
@@ -1084,7 +1087,7 @@
 	bind:clientWidth={width}
 	bind:clientHeight={height}
 	class={[
-		'lineup absolute inset-0 z-30 m-0 overflow-hidden rounded-none border-0 p-0 outline-none',
+		'lineup absolute inset-0 z-30 m-0 overflow-clip rounded-none border-0 p-0 outline-none',
 		byCareer && 'careers'
 	]}
 	aria-label="Ship catalog"
@@ -1160,7 +1163,7 @@
 							? `, ${role}`
 							: ''}{ship.special ? ', special' : ''}{tier ? `, tier ${tier} of 6` : ''}"
 						aria-pressed={picked === i}
-						onclick={() => (picked === i ? close() : pick(i))}
+						onclick={() => (onread ? onread(ship.id) : picked === i ? close() : pick(i))}
 						onfocus={(e) => {
 							if (picked === null && e.currentTarget.matches(':focus-visible'))
 								goal = within({ ...goal, x, y });
@@ -1237,14 +1240,18 @@
 	{#snippet details(id: string)}
 		{@const career = CAREERS.find((one) => one.id === id)}
 		{#if career}
-			{@const { edge, edgeBuilt, planned = [], missions, access } = career}
+			{@const { plays, edge, edgeBuilt, planned = [], missions, access } = career}
 			{@const buffs = buffsOf(career.id)}
 			{@const best = Math.max(...careerShips(career).map(tierOf))}
 			{@const tiers = MISSION_TIERS.filter(({ from }) => from <= best).map(({ from, to }) => ({
 				from,
 				label: from === to ? `Tier ${from}` : `Tier ${from}-${Math.min(to, best)}`
 			}))}
-			<div class="max-w-7xl pt-3 text-sm leading-snug" bind:offsetHeight={detailHeights[id]}>
+			<div
+				class="pt-3 text-sm leading-snug"
+				style:max-width="min(80rem, {width / CAREERS_ZOOM - GAP * 2}px)"
+				bind:offsetHeight={detailHeights[id]}
+			>
 				<div class="flex gap-4">
 					<span
 						class="flex size-10 shrink-0 items-center justify-center border border-(--orb-border-faint) text-orb-highlight"
@@ -1301,17 +1308,23 @@
 							{/each}
 						{/snippet}
 						{#snippet unknown()}<em class="text-orb-muted">Unknown</em>{/snippet}
+						{#snippet work()}{plays}{/snippet}
+						{#if !drafts}
+							{@render detail('What you do', 'text-orb-highlight', work)}
+						{/if}
 						{#if edgeBuilt || buffs.length}
 							{@render detail('Class bonuses', 'text-(--orb-success)', bonus)}
 						{/if}
-						{#if planned.length || (edge && !edgeBuilt)}
-							{@render detail('Planned bonuses', 'text-orb-highlight', ideas)}
+						{#if drafts}
+							{#if planned.length || (edge && !edgeBuilt)}
+								{@render detail('Planned bonuses', 'text-orb-highlight', ideas)}
+							{/if}
+							{@render detail('Missions', 'text-(--game-mission)', exclusive)}
+							{@render detail('Access', 'text-(--game-mission)', unlocks)}
 						{/if}
-						{@render detail('Missions', 'text-(--game-mission)', exclusive)}
-						{@render detail('Access', 'text-(--game-mission)', unlocks)}
 					</dl>
 				</div>
-				{#if career.id === 'nomad'}
+				{#if drafts && career.id === 'nomad'}
 					<div class="max-w-4xl pt-3">
 						<p class="m-0 text-white">
 							<span class="font-semibold text-(--game-mission)">Missions for every ship:</span>
@@ -1329,43 +1342,50 @@
 		{/if}
 	{/snippet}
 
-	<ScreenHeader
-		bind:height={headerHeight}
-		title={byCareer ? 'Ship classes' : 'Ship catalog'}
-		hint={trouble ||
-			(!opened
-				? 'Loading…'
-				: picked !== null
-					? solid !== picked && !drawable
-						? 'Loading…'
-						: `Drag to turn the ship, ${touch.current ? 'pinch' : 'scroll'} to zoom.`
-					: byCareer
-						? ''
-						: `Every ship at the size it flies at, where big ones are shrunk the most. Drag to move, ${touch.current ? 'pinch' : 'scroll'} to zoom.`)}
-		alert={!!trouble}
-		{onclose}
-	>
-		{#snippet tools()}
-			{#if onview}
-				{#each VIEWS.filter(([id]) => admin || id === 'careers') as [id, label] (id)}
-					<button
-						class={[
-							'game-btn-secondary',
-							id === 'careers' ? 'game-tone-tester' : 'game-tone-admin'
-						]}
-						aria-pressed={showing === id}
-						onclick={() => onview(showing === id ? 'regular' : id)}
-						>{showing === id ? 'Regular ships' : label}</button
-					>
-				{/each}
-			{/if}
-			<button
-				class="game-btn-secondary max-sm:hidden"
-				disabled={!drawable || !skyReady || printing}
-				onclick={openPoster}>{printing ? 'Drawing poster…' : 'Generate poster'}</button
+	{#snippet tools()}
+		{#if onview}
+			{#each VIEWS.filter( ([id]) => (id === 'careers' ? !embedded : admin) ) as [id, label] (id)}
+				<button
+					class={[
+						'game-btn-secondary',
+						id === 'careers' ? 'game-tone-tester' : 'game-tone-admin'
+					]}
+					aria-pressed={showing === id}
+					onclick={() => onview(showing === id ? 'regular' : id)}
+					>{showing === id ? 'Regular ships' : label}</button
+				>
+			{/each}
+		{/if}
+		<button
+			class="game-btn-secondary max-sm:hidden"
+			disabled={!drawable || !skyReady || printing}
+			onclick={openPoster}>{printing ? 'Drawing poster…' : 'Generate poster'}</button
+		>
+	{/snippet}
+
+	{#if onclose}
+		<ScreenHeader
+			bind:height={headerHeight}
+			title={byCareer ? 'Ship classes' : 'Ship catalog'}
+			{hint}
+			alert={!!trouble}
+			{onclose}
+			{tools}
+		/>
+	{:else}
+		<div
+			bind:offsetHeight={headerHeight}
+			class="pointer-events-none absolute inset-x-0 top-0 z-10 flex min-h-15 items-start justify-between gap-3 bg-linear-to-b from-black/90 from-60% to-transparent p-3"
+		>
+			<p
+				class="m-0 text-orb-highlight [text-shadow:0_0_4px_black]"
+				role={trouble ? 'alert' : undefined}
 			>
-		{/snippet}
-	</ScreenHeader>
+				{hint}
+			</p>
+			<div class="pointer-events-auto flex shrink-0 gap-2">{@render tools()}</div>
+		</div>
+	{/if}
 
 	{#if sheet && picked !== null}
 		<div
@@ -1461,35 +1481,14 @@
 		</button>
 	{/if}
 
-	{#if slot && (slot.ship.model.capacity || varies) && solid === picked}
+	{#if slot && solid === picked}
 		<div
 			class="absolute z-10 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-4"
 			style:left={wide ? `calc(50% - ${DETAILS / 2}px)` : '50%'}
 			style:bottom={wide ? (width >= ROOMY ? '2.5rem' : '7rem') : 'calc(40% + 4.5rem)'}
 			transition:fade={{ duration: isCalm() ? 0 : 100 }}
 		>
-			{#if slot.ship.model.capacity}
-				<label class="flex w-64 min-w-0 items-center gap-3">
-					<span class="game-label">{HOLDS[slot.ship.model.capacity.of]}</span>
-					<input
-						class="min-w-0 flex-1 accent-orb-highlight"
-						type="range"
-						min="0"
-						max={STAGES}
-						step="1"
-						aria-valuetext={fullText}
-						bind:value={full}
-					/>
-					<span class="w-12 text-white tabular-nums" aria-hidden="true">{fullText}</span>
-				</label>
-			{/if}
-			{#if varies}
-				<button
-					class="game-btn-secondary game-btn-small shrink-0"
-					title="Show another look this ship can have"
-					onclick={() => randomize(slot)}>Randomize</button
-				>
-			{/if}
+			<ShipLookControls ship={slot.ship} bind:full bind:variation />
 		</div>
 	{/if}
 

@@ -25,9 +25,9 @@ interface Frame {
 	reach: Reach;
 }
 
-function shifted([x, y]: [number, number], angle: number): [number, number] {
+function shifted([x, y]: [number, number], angle: number, tilt = VIEW_TILT): [number, number] {
 	const [c, s] = [Math.cos(angle), Math.sin(angle)];
-	return [x * c - y * s, (x * s + y * c) * Math.cos(VIEW_TILT)];
+	return [x * c - y * s, (x * s + y * c) * Math.cos(tilt)];
 }
 
 function measure(draw: DrawShip): Frame | null {
@@ -64,7 +64,12 @@ function measure(draw: DrawShip): Frame | null {
 export function framed(draw: DrawShip, look?: () => unknown) {
 	let frame: Frame | null = null;
 	let measured: unknown;
-	return (ctx: CanvasRenderingContext2D, across: number, angle: number): boolean => {
+	return (
+		ctx: CanvasRenderingContext2D,
+		across: number,
+		angle: number,
+		tilt = VIEW_TILT
+	): boolean => {
 		const now = look?.();
 		if (now !== measured) frame = null;
 		measured = now;
@@ -72,11 +77,11 @@ export function framed(draw: DrawShip, look?: () => unknown) {
 		if (!frame) return false;
 		const { left, right, top, bottom } = frame.reach;
 		const size = (across * FILLS) / Math.max(left + right, top + bottom);
-		const [x, y] = shifted(frame.middle, angle);
+		const [x, y] = shifted(frame.middle, angle, tilt);
 		ctx.translate(
 			(across - size) / 2 - (x + (right - left) / 2) * size,
 			(across - size) / 2 - (y + (bottom - top) / 2) * size
 		);
-		return draw(ctx, size, angle, VIEW_TILT);
+		return draw(ctx, size, angle, tilt);
 	};
 }

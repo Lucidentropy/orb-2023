@@ -26,6 +26,8 @@
 		aside?: boolean | 'narrow';
 		/** What's inside reaches the edges and scrolls by itself, such as a map. */
 		flush?: boolean;
+		/** Whether it covers the whole view. Setting it adds a button for it beside the cross, except on phones. */
+		maximized?: boolean;
 		/** The pilot goes on flying, so it leaves the keys to the game. In combat it moves clear of the ship, gets narrower and dims nothing. */
 		flying?: 'calm' | 'combat';
 		/** Adds the cross in the corner. Esc is the caller's to handle. */
@@ -52,6 +54,7 @@
 		size = 'medium',
 		aside = false,
 		flush = false,
+		maximized = $bindable(),
 		flying,
 		onclose,
 		children,
@@ -100,7 +103,8 @@
 
 <div
 	class={[
-		'game-window-layer pointer-events-none! absolute inset-0 z-30 flex p-2 sm:p-6',
+		'game-window-layer pointer-events-none! absolute inset-0 z-30 flex',
+		maximized ? 'p-2 sm:p-0' : 'p-2 sm:p-6',
 		flying === 'combat'
 			? 'items-end justify-center lg:items-start lg:justify-start'
 			: 'items-center justify-center',
@@ -125,7 +129,7 @@
 			{
 				small: 'max-w-2xl',
 				medium: 'h-[min(100%,53rem)] max-w-5xl',
-				full: 'h-full max-w-[112rem]'
+				full: ['h-full', !maximized && 'max-w-[112rem]']
 			}[size]
 		]}
 		aria-labelledby={id}
@@ -153,9 +157,25 @@
 					{title}
 				</h2>
 			</div>
-			{#if tools || onclose}
+			{#if tools || onclose || maximized !== undefined}
 				<div class={['game-window-tools', steady && 'sm:-my-2 sm:self-center']}>
 					{@render tools?.()}
+					{#if maximized !== undefined}
+						<button
+							class="game-btn-secondary game-btn-icon max-sm:hidden"
+							aria-label={maximized ? 'Restore size' : 'Maximize'}
+							title={maximized ? 'Restore size' : 'Maximize'}
+							onclick={() => (maximized = !maximized)}
+						>
+							<svg
+								viewBox="0 0 16 16"
+								class="size-4 fill-none stroke-current stroke-2"
+								aria-hidden="true"
+							>
+								<path d={maximized ? 'M5.5 5V2.5h8v8H11M2.5 5.5h8v8h-8z' : 'M2.5 2.5h11v11h-11z'} />
+							</svg>
+						</button>
+					{/if}
 					{#if onclose}
 						<button
 							class="game-btn-secondary game-btn-icon"

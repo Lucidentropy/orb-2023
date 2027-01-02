@@ -11,6 +11,10 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.85',
 		date: '2027-01-01',
 		changes: [
+			'The Ships page in the Codex has a 3D lineup next to the cards, sorted by class or by size. Ships are at the size they fly at, and clicking one opens its page.',
+			'On a ship’s page in the Codex you can drag the ship to turn it, see it with more or less on board, try other looks it can have with Randomize, and compare it to a person with Human Height.',
+			'The Codex has a button next to the ✕ that makes it fill the screen.',
+			'Every page of the Codex has an address of its own now, so you can link to it. On the Ships page that includes how they’re sorted and shown.',
 			'New ship: the Wolverine, a tier 4 Hallam that mines and salvages. Bucket wheels at the front chew through rocks while robot arms pull wrecks apart, and Space turns it all on or off.',
 			'Arcadian Stars against another player: colors now say how each ship is placed. Red is where they have a target lock on you, green is where you’re in cover and take 30% less, and yellow is neither. A line over each round shows the same for their ship.',
 			'You can play Arcadian Stars with anyone who’s in a port with a bar, wherever that is. The card game’s page lists them, and a challenge can be answered from any page of the port.',

@@ -5,6 +5,7 @@
 	import { shipPrice } from '$lib/data/orbitalVelocity/prices';
 	import { OPEN_TIERS } from '$lib/data/orbitalVelocity/shipCareers';
 	import { tierOf } from '$lib/data/orbitalVelocity/ships';
+	import type { ShipClassId } from '$lib/types/orbitalVelocity';
 	import CodexBrowser from './CodexBrowser.svelte';
 	import CodexCards from './CodexCards.svelte';
 	import ClassBuffs from './ui/ClassBuffs.svelte';
@@ -13,18 +14,38 @@
 	interface Props {
 		section: CodexSection;
 		sort: 'size' | 'class';
+		display: 'cards' | 'lineup';
+		/** The ship last opened from the lineup, which it opens at again. */
+		from: ShipClassId | null;
+		admin: boolean;
 		onopen: (page: CodexPage) => void;
 	}
 
-	let { section, sort = $bindable(), onopen }: Props = $props();
+	let {
+		section,
+		sort = $bindable(),
+		display = $bindable(),
+		from = $bindable(),
+		admin,
+		onopen
+	}: Props = $props();
 
 	const SORTS = [
 		{ id: 'class', label: 'Sort by class' },
 		{ id: 'size', label: 'Sort by size' }
 	] as const;
+	const DISPLAYS = [
+		{ id: 'cards', label: 'Cards' },
+		{ id: 'lineup', label: '3D lineup' }
+	] as const;
 	const TIERS = [1, 2, 3, 4, 5, 6];
 	/** Its ships are all for starting out, so their tiers aren't shown. */
 	const UNTIERED = 'nomad';
+
+	let special = $state(false);
+	const view = $derived(
+		special && admin ? 'special' : sort === 'class' ? 'careers' : 'regular'
+	);
 
 	const classes = $derived(
 		CAREERS.map((career) => {
@@ -61,9 +82,59 @@
 	});
 </script>
 
-<div class="flex flex-col gap-5">
-	<Segmented label="Sort ships" options={SORTS} value={sort} onpick={(id) => (sort = id)} />
-	{#if sort === 'size'}
+<div class={['flex flex-col gap-5', display === 'lineup' && 'h-full']}>
+	<div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+		<Segmented
+			label="Sort ships"
+			options={SORTS}
+			value={sort}
+			onpick={(id) => {
+				sort = id;
+				special = false;
+				from = null;
+			}}
+		/>
+		<div class="flex items-center gap-3">
+			<span class="game-label" aria-hidden="true">Display as</span>
+			<Segmented
+				label="Display as"
+				options={DISPLAYS}
+				value={display}
+				onpick={(id) => {
+					display = id;
+					from = null;
+				}}
+			/>
+		</div>
+	</div>
+	{#if display === 'lineup'}
+		<div class="relative isolate min-h-112 flex-1 border border-(--orb-border-faint)">
+			{#await import('./ShipLineup.svelte')}
+				<p class="game-empty">Loading…</p>
+			{:then { default: ShipLineup }}
+				{#key `${view}:${admin}`}
+					<ShipLineup
+						cover={null}
+						{admin}
+						{view}
+						{from}
+						onview={admin
+							? (next) => {
+									special = next === 'special';
+									from = null;
+								}
+							: undefined}
+						onread={(id) => {
+							from = id;
+							onopen({ section: section.id, id });
+						}}
+					/>
+				{/key}
+			{:catch}
+				<p class="game-empty">The ships didn’t load. Check your connection and try again.</p>
+			{/await}
+		</div>
+	{:else if sort === 'size'}
 		<CodexBrowser {section} {onopen} />
 	{:else}
 		<p class="m-0 max-w-4xl text-lg text-orb-muted">

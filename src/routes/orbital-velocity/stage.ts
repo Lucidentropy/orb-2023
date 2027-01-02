@@ -97,6 +97,19 @@ export function textureTarget(
 	return { texture, framebuffer };
 }
 
+/** A picture that `printLive` keeps drawing, and the pixels of the last one on their way back. */
+interface LivePrint {
+	canvas: HTMLCanvasElement;
+	width: number;
+	height: number;
+	texture: WebGLTexture;
+	framebuffer: WebGLFramebuffer;
+	pixels: WebGLBuffer;
+	bytes: Uint8Array;
+	coming: WebGLSync | null;
+	shown: boolean;
+}
+
 /**
  * The one WebGL canvas that everything in the game is drawn on. Copying between canvases is by far
  * the slowest thing a browser does here, so nothing else has a canvas of its own.
@@ -119,6 +132,7 @@ export class Stage {
 	/** A picture that's being printed, instead of the canvas. */
 	private output: { framebuffer: WebGLFramebuffer; width: number; height: number } | null = null;
 	private white: WebGLTexture | null = null;
+	private live: LivePrint | null = null;
 	/** The only part of the canvas that's drawn on for now: its left, bottom, width and height in pixels. */
 	private clip: [number, number, number, number] | null = null;
 	private behind: Copy | null = null;
@@ -561,11 +575,78 @@ export class Stage {
 		gl.deleteTexture(texture);
 	}
 
+	/**
+	 * The same for a picture that's drawn again every frame. It shows up a frame or so later, as
+	 * waiting for the graphics card would hold up the page. Returns whether the canvas has one yet.
+	 * Only one canvas at a time can have this.
+	 */
+	printLive(ctx: CanvasRenderingContext2D, draw: () => void): boolean {
+		const { gl, view } = this;
+		const { canvas } = ctx;
+		const { width, height } = canvas;
+		if (!width || !height || this.lost) return false;
+		if (this.live?.canvas !== canvas || this.live.width !== width || this.live.height !== height) {
+			this.dropLive();
+			const pixels = gl.createBuffer()!;
+			gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pixels);
+			gl.bufferData(gl.PIXEL_PACK_BUFFER, width * height * 4, gl.STREAM_READ);
+			gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+			this.live = {
+				...textureTarget(gl, width, height),
+				canvas,
+				width,
+				height,
+				pixels,
+				bytes: new Uint8Array(width * height * 4),
+				coming: null,
+				shown: false
+			};
+		}
+		const { live } = this;
+		if (live.coming) {
+			if (gl.clientWaitSync(live.coming, 0, 0) === gl.TIMEOUT_EXPIRED) return live.shown;
+			gl.deleteSync(live.coming);
+			live.coming = null;
+			gl.bindBuffer(gl.PIXEL_PACK_BUFFER, live.pixels);
+			gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, live.bytes);
+			gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+			ctx.putImageData(upright(live.bytes, width, height, false), 0, 0);
+			live.shown = true;
+		}
+		this.output = { framebuffer: live.framebuffer, width, height };
+		const { a, e, f } = ctx.getTransform();
+		this.begin(a, e, f);
+		draw();
+		this.startFull();
+		gl.bindBuffer(gl.PIXEL_PACK_BUFFER, live.pixels);
+		gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+		gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+		live.coming = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+		gl.flush();
+		this.output = null;
+		this.view = view;
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		return live.shown;
+	}
+
+	private dropLive(): void {
+		const { gl, live } = this;
+		if (!live) return;
+		gl.deleteSync(live.coming);
+		gl.deleteBuffer(live.pixels);
+		gl.deleteFramebuffer(live.framebuffer);
+		gl.deleteTexture(live.texture);
+		this.live = null;
+	}
+
 	/** Lets go of everything that was made with it. */
 	dispose(): void {
 		void afterPaint().then(() => this.gl.getExtension('WEBGL_lose_context')?.loseContext());
 	}
 }
+
+/** A solid pixel's alpha, in the byte order of every computer that runs browsers. */
+const OPAQUE = 0xff000000;
 
 /**
  * WebGL's pixels start at the bottom and are darkened by their alpha, unlike those of an image. Light
@@ -574,6 +655,8 @@ export class Stage {
 function upright(bytes: Uint8Array, width: number, height: number, glowing: boolean): ImageData {
 	const image = new ImageData(width, height);
 	const { data } = image;
+	const whole = new Uint32Array(bytes.buffer);
+	const wholeTo = new Uint32Array(data.buffer);
 	for (let row = 0; row < height; row++) {
 		let from = (height - 1 - row) * width * 4;
 		let to = row * width * 4;
@@ -582,6 +665,10 @@ function upright(bytes: Uint8Array, width: number, height: number, glowing: bool
 				? Math.max(bytes[from], bytes[from + 1], bytes[from + 2], bytes[from + 3])
 				: bytes[from + 3];
 			if (!alpha) continue;
+			if (alpha === 255) {
+				wholeTo[to >> 2] = whole[from >> 2] | OPAQUE;
+				continue;
+			}
 			const solid = 255 / alpha;
 			data[to] = bytes[from] * solid;
 			data[to + 1] = bytes[from + 1] * solid;

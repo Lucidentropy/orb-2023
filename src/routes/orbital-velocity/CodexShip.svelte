@@ -1,10 +1,12 @@
 <script lang="ts">
-	import type { ComponentProps } from 'svelte';
+	import { onDestroy, type ComponentProps } from 'svelte';
 	import { page as site } from '$app/state';
 	import { CAREERS } from '$lib/data/orbitalVelocity/careers';
 	import { classBuffs } from '$lib/data/orbitalVelocity/classBuffs';
 	import type { CodexLinks, CodexPage } from '$lib/data/orbitalVelocity/codexLinks';
 	import type { CodexEntry, CodexSection } from '$lib/data/orbitalVelocity/codexTypes';
+	import { humanHeight } from '$lib/data/orbitalVelocity/humanHeight';
+	import { STAGES } from '$lib/data/orbitalVelocity/loads';
 	import { recordsOn } from '$lib/data/orbitalVelocity/gameEdits';
 	import { shipBars } from '$lib/data/orbitalVelocity/shipBars';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
@@ -19,7 +21,12 @@
 	import CodexStage from './CodexStage.svelte';
 	import CodexTalkButton from './CodexTalkButton.svelte';
 	import CodexText from './CodexText.svelte';
+	import HumanHeight from './HumanHeight.svelte';
+	import type { NpcLook } from './npcLooks';
 	import { TOOLS } from './screens';
+	import ShipLookControls from './ShipLookControls.svelte';
+	import { reachOfPicture, type Pose, type Reach } from './shipReach';
+	import Human from './ui/Human.svelte';
 	import Blocks from './ui/Blocks.svelte';
 	import Gauges, { type Gauge } from './ui/Gauges.svelte';
 	import Late from './ui/Late.svelte';
@@ -87,6 +94,8 @@
 		/** Shows the tuner, which writes the game's source files. */
 		local: boolean;
 		comments: boolean;
+		/** Whether the ship is being compared to a person. */
+		measuring: boolean;
 		onopen: (page: CodexPage) => void;
 		/** Called once a change is saved. */
 		onchange: () => void;
@@ -102,6 +111,7 @@
 		creator,
 		local,
 		comments,
+		measuring = $bindable(),
 		preview,
 		previewWeapon,
 		previewCaptain,
@@ -109,6 +119,41 @@
 		onchange,
 		onrelease
 	}: Props = $props();
+
+	/** How much of its square `preview` fills with a ship's length. */
+	const FILLS = 0.8;
+
+	let drawn = $state(false);
+	let full = $state(STAGES);
+	let variation = $state.raw<NpcLook | null>(null);
+	onDestroy(() => (measuring = false));
+
+	/** Draws the ship posed `as` onto a canvas cut to its `reach`, at `scale` pixels a unit. */
+	function print(canvas: HTMLCanvasElement, reach: Reach, scale: number, as: Pose) {
+		canvas.width = Math.ceil((reach.left + reach.right) * scale);
+		canvas.height = Math.ceil((reach.top + reach.bottom) * scale);
+		const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+		const size = (ship.stats.length * scale) / FILLS;
+		ctx.setTransform(1, 0, 0, 1, reach.left * scale - size / 2, reach.top * scale - size / 2);
+		preview(ctx, ship, size, as.angle, 'measured', as.tilt);
+		return ctx;
+	}
+
+	/** How far the ship reaches when it's posed `as`, drawn with `detail` pixels to its length. */
+	function measure(as: Pose, detail: number): Reach {
+		const { length } = ship.stats;
+		const half = length * 0.75;
+		const all = { left: half, right: half, top: half, bottom: half };
+		const canvas = document.createElement('canvas');
+		return reachOfPicture(print(canvas, all, detail / length, as), half, detail / length);
+	}
+
+	function onkeydowncapture(event: KeyboardEvent) {
+		if (!measuring || event.key !== 'Escape') return;
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		measuring = false;
+	}
 
 	let editing = $state(false);
 	let tuning = $state(false);
@@ -152,6 +197,8 @@
 	const beside = $derived(comments && !!site.data.user);
 </script>
 
+<svelte:window {onkeydowncapture} />
+
 {#snippet pairs(rows: { label: string; value: string }[])}
 	<dl class="m-0 flex flex-col gap-1.5">
 		{#each rows as { label, value }, at (at)}
@@ -169,9 +216,45 @@
 	<div class="hero relative flex flex-col">
 		<div class="behind">
 			<div class={['ship', tuning && 'lg:sticky lg:top-0']}>
-				<CodexStage {entry} section={section.id} bare {preview} {previewWeapon} {previewCaptain} />
+				<CodexStage
+					{entry}
+					section={section.id}
+					bare
+					as={{ variation, full }}
+					ondrawn={() => (drawn = true)}
+					{preview}
+					{previewWeapon}
+					{previewCaptain}
+				/>
 			</div>
 		</div>
+		{#if drawn}
+			<div
+				class="z-10 flex flex-wrap items-center justify-center gap-4 max-lg:mb-5 lg:absolute lg:right-0 lg:bottom-0 lg:max-w-[42%] lg:justify-end lg:bg-bg-deep/75 lg:py-2 lg:pl-3"
+			>
+				<ShipLookControls {ship} bind:full bind:variation />
+				<button
+					class="game-btn-secondary game-btn-small inline-flex shrink-0 items-center gap-2"
+					title="See it next to a person"
+					onclick={() => (measuring = true)}
+				>
+					<Human class="h-5" />
+					Human Height
+				</button>
+			</div>
+		{/if}
+		{#if measuring}
+			<div class="absolute inset-x-0 top-0 z-20 h-full border border-(--orb-border) max-lg:max-h-[80dvh]">
+				<HumanHeight
+					inset
+					name={entry.name}
+					human={humanHeight(ship)}
+					{measure}
+					{print}
+					onclose={() => (measuring = false)}
+				/>
+			</div>
+		{/if}
 		<div class="relative flex min-w-0 flex-col gap-5 lg:w-[56%]">
 			<header class="flex flex-wrap items-end gap-x-6 gap-y-3">
 				<div>

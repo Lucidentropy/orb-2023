@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	/** Lasts until the page is reloaded. */
+	let maximized = $state(false);
+</script>
+
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import type { ComponentProps } from 'svelte';
@@ -5,11 +10,12 @@
 	import { dev } from '$app/environment';
 	import { page as site } from '$app/state';
 	import { codexSections } from '$lib/data/orbitalVelocity/codex';
+	import { codexSearch, type CodexStart } from '$lib/data/orbitalVelocity/codexAddress';
 	import { codexLinks, type CodexPage } from '$lib/data/orbitalVelocity/codexLinks';
 	import type { CodexEntry } from '$lib/data/orbitalVelocity/codexTypes';
 	import { hasEdits, recordsOn, setStories, STORIES } from '$lib/data/orbitalVelocity/gameEdits';
 	import type { DateBook } from '$lib/data/orbitalVelocity/dates';
-	import type { StarSystem } from '$lib/types/orbitalVelocity';
+	import type { ShipClassId, StarSystem } from '$lib/types/orbitalVelocity';
 	import CodexArticle from './CodexArticle.svelte';
 	import CodexBackdrop from './CodexBackdrop.svelte';
 	import CodexBrowser from './CodexBrowser.svelte';
@@ -54,8 +60,10 @@
 		local: boolean;
 		/** Shows what pilots wrote, which only those who can play may read. */
 		comments: boolean;
-		/** The section to open on, and the entry in it. */
-		start?: { tab: string; id?: string };
+		/** The section to open on, the entry in it, and how the ships are shown. */
+		start?: CodexStart;
+		/** Called with what the address needs to lead back to what's open. */
+		onmove: (search: string) => void;
 		/** Where the player is, and where they've been. */
 		current: StarSystem;
 		explored: string[];
@@ -79,6 +87,7 @@
 		previewWeapon,
 		previewCaptain,
 		onrelease,
+		onmove,
 		onclose
 	}: Props = $props();
 
@@ -127,7 +136,16 @@
 	]);
 	const page = $derived(trail.at(-1)!.page);
 	let search = $state('');
-	let shipSort = $state<'size' | 'class'>('class');
+	let shipSort = $state(untrack(() => start?.sort ?? 'class'));
+	let shipDisplay = $state(untrack(() => start?.display ?? 'cards'));
+	let lineupFrom = $state<ShipClassId | null>(null);
+	/** Whether the open ship is being compared to a person. */
+	let measuring = $state(false);
+	$effect(() => {
+		const ships = page?.section === SHIPS && !page.id;
+		const ways = ships ? { sort: shipSort, display: shipDisplay } : {};
+		onmove(codexSearch(page ? { tab: page.section, id: page.id, ...ways } : undefined));
+	});
 	const words = $derived(search.trim().toLowerCase());
 	const section = $derived(sections.find(({ id }) => id === page?.section));
 	const entry = $derived(page?.id ? section?.entries.find(({ id }) => id === page.id) : undefined);
@@ -178,6 +196,7 @@
 	function onkeydowncapture(event: KeyboardEvent) {
 		if (event.key !== 'Escape' || event.isTrusted || event.defaultPrevented) return;
 		if (trail.length < 2 && !words) return;
+		if (measuring) return;
 		event.preventDefault();
 		event.stopImmediatePropagation();
 		void back();
@@ -245,7 +264,7 @@
 	{/if}
 {/snippet}
 
-<GameWindow title="Codex" size="full" flush {onclose}>
+<GameWindow title="Codex" size="full" flush bind:maximized {onclose}>
 	{#snippet tools()}
 		{#if spacious.current}{@render extras()}{/if}
 		<input
@@ -365,6 +384,7 @@
 				{:else if section?.id === SHIPS && entry}
 					{#key entry.id}
 						<CodexShip
+							bind:measuring
 							{section}
 							{entry}
 							{links}
@@ -412,7 +432,14 @@
 						/>
 					{/key}
 				{:else if section?.id === SHIPS}
-					<CodexShips {section} bind:sort={shipSort} onopen={open} />
+					<CodexShips
+						{section}
+						bind:sort={shipSort}
+						bind:display={shipDisplay}
+						bind:from={lineupFrom}
+						admin={admin && !asPlayer}
+						onopen={open}
+					/>
 				{:else if section?.id === CLASSES}
 					<CodexClasses {section} {links} onopen={open} />
 				{:else if section?.id === SIZES}

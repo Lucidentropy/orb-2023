@@ -353,7 +353,8 @@
 		type HudTarget
 	} from './hud';
 	import type { PortView } from './PortScreen.svelte';
-	import { npcLook } from './npcLooks';
+	import { STAGES } from '$lib/data/orbitalVelocity/loads';
+	import { npcLook, type ShownAs } from './npcLooks';
 	import { CreditCounter, shareCredits } from './creditCounter.svelte';
 	import { Condition, Fade } from './shipCondition';
 	import { DamageLog } from './damageLog';
@@ -382,6 +383,7 @@
 	import { Shots, type ShotHit } from './shots';
 	import { Fishing } from './fishing';
 	import { canFish, FISHING } from '$lib/data/orbitalVelocity/fishing';
+	import { codexSearch, readCodexSearch, type CodexStart } from '$lib/data/orbitalVelocity/codexAddress';
 	import { BACK_ENTRY, onBackEntry } from './backEntry';
 	import { BeaconField } from './beacons';
 	import { LOST_SHIP, SignalTracker } from './signals';
@@ -9400,7 +9402,8 @@
 		id = 'preview',
 		tilt = VIEW_TILT,
 		at: [number, number] = [size / 2, size / 2],
-		paint = ownPaint(ship.id)
+		paint = ownPaint(ship.id),
+		live = false
 	): boolean {
 		if (!canDraw()) return false;
 		if (id === 'measured') ships.ensure(ship.id);
@@ -9412,15 +9415,41 @@
 		ships.leaning = false;
 		const state: ShipState = { ...me, shipClass: ship.id, angle, thrust: false, boost: false };
 		const zoom = (size * 0.8) / ship.stats.length;
-		printed(ctx, () => {
+		const draw = () => {
 			stage.translate(...at);
 			stage.zoom(zoom);
 			alone(() => ships.draw(id, state, 0, 0, paint));
-		});
+		};
+		let drawn = true;
+		if (live && ctx) drawn = stage.printLive(ctx, draw);
+		else printed(ctx, draw);
 		ships.viewTilt = VIEW_TILT;
 		ships.leaning = true;
-		return true;
+		return drawn;
 	}
+
+	/** Draws a ship in the Codex the same way, dressed as asked. */
+	function drawCodexShip(
+		ctx: CanvasRenderingContext2D,
+		ship: ShipClass,
+		size: number,
+		angle?: number,
+		id?: string,
+		tilt?: number,
+		as?: ShownAs
+	): boolean {
+		// The pictures a ship is measured on aren't on the page, and have to be there at once.
+		const live = !!as && ctx.canvas.isConnected;
+		if (!as || (!as.variation && as.full === STAGES) || !canDraw())
+			return drawPreview(ctx, ship, size, angle, id, tilt, undefined, undefined, live);
+		const look = as.variation?.look ?? ship.look;
+		if (ships.lookOf(shownTried, ship.id) !== look) ships.dress(shownTried, look);
+		ships.fill(shownTried, as.full);
+		const usual = ownPaint(ship.id);
+		const paint = { ...usual, faction: as.variation?.marking ?? usual.faction };
+		return drawPreview(ctx, ship, size, angle, shownTried, tilt, undefined, paint, live);
+	}
+	const shownTried = 'codex-tried';
 
 	/** What the captain's ship in the Codex is dressed as. */
 	let shownCaptain = 'captain';
@@ -9644,7 +9673,20 @@
 
 	/** Opens a panel from the menu. On the title screen the menu stays behind it. */
 	/** Where the Codex opens, which changes when it's opened from a shortcut. */
-	let codexStart = $state<{ tab: string; id?: string }>();
+	let codexStart = $state.raw<CodexStart | undefined>(
+		screenAt(page.url.pathname) === 'codex' ? readCodexSearch(page.url.search) : undefined
+	);
+	/** What follows the Codex's address, for the page that's open in it. */
+	let codexQuery = $state(untrack(() => codexSearch(codexStart)));
+	let codexWasOpen = false;
+	$effect(() => {
+		if (panel === 'codex') codexWasOpen = true;
+		else if (codexWasOpen) {
+			codexWasOpen = false;
+			codexStart = undefined;
+			codexQuery = '';
+		}
+	});
 
 	/** Opens the Codex, on a tab and entry if one is given, or closes it if it's already there. */
 	function openCodex(start?: { tab: string; id?: string }) {
@@ -9859,6 +9901,9 @@
 	function readAddress() {
 		const screen = screenAt(location.pathname);
 		if (screen !== undefined) named = screen;
+		if (screen !== 'codex' || location.search === codexQuery) return;
+		const start = readCodexSearch(location.search);
+		if (start) codexStart = start;
 	}
 
 	let mainMenu = $state.raw<MainMenu>();
@@ -9899,7 +9944,9 @@
 		if (moving || navigating.to || (!sandbox && at === undefined)) return;
 		const above = onBackEntry();
 		const screen = screenOf(panel);
-		const address = sandbox ? location.href : screenPath(screen);
+		const query = screen === 'codex' ? codexQuery : '';
+		const address = sandbox ? location.href : screenPath(screen) + query;
+		const moved = at !== screen || (screen === 'codex' && location.search !== query);
 		if (inside && !above && below) {
 			moving = 'up';
 			history.forward();
@@ -9907,7 +9954,7 @@
 		else if (!inside && above) {
 			moving = 'down';
 			history.back();
-		} else if (!sandbox && at !== screen) replaceState(address, above ? BACK_ENTRY : {});
+		} else if (!sandbox && moved) replaceState(address, above ? BACK_ENTRY : {});
 		below = false;
 	}
 
@@ -9935,7 +9982,7 @@
 	}
 
 	$effect(() => {
-		void [inside, screenOf(panel)];
+		void [inside, screenOf(panel), codexQuery];
 		settleSoon();
 	});
 
@@ -12765,10 +12812,11 @@
 								current={system}
 								{explored}
 								beaten={Object.keys(holdings.cards.beaten)}
-								preview={drawPreview}
+								preview={drawCodexShip}
 								previewWeapon={drawWeapon}
 								previewCaptain={drawCaptainShip}
 								onrelease={focusGame}
+								onmove={(search) => (codexQuery = search)}
 								onclose={() => press(() => togglePanel('codex'))}
 							/>
 						{/snippet}
