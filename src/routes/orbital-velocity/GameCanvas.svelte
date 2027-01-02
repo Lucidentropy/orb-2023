@@ -433,6 +433,8 @@
 	import { Hunted } from './hunters';
 	import { HectorVisits } from './hectorVisits';
 	import { Helpers, type HelpCue } from './helpers';
+	import { Inspections, INSPECTIONS } from './inspections';
+	import { clipperRun, GRUDGE, isGrudgeDue } from '$lib/data/orbitalVelocity/lentClipper';
 	import { AID, GUARDIAN, HELP_SAYS, LOST } from '$lib/data/orbitalVelocity/helpers';
 	import {
 		HECTOR,
@@ -688,6 +690,8 @@
 	/** Whoever a mission sets on the pilot: the chance they find them in each system, and how long it takes, in seconds. */
 	/** In the Sandbox they always come, this many seconds after the mission is taken. */
 	const SANDBOX_HUNTER_WAIT = 8;
+	/** Seconds out in a system before whoever wants a kept ship back turns up. */
+	const GRUDGE_WAIT = 12;
 	const MISSION_HUNTER = { chance: 0.5, wait: [10, 35] };
 	/** How long before a ship with a job calls, in seconds, and from how far off, in pixels. */
 	const JOB_CALL_WAIT = 8;
@@ -894,7 +898,8 @@
 		mail: saved.mail,
 		events: saved.events,
 		sentence: saved.sentence,
-		escorts: saved.escorts ?? []
+		escorts: saved.escorts ?? [],
+		grudge: saved.grudge
 	});
 	let fullness = $derived(fullnessOf({ ship: ownShip, ...holdings }));
 	let holdSpace = $derived({
@@ -1519,6 +1524,8 @@
 	/** How far off the next crate can be to be targeted once one is aboard, in pixels. */
 	const NEXT_CRATE = 900;
 	const scans = new PatrolScans();
+	const inspections = new Inspections();
+	const INSPECTORS = ['By the Book', 'Second Look', 'Steady Hand', 'Early Shift'];
 	const targetScan = new TargetScan();
 	const hardened = new BattleHardened();
 	/** Ships that have paid the pilot to forget what's in their hold. */
@@ -2520,6 +2527,7 @@
 			autopilot = null;
 			return reply(NO_JUMP_FUEL);
 		}
+		if (inspected()) return;
 		const range = jumpDistanceOf(ownShip);
 		const heavy = heavyAround();
 		if (distanceToJumpRange(system, me, range, heavy)) {
@@ -3130,11 +3138,12 @@
 		showHits(combat.step(dt, fighting, foe, shots.flying(), scene.asteroids, ships));
 		combat.keep((id) => traders.has(id));
 		const lost = isUncharted(system.id);
+		const lending = !!clipperRun(holdings);
 		const raid = !!sandboxNow?.raid;
 		const room = raid ? combat.squadsOut < HUNTER_RAID.squads : !combat.hunting;
 		const arrival = hunted.step(
 			dt,
-			!!settled && !inHyperspace && !inArena && !lost && (!sandbox || raid) && room,
+			!!settled && !inHyperspace && !inArena && !lost && !lending && (!sandbox || raid) && room,
 			!!hostile && !unwanted,
 			raid,
 			ratingOf(holdings.record).level
@@ -3159,7 +3168,7 @@
 		stepHector(
 			dt,
 			staying,
-			!!settled && !inHyperspace && !inArena && !lost && (!sandbox || hector.summoned)
+			!!settled && !inHyperspace && !inArena && !lost && !lending && (!sandbox || hector.summoned)
 		);
 		stepHelpers(
 			dt,
@@ -3189,6 +3198,11 @@
 			if (visitTime >= hunterPlans.get(id)!)
 				bringSquad(`hunter:${id}`, hunter.squad, hunter.name, false);
 		}
+		if (visitTime < GRUDGE_WAIT || isUncharted(system.id) || !isGrudgeDue(holdings)) return;
+		if (questsHere.has('grudge:')) return;
+		bringSquad('grudge:', GRUDGE.squad, GRUDGE.name, false);
+		notify(`${GRUDGE.name} says Lucan Vey wants his Clipper back`);
+		sendToServer({ type: 'mission', grudge: true });
 	}
 
 	/** Asks for a bout, which starts once the server has put the pilot in the arena's ship. */
@@ -3656,6 +3670,10 @@
 	/** What becomes of a mission when the ships it brought in are destroyed. */
 	function questEvent(quest: string, what: 'cleared' | 'leader') {
 		if (quest.startsWith('siege:')) return siegeEvent(what);
+		if (quest === 'grudge:') {
+			if (what === 'leader') notify('Lucan Vey won’t be sending anybody else');
+			return;
+		}
 		if (quest.startsWith('arena:')) return what === 'cleared' ? waveCleared() : undefined;
 		const at = quest.indexOf(':');
 		const role = quest.slice(0, at);
@@ -6403,7 +6421,8 @@
 				mail,
 				events: waiting,
 				sentence,
-				escorts: carriers
+				escorts: carriers,
+				grudge
 			} = data;
 			const had = holdings.deeds;
 			const over = holdings.events.find(({ id }) => id === 'encounter-over');
@@ -6455,6 +6474,7 @@
 				mail,
 				events: waiting,
 				sentence,
+				grudge,
 				escorts: carriers
 			};
 			counter.set(credits);
@@ -6834,7 +6854,8 @@
 	function landingBlock(place: SystemObject): string | null {
 		if (cleared.get(place.id) === holdings.day || holdings.dominated.includes(place.id))
 			return null;
-		const refusal = landingRefused(place, holdings);
+		const refusal =
+			clipperRun(holdings)?.to?.port === place.id ? null : landingRefused(place, holdings);
 		if (refusal) return refusal;
 		return portFaction(place, system) && effectsIn(system.id, Date.now()).closed
 			? `${place.name} is under quarantine and isn’t letting anyone land`
@@ -7203,6 +7224,7 @@
 	}
 
 	const atTruce = (faction: FactionId) =>
+		!!clipperRun(holdings) ||
 		hasTruce(holdings.licenses, faction) ||
 		(faction === 'pirates' && pirateTruce(holdings.crew, ownShip.shipClass)) ||
 		(truces.get(faction) ?? 0) > time.now();
@@ -7213,6 +7235,28 @@
 			(faction === 'pirates' && hasUndesiredCargo(ownShip.shipClass))) &&
 		!combat.hasProvoked(faction);
 
+	/** Whether the pilot has to wait for a patrol to look through the hold. */
+	const inspected = () => {
+		const run = clipperRun(holdings);
+		return !!run && !run.visited && inspections.holding;
+	};
+
+	/** Brings in the patrols that look through the hold on the way, and sends each one off once it's done. */
+	function stepInspections(dt: number, run: Mission) {
+		const cue = inspections.step(dt, run.to?.system === system.id ? 3 : 1);
+		if (!cue) return;
+		if (cue.do === 'leave') return combat.dismiss(cue.id);
+		const rules = factionOf(system);
+		const faction = rules && rules !== 'pirates' ? rules : 'blue';
+		const name = INSPECTORS[Math.floor(Math.random() * INSPECTORS.length)];
+		const ship: ShipClassId = 'corvette';
+		const who = { name, ship, faction, behaviorClass: 'patrol' as const };
+		const id = combat.visit(who, me, INSPECTIONS.arrives);
+		inspections.came(id);
+		addLocalShips();
+		dressNpc(id, ship);
+	}
+
 	/**
 	 * What the pilot's standing brings on them: warships of a faction that has them down as
 	 * hostile open fire, pirates try their luck anywhere, patrols look through the hold, and a
@@ -7221,6 +7265,9 @@
 	function stepLaw(dt: number, fighting: [string, ShipState][], foe: Foe | null) {
 		if (!foe || inHyperspace || inArena || (sandbox && !sandboxNow?.law)) return;
 		const going = effectsIn(system.id, Date.now());
+		const lent = clipperRun(holdings);
+		const run = lent && !lent.visited ? lent : null;
+		if (run) stepInspections(dt, run);
 		for (const faction of LAWFUL)
 			if (isHostileTo(holdings.standing, faction) && !atTruce(faction) && !ignoredBy(faction))
 				combat.ambush(
@@ -7259,8 +7306,14 @@
 			dt,
 			patrols,
 			me,
-			going.scans ? 1 : LAW.scans * (1 - bonus('scans'))
+			going.scans || run ? 1 : LAW.scans * (1 - bonus('scans'))
 		);
+		if (run && started && inspections.began(started.id))
+			notify(`${nameOf(started.id)} is scanning your hold`);
+		if (run && finished) {
+			inspections.finished(finished.id);
+			notify(`${nameOf(finished.id)} tried to scan your hold and got nothing. You’re clear to go`);
+		}
 		const unscannable = isUnscannable(ownShip.shipClass);
 		if (started && carrying(started.faction)) {
 			if (unscannable) notify(`${nameOf(started.id)} tried to scan your hold and got nothing`);
@@ -8079,6 +8132,7 @@
 		if (!hasLock(course)) return reply('No lock on destination');
 		if (port) return reply(`Course set for ${course.name}. Take off to jump`);
 		if (!condition.canJump) return reply(NO_JUMP_FUEL);
+		if (inspected()) return reply('A patrol wants to look at your hold first. It won’t take long');
 		if (distanceToJumpRange(system, me, jumpDistanceOf(ownShip), heavyAround())) {
 			gravityGrid?.sweep();
 			jumpGauge.tooClose(course);
@@ -8230,6 +8284,7 @@
 		lostElsewhere.clear();
 		fallen.clear();
 		scans.clear();
+		inspections.clear();
 		targetScan.clear();
 		smugglers.clear();
 		hardened.clear();
@@ -8637,6 +8692,7 @@
 		crates.clear();
 		sendToServer({ type: 'sweep' });
 		defenses.clear();
+		inspections.clear();
 		targetShip = null;
 		visitTime = 0;
 		questsHere.clear();

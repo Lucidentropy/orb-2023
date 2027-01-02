@@ -26,6 +26,14 @@ export interface SandboxScenario {
 const START = { x: 0, y: 0, angle: 0 };
 const SHUTTLE = { do: 'player', ship: 'shuttle', ...START };
 
+/** Lucan Vey's job with his Clipper, taken and that far along. */
+const clipperJob = (taken: string) => [
+	SHUTTLE,
+	{ do: 'pilot', bits: ['errand', 'into-the-dark'] },
+	{ do: 'mission', what: 'clipper-run', from: 'orb-station', taken },
+	{ do: 'setting', law: true }
+];
+
 /** Ships that are blown up on the spot, for their wrecks and cargo. */
 const wrecksOf = (...ships: [ship: string, bearing: number, distance: number][]) => [
 	...ships.map(([ship, bearing, distance]) => ({
@@ -1190,5 +1198,102 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		about:
 			'Imke Solberg is in the bar on Tarazed Observatory. Take her ship to the black hole, stay close until it’s done, and bring it back.',
 		commands: [SHUTTLE, { do: 'mission', what: 'farcall-science-1', from: 'partyline-observatory' }]
+	},
+	{
+		id: 'story-clipper',
+		group: 'Story',
+		label: '8. The borrowed Clipper',
+		about:
+			'Lucan Vey is in the bar on Orb Station again. Take his job and his Clipper, take off, and let the patrols have their look. Then land at Muster Wheel.',
+		commands: [
+			SHUTTLE,
+			{ do: 'pilot', bits: ['errand', 'into-the-dark'] },
+			{ do: 'mission', what: 'clipper-run', from: 'orb-station' },
+			{ do: 'setting', law: true }
+		]
+	},
+	{
+		id: 'story-crate',
+		group: 'Story',
+		label: '9. The crates, about to be opened',
+		about:
+			'You’re in Lucan’s Clipper with his crates aboard. Land at Muster Wheel, and pick one of the three things to do.',
+		commands: clipperJob('start')
+	},
+	{
+		id: 'story-clipper-back',
+		group: 'Story',
+		label: '10. Bringing the Clipper back',
+		about:
+			'You’ve said you’d fly it back. Land at Orb Station for the pay and your own ship. Lucan’s next jobs are the two buttons after this one.',
+		commands: clipperJob('clipper-returned')
+	},
+	{
+		id: 'story-vey-1',
+		group: 'Story',
+		label: '11. Lucan’s first job after it',
+		about:
+			'Lucan is in the bar on Orb Station with four tons of something, and this time it goes in your own ship.',
+		commands: [
+			SHUTTLE,
+			{ do: 'pilot', bits: ['into-the-dark', 'clipper-run', 'clipper-returned'] },
+			{ do: 'mission', what: 'vey-1', from: 'orb-station' }
+		]
+	},
+	{
+		id: 'story-vey-2',
+		group: 'Story',
+		label: '12. Lucan’s second job after it',
+		about: 'Six tons this time. Land where it goes, and you get the Gutter pass.',
+		commands: [
+			SHUTTLE,
+			{ do: 'pilot', bits: ['into-the-dark', 'clipper-run', 'clipper-returned', 'vey-1'] },
+			{ do: 'mission', what: 'vey-2', from: 'orb-station' }
+		]
+	},
+	{
+		id: 'story-clipper-kept',
+		group: 'Story',
+		label: '13. Keeping the Clipper',
+		about:
+			'The Clipper is yours, and your shuttle is at Orb Station. Look at Your ships in a shipyard: the Clipper can’t be sold or traded in. Let 3 days pass for a letter, and 10 for a visitor.',
+		commands: clipperJob('clipper-kept')
+	},
+	{
+		id: 'story-hunter',
+		group: 'Story',
+		label: '14. Somebody wants it back',
+		about:
+			'You kept the Clipper 10 days ago. Casimir Bolt turns up about 12 seconds after you start. Beat him or get away, and he won’t be back.',
+		commands: [
+			{ do: 'player', ship: 'clipper', ...START },
+			{
+				do: 'pilot',
+				day: 11,
+				bits: ['into-the-dark', 'clipper-run', 'clipper-kept'],
+				grudge: { since: 1 }
+			}
+		]
+	},
+	{
+		id: 'story-clipper-reported',
+		group: 'Story',
+		label: '15. Reporting Lucan',
+		about:
+			'Bastion has the Clipper, and you’re back in your shuttle with the reward. The job that follows is the next button.',
+		commands: clipperJob('clipper-reported')
+	},
+	{
+		id: 'story-patrol',
+		group: 'Story',
+		label: '16. The first patrol',
+		about:
+			'Lieutenant Hart is in the bar on Muster Wheel. Take the Bailiff out, scan the ships around until one carries something illegal, and bring it back.',
+		commands: [
+			SHUTTLE,
+			{ do: 'pilot', bits: ['into-the-dark', 'clipper-run', 'clipper-reported'] },
+			{ do: 'mission', what: 'first-patrol', from: 'muster-station-1' },
+			{ do: 'setting', law: true, traffic: { most: 8, every: [2, 6] } }
+		]
 	}
 ];

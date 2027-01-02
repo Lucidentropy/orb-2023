@@ -19,6 +19,7 @@ import type {
 	SystemObject
 } from '$lib/types/orbitalVelocity';
 import { CAREERS } from './careers';
+import { giftsOn } from './deals';
 import { FACTIONS } from './factions';
 import { systemOf } from './goods';
 import { OUTFITS, stockFit } from './outfits';
@@ -377,13 +378,19 @@ export function shipPrice(id: ShipClassId): number {
 /** Has every ship's price worked out again, for when the numbers it comes from change. */
 export const forgetShipPrices = (): void => fitted.clear();
 
-/** What a ship and everything on it is taken in for against another. */
-export const tradeInOf = (ship: SavedShip): number =>
-	Math.round((SHIPS[ship.shipClass].specs.price + fitValue(ship)) * SHOP.tradeIn);
+/** What a ship and everything on it is taken in for against another, less whatever on it was free. */
+export const tradeInOf = (ship: SavedShip, deals: PilotSave['deals'] = {}): number =>
+	Math.round(
+		(SHIPS[ship.shipClass].specs.price + fitValue(ship) - giftsOn(deals, ship)) * SHOP.tradeIn
+	);
 
 /** Credits to swap a ship for a new one of another class. Below 0, the yard pays the difference. */
-export const swapCost = (old: SavedShip, to: ShipClassId, discount = 0): number =>
-	Math.round(shipPrice(to) * (1 - discount)) - tradeInOf(old);
+export const swapCost = (
+	old: SavedShip,
+	to: ShipClassId,
+	discount = 0,
+	deals: PilotSave['deals'] = {}
+): number => Math.round(shipPrice(to) * (1 - discount)) - tradeInOf(old, deals);
 
 /** What a pilot has after paying for something, which is never less than nothing. */
 export const afterPaying = (credits: number, cost: number): number =>

@@ -421,6 +421,13 @@ export function afterJump(escorts: SavedEscort[]): { escorts: SavedEscort[]; lef
 		: { escorts, left };
 }
 
+/** Two groups of escorts as one, with no more than can fly with a pilot. */
+export const flyTogether = (escorts: SavedEscort[], more: SavedEscort[]): SavedEscort[] =>
+	more.reduce(
+		(all, one) => (all.length < ESCORTS.most ? [...all, { ...one, id: freeId(all) }] : all),
+		escorts
+	);
+
 /** Reads a pilot's saved escorts, leaving out any whose ship is no longer in the game. */
 export function readEscorts(value: unknown): SavedEscort[] {
 	if (!Array.isArray(value)) return [];

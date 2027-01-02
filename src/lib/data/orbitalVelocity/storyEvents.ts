@@ -11,6 +11,7 @@ import { joined } from './allies';
 import { CREW } from './crew';
 import { PATHFINDER, withRescued } from './farSide';
 import { formatCredits } from './goods';
+import { choiceWords, clipperRun, hasChosen, withClipperChoice } from './lentClipper';
 import { isObject } from './lookTuning';
 import { cargoText } from './missions';
 import { colonyOf, daysOff, lockUp, shiftWorked, withFavors } from './prison';
@@ -19,6 +20,10 @@ import { ENCOUNTER_EVENTS } from './spaceEncounters';
 import { SCIENTIST_HELMET, STRANGER_HELMET } from './storyHelmets';
 
 const LOAN = 500;
+
+/** What he says about Lucan Vey, whatever became of the Clipper. */
+const HOW_HE_GOT_THERE =
+	'“I never told you how I ended up in that black hole. It was Lucan. He called it a test flight. What he wanted was a way to move crates where no patrol would ever look, and he needed somebody to find out if it went anywhere. He didn’t pay you to rescue me. He paid to hear what I’d found.”';
 
 const DISSONANT_SPACE: StoryEvent = {
 	title: 'You have now entered dissonant space.',
@@ -94,7 +99,8 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 		helmet: STRANGER_HELMET,
 		text: [
 			`“There he is. Good to see you, ${CREW[PATHFINDER].name.split(' ')[0]}.” He’s looking at you when he says it.`,
-			'“So what’s over there? Any patrols? How wide is it, at the narrowest? Say you had something bigger than yours, a freighter for instance. Would it fit?”'
+			'“So what’s over there? Any patrols? How wide is it, at the narrowest? Say you had something bigger than yours, a freighter for instance. Would it fit?”',
+			'“Never mind. I’ll have more work for you soon. I’m in one bar or another at Home, most days.”'
 		],
 		choices: [
 			{
@@ -119,6 +125,110 @@ export const STORY_EVENTS: Record<StoryEventId, StoryEvent> = {
 			'“If it’s all the same to you, I’d sooner stay on. I get into less trouble with you than I do with him. And as long as I’ve got a seat, I can take us through that black hole again, either way.”'
 		],
 		choices: [{ label: 'Glad to have you' }]
+	},
+	'clipper-crate': {
+		title: 'The clerk opens a can',
+		kicker: 'On Muster Wheel',
+		mission: true,
+		text: [
+			'A supply clerk called Tibor Lunt signs for the crates without counting them. He checks the corridor, levers the lid off the nearest one and opens a can.',
+			'There are no peaches in it. It’s packed with stims, and so is the next one. A single can would get you arrested on a Bastion station like this.',
+			'“Don’t look like that, you’re fine,” he says. “Why do you think he made you take the Clipper? Nobody can scan a Freelancer ship. In anything else, the first patrol would have had you.”'
+		],
+		choices: [
+			{
+				label: 'Those aren’t peaches',
+				does: (save) =>
+					clipperRun(save)
+						? withEvent(
+								save,
+								hasChosen(save) ? 'clipper-again' : 'clipper-choice',
+								choiceWords(save)
+							)
+						: save
+			}
+		]
+	},
+	'clipper-choice': {
+		title: 'What do you do with the Clipper?',
+		kicker: 'On Muster Wheel',
+		mission: true,
+		text: [
+			'“Fly it back and he’ll pay you. He always does,” says Tibor, and he’s off down the corridor with the first crate.',
+			'The Clipper is on its pad outside. The name on its papers isn’t Lucan’s.'
+		],
+		choices: [
+			{
+				label: 'Fly it back to Lucan',
+				note: 'He pays {pay} when you land at {port}, and you get your {own} back there',
+				does: (save) => withClipperChoice(save, 'clipper-returned')
+			},
+			{
+				label: 'Keep it',
+				note: 'No pay, and no more work from Lucan. The Clipper is your own ship from now on, though no yard will buy it. Your {own} waits at {yard}',
+				does: (save) => withClipperChoice(save, 'clipper-kept')
+			},
+			{
+				label: 'Report him to Bastion',
+				note: 'They take the Clipper and pay you {reward}. You get your {own} back right here, and no more work from Lucan',
+				does: (save, words) =>
+					clipperRun(save) && !hasChosen(save)
+						? withEvent(withClipperChoice(save, 'clipper-reported'), 'clipper-reported', words)
+						: save
+			}
+		]
+	},
+	'clipper-again': {
+		title: 'Peaches again',
+		kicker: 'On Muster Wheel',
+		mission: true,
+		text: [
+			'Tibor doesn’t bother opening one this time. “He’ll want the Clipper back,” he says. “Same as you told him.”'
+		],
+		choices: [{ label: 'I know the way' }]
+	},
+	'clipper-reported': {
+		title: 'Lieutenant Hart takes notes',
+		kicker: 'On Muster Wheel',
+		mission: true,
+		text: [
+			'“Lucan Vey. We’ve waited three years for somebody to say that name out loud.” Two of her people are already towing the Clipper away, and somebody else is after Tibor.',
+			'“That’s {reward} for you, and your {own} is on the next pad. If you’d like to do more of this, I have a Bailiff with nobody in it. I’ll be in the bar.”'
+		],
+		choices: [{ label: 'Good to know' }]
+	},
+	'dov-returned': {
+		title: `${CREW[PATHFINDER].name} has something to say`,
+		kicker: 'Aboard your ship',
+		mission: true,
+		helmet: CREW[PATHFINDER].helmet,
+		text: [
+			HOW_HE_GOT_THERE,
+			'“He does pay, I’ll give him that, and you fly for who you like. Just look in the crates first. And thanks for coming to get me. He wouldn’t have.”'
+		],
+		choices: [{ label: 'I’ll keep an eye on him' }]
+	},
+	'dov-kept': {
+		title: `${CREW[PATHFINDER].name} pats the Clipper`,
+		kicker: 'Aboard your ship',
+		mission: true,
+		helmet: CREW[PATHFINDER].helmet,
+		text: [
+			HOW_HE_GOT_THERE,
+			'“So no, I don’t feel bad about his Clipper. He left me out there with worse. I’m glad it was you who turned up.”'
+		],
+		choices: [{ label: 'So am I' }]
+	},
+	'dov-reported': {
+		title: `${CREW[PATHFINDER].name} heard what you did`,
+		kicker: 'Aboard your ship',
+		mission: true,
+		helmet: CREW[PATHFINDER].helmet,
+		text: [
+			HOW_HE_GOT_THERE,
+			'“I should have told somebody myself. You did it instead, so thanks for that. And for coming to get me. Nobody else was going to.”'
+		],
+		choices: [{ label: 'Anytime' }]
 	},
 	'equipment-found': {
 		title: 'Somebody’s equipment',

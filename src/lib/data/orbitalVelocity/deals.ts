@@ -83,6 +83,21 @@ export const dealsWithShip = (deals: Deals, shipClass: ShipClassId, discount: nu
 export const dealsWithoutShip = (deals: Deals, ship: ShipFit): Deals =>
 	partsOf(ship).reduce(dealsWithout, deals);
 
+/** The deals once a ship turns out to be free, equipment and all. What it came with sells for nothing. */
+export const dealsWithGift = (deals: Deals, ship: ShipFit): Deals =>
+	partsOf(ship).reduce((all, { id, edition }) => (edition ? all : dealsWith(all, id, 0)), deals);
+
+/** What the equipment on a ship that the pilot paid nothing for would have cost. */
+export function giftsOn(deals: Deals, ship: ShipFit): number {
+	const left = new Map<OutfitId, number>();
+	return partsOf(ship).reduce((sum, part) => {
+		if (part.edition) return sum;
+		const free = left.get(part.id) ?? (deals[part.id] ?? []).filter((paid) => !paid).length;
+		left.set(part.id, Math.max(0, free - 1));
+		return free ? sum + fullPrice(part) : sum;
+	}, 0);
+}
+
 type Belongings = Pick<PilotSave, 'ship' | 'quest' | 'spares' | 'storage' | 'hangar'>;
 
 /** How many of each outfit are the pilot's, wherever they are, without editions and what's on a lent ship. */
@@ -128,7 +143,7 @@ export function readPaid(value: unknown, belongings: Belongings): Deals {
 		const paid = value[id];
 		if (!Array.isArray(paid)) continue;
 		const kept = paid
-			.filter((one) => Number.isInteger(one) && one > 0 && one < OUTFITS[id].price)
+			.filter((one) => Number.isInteger(one) && one >= 0 && one < OUTFITS[id].price)
 			.toSorted((a, b) => a - b)
 			.slice(0, count);
 		if (kept.length) deals[id] = kept;

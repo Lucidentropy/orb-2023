@@ -11,6 +11,7 @@ export const CHANGELOG: Release[] = [
 		version: 'v0.004.84',
 		date: '2026-12-31',
 		changes: [
+			'The story that starts in the bars at Home goes on. Once you’ve been paid for the job at Hollow Crown, look for Lucan Vey in a bar at Home again. He has more work, and a ship to lend you for it.',
 			'Ships that aren’t in a fight fly smoothly now, even on a slow or uneven connection. They used to twitch or jump back when news from the server came late.',
 			'The fuel gauge moved from your ship’s panel to the panel for your course, right below it. That panel no longer has a title, so your destination is at the top.',
 			'When you arrive in a system, its name comes up in large letters, with the region it’s in underneath.',

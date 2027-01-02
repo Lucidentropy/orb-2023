@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-	import { cantCarry, FLEET } from '$lib/data/orbitalVelocity/hangar';
+	import { cantCarry, cantSell, FLEET } from '$lib/data/orbitalVelocity/hangar';
 	import { newShip } from '$lib/data/orbitalVelocity/pilotSave';
 	import { SHOP, tradeInOf } from '$lib/data/orbitalVelocity/prices';
 	import { SHIPS } from '$lib/data/orbitalVelocity/ships';
@@ -31,12 +31,13 @@
 	let { ship, own, holdings, price, full, freeShops, ways, onbuy, onclose }: Props = $props();
 
 	let yours = $derived(SHIPS[own.shipClass].name.toLowerCase());
-	let tradeIn = $derived(tradeInOf(own));
+	let unwanted = $derived(cantSell(own));
+	let tradeIn = $derived(tradeInOf(own, holdings.deals));
 	let fresh = $derived(newShip(ship.id));
 	let load = $derived(cantCarry(holdings, fresh));
 
 	let choices = $derived(
-		ways.map((way) => {
+		(unwanted ? (['keep'] as const) : ways).map((way) => {
 			const keeps = way === 'keep';
 			const cost = keeps ? price : price - tradeIn;
 			return {
@@ -96,6 +97,9 @@
 				</div>
 			{/each}
 		</div>
+		{#if unwanted}
+			<p class="m-0 text-sm text-orb-muted">{unwanted}, so you can’t trade it in.</p>
+		{/if}
 		{#if fresh.mounts.some(Boolean)}
 			<p class="m-0 text-sm text-orb-muted">The {ship.name} comes with its own weapons.</p>
 		{/if}

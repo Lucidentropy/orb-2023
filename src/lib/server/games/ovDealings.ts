@@ -9,6 +9,7 @@ import { fishBuyerAt } from '$lib/data/orbitalVelocity/fishBuyers';
 import { canFish, FISHING } from '$lib/data/orbitalVelocity/fishing';
 import { LIGHTNING_ROD } from '$lib/data/orbitalVelocity/gasClouds';
 import { formatCredits, GOODS, isGood } from '$lib/data/orbitalVelocity/goods';
+import { cantSell } from '$lib/data/orbitalVelocity/hangar';
 import {
 	contrabandFor,
 	discountAt,
@@ -174,9 +175,12 @@ export function billFor(
 	const swapped = next.shipClass !== old.shipClass;
 	if (swapped) {
 		const discount = port ? shipDiscountAt(port, save) : 0;
-		const refused = port ? cantBuyShip(port, SHIPS[next.shipClass], save.licenses, save.day) : null;
+		const refused =
+			cantSell(old) ??
+			(port ? cantBuyShip(port, SHIPS[next.shipClass], save.licenses, save.day) : null);
 		const deals = dealsWithShip(dealsWithoutShip(save.deals, old), next.shipClass, discount);
-		return { cost: swapCost(old, next.shipClass, discount), ship: true, refused, deals };
+		const cost = swapCost(old, next.shipClass, discount, save.deals);
+		return { cost, ship: true, refused, deals };
 	}
 	const discount = port ? discountAt(port, save.standing) : 0;
 	const refused = port

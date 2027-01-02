@@ -837,7 +837,7 @@ Keep this file current: decisions, open ideas and gotchas go here so each new ch
 
 ## The way through Hollow Crown
 
-Part one of a quest line for new pilots, in `missionStories.ts`. Existing pilots get it too. The change log doesn't say what happens in it.
+Part one of a quest line for new pilots, in `missionStories.ts`. Part two is The borrowed Clipper, below. Existing pilots get it too. The change log doesn't say what happens in it.
 
 - **The steps:** `errand` (Wilma Tack in a Home bar, a box to Low Ember Spaceport, 2,500 cr) teaches the map, jumping and landing elsewhere. It waits for `first-job` if the pilot has that (`after`). Then `into-the-dark`: Lucan Vey, in any bar in Home or one jump from it, pays 40,000 cr to fly into Hollow Crown and bring back Dov Marlin. Both are offered for certain.
 - **What players aren't told yet:** Lucan wanted a smuggling route and tricked Dov into trying it. In part one he only asks odd questions when he pays (`stranger-asks`), and Dov says he'd sooner stay (`pathfinder-stays`).
@@ -846,7 +846,23 @@ Part one of a quest line for new pilots, in `missionStories.ts`. Existing pilots
 - **The wreck** is a signal of the kind `wreck`, found by pinging or looking, and flying over it brings Dov into the crew without a seat. The Crew tab opens by itself with a button for it. Crew can change seats in Longfall without landing (`hasFarHole`), so a full ship can have someone sit out.
 - **Nobody gets stuck:** the hole back is always there. It takes Dov in a seat while the search is on, and nothing once it has been given up. The wreck stays until it's found, a destroyed ship comes back at a friendly port, and fuel comes back by itself as anywhere. Once Dov is aboard the mission can't be given up.
 - **The equipment** is a second signal (`equipment`) there, once Dov has been found, and stays until it's picked up. It needs no hold space and gives `farcall-part`, to take to Tarazed Observatory, one jump from Hollow Crown. Landing there ends the mission without pay. Imke Solberg comes up to the pilot when they walk into the bar (`farcall-tracker`, `farcall-thanks`), pays 5,000 cr and 6 standing with Farcall Relay for it, and then always has `farcall-science-1`: escort the Margin of Error to Hollow Crown for readings, 9,000 cr. More science steps can go after it.
-- **Trying it:** Story on the Sandbox's Tests tab has seven tests. The Sandbox has both holes in one system there.
+- **Trying it:** the first seven tests under Story on the Sandbox's Tests tab. The Sandbox has both holes in one system there.
+
+## The borrowed Clipper
+
+Part two of the quest line, in `missionStories.ts` with its rules in `lentClipper.ts`. Nothing that players can read before the end, the change log included, may say what the cargo is.
+
+- **The job** (`clipper-run`): once the rescue is paid (`into-the-dark`), Lucan Vey always has it in any bar that's within one jump of Home and exactly two Clipper jumps from Muster, which today is Home itself and Procyon. He lends a Clipper and wants 12 t of canned peaches taken to Muster Wheel. It pays `CLIPPER.pay` (25,000 cr) once the Clipper is back.
+- **The loan waits:** `lends.waits` keeps the ship and the mission however long the pilot is away. All other lent ships still go back after 3 minutes.
+- **The scans** (`inspections.ts`): on the way there a patrol jumps in, flies up to the pilot and looks through the hold, once in each system they stop in and three times where the job goes. The pilot can't jump until the first one is done, or has had 25 seconds. They find nothing, as nobody can scan a Freelancer ship. While the Clipper is lent, no faction attacks first, no hunters or Cap'n Hector come, and Muster Wheel lets in pilots its faction would turn away.
+- **The choice:** landing shows `clipper-crate`, which leads to `clipper-choice`. Both wait in `PilotSave.events`, so closing the game doesn't skip them. The server makes the change in one go (`withClipperChoice`), only while that mission is on and only once. What they picked stays in `bits`, for careers to build on later:
+  - `clipper-returned`: the mission goes on, and ends where the Clipper came from. After that Lucan has `vey-1` (4 t of stims, 12,000 cr) and `vey-2` (6 t of small arms, 18,000 cr and the Gutter pass) in bars within one jump of Home. They're of the kind `smuggling`, so the usual scans and fines apply. If the Clipper is lost on the way back, Lucan offers the job again, without a second choice at the end.
+  - `clipper-kept`: the Clipper is the pilot's own and the one they're flying. Their old ship goes into the library at the port where the Clipper was lent, or the nearest shipyard. Escorts and missions come along, with the days they waited added to deadlines. Cargo that doesn't fit is sold at base price and spares go into storage, and a note says so.
+  - `clipper-reported`: the pilot gets their own ship back at Muster Wheel, `CLIPPER.reward` (10,000 cr) and 8 standing with Bastion Fleet Services, counted from 0 if they were below that. Lieutenant Hart then always has `first-patrol` in the bar there: one find in the same system, in a lent Bailiff, for 6,000 cr.
+- **A ship that can't be sold** (`SavedShip.notForSale`): no yard buys it or takes it in trade (`cantSell`), and it doesn't count toward `FLEET.most`, so there's always room for it. The equipment it came with is in `deals` at 0 cr, so that sells for nothing either.
+- **Afterwards:** `PilotSave.grudge` has the day a pilot kept the Clipper. Three days later there's a letter (`clipper-papers`). From ten days later, Casimir Bolt comes after them in a Fighter, once, 12 seconds after they arrive somewhere. He never comes for a pilot in a borrowed ship. The server marks him as `met` when he turns up, so getting away from him ends it too.
+- **Dov's talk** (`dov-returned`, `dov-kept`, `dov-reported`) comes with the first day that passes after it's all over, if he's in the crew. He says then what Lucan wanted from the black hole.
+- **Trying it:** tests 8 to 16 under Story on the Sandbox's Tests tab. `taken` on the Sandbox's `mission` command starts a player with the mission, as far along as it says.
 
 ## Crew
 
@@ -1045,7 +1061,7 @@ Hired and captured ships that fly with the player. Rules and numbers are in `hir
 
 ## The player's other ships
 
-A pilot can own up to five ships (`FLEET.most` in `hangar.ts`, counting the one they fly), which Escape Velocity never had. The ones they aren't flying stay at the shipyard where they were left, and can only be flown or sold from there.
+A pilot can own up to five ships (`FLEET.most` in `hangar.ts`, counting the one they fly but not one that's `notForSale`), which Escape Velocity never had. The ones they aren't flying stay at the shipyard where they were left, and can only be flown or sold from there.
 
 - **Save:** `PilotSave.hangar` is a list of `StoredShip` (`id`, the `SavedShip` with its fit and rounds, and the `system` and `port` it's at). It's part of `PilotHoldings`, so it goes out in every `pilot` message. `readHangar` moves a ship whose port has left the game, or no longer has a shipyard, to where new pilots start, so nobody loses one to an edit.
 - **Messages:** `{ type: 'hangar' }` with `keep` (a class to buy at full price, leaving the flown ship at this yard), `fly` (the ID of a ship kept at this yard, which changes places with the flown one) or `sell` (one kept at this yard, for what `tradeInOf` gives). `hangar` in `orbitalVelocity.ts` handles all three and needs the pilot landed at a port with a shipyard. Trading a ship in still goes the old way, as a change of class in the `ship` update.
@@ -1066,7 +1082,7 @@ A mission, or anything else on the server, can put a pilot in a ship that isn't 
 - **While it lasts:** crew come along. The ship can't be sold, swapped or refitted, by testers either, the shipyard and outfitter aren't shown in port, no escorts join, and no other mission can be taken. Days go by, but missions that wait get theirs back.
 - **Getting out:** the pilot is in their own ship where they are. What they picked up comes along as far as it fits, spares first.
 - **Losing it** costs no fee. The mission fails, and the pilot respawns in their own ship.
-- **Leaving the game** calls the mission off, at no cost in standing, and puts the pilot back in their own ship at the port they last landed at in it. The server can't tell a closed game from a reload or a lost connection, so this happens once they've been gone for `QUEST_SHIP.awayMs` (3 minutes). `seenAt` is written with each save, and `backInGame` checks it, for the page and the server alike.
+- **Leaving the game,** unless the offer's `lends` has `waits`, calls the mission off, at no cost in standing, and puts the pilot back in their own ship at the port they last landed at in it. The server can't tell a closed game from a reload or a lost connection, so this happens once they've been gone for `QUEST_SHIP.awayMs` (3 minutes). `seenAt` is written with each save, and `backInGame` checks it, for the page and the server alike.
 
 ## The arena
 

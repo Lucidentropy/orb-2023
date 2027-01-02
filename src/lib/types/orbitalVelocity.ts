@@ -290,6 +290,8 @@ export type OrbitalVelocityClientMessage =
 	 */
 	| { type: 'mission'; ships: string; lost?: boolean }
 	| { type: 'mission'; hunter: string }
+	/** Whoever was sent after the ship the pilot kept has turned up. */
+	| { type: 'mission'; grudge: true }
 	/** The pilot hooked a mission's stranded ship to a tow line, or let go of it where they are. */
 	| { type: 'mission'; tow: string; hook: boolean }
 	/** The pilot has been through a ship's hold for a patrol mission. `faction` is whose ship it is. */
@@ -726,6 +728,7 @@ export type PilotHoldings = Pick<
 	| 'events'
 	| 'sentence'
 	| 'escorts'
+	| 'grudge'
 >;
 
 /** `stuck` is tried again until it works. `unread` pilots aren't saved until the game reconnects. */
@@ -2654,6 +2657,8 @@ export interface SavedShip extends ShipFit {
 	rounds?: (number | null)[];
 	/** How many of its fighters or drones it has lost since it last landed. Left out means none. */
 	craftLost?: number;
+	/** No yard takes it, and it doesn't count toward how many ships a pilot can own. */
+	notForSale?: true;
 }
 
 /** A ship the pilot owns and isn't flying, at the shipyard where they left it. */
@@ -2848,6 +2853,8 @@ export interface PilotSave {
 	sentence: Sentence | null;
 	/** False until a new pilot has been through the introduction. */
 	introduced: boolean;
+	/** Set once the pilot has kept a ship that somebody wants back: since which day, and whether the one sent after it has turned up. */
+	grudge: { since: number; met?: true } | null;
 }
 
 /** Everything that can ask the pilot something. Each has an entry in `STORY_EVENTS`. */
@@ -2882,6 +2889,13 @@ export type StoryEventId =
 	| 'equipment-found'
 	| 'farcall-tracker'
 	| 'farcall-thanks'
+	| 'clipper-crate'
+	| 'clipper-choice'
+	| 'clipper-again'
+	| 'clipper-reported'
+	| 'dov-returned'
+	| 'dov-kept'
+	| 'dov-reported'
 	| AllyEventId
 	| EncounterEventId;
 
@@ -3021,6 +3035,8 @@ export interface QuestFlight {
 	mission: string | null;
 	/** When the pilot was last in the game, in ms. */
 	seenAt: number;
+	/** The ship is still theirs to fly however long they're gone. */
+	waits?: true;
 	/** What the pilot left behind, on which day, and the port they last landed at in their own ship. */
 	kept: Pick<
 		PilotSave,
@@ -3041,6 +3057,8 @@ export interface QuestFlight {
 export interface LentShip extends Partial<ShipFit> {
 	shipClass: ShipClassId;
 	name?: string;
+	/** Leaving the game doesn't end the loan. */
+	waits?: true;
 }
 
 /** Every letter there is. Each has an entry in `LETTERS`. */
@@ -3054,7 +3072,8 @@ export type LetterId =
 	| 'first-job'
 	| 'first-loss'
 	| 'relay'
-	| 'pip';
+	| 'pip'
+	| 'clipper-papers';
 
 export interface Letter {
 	from: string;
@@ -5143,6 +5162,7 @@ export type SandboxPilot = Pick<
 	| 'crew'
 	| 'mail'
 	| 'cosmetics'
+	| 'grudge'
 >;
 
 export interface SandboxCondition {
@@ -5172,6 +5192,11 @@ export interface SandboxMission {
 	giver: string | null;
 	/** Where the player's ship waits. */
 	start: { x: number; y: number; angle: number };
+	/**
+	 * The player has it from the start. With `there` they've already been to where it goes, and with
+	 * one of the others they've also picked what to do with the Clipper.
+	 */
+	taken?: 'start' | 'there' | 'clipper-returned' | 'clipper-kept' | 'clipper-reported';
 }
 
 /** What whoever changes the Sandbox from outside the game says about it. */

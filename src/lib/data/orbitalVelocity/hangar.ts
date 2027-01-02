@@ -28,7 +28,18 @@ export function renamed(ship: SavedShip, name: string | undefined): SavedShip {
 	return next;
 }
 
-export const fleetFull = (hangar: StoredShip[]): boolean => hangar.length + 1 >= FLEET.most;
+/** How many of a pilot's ships count toward the most they can own. */
+export const fleetSize = ({ ship, hangar }: Pick<PilotSave, 'ship' | 'hangar'>): number =>
+	[ship, ...hangar.map((stored) => stored.ship)].filter(({ notForSale }) => !notForSale).length;
+
+export const fleetFull = (pilot: Pick<PilotSave, 'ship' | 'hangar'>): boolean =>
+	fleetSize(pilot) >= FLEET.most;
+
+/** Why a yard won't give anything for a ship, or null if it will. */
+export const cantSell = (ship: SavedShip): string | null =>
+	ship.notForSale
+		? `No yard will take the ${shipNameOf(ship)}. Its papers still have somebody else’s name on them`
+		: null;
 
 const nextId = (hangar: StoredShip[]): string => {
 	let number = 1;

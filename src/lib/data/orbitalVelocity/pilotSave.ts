@@ -58,6 +58,7 @@ import { effectsOf, fuelCapacityOf, readFit, salvageFit, stockFit } from './outf
 import { isLicense } from './prices';
 import { readTalk } from './barLife';
 import { readLanguages } from './languages';
+import { readGrudge, STORY_MARKS } from './lentClipper';
 import { readNotes } from './notes';
 import { readInternals, readShipLoss } from './shipLoss';
 import { readSentence } from './prison';
@@ -129,7 +130,8 @@ export const NEW_PILOT: PilotSave = {
 	log: [{ day: 1, what: 'start', at: HOME_PORT.port, ship: STARTING_SHIP }],
 	events: [],
 	sentence: null,
-	introduced: false
+	introduced: false,
+	grudge: null
 };
 
 /** The ship a player starts in. It goes by their ID, so the page and the game server agree on it. */
@@ -179,7 +181,7 @@ export function readPilot(saved: unknown): { save: PilotSave; removed: Spare[]; 
 		standing: readStanding(value.standing),
 		record: readRecord(value.record),
 		day,
-		bits: Array.isArray(value.bits) ? [...new Set(value.bits.filter(isStoryStep))] : [],
+		bits: Array.isArray(value.bits) ? [...new Set(value.bits.filter(isStoryBit))] : [],
 		escorts: readEscorts(value.escorts),
 		surveys: Array.isArray(value.surveys)
 			? [...new Set(value.surveys.filter((id): id is string => !!surveyedPlanet(id)))]
@@ -221,12 +223,16 @@ export function readPilot(saved: unknown): { save: PilotSave; removed: Spare[]; 
 		events: readEvents(value.events),
 		sentence: readSentence(value.sentence),
 		// Pilots saved before there was an introduction don't need one.
-		introduced: value.introduced !== false
+		introduced: value.introduced !== false,
+		grudge: readGrudge(value.grudge)
 	});
 	const stored = storeRemoved(save, removed, HOME_PORT);
 	const deals = readPaid(value.deals, stored);
 	return { save: { ...stored, credits: stored.credits + refund, deals }, removed, refund };
 }
+
+const isStoryBit = (value: unknown): value is string =>
+	isStoryStep(value) || STORY_MARKS.includes(value as string);
 
 function readLastPort(value: unknown): PilotSave['lastPort'] {
 	const system = isObject(value) ? findSystem(value.system) : null;
@@ -496,6 +502,7 @@ function readShip(value: unknown, removed: Spare[]): SavedShip {
 	const ship: SavedShip = { shipClass, stats, ...fit };
 	const name = readShipName(value.name);
 	if (name) ship.name = name;
+	if (value.notForSale === true) ship.notForSale = true;
 	const { fuel } = value;
 	if (typeof fuel === 'number' && Number.isFinite(fuel))
 		ship.fuel = Math.max(0, Math.min(fuelCapacityOf(ship), fuel));
@@ -510,6 +517,7 @@ function readQuest(value: unknown, removed: Spare[]): QuestFlight | null {
 	return {
 		mission: text(mission),
 		seenAt: number(seenAt) ?? 0,
+		...(value.waits === true ? { waits: true } : {}),
 		kept: {
 			ship: readShip(kept.ship, removed),
 			cargo: readCargo(kept.cargo),
@@ -533,6 +541,7 @@ function readLent(value: unknown): LentShip | null {
 	return {
 		shipClass,
 		...(name ? { name } : {}),
+		...(value.waits === true ? { waits: true } : {}),
 		...readFit(shipClass, value)
 	};
 }
@@ -541,7 +550,7 @@ function readLent(value: unknown): LentShip | null {
 function readHangar(value: unknown, removed: Spare[]): StoredShip[] {
 	let hangar: StoredShip[] = [];
 	if (!Array.isArray(value)) return hangar;
-	for (const stored of value.slice(0, FLEET.most - 1)) {
+	for (const stored of value.slice(0, FLEET.most)) {
 		if (!isObject(stored) || !isObject(stored.ship) || !savedShipClass(stored.ship.shipClass))
 			continue;
 		const system = findSystem(stored.system);

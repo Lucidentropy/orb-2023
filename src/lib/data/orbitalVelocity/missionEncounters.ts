@@ -208,7 +208,7 @@ export function storyOffer(step: StoryStep, scene: StoryScene): MissionOffer | n
 		offer && {
 			...offer,
 			id: `story:${step.id}`,
-			kind: 'story',
+			kind: step.kind ?? 'story',
 			source: step.source === 'bar' ? 'bar' : 'ship',
 			story: step.id
 		}

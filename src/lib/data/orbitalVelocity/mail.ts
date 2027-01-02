@@ -7,6 +7,7 @@ import type {
 } from '$lib/types/orbitalVelocity';
 import { formatCredits } from './goods';
 import { SUMMARY_LENGTH } from './issueReports';
+import { GRUDGE } from './lentClipper';
 import { isObject } from './lookTuning';
 
 /** What each fixed report pays, in credits: about as much as a mission. */
@@ -132,6 +133,18 @@ export const LETTERS: Record<LetterId, Letter> = {
 			'You don’t have to write back, I know you’re busy. I’m going to be a pilot in about six years so please leave some space for me.'
 		],
 		when: ({ bits }) => bits.includes('stowaway-2')
+	},
+	'clipper-papers': {
+		from: 'Registry of Ships',
+		role: 'Muster office',
+		subject: 'Your Clipper',
+		text: [
+			'You haven’t asked us anything, but a Clipper has changed hands and we like our files tidy.',
+			'Nobody has reported it stolen. We checked twice, because the owner on its papers is a Mr Peach of no address, who bought it in cash nine years ago.',
+			'We did write to the man who is usually seen in it, a Lucan Vey. He says he has never owned a Clipper and would like us to stop writing. To report it he’d have to come to our office, and there are four people here with questions for him.',
+			'So as far as we’re concerned it’s yours. You can fly it and you can store it. You can’t sell it, as Mr Peach would have to sign.'
+		],
+		when: ({ grudge, day }) => !!grudge && day >= grudge.since + GRUDGE.letter
 	}
 };
 

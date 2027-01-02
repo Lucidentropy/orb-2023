@@ -548,7 +548,11 @@ function survey({ random, id, system, port }: Board): MissionOffer | null {
 }
 
 /** Looking through holds for a faction, in a ship and with a scanner that are only rented. */
-function patrol({ random, id, system, port }: Board, faction: FactionId): MissionOffer | null {
+export function patrol(
+	{ random, id, system, port }: Pick<Board, 'random' | 'id' | 'system' | 'port'>,
+	faction: FactionId,
+	lent: ShipClassId = PATROL_WORK.ship
+): MissionOffer | null {
 	const near = systemsNear(system, PATROL_WORK.reach).filter(
 		({ system: to }) => factionOf(to) === faction && (to.traffic?.most ?? 0) >= PATROL_WORK.traffic
 	);
@@ -556,9 +560,9 @@ function patrol({ random, id, system, port }: Board, faction: FactionId): Missio
 	const where = pick(random, near);
 	const searches = whole(random, PATROL_WORK.searches);
 	const name = FACTIONS[faction].name;
-	const ship = SHIPS[PATROL_WORK.ship].name;
+	const ship = SHIPS[lent].name;
 	const words = { faction: name, ship, system: where.system.name };
-	const fit = stockFit(PATROL_WORK.ship);
+	const fit = stockFit(lent);
 	return offerOf({
 		id,
 		kind: 'patrol',
@@ -570,7 +574,7 @@ function patrol({ random, id, system, port }: Board, faction: FactionId): Missio
 		from: placeAt({ system, port }),
 		back: placeAt({ system, port }),
 		patrol: { system: where.system.id, searches },
-		lends: { shipClass: PATROL_WORK.ship, ...fit, outfits: [...fit.outfits, 'contraband-scanner'] },
+		lends: { shipClass: lent, ...fit, outfits: [...fit.outfits, 'contraband-scanner'] },
 		pay: rounded(PATROL_WORK.fee + where.jumps * PATROL_WORK.perJump + searches * PATROL_WORK.perSearch),
 		favor: { faction, amount: PATROL_WORK.favor },
 		jumps: where.jumps
@@ -864,7 +868,7 @@ function shortOf(cargo: MissionCargo, load: Load): string | null {
 }
 
 /** The ship a mission lends, ready to fly. */
-export function lentShip({ shipClass, name, ...fit }: LentShip): SavedShip {
+export function lentShip({ shipClass, name, waits: _, ...fit }: LentShip): SavedShip {
 	const ship = { shipClass, stats: {}, ...(readFit(shipClass, fit) ?? stockFit(shipClass)) };
 	return name ? { ...ship, name } : ship;
 }

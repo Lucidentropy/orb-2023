@@ -46,8 +46,10 @@
 	import { formatCredits } from '$lib/data/orbitalVelocity/goods';
 	import {
 		cantCarry,
+		cantSell,
 		FLEET,
 		fleetFull,
+		fleetSize,
 		SHIP_NAME_MOST,
 		shipNameOf,
 		whereStored
@@ -225,7 +227,8 @@
 	}
 
 	let hangar = $derived(port ? holdings.hangar : []);
-	let full = $derived(fleetFull(hangar));
+	let fleet = $derived({ ship: own, hangar });
+	let full = $derived(fleetFull(fleet));
 	let owned = $derived<Owned[]>([
 		{ id: 'flown', name: shipNameOf(own), ship: own, stored: null },
 		...hangar.map((stored) => ({
@@ -299,7 +302,7 @@
 
 	/** Whether a ship was left at this yard. */
 	const isHere = (stored: StoredShip) =>
-		!!port && stored.port === port.id && stored.system === (systemOf(port) ?? apartWith(port))?.id;
+		!!port && stored.port === port.id && stored.system === (apartWith(port) ?? systemOf(port))?.id;
 
 	/** How a card shows one of the pilot's ships: the one they're in, or one `stored` at a yard. */
 	function ownedAs(stored: StoredShip | null) {
@@ -492,13 +495,14 @@
 				label: 'Fly it',
 				action: () => (cantCarry(holdings, mine) ? showOwned(id) : fly(id))
 			});
-			items.push({
-				label: `Sell it for ${formatCredits(tradeInOf(mine))}`,
-				action: () => {
-					showOwned(id);
-					selling = id;
-				}
-			});
+			if (!cantSell(mine))
+				items.push({
+					label: `Sell it for ${formatCredits(tradeInOf(mine, holdings.deals))}`,
+					action: () => {
+						showOwned(id);
+						selling = id;
+					}
+				});
 		}
 		items.push({
 			label: 'Rename',
@@ -677,7 +681,7 @@
 				label="Which ships"
 				options={[
 					{ id: 'sale', label: 'For sale' },
-					{ id: 'yours', label: `Your ships · ${owned.length} of ${FLEET.most}` }
+					{ id: 'yours', label: `Your ships · ${fleetSize(fleet)} of ${FLEET.most}` }
 				]}
 				value={showing}
 				onpick={(id) => (showing = id)}
@@ -1091,6 +1095,11 @@
 				<div class="game-rule flex shrink-0 flex-col gap-3">
 					{#if mine}
 						<p class="m-0 text-orb-muted">This is the ship you’re flying.</p>
+						{#if cantSell(own)}
+							<p class="m-0 text-sm text-orb-muted">
+								{cantSell(own)}. It doesn’t count toward how many ships you can own.
+							</p>
+						{/if}
 					{:else if kept?.stored}
 						{@const { id, stored } = kept}
 						{@const place = whereStored(stored)}
@@ -1105,7 +1114,7 @@
 						{:else if selling === id}
 							<p class="m-0 text-orb-highlight">
 								Sell the {ship.name.toLowerCase()} and everything on it for
-								{formatCredits(tradeInOf(stored.ship))}?
+								{formatCredits(tradeInOf(stored.ship, holdings.deals))}?
 							</p>
 							<div class="flex gap-2">
 								<button class="game-btn-primary flex-1" onclick={() => sell(id)}>Sell it</button>
@@ -1121,9 +1130,15 @@
 							<button class="game-btn-primary" disabled={!!cant} onclick={() => fly(id)}>
 								Fly the {ship.name.toLowerCase()}
 							</button>
-							<button class="game-btn-secondary" onclick={() => (selling = id)}>
-								Sell it for {formatCredits(tradeInOf(stored.ship))}
-							</button>
+							{#if cantSell(stored.ship)}
+								<p class="m-0 text-sm text-orb-muted">
+									{cantSell(stored.ship)}. It doesn’t count toward how many ships you can own.
+								</p>
+							{:else}
+								<button class="game-btn-secondary" onclick={() => (selling = id)}>
+									Sell it for {formatCredits(tradeInOf(stored.ship, holdings.deals))}
+								</button>
+							{/if}
 							<p class="m-0 text-sm text-orb-muted">
 								Your {yours} stays at this yard, and what’s in its hold comes with you.
 							</p>
@@ -1147,7 +1162,11 @@
 						>
 					{:else}
 						{@const blocked = cantBuyShip(port, ship, holdings.licenses, holdings.day)}
-						{@const short = swapCost(own, ship.id, discount) - holdings.credits}
+						{@const keeps = !!cantSell(own)}
+						{@const short =
+							(keeps
+								? askingPrice(ship.id)
+								: swapCost(own, ship.id, discount, holdings.deals)) - holdings.credits}
 						<div class="flex flex-col gap-1">
 							<div class="flex items-baseline justify-between gap-4">
 								<span class="game-label">Price</span>
@@ -1173,7 +1192,7 @@
 							<p class="m-0 text-(--orb-warning)">{blocked}.</p>
 						{:else if short > 0 && !freeShops}
 							<p class="m-0 text-right text-sm text-(--orb-warning) tabular-nums">
-								{formatCredits(short)} short, even with your {yours} traded in
+								{formatCredits(short)} short{keeps ? '' : `, even with your ${yours} traded in`}
 							</p>
 						{/if}
 						<button

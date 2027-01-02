@@ -77,16 +77,18 @@ export function smugglingPay(ship: ShipClass, good: GoodId, tons: number, jumps:
 	return Math.round((honest * SMUGGLING.pay) / 100) * 100;
 }
 
-function run(
+/** A smuggling job sized for a ship, or for so many tons of one good, which the port it's from may mind too. */
+export function smugglingRun(
 	random: Random,
 	id: string,
 	from: Pick<Reach, 'system' | 'port'>,
 	places: Reach[],
-	ship: ShipClass
+	ship: ShipClass,
+	only?: { good: GoodId; tons: number }
 ): MissionOffer | null {
 	const ruler = portFaction(from.port, from.system);
-	const loads = GOOD_IDS.flatMap((good) => {
-		if (!GOODS[good].illegal || isContraband(good, ruler)) return [];
+	const loads = (only ? [only.good] : GOOD_IDS).flatMap((good) => {
+		if (!GOODS[good].illegal || (!only && isContraband(good, ruler))) return [];
 		const ports = places.filter(({ system }) => isContraband(good, factionOf(system)));
 		return ports.length ? [{ good, ports }] : [];
 	});
@@ -94,8 +96,9 @@ function run(
 	const { good, ports } = pick(random, loads);
 	const to = pick(random, ports);
 	const [low, high] = SMUGGLING.load;
-	const tons = Math.max(1, Math.round(roomOf(ship, good) * (low + random() * (high - low))));
-	const rush = to.jumps >= SMUGGLING.rushFrom && random() < SMUGGLING.rushShare;
+	const tons =
+		only?.tons ?? Math.max(1, Math.round(roomOf(ship, good) * (low + random() * (high - low))));
+	const rush = !only && to.jumps >= SMUGGLING.rushFrom && random() < SMUGGLING.rushShare;
 	const days = to.jumps - 1;
 	const name = GOODS[good].name.toLowerCase();
 	const words = { to: to.port.name, good: name, tons: `${tons} t`, days: `${days} days` };
@@ -129,6 +132,6 @@ export function smugglingOffersAt(
 		const random = seededRandom(hashText(id));
 		if (!hasClass(system, 'missions', sizeClassOf(ship).id) || random() >= SMUGGLING.share)
 			return [];
-		return run(random, id, { system, port }, places, ship) ?? [];
+		return smugglingRun(random, id, { system, port }, places, ship) ?? [];
 	});
 }

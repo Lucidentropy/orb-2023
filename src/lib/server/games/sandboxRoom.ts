@@ -17,6 +17,7 @@ import type {
 	OrbitalVelocityServerMessage,
 	PilotSave,
 	SandboxAction,
+	SandboxMission,
 	SandboxScene,
 	StarSystem,
 	SystemObject
@@ -121,6 +122,12 @@ export class SandboxRoom {
 	offerFrom(ship: unknown): MissionOffer | null {
 		const { mission } = this.scene;
 		return mission?.giver && mission.giver === ship ? mission.offer : null;
+	}
+
+	/** The mission being tried out, if players have it from the start. */
+	get taken(): SandboxMission | null {
+		const { mission } = this.scene;
+		return mission?.taken ? mission : null;
 	}
 
 	private follow(scene: SandboxScene): void {

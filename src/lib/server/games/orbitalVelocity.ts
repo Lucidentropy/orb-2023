@@ -29,11 +29,19 @@ import {
 	standingAfter
 } from '$lib/data/orbitalVelocity/record';
 import { formatCredits, GOODS, isGood, onlyBought } from '$lib/data/orbitalVelocity/goods';
+import {
+	choiceWords,
+	isGrudgeDue,
+	keptNote,
+	pathfinderTalk,
+	withClipperChoice
+} from '$lib/data/orbitalVelocity/lentClipper';
 import { MINERS } from '$lib/data/orbitalVelocity/mining';
 import { GAME_RULES } from '$lib/data/orbitalVelocity/gameRules';
 import {
 	afterSwap,
 	cantCarry,
+	cantSell,
 	FLEET,
 	fleetFull,
 	readShipName,
@@ -1121,7 +1129,8 @@ export const orbitalVelocity = {
 			mail,
 			events,
 			sentence,
-			escorts
+			escorts,
+			grudge
 		}: PilotSave): OrbitalVelocityServerMessage => ({
 			type: 'pilot',
 			now: Date.now(),
@@ -1163,7 +1172,8 @@ export const orbitalVelocity = {
 			mail,
 			events,
 			sentence,
-			escorts
+			escorts,
+			grudge
 		});
 
 		function postedAt(system: StarSystem, port: SystemObject, save: PilotSave): MissionOffer[] {
@@ -1675,7 +1685,8 @@ export const orbitalVelocity = {
 		/** Lets a day go by for a pilot, their hold and their missions. */
 		function nextDay(id: string, account: Account, save: PilotSave): void {
 			const after = dayAboard(paidForDay({ ...save, day: save.day + 1 }));
-			expire(id, account, after.save, after.notes);
+			const talk = pathfinderTalk(after.save);
+			expire(id, account, talk ? withEvent(talk.save, talk.event) : after.save, after.notes);
 		}
 
 		/** Runs the clocks of timed deliveries, which only go while the pilot is playing. */
@@ -2042,16 +2053,25 @@ export const orbitalVelocity = {
 			if (why) return refuse(id, why);
 			account.taken.add(offer.id);
 			account.offered.delete(offer.id);
+			startMission(id, account, offer);
+			if (pilot) sendPort(id, account, pilot);
+		}
+
+		/** Gives a pilot a mission, in the ship that comes with it if there is one. */
+		function startMission(id: string, account: Account, offer: MissionOffer): void {
+			const save = account.save!;
 			const mission = taken(offer, save.day);
 			const { lends } = offer;
-			const aboard = lends ? boardQuestShip(save, lentShip(lends), offer.id, Date.now()) : save;
+			const aboard = lends
+				? boardQuestShip(save, lentShip(lends), offer.id, Date.now(), lends.waits)
+				: save;
 			const next = { ...aboard, missions: [...aboard.missions, mission] };
 			keep(id, account, withMissionEvents(next, [mission], 'taken'));
 			if (lends)
 				changeShips(
 					id,
 					account,
-					`You’re flying the ${shipNameOf(aboard.ship)} for this one. Your own ship waits for you. Leaving the game calls the mission off.`
+					`You’re flying the ${shipNameOf(aboard.ship)} for this one. Your own ship waits for you.${lends.waits ? '' : ' Leaving the game calls the mission off.'}`
 				);
 			const { cargo, escorts } = mission;
 			if (escorts)
@@ -2068,7 +2088,25 @@ export const orbitalVelocity = {
 						: `${cargoText(cargo)} is loaded.`;
 				tell(id, { done: [], failed: [], notes: [boards] });
 			}
-			if (pilot) sendPort(id, account, pilot);
+		}
+
+		/** Starts a pilot in the Sandbox with its mission already taken, if it comes that way. */
+		function startTaken(id: string, account: Account): void {
+			const mission = sandbox?.taken;
+			if (!mission || !account.save) return;
+			account.save = { ...account.save, ship: newShip(STARTING_SHIP) };
+			startMission(id, account, mission.offer);
+			if (!mission.taken || mission.taken === 'start') return;
+			const missions = account.save.missions.map((one) => ({
+				...one,
+				visited: true,
+				loaded: false
+			}));
+			const there = { ...account.save, missions };
+			if (mission.taken === 'there') return keep(id, account, there);
+			const after = withClipperChoice(there, mission.taken);
+			keep(id, account, after);
+			if (!after.quest) changeShips(id, account, keptNote(there, after));
 		}
 
 		/** Gives a mission up, where it allows that. One taken for a faction costs standing with it. */
@@ -2583,9 +2621,11 @@ export const orbitalVelocity = {
 			if ('sell' in update) {
 				const sold = here(update.sell);
 				if (!sold) return refuse(id, 'That ship isn’t at this yard');
+				const unwanted = cantSell(sold.ship);
+				if (unwanted) return refuse(id, unwanted);
 				return keep(id, account, {
 					...save,
-					credits: save.credits + tradeInOf(sold.ship),
+					credits: save.credits + tradeInOf(sold.ship, save.deals),
 					hangar: save.hangar.filter((ship) => ship !== sold)
 				});
 			}
@@ -2600,7 +2640,7 @@ export const orbitalVelocity = {
 			} else {
 				const { keep: shipClass } = update;
 				if (!isShipClass(shipClass) || SHIPS[shipClass].special) return;
-				if (fleetFull(save.hangar))
+				if (fleetFull(save))
 					return refuse(id, `You can’t own more than ${FLEET.most} ships`);
 				const discount = shipDiscountAt(port, save);
 				const cost = lessDiscount(shipPrice(shipClass), discount);
@@ -2651,6 +2691,13 @@ export const orbitalVelocity = {
 				mission.id === missionId ? { ...mission, hunterDone: true } : mission
 			);
 			keep(id, account, { ...save, missions });
+		}
+
+		/** Whoever was sent after the ship the pilot kept has found them, and nobody else will be. */
+		function grudgeMet(id: string, account: Account): void {
+			const save = account.save!;
+			if (save.grudge && isGrudgeDue(save))
+				keep(id, account, { ...save, grudge: { ...save.grudge, met: true } });
 		}
 
 		function sandboxTraffic(now: number): Traffic {
@@ -2711,7 +2758,9 @@ export const orbitalVelocity = {
 							: [];
 						const words = isEncounter(step.what)
 							? encounterWords(Math.random, sandbox!.system, account.save)
-							: to && allyWords(Math.random, sandbox!.system, to);
+							: step.what === 'clipper-choice'
+								? choiceWords(account.save)
+								: to && allyWords(Math.random, sandbox!.system, to);
 						keep(id, account, withEvent(account.save, step.what, words));
 						continue;
 					}
@@ -2723,13 +2772,17 @@ export const orbitalVelocity = {
 					}
 					for (let i = 0; i < step.count; i++) nextDay(id, account, account.save);
 				}
+				if (restarted) startTaken(id, account);
 				const pilot = pilots.get(id);
 				if (pilot) sendPort(id, account, pilot);
 			}
 		}
 
 		async function open(player: GamePlayer, account: Account): Promise<void> {
-			if (sandbox) return keepEscorts(player.id, account, sandbox.pilot);
+			if (sandbox) {
+				keepEscorts(player.id, account, sandbox.pilot);
+				return startTaken(player.id, account);
+			}
 			let save = newPilot(startingShipOf(player.id));
 			let removed: Spare[] = [];
 			let refund = 0;
@@ -2868,6 +2921,10 @@ export const orbitalVelocity = {
 			const after = answered(save, update.answer, update.choice);
 			if (typeof after === 'string') return refuse(id, after);
 			if (!after) return;
+			if (save.quest && !after.quest) {
+				keep(id, account, after);
+				return changeShips(id, account, keptNote(save, after));
+			}
 			if (after.escorts !== save.escorts) return keepEscorts(id, account, after);
 			keep(id, account, after);
 			lookAgain(id, account);
@@ -3319,6 +3376,7 @@ export const orbitalVelocity = {
 					if ('searched' in update) return searchedShip(id, account, update);
 					if ('tow' in update) return towing(id, account, update);
 					if ('hunter' in update) return hunterDone(id, account, update.hunter);
+					if ('grudge' in update) return grudgeMet(id, account);
 					if ('blown' in update) return blown(id, account);
 					if ('fought' in update) {
 						fought(id, account);

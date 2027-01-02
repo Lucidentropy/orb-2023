@@ -114,6 +114,7 @@ import type {
 	PilotCosmetics,
 	SandboxPilot,
 	SandboxPlayer,
+	SandboxMission,
 	SandboxScene,
 	SandboxShip,
 	SectorId,
@@ -880,7 +881,16 @@ function spawning(scene: SandboxScene, command: Values): void {
 const MISSION_GAP = 1400;
 const SEARCH_GAP = 500;
 const MISSION_START = 160;
+/** How far along players can start with the mission. */
+const TAKEN = {
+	start: true,
+	there: true,
+	'clipper-returned': true,
+	'clipper-kept': true,
+	'clipper-reported': true
+};
 const MISSION_FIELDS = [
+	'taken',
 	'do',
 	'what',
 	'offer',
@@ -1003,7 +1013,7 @@ function askedMission(scene: SandboxScene, { what, offer, from, to, sizeClass }:
  */
 function mission(scene: SandboxScene, command: Values): void {
 	onlyKeys(command, MISSION_FIELDS);
-	const { hunter, days, distance, keep } = command;
+	const { hunter, days, distance, keep, taken } = command;
 	const asked = distance === undefined ? null : numberOf('distance', distance, 100, SYSTEM_RADIUS);
 	if (keep !== true) clear(scene);
 	scene.count++;
@@ -1088,7 +1098,8 @@ function mission(scene: SandboxScene, command: Values): void {
 			jumps: 0
 		},
 		giver,
-		start
+		start,
+		...(taken !== undefined && { taken: oneOf('"taken"', taken, TAKEN) as SandboxMission['taken'] })
 	};
 	restart(scene);
 }

@@ -1,6 +1,9 @@
+import { leapOf } from '$lib/orbitalVelocity/leaps';
 import type { Random } from '$lib/orbitalVelocity/random';
 import type {
+	GoodId,
 	MissionGiver,
+	MissionKind,
 	MissionOffer,
 	StarSystem,
 	SystemObject
@@ -9,7 +12,10 @@ import { CREW } from './crew';
 import { EQUIPMENT_STEP, HOLLOW_CROWN, PATHFINDER } from './farSide';
 import { FIRST_JOB, INTRO_SPEAKER } from './intro';
 import { portFaction } from './law';
-import { isSafeTrip, MISSIONS, offerOf, pick, placeAt, type Reach } from './missions';
+import { CLIPPER, CLIPPER_RUN, MUSTER_WHEEL } from './lentClipper';
+import { isSafeTrip, MISSIONS, offerOf, patrol, pick, placeAt, type Reach } from './missions';
+import { SHIPS } from './ships';
+import { smugglingRun } from './smuggling';
 import { SCIENTIST_HELMET, STRANGER_HELMET } from './storyHelmets';
 import { findSystem, pathBetween } from './systems';
 import { HOME_SYSTEM } from './systems/home';
@@ -39,6 +45,8 @@ export interface StoryStep {
 	/** The ID of a mission that it waits for the end of, however that one goes. */
 	after?: string;
 	source: 'bar' | 'ship' | 'find';
+	/** What kind of work it is, if it isn't only a story. */
+	kind?: MissionKind;
 	chance: number;
 	/** The mission, or null where it can't be offered, such as with nowhere to send the pilot. */
 	offer: (scene: StoryScene) => Omit<MissionOffer, 'id' | 'source' | 'kind' | 'story'> | null;
@@ -66,6 +74,28 @@ const IMKE: MissionGiver = {
 	look: 'A Farcall scientist with a notebook, a second notebook and a handset that won’t stop beeping.',
 	helmet: SCIENTIST_HELMET
 };
+
+const HART: MissionGiver = {
+	name: 'Lieutenant Hart',
+	look: 'Bastion uniform, off duty, and still sitting up straight.'
+};
+
+/** How many jumps from Home a bar is, or null if there's no way there. */
+const fromHome = (system: StarSystem) => pathBetween(HOME_SYSTEM, system)?.length ?? Infinity;
+
+/** One of Lucan Vey's loads, small enough for any ship. */
+function veysLoad(
+	{ random, system, port, places }: StoryScene,
+	good: GoodId,
+	tons: number
+): { offer: MissionOffer; to: string } | null {
+	if (!port || fromHome(system) > 1) return null;
+	const away = places.filter(({ jumps }) => jumps >= 2);
+	const from = { system, port };
+	const offer = smugglingRun(random, '', from, away, SHIPS.clipper, { good, tons });
+	const to = away.find((place) => place.port.id === offer?.to?.port);
+	return offer && to ? { offer, to: to.port.name } : null;
+}
 
 const ODILE = {
 	name: 'Odile Ferrant',
@@ -130,6 +160,109 @@ export const STORY_STEPS: StoryStep[] = [
 				pay: 40_000,
 				jumps: pathBetween(system, hole)?.length ?? 0
 			});
+		}
+	},
+
+	// The borrowed Clipper: a delivery, and what the pilot's choice at the end of it leads to.
+	{
+		id: CLIPPER_RUN,
+		needs: ['into-the-dark'],
+		source: 'bar',
+		chance: 1,
+		offer({ system, port }) {
+			const there = findSystem(MUSTER_WHEEL.system);
+			const jumps = there && pathBetween(system, there)?.length;
+			if (!port || !there || !jumps || fromHome(system) > 1) return null;
+			if (Math.ceil(jumps / leapOf(SHIPS.clipper)) !== 2) return null;
+			const wheel = there.objects.find(({ id }) => id === MUSTER_WHEEL.port);
+			if (!wheel) return null;
+			return offerOf({
+				id: '',
+				kind: 'story',
+				title: 'Peaches for Muster',
+				description: `“Just who I was hoping for. An easy one this time. The canteen on ${wheel.name} wants canned peaches, and it’s ${jumps} systems away. Take my Clipper. No, I insist. She gets stiff if nobody flies her, and she does two systems to a jump, so it’s only two jumps. Patrols will want to look at you. They’re like that with everybody up there. Bring her back in one piece and I’ll pay you.”`,
+				arrived: 'The crates are off the ship, and a clerk is signing for them.',
+				done: 'Lucan walks once around the Clipper, finds nothing wrong with it and pays you in full. “So you know what was in them. And you still brought her back. I like that. There’s more where that came from, and I’m never far from Home.”',
+				failed: 'Lucan says these things happen. He isn’t smiling when he says it.',
+				giver: VEY,
+				from: placeAt({ system, port }),
+				to: MUSTER_WHEEL,
+				back: placeAt({ system, port }),
+				cargo: { kind: 'goods', name: 'canned peaches', tons: 12, pickup: 'start' },
+				lends: { shipClass: 'clipper', waits: true },
+				events: { arrived: 'clipper-crate' },
+				pay: CLIPPER.pay,
+				jumps
+			});
+		}
+	},
+	{
+		id: 'vey-1',
+		needs: [CLIPPER_RUN, 'clipper-returned'],
+		source: 'bar',
+		kind: 'smuggling',
+		chance: 1,
+		offer(scene) {
+			const load = veysLoad(scene, 'stims', 4);
+			return (
+				load && {
+					...load.offer,
+					title: 'More peaches',
+					description: `“Four tons for ${load.to}. They’re not peaches, and we both know it, so I’ll save us the time. Your own ship this time, and patrols can see into that one. Stay away from them and you’ll be fine.”`,
+					done: 'Somebody takes the crates without asking your name, and Lucan’s money is there before you’re back in your seat. He’ll have one more for you.',
+					failed:
+						'Lucan’s buyer never got the crates. He says he’ll find you some more, and that he’s counting.',
+					giver: VEY,
+					pay: 12_000
+				}
+			);
+		}
+	},
+	{
+		id: 'vey-2',
+		needs: ['vey-1'],
+		source: 'bar',
+		kind: 'smuggling',
+		chance: 1,
+		offer(scene) {
+			const load = veysLoad(scene, 'arms', 6);
+			return (
+				load && {
+					...load.offer,
+					title: 'Something heavier',
+					description: `“Six tons for ${load.to}, and this lot is heavier than peaches. Don’t drop it. Do this one and I’ll put in a word for you with some friends of mine in the Gutter. Good people. Mostly.”`,
+					done: 'The buyer counts the crates, then hands you half a playing card. “From Lucan’s friends. Show it and they’ll leave you be. Shoot at them and it’s just a card.”',
+					failed:
+						'Lucan’s buyer never got the crates. He says he’ll find you some more, and that he’s counting.',
+					giver: VEY,
+					pay: 18_000,
+					license: 'gutter-pass'
+				}
+			);
+		}
+	},
+	{
+		id: 'first-patrol',
+		needs: ['clipper-reported'],
+		source: 'bar',
+		kind: 'patrol',
+		chance: 1,
+		offer({ random, system, port }) {
+			if (port?.id !== MUSTER_WHEEL.port) return null;
+			const offer = patrol({ random, id: '', system, port }, 'blue', 'chandler');
+			if (!offer?.patrol) return null;
+			return {
+				...offer,
+				title: 'Your first patrol',
+				description: `“There you are. The ${SHIPS.chandler.name} is fueled up and the scanner works, most days. Target ships in the ${system.name} system and stay close to each one for a few seconds, until you find one with something illegal aboard. Then come back here. No rent this time. You’ve earned it.”`,
+				arrived: `That’s one Lucan won’t be getting back. Bring the ${SHIPS.chandler.name} home to ${port.name} for the pay.`,
+				done: 'Lieutenant Hart signs the form and keeps the pen. “You’re good at this. Ports that Bastion runs put patrols like that on their mission boards. Tell them I sent you, or don’t. They’ll take anybody who can sit still.”',
+				failed: 'Bastion has its ship back. Lieutenant Hart says the next one will go better.',
+				giver: HART,
+				patrol: { system: system.id, searches: 3 },
+				pay: 6000,
+				jumps: 0
+			};
 		}
 	},
 
