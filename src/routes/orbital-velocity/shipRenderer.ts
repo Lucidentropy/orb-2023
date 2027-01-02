@@ -1950,10 +1950,12 @@ export class ShipRenderer {
 				const seconds = isCalm() || !powered ? 0 : performance.now() / 1000;
 				gl.uniform1i(this.uniforms['hull.uDeckShade'], 0);
 				gl.bindVertexArray(turners.mesh.vertices);
-				shape.turning!.forEach(({ at, speed, sweep }, i) => {
+				shape.turning!.forEach((turner, i) => {
+					const { at, speed, sweep } = turner;
 					const from = turners.ends[i - 1] ?? 0;
+					const ran = speed !== undefined && turner.geared ? motion.rolled : seconds;
 					const angle =
-						speed === undefined ? motion.wingSweep * sweep : (seconds * speed) % (Math.PI * 2);
+						speed === undefined ? motion.wingSweep * sweep : (ran * speed) % (Math.PI * 2);
 					gl.uniform3f(this.uniforms['hull.uTurn'], ...at, angle);
 					this.drawMesh(turners.mesh, from, turners.ends[i] - from);
 				});

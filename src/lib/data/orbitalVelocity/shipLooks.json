@@ -191,6 +191,10 @@
 		"panelLines": 0.58,
 		"wear": 0.12
 	},
+	"wolverine": {
+		"panelLines": 0.55,
+		"wear": 0.4
+	},
 	"overburden": {
 		"panelLines": 0.55,
 		"wear": 0.4

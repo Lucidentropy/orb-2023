@@ -549,6 +549,17 @@
 		"allowRandomPalette": true,
 		"takesLivery": true
 	},
+	"wolverine": {
+		"canHaveHangarBay": false,
+		"fitsInHangarBay": false,
+		"canUseRetroThrusters": true,
+		"hasRetroThrusters": true,
+		"hasInertiaDampeners": false,
+		"stationary": false,
+		"untargetable": false,
+		"allowRandomPalette": false,
+		"takesLivery": true
+	},
 	"overburden": {
 		"canHaveHangarBay": false,
 		"fitsInHangarBay": false,

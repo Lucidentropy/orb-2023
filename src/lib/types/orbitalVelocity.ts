@@ -118,6 +118,7 @@ export type ShipClassId =
 	| 'miner'
 	| 'grizzly'
 	| 'magpie'
+	| 'wolverine'
 	| 'overburden'
 	| 'gunboat'
 	| 'clipper'
@@ -1598,9 +1599,9 @@ export interface ShipShape {
 	centerHull?: ModelPart[];
 	/** Parts that turn around the ship's long axis, and how fast, in radians per second. */
 	spinning?: { parts: ModelPart[]; speed: number };
-	/** Parts that turn flat on the deck around a line straight up through their pivot. */
+	/** Parts that turn flat on the deck around a line straight up through their pivot, all the time or only while its gear is on (`geared`). */
 	turning?: ({ parts: ModelPart[]; at: [number, number] } &
-		({ speed: number; sweep?: never } | { speed?: never; sweep: number }))[];
+		({ speed: number; geared?: boolean; sweep?: never } | { speed?: never; sweep: number }))[];
 	/** Arms that reach for the wreck its salvage arms work on. */
 	arms?: ShipArm[];
 	/** Rollers that turn while its gear is on, around a line across the ship through `at` (y, z), in radians per second. */

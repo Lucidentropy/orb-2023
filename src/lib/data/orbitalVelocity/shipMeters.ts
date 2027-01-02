@@ -56,6 +56,7 @@ export const SHIP_METERS: Record<ShipClassId, number> = {
 	sounding: 340,
 	perennial: 900,
 	waybill: 350,
+	wolverine: 280,
 	overburden: 520,
 	hinterland: 1170,
 	vise: 590,

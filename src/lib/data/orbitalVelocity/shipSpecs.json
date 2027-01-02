@@ -866,6 +866,23 @@
 		"specialty": "provisions",
 		"specialtyRoom": 3
 	},
+	"wolverine": {
+		"health": 2300,
+		"healthRepair": 0,
+		"shield": 380,
+		"shieldRecharge": 5,
+		"cargo": 950,
+		"passengers": 48,
+		"fuel": 5,
+		"mass": 1700,
+		"upgradeSpace": 160,
+		"guns": 4,
+		"turrets": 6,
+		"secondaries": 3,
+		"price": 4500000,
+		"specialty": "minerals",
+		"specialtyRoom": 3
+	},
 	"overburden": {
 		"health": 4500,
 		"healthRepair": 0,

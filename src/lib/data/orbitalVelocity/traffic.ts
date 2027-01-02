@@ -105,8 +105,8 @@ export const SHIP_GROUPS: Record<ShipGroupId, ShipGroup> = {
 	miners: {
 		name: 'Miners',
 		description: 'Mining ships working the rocks, and freighters hauling the ore away.',
-		ships: { miner: 4, magpie: 1, grizzly: 2, overburden: 0.5, 'light-freighter': 1 },
-		fleets: ['light-freighter', 'grizzly', 'overburden']
+		ships: { miner: 4, magpie: 1, grizzly: 2, wolverine: 1, overburden: 0.5, 'light-freighter': 1 },
+		fleets: ['light-freighter', 'grizzly', 'wolverine', 'overburden']
 	},
 	explorers: {
 		name: 'Explorers',
@@ -416,6 +416,15 @@ export const FLEETS: Fleet[] = [
 		discipline: 0.3
 	},
 	{ lead: 'grizzly', escorts: [{ ship: 'miner', count: [1, 2] }], share: 1, discipline: 0.35 },
+	{
+		lead: 'wolverine',
+		escorts: [
+			{ ship: 'miner', count: [1, 1] },
+			{ ship: 'magpie', count: [1, 1] }
+		],
+		share: 0.7,
+		discipline: 0.4
+	},
 	{
 		lead: 'overburden',
 		escorts: [

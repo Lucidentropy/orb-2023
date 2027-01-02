@@ -121,7 +121,7 @@ test('Catalog ships are on sale, with drives, weapon seats and three detail leve
 	checkMeshes([
 		'dinghy', 'onesie', 'jitney', 'handcart', 'doorstop', 'azimuth', 'zenith', 'picket', 'sledge',
 		'transit', 'sextant', 'chandler', 'warden', 'drover', 'mortar', 'caravan', 'crucible', 'nutcracker',
-		'truncheon', 'bellwether', 'anvil', 'magpie', 'grizzly', 'overburden', 'excursion', 'belvedere', 'perennial', 'hinterland', 'vise'
+		'truncheon', 'bellwether', 'anvil', 'magpie', 'grizzly', 'wolverine', 'overburden', 'excursion', 'belvedere', 'perennial', 'hinterland', 'vise'
 	], ({ special, id }) => assert.notEqual(special, true, id));
 });
 
@@ -415,7 +415,7 @@ describe('Shipyard and equipment', () => {
 	});
 	test('mining ships only take tools, and guns saved on one go into storage at their price', () => {
 		const miners = Object.keys(SHIPS).filter((id) => SHIPS[id].career === 'miner');
-		assert.deepEqual(miners.sort(), ['grizzly', 'magpie', 'miner', 'overburden']);
+		assert.deepEqual(miners.sort(), ['grizzly', 'magpie', 'miner', 'overburden', 'wolverine']);
 		const tools = [
 			'mining-laser',
 			'salvage-arm',

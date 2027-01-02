@@ -586,7 +586,7 @@ const miningMode = (): CodexEntry => ({
 		'The defense turret is part of the ship, takes no space and can’t be sold. It fires by itself at ships that are after you, with mining mode on or off, and its shots go past everyone else. It’s enough against one light pirate, not more.',
 		'Ships of other classes that carry guns next to their mining tools have a mining mode tile too. Click it to turn mining on and off, while Space only fires the guns. Mining turrets set to Auto work on rocks either way. Without any guns, hold Space to mine.',
 		'Mining beams go past your own escorts and fighters. Any other ship in the way stops them.',
-		'A rock gives a Miner class ship far more than it gives anyone else. The Miner, Grizzly and Overburden also fit 10 t of what only comes out of rocks, such as copper and gemstones, in 1 t of space. Any other ship still gets its share, rare gems included.'
+		'A rock gives a Miner class ship far more than it gives anyone else. The Miner, Grizzly, Wolverine and Overburden also fit 10 t of what only comes out of rocks, such as copper and gemstones, in 1 t of space. Any other ship still gets its share, rare gems included.'
 	],
 	facts: [
 		['Miner class ships get', `${MINER_YIELD} times as much from a rock`],

@@ -47,7 +47,7 @@ describe('The mining bonus of Miner class ships', () => {
 		for (const [rock, lode] of held) {
 			for (const id of ['hinterland', 'light-freighter', 'puffin'])
 				assert.deepEqual(minedFrom(rock, id), lode);
-			for (const id of ['miner', 'grizzly', 'overburden', 'magpie'])
+			for (const id of ['miner', 'grizzly', 'wolverine', 'overburden', 'magpie'])
 				assert.deepEqual(
 					minedFrom(rock, id),
 					lode && { good: lode.good, tons: lode.tons * MINER_YIELD }
@@ -71,15 +71,15 @@ describe('The mining bonus of Miner class ships', () => {
 			assert.ok(Math.max(...heavy) <= 60);
 		}
 	});
-	test('three of them hold 10 t of what only comes out of rocks in 1 t, and 3 t of the rest', () => {
+	test('four of them hold 10 t of what only comes out of rocks in 1 t, and 3 t of the rest', () => {
 		const room = (id) => [SHIPS[id].specs.specialty, SHIPS[id].specs.specialtyRoom];
-		for (const id of ['miner', 'grizzly', 'overburden'])
+		for (const id of ['miner', 'grizzly', 'wolverine', 'overburden'])
 			assert.deepEqual(room(id), ['minerals', 3]);
 		const { minerals, salvage } = CARGO_GROUPS;
 		const tight = minerals.goods.filter((good) => !['ore', 'metals', 'scrap'].includes(good));
 		for (const good of minerals.goods) {
 			assert.equal(onlyFromRocks(good), tight.includes(good), good);
-			for (const id of ['miner', 'grizzly', 'overburden'])
+			for (const id of ['miner', 'grizzly', 'wolverine', 'overburden'])
 				assert.equal(tonsInSpace({ shipClass: id }, good), tight.includes(good) ? 10 : 3);
 			assert.equal(tonsInSpace({ shipClass: 'heavy-freighter' }, good), 3);
 			assert.equal(tonsInSpace({ shipClass: 'magpie' }, good), salvage.goods.includes(good) ? 5 : 1);

@@ -541,10 +541,11 @@ describe('Wrecks on screen', () => {
 		return [0, 1, 2].map((i) => t[i] * x + t[i + 3] * y + t[i + 6] * z + pivot[i] + drift[i]);
 	};
 	const apart = (a, b) => Math.hypot(...a.map((one, i) => one - b[i]));
-	const magpieArms = () =>
-		SHIPS.magpie.model.build({ ...Object.fromEntries(Object.entries(SHIPS.magpie.model.details).map(([id, { start }]) => [id, start])) }).arms;
+	const armsOf = (ship) =>
+		SHIPS[ship].model.build({ ...Object.fromEntries(Object.entries(SHIPS[ship].model.details).map(([id, { start }]) => [id, start])) }).arms;
+	const magpieArms = () => armsOf('magpie');
 	test('robot arms at rest are where the model has them', () => {
-		for (const arm of [...magpieArms(), MOUNTED_ARM]) {
+		for (const arm of [...magpieArms(), ...armsOf('wolverine'), MOUNTED_ARM]) {
 			const pose = poseArm(arm, restingArm(arm));
 			assert.ok(apart(pose.tip, arm.joints[3]) < 1e-6);
 			for (const group of ARM_GROUPS) assert.ok(apart(moved(pose, group, arm.joints[2]), arm.joints[2]) < 1e-6);
@@ -583,7 +584,7 @@ describe('Wrecks on screen', () => {
 		});
 	});
 	test('arms come out when the gear is turned on, and fold back exactly when it is off', () => {
-		magpieArms().forEach((arm, index) => {
+		[...magpieArms(), ...armsOf('wolverine')].forEach((arm, index) => {
 			const state = restingArm(arm);
 			const run = (on) => {
 				for (let i = 0; i < 600; i++) stepArm(state, arm, null, index, i / 60, 1 / 60, false, on);

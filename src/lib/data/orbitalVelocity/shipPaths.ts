@@ -57,6 +57,10 @@ export const SHIP_PATHS: ShipPath[] = [
 				'Heavy mining lasers and a much bigger hold. It’s slow and its shields are thin, so hire an escort.'
 			],
 			[
+				'wolverine',
+				'Takes rocks and wrecks both, so nothing out there goes to waste. Scrap and ore share the same roomy hold.'
+			],
+			[
 				'overburden',
 				'Gets through the biggest rocks there are. It hardly turns, so let the turrets do the work.'
 			]

@@ -405,6 +405,28 @@ export const SANDBOX_SCENARIOS: SandboxScenario[] = [
 		]
 	},
 	{
+		id: 'mine-and-salvage',
+		group: 'Careers',
+		subgroup: 'Mining & Salvage',
+		label: 'Mine and salvage at once',
+		about:
+			'Two ships blow up around your Wolverine, with rocks in between. Press Space to start everything up: the bucket wheels, the crusher and the belt run, and the arms reach out. The turrets pick rocks by themselves. Fly up to a wreck and the arms take it apart. Space again stows it all.',
+		commands: [
+			{ do: 'player', ship: 'wolverine', ...START, outfits: ['cargo-scoop'] },
+			{
+				do: 'add',
+				view: false,
+				things: [
+					{ kind: 'rock', type: 'stone', radius: 50, x: 0, y: -420 },
+					{ kind: 'rock', type: 'copper', radius: 40, x: -380, y: -200 },
+					{ kind: 'rock', type: 'metal', radius: 40, x: 400, y: -160 },
+					{ kind: 'rock', type: 'crystal', radius: 35, x: -330, y: 260 }
+				]
+			},
+			...wrecksOf(['corvette', 55, 250], ['light-freighter', 130, 200])
+		]
+	},
+	{
 		id: 'undesired-cargo',
 		group: 'Careers',
 		subgroup: 'Mining & Salvage',

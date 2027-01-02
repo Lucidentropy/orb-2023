@@ -8,6 +8,13 @@ export interface Release {
 /** What changed in the game, newest first. */
 export const CHANGELOG: Release[] = [
 	{
+		version: 'v0.004.85',
+		date: '2027-01-01',
+		changes: [
+			'New ship: the Wolverine, a tier 4 Hallam that mines and salvages. Bucket wheels at the front chew through rocks while robot arms pull wrecks apart, and Space turns it all on or off.'
+		]
+	},
+	{
 		version: 'v0.004.84',
 		date: '2026-12-31',
 		changes: [

@@ -12,7 +12,7 @@ import { truss } from './structures';
 const TURN = Math.PI * 2;
 
 /** A handrail along the edge of a deck. */
-function rail(points: Point[], high: number): ModelPart[] {
+export function rail(points: Point[], high: number): ModelPart[] {
 	const top = points.map(([x, y, z]): Point => [x, y, z + high]);
 	return points.flatMap((point, i) => [
 		beam('trim', point, top[i], 0.0022, 0.0022, nearBoth),
@@ -20,7 +20,7 @@ function rail(points: Point[], high: number): ModelPart[] {
 	]);
 }
 
-const spread = (count: number, [from, to]: [number, number]) =>
+export const spread = (count: number, [from, to]: [number, number]) =>
 	Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
 
 const ladder = (x: number, y: number, [low, high]: [number, number], rungs: number): ModelPart[] => [
@@ -47,7 +47,7 @@ const flood = ([x, y, z]: Point, high: number): ModelPart[] => [
 const SCRAP: Paint[] = ['trim', 'hull', 'plating', 'otherCrates', 'trim', 'faction'];
 
 /** Pressed blocks of scrap stacked in a bin, with bits sticking out of them. */
-function bales(
+export function bales(
 	seed: number,
 	[inner, outer]: [number, number],
 	[aft, fore]: [number, number],

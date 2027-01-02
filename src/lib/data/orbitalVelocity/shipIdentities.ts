@@ -82,6 +82,8 @@ export const SHIP_IDENTITIES: Partial<Record<ShipClassId, string>> = {
 		'A ship that keeps planets fed, wide and flat like a clam: two broad cream hulls with a lit gap between them full of shelved containers, a bow split into two prongs around an open dock, a deep slot down its back with a line of landers that each hold an enormous drum, open holds of stacked containers on both shoulders under two orange cranes as wide as the ship, silos, a tall stepped bridge at the stern, and two finned engine houses around one giant bell.',
 	vise:
 		'A foundry’s tongs grown to the size of a street: two long ochre jaws on hinge pins as thick as houses, clamped around five enormous cast vaults, two of them still glowing, with a humped body, a bridge sunk between two hoods that look out over the load, and radiator blades on its back.',
+	wolverine:
+		'A mine and a breaker’s yard sharing one hole: two toothed bucket wheels out on a heavy neck, broad armored shoulders with six orange arms and two cutters standing over decks where dead ships get pulled apart, a glowing crusher pit in the middle that everything goes down, ore in open bins on one side and pressed scrap on the other, and a furnace with lit stacks at the back. Dark brown with a pale stripe down each flank, like its namesake.',
 	overburden:
 		'A whole mine in one hull: a wide open mouth that looks as if it could fly over rocks and eat them, with a row of upright spiked crushers down each arm turning inward, a toothed ramp and a glowing grate between them, twenty-eight open bins under a travelling crane, tanks, lit stacks and a furnace at the back, and an off-center tower of bunks with a glazed bridge on top.',
 	mantle:

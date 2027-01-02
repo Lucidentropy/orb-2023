@@ -21,6 +21,7 @@ export const SHIP_CAREERS: Partial<Record<ShipClassId, CareerId | null>> = {
 	miner: 'miner',
 	magpie: 'miner',
 	grizzly: 'miner',
+	wolverine: 'miner',
 	overburden: 'miner',
 
 	handcart: 'trader',
@@ -152,6 +153,7 @@ export const SHIP_TIERS: Partial<Record<ShipClassId, number>> = {
 	miner: 1,
 	magpie: 2,
 	grizzly: 3,
+	wolverine: 4,
 	overburden: 6,
 
 	handcart: 1,

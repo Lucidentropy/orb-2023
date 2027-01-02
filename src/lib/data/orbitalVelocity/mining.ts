@@ -8,7 +8,7 @@ import type {
 	ShipClassId
 } from '$lib/types/orbitalVelocity';
 
-export const MINING_SHIPS: ShipClassId[] = ['miner', 'grizzly', 'overburden'];
+export const MINING_SHIPS: ShipClassId[] = ['miner', 'grizzly', 'wolverine', 'overburden'];
 
 export const LODES: Record<AsteroidMaterial, Partial<Record<GoodId, number>>> = {
 	stone: { ore: 7, metals: 2, titanium: 1 },

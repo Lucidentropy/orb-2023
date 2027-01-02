@@ -46,6 +46,7 @@ import { ANVIL } from './anvil';
 import { GRIZZLY } from './grizzly';
 import { MAGPIE } from './magpie';
 import { OVERBURDEN } from './overburden';
+import { WOLVERINE } from './wolverine';
 import { applyCodexEdits } from './codexEdits';
 import type {
 	LinearColor,
@@ -224,6 +225,7 @@ export const SHIPS: Record<ShipClassId, ShipClass> = {
 	sounding: shipClass(sund.sound),
 	perennial: shipClass(PERENNIAL),
 	waybill: shipClass(WAYBILL),
+	wolverine: shipClass(WOLVERINE),
 	overburden: shipClass(OVERBURDEN),
 	hinterland: shipClass(HINTERLAND),
 	vise: shipClass(VISE),

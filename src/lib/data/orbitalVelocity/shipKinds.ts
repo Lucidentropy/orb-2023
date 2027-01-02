@@ -53,6 +53,7 @@ export const SHIP_KINDS: Record<ShipClassId, readonly ShipPathId[]> = {
 	sounding: ['explorer'],
 	perennial: ['explorer'],
 	waybill: ['trader'],
+	wolverine: ['miner'],
 	overburden: ['miner'],
 	hinterland: ['trader'],
 	vise: ['trader'],

@@ -356,6 +356,13 @@
 		"lean": 0.06,
 		"length": 480
 	},
+	"wolverine": {
+		"maxSpeed": 185,
+		"acceleration": 50,
+		"turnRate": 0.4014,
+		"lean": 0.08,
+		"length": 360
+	},
 	"overburden": {
 		"maxSpeed": 150,
 		"acceleration": 34,
